@@ -1,0 +1,22 @@
+{
+  "id": "generic-10.1-1024x600",
+  "name": "10.1in 1024x600",
+  "diagonal_in": 10.1,
+  "width_px": 1024,
+  "height_px": 600,
+  "active_mm": [
+    221.3,
+    129.7
+  ],
+  "rotation": 0,
+  "safe_inset_mm": {
+    "top": 0,
+    "right": 0,
+    "bottom": 0,
+    "left": 0
+  },
+  "touch": "auto",
+  "edid_match": {},
+  "viewing_mm": 750,
+  "note": "Common 10.1in budget screen."
+}

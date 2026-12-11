@@ -1,0 +1,117 @@
+#pragma once
+// Theme Studio document and files (phase S1: canvas, screens and files). Exposed to QML as "Studio".
+//
+// - The open theme is a ThemeDoc (theme package v2). Every change goes through here, so undo / redo
+//   (50 steps) and autosave cover everything; later phases add their edits the same way.
+// - The canvas shows the real head-unit screen: the open theme is unpacked into the Studio's own data
+//   folder as the layout "studio_canvas" and shown by the shared library.
+// - Library: <studio data>/library/*.e85theme. Old step 18/19 themes come from the Head Unit's data
+//   folder (<hu data>/layouts) and are converted to v2.
+// - Export to USB writes <stick>/E85/themes/<name>.e85theme.
+
+#include <QJsonObject>
+#include <QList>
+#include <QObject>
+#include <QTimer>
+#include <QVariantList>
+#include <QVariantMap>
+
+#include "themepackage.h"
+
+class E85Core;
+
+class StudioBackend : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(bool hasDoc READ hasDoc NOTIFY docChanged)
+    Q_PROPERTY(QString docName READ docName NOTIFY docChanged)
+    Q_PROPERTY(QString docAuthor READ docAuthor NOTIFY docChanged)
+    Q_PROPERTY(QString docPath READ docPath NOTIFY docChanged)
+    Q_PROPERTY(QString profileId READ profileId NOTIFY docChanged)
+    Q_PROPERTY(QVariantMap profile READ profile NOTIFY docChanged)
+    Q_PROPERTY(QString vehicleId READ vehicleId NOTIFY docChanged)
+    Q_PROPERTY(QString vehicleName READ vehicleName NOTIFY docChanged)
+    Q_PROPERTY(bool dirty READ dirty NOTIFY docChanged)
+    Q_PROPERTY(bool canUndo READ canUndo NOTIFY docChanged)
+    Q_PROPERTY(bool canRedo READ canRedo NOTIFY docChanged)
+    Q_PROPERTY(QVariantList library READ library NOTIFY filesChanged)
+    Q_PROPERTY(QVariantList legacyThemes READ legacyThemes NOTIFY filesChanged)
+    Q_PROPERTY(QVariantList usbTargets READ usbTargets NOTIFY filesChanged)
+    Q_PROPERTY(QString autosaveTime READ autosaveTime NOTIFY filesChanged)
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(QString canvasKey READ canvasKey CONSTANT)
+
+public:
+    StudioBackend(E85Core &core, const QString &studioDataDir, const QString &headUnitDataDir, QObject *parent = nullptr);
+
+    bool hasDoc() const { return !m_doc.isEmpty(); }
+    QString docName() const { return m_doc.name(); }
+    QString docAuthor() const { return m_doc.manifest.value("author").toString(); }
+    QString docPath() const { return m_path; }
+    QString profileId() const;
+    QVariantMap profile() const;
+    QString vehicleId() const;
+    QString vehicleName() const;
+    bool dirty() const { return hasDoc() && m_doc != m_saved; }
+    bool canUndo() const { return !m_undo.isEmpty(); }
+    bool canRedo() const { return !m_redo.isEmpty(); }
+    QVariantList library() const { return m_library; }
+    QVariantList legacyThemes() const { return m_legacy; }
+    QVariantList usbTargets() const { return m_usb; }
+    QString autosaveTime() const { return m_autosaveTime; }
+    QString status() const { return m_status; }
+    QString canvasKey() const { return QStringLiteral("studio_canvas"); }
+
+    // files
+    Q_INVOKABLE void refresh();                                 // re-read library, old themes and USB sticks
+    Q_INVOKABLE bool openFile(const QString &path);
+    Q_INVOKABLE bool openLegacy(const QString &key);            // convert one old theme and open it (unsaved)
+    Q_INVOKABLE QString convertAll();                           // convert every old theme into the Library
+    Q_INVOKABLE bool save(const QString &previewFile);          // previewFile: PNG grabbed from the canvas ("" = keep)
+    Q_INVOKABLE bool saveAs(const QString &name, const QString &previewFile);
+    Q_INVOKABLE void attachPreview(const QString &previewFile);  // canvas picture, stored after the save
+    Q_INVOKABLE QString exportTo(const QString &stickRoot);      // writes <stickRoot>/E85/themes/<name>.e85theme
+    Q_INVOKABLE QString previewTempFile() const { return m_studioDir + QStringLiteral("/autosave/preview.png"); }
+    Q_INVOKABLE void restoreAutosave();
+    Q_INVOKABLE void discardAutosave();
+
+    // edits (each one is an undo step)
+    Q_INVOKABLE void setProfile(const QString &id);
+    Q_INVOKABLE void setVehicle(const QString &id);
+    Q_INVOKABLE void setName(const QString &name);
+    Q_INVOKABLE void setAuthor(const QString &author);
+    Q_INVOKABLE void undo();
+    Q_INVOKABLE void redo();
+
+    // shared by the window and the command-line tools
+    static ThemeDoc convertLegacy(E85Core &core, const QJsonObject &layoutFile, const QString &key,
+                                  const QString &profileId, const QString &author);
+    static QString convertFolder(E85Core &core, const QString &headUnitDataDir, const QString &outDir,
+                                 bool overwrite, int *converted = nullptr);
+
+signals:
+    void docChanged();
+    void filesChanged();
+    void statusChanged();
+
+private:
+    void setStatus(const QString &s);
+    void edit(const ThemeDoc &next);                // records an undo step, then shows the change
+    void showOnCanvas();
+    void autosave();
+    void clearAutosave();
+    QString libraryDir() const;
+    QString autosaveFile() const;
+    QString uniquePath(const QString &name, const QString &keepPath) const;
+    void openDoc(const ThemeDoc &doc, const QString &path, const ThemeDoc &saved, const QString &msg);
+
+    E85Core &m_core;
+    QString m_studioDir, m_huDir;
+    ThemeDoc m_doc, m_saved, m_autosaved;
+    QString m_path;
+    QList<ThemeDoc> m_undo, m_redo;
+    QVariantList m_library, m_legacy, m_usb;
+    QString m_autosaveTime;
+    QString m_status;
+    QTimer m_autosaveTimer;
+};

@@ -5,7 +5,13 @@ qt_add_library(e85ui STATIC
     vehiclestate.cpp vehiclestate.h cansource.cpp cansource.h ibussource.cpp ibussource.h
     config.cpp config.h powermanager.cpp powermanager.h thememanager.cpp thememanager.h
     layoutmanager.cpp layoutmanager.h buscommands.cpp buscommands.h audio.cpp audio.h
-    projection.cpp projection.h)
+    projection.cpp projection.h
+    e85zip.cpp e85zip.h screenprofiles.cpp screenprofiles.h themepackage.cpp themepackage.h
+    themeimporter.cpp themeimporter.h)
+
+# Shipped screen profiles and car profiles (repo folders profiles/ and vehicles/), read as :/e85data/...
+file(GLOB E85_PROFILE_FILES ${CMAKE_CURRENT_SOURCE_DIR}/../profiles/*.json ${CMAKE_CURRENT_SOURCE_DIR}/../vehicles/*.json)
+qt_add_resources(e85ui "e85-data" PREFIX "/e85data" BASE ${CMAKE_CURRENT_SOURCE_DIR}/.. FILES ${E85_PROFILE_FILES})
 
 target_include_directories(e85ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(e85ui PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
@@ -19,7 +25,7 @@ qt_add_qml_module(e85ui
     URI E85
     VERSION 1.0
     RESOURCES ${E85_ART}
-    QML_FILES Main.qml FitText.qml WidgetBase.qml WidgetHost.qml WidgetRegion.qml Gauge.qml
+    QML_FILES Main.qml HeadUnitScreen.qml FitText.qml WidgetBase.qml WidgetHost.qml WidgetRegion.qml Gauge.qml
               TellTales.qml RoofPanel.qml InfoText.qml PresetBar.qml PdcPanel.qml
               ActionButton.qml EditPanel.qml WidgetPicker.qml ThemePicker.qml SettingsPanel.qml ThemeEditor.qml TouchSlider.qml ClusterWindow.qml ZCar.qml
               MenuIcon.qml ShapeCard.qml CarPlayPanel.qml MiniScreen.qml SideMenu.qml OSK.qml StyleGlyph.qml Controls.qml ItemColours.qml

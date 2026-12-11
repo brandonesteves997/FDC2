@@ -1117,6 +1117,11 @@ Item {
             }
             if (Layouts.hiddenCount() > 0)
                 add("action", "Bring back deleted themes", "plus", "restorethemes", "Shows the built-in themes you removed")
+            if (!editorOn && typeof Packages !== "undefined") {   // car: themes made in the Theme Studio arrive by USB stick
+                var nu = Packages.scanUsb()
+                add("action", "Import from USB", "plus", "usbimport",
+                    nu > 0 ? nu + " theme" + (nu === 1 ? "" : "s") + " found on the stick" : "No themes found on a USB stick")
+            }
         } else if (page === "winfo") {
             var cs = ["w_gauges", "w_car", "w_lamps", "w_info", "w_media", "w_ctrl"]
             for (var c = 0; c < cs.length; ++c) {
@@ -1827,6 +1832,7 @@ Item {
         // head unit: the theme editor actions do nothing (they live in the Theme Studio)
         if (!editorOn && ["create", "editstyle", "colours", "newpreset", "discard", "savecurrent", "namesave"].indexOf(a) >= 0) return
         if (a === "restorethemes") { Layouts.restoreHidden(); fill(); toastShow("Built-in themes are back"); return }
+        if (a === "usbimport") { var rep = Packages.importUsb(); fill(); toastShow(rep); return }
         if (a === "lfwd" || a === "lback") {
             Layouts.moveLayer(wEditId, a === "lfwd" ? 1 : -1)
             var ll = layerLabel(wEditId); setHint("lfwd", ll); setHint("lback", ll); updateCur()

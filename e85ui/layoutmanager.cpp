@@ -2816,6 +2816,35 @@ void LayoutManager::select(const QString &key)
     apply(key);
 }
 
+QStringList LayoutManager::builtinKeys()
+{
+    QStringList k;
+    for (const Builtin &b : kBuiltins)
+        k << QString::fromLatin1(b.key);
+    return k;
+}
+
+QJsonObject LayoutManager::builtinLayout(const QString &key)
+{
+    for (const Builtin &b : kBuiltins)
+        if (key == b.key)
+            return QJsonDocument::fromJson(b.json).object();
+    return QJsonObject();
+}
+
+// S1: the list of theme files changed on disk (USB import, Theme Studio preview)
+void LayoutManager::rescan()
+{
+    refreshPresets();
+    emit changed();
+}
+
+void LayoutManager::reloadAndSelect(const QString &key)
+{
+    refreshPresets();
+    select(key);
+}
+
 // Sport flag (read-only PT-CAN 0x545) switches to the sport preset; when it
 // clears, the user's own preset comes back.
 void LayoutManager::poll()
@@ -3340,6 +3369,12 @@ QVariantList LayoutManager::layoutShapes(const QString &key) const
         if (!ok)
             return QVariantList();
     }
+    return shapesFromJson(o);
+}
+
+// S1: item rectangles (fractions of the stage) of any layout file, used by the theme package converter.
+QVariantList LayoutManager::shapesFromJson(const QJsonObject &o)
+{
     QHash<QString, QVariantList> regions;
     int n = 0;
     for (const QJsonValue &v : o.value("widgets").toArray()) {

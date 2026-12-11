@@ -15,12 +15,15 @@
 #include "layoutmanager.h"
 #include "powermanager.h"
 #include "projection.h"
+#include "screenprofiles.h"
+#include "themeimporter.h"
 #include "thememanager.h"
 #include "vehiclestate.h"
 
-E85Options e85ParseOptions(QCoreApplication &app)
+E85Options e85ParseOptions(QCoreApplication &app, QCommandLineParser *appParser)
 {
-    QCommandLineParser parser;
+    QCommandLineParser own;
+    QCommandLineParser &parser = appParser ? *appParser : own;
     parser.addHelpOption();
     QCommandLineOption canOpt("can", "CAN interface (default: try can0, then vcan0).", "name");
     QCommandLineOption ibusOpt("ibus", "I-Bus serial device (default: try /run/ibus, /tmp/ibus_head).", "path");
@@ -41,6 +44,7 @@ E85Options e85ParseOptions(QCoreApplication &app)
     else o.canIfaces << "can0" << "vcan0";
     if (parser.isSet(ibusOpt)) o.ibusPorts << parser.value(ibusOpt);
     else o.ibusPorts << "/run/ibus" << "/tmp/ibus_head";
+    o.dataGiven = parser.isSet(dataOpt);
     if (parser.isSet(dataOpt)) o.dataDir = parser.value(dataOpt);
     else if (QFileInfo::exists("/data/config.json")) o.dataDir = "/data";
     else o.dataDir = QDir::homePath() + "/e85os/dev-data";
@@ -78,6 +82,9 @@ E85Core::E85Core(const E85Options &opt)
     m_commands = std::make_unique<BusCommands>(m_ibus.get());
     m_audio = std::make_unique<AudioState>(m_vehicle.get(), m_config.get());
     m_projection = std::make_unique<Projection>();
+    m_profiles = std::make_unique<ScreenProfiles>(opt.dataDir);
+    m_vehicles = std::make_unique<VehicleProfiles>(opt.dataDir);
+    m_importer = std::make_unique<ThemeImporter>(m_config.get(), m_layouts.get());
     AudioState *audio = m_audio.get();
     QObject::connect(m_projection.get(), &Projection::becameConnected, audio, [audio] { audio->setSource("carplay"); });
 }
@@ -97,11 +104,32 @@ void E85Core::publish(QQmlContext *ctx, bool editorEnabled)
     // false in the head unit: no theme editing in the car (spec section "Head Unit runtime")
     ctx->setContextProperty("EditorEnabled", editorEnabled);
 
-    // E85_SCREEN=1920x720 opens the window with that screen's shape (shrunk to fit your monitor, same aspect ratio)
+    ctx->setContextProperty("Profiles", m_profiles.get());
+    ctx->setContextProperty("Vehicles", m_vehicles.get());
+    ctx->setContextProperty("Packages", m_importer.get());
+
+    // E85_PROFILE=<id> opens the window with that screen profile's shape (spec: sim backend for the display);
+    // E85_SCREEN=1920x720 still works. Shrunk to fit your monitor, same aspect ratio.
     int simW = 0, simH = 0;
-    const QStringList wh = qEnvironmentVariable("E85_SCREEN").toLower().split('x');
-    if (wh.size() == 2) { simW = wh[0].trimmed().toInt(); simH = wh[1].trimmed().toInt(); }
+    QString profileId;
+    const QString pid = qEnvironmentVariable("E85_PROFILE").trimmed();
+    if (!pid.isEmpty()) {
+        const QVariantMap p = m_profiles->get(pid);
+        if (p.isEmpty()) {
+            qWarning("E85_PROFILE: no screen profile '%s'", qPrintable(pid));
+        } else {
+            simW = p.value("width_px").toInt();
+            simH = p.value("height_px").toInt();
+            profileId = pid;
+            qInfo("Screen profile: %s (%d x %d)", qPrintable(pid), simW, simH);
+        }
+    }
+    if (simW == 0) {
+        const QStringList wh = qEnvironmentVariable("E85_SCREEN").toLower().split('x');
+        if (wh.size() == 2) { simW = wh[0].trimmed().toInt(); simH = wh[1].trimmed().toInt(); }
+    }
     if (simW < 200 || simH < 100) simW = simH = 0;
     ctx->setContextProperty("SimW", simW);
     ctx->setContextProperty("SimH", simH);
+    ctx->setContextProperty("ScreenProfileId", profileId);
 }

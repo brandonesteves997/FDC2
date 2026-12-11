@@ -1,0 +1,22 @@
+{
+  "id": "vsd-14-3840x1100",
+  "name": "VSDISPLAY 14in bar",
+  "diagonal_in": 14.0,
+  "width_px": 3840,
+  "height_px": 1100,
+  "active_mm": [
+    344.2,
+    98.6
+  ],
+  "rotation": 0,
+  "safe_inset_mm": {
+    "top": 0,
+    "right": 0,
+    "bottom": 0,
+    "left": 0
+  },
+  "touch": "auto",
+  "edid_match": {},
+  "viewing_mm": 750,
+  "note": "The owner's VSDISPLAY 14in IPS panel (USB-C / eDP board). Active area from the spec."
+}

@@ -1,0 +1,22 @@
+{
+  "id": "generic-7-1024x600",
+  "name": "7in 1024x600",
+  "diagonal_in": 7.0,
+  "width_px": 1024,
+  "height_px": 600,
+  "active_mm": [
+    153.4,
+    89.9
+  ],
+  "rotation": 0,
+  "safe_inset_mm": {
+    "top": 0,
+    "right": 0,
+    "bottom": 0,
+    "left": 0
+  },
+  "touch": "auto",
+  "edid_match": {},
+  "viewing_mm": 750,
+  "note": "Common 7in screen (e.g. the Raspberry Pi size class)."
+}

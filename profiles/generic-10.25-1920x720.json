@@ -1,0 +1,22 @@
+{
+  "id": "generic-10.25-1920x720",
+  "name": "10.25in 1920x720",
+  "diagonal_in": 10.25,
+  "width_px": 1920,
+  "height_px": 720,
+  "active_mm": [
+    243.8,
+    91.4
+  ],
+  "rotation": 0,
+  "safe_inset_mm": {
+    "top": 0,
+    "right": 0,
+    "bottom": 0,
+    "left": 0
+  },
+  "touch": "auto",
+  "edid_match": {},
+  "viewing_mm": 750,
+  "note": "Common 10.25in bar screen."
+}

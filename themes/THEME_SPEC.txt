@@ -1,4 +1,70 @@
 ==========================================================================
+ E85 THEME PACKAGES - FORMAT VERSION 2  (the Theme Studio <-> Head Unit contract)
+==========================================================================
+Added in phase S1 (11 Dec 2026). Themes are now made in the Theme Studio and
+travel to the car as ONE file:  <name>.e85theme
+The colour-preset folders described further down (version 1) still exist:
+they supply colour sets and dial / needle / info pictures to the Studio.
+
+A .e85theme file is a zip with no compression ("stored"). The Head Unit
+refuses a zip that another program re-packed with compression; open and
+save it in the Theme Studio again.
+
+  manifest.json      format_version   2
+                     id               file-safe key (small letters, digits, _)
+                     name, author     shown in the Library
+                     created, modified   ISO date and time
+                     designed_for     screen profile id, e.g. vsd-14-3840x1100
+                     checked_profiles other profiles the author checked (S3)
+                     vehicle          car profile id, e.g. e85-25i
+                     theme_mode       head_unit | cluster   (switch arrives in S2)
+                     min_headunit_version   lowest Head Unit build that shows it
+                     converted_from   (converted themes only) old layout file
+  layout.json        frame            "stage": x/y/w/h are fractions of the area
+                                      the widgets are drawn in
+                     stage            grid | free
+                     wing_fraction    grid only: width of the left/right wings
+                     canvas_mm        [width, height] of the screen it was made on
+                     items[]          id, type, region (grid: top/left/right/bottom,
+                                      free: free), weight (grid size share),
+                                      zone (top/bottom/middle/left/right),
+                                      x, y, w, h, z, size_mm, min_mm, max_mm,
+                                      priority (1 kept longest when reflowing)
+  palettes.json      day              the colour block: colours {role: colour},
+                                      look {radius, outlines, ...}, preset, graphics
+                     night            required. Converted themes get their night
+                                      twin, or the day colours with the amber
+                                      night backlight the Head Unit already uses
+                     sport            optional (Sport look arrives in S5)
+  widgets/<id>.json  per-item look: style, shape, shapeadj, bare, clip, fade,
+                     align, palette, cluster (design parts), lim (limits),
+                     txt (text and label), cols (own colours), textfit, wrap
+  art/dials/*.svg  art/needles/*.svg  art/info/*.(svg|png|jpg)
+                     pictures, same rules as sections 3 and 4 below
+  preview_<profile>.png   Library preview, grabbed from the Studio canvas
+  effects.json       live colour, redline and Sport transition settings (S4/S5)
+
+Rules
+  - The Head Unit only reads packages; it never writes them (apart from
+    deleting a theme).
+  - Unknown files and fields are ignored, and kept when the Studio re-saves.
+  - A higher format_version than the Head Unit reads: listed with
+    "Needs update" and not imported.
+  - Removing a themable part needs a format_version bump.
+
+USB stick layout
+  E85/themes/*.e85theme     themes (Studio: Export to USB; car: Themes >
+                            Library > Import from USB)
+  E85/profiles/  E85/update/  E85/logs/   reserved for later phases
+
+In the car an imported theme is kept as <data>/themes/pkg_<id>.e85theme and
+unpacked to <data>/layouts/pkg_<id>.json, with its pictures in
+<themes folder>/packages/pkg_<id>/.
+
+Screen profiles: profiles/*.json (shipped) and <data>/profiles/*.json (yours).
+Car profiles:    vehicles/*.json (only e85-25i for now).
+
+==========================================================================
  E85 HEAD UNIT - THEME SPECIFICATION  (how to make your own themes)
 ==========================================================================
 A THEME is one folder. It holds a small text file with the colours

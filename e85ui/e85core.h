@@ -6,7 +6,14 @@
 #include <QStringList>
 #include <memory>
 
+// Version of this build. Theme packages record the lowest version that can show them.
+#define E85_VERSION "0.2.0"
+
 class QCoreApplication;
+class QCommandLineParser;
+class ScreenProfiles;
+class VehicleProfiles;
+class ThemeImporter;
 class QQmlContext;
 class Config;
 class VehicleState;
@@ -23,26 +30,31 @@ struct E85Options {
     QStringList canIfaces;      // tried in order
     QStringList ibusPorts;      // tried in order
     QString dataDir;            // holds config.json
+    bool dataGiven = false;     // --data was on the command line
     QString themesDir;          // empty = keep the remembered one
     int graceSeconds = -1;      // -1 = from config.json
     bool realPoweroff = false;  // image only
 };
 
 // Command-line options shared by both apps (--can, --ibus, --data, --grace, --themes, --real-poweroff).
-E85Options e85ParseOptions(QCoreApplication &app);
+// An app with options of its own adds them to its parser first and passes it in; it is processed here.
+E85Options e85ParseOptions(QCoreApplication &app, QCommandLineParser *appParser = nullptr);
 
 class E85Core {
 public:
     explicit E85Core(const E85Options &opt);
     ~E85Core();
 
-    // Puts every service on the QML context under its usual name (Vehicle, Theme, Layouts ...),
-    // plus EditorEnabled (false in the head unit, true in the Theme Studio) and SimW / SimH.
+    // Puts every service on the QML context under its usual name (Vehicle, Theme, Layouts, Profiles,
+    // Vehicles, Packages ...), plus EditorEnabled (false in the head unit, true in the Theme Studio),
+    // SimW / SimH (E85_PROFILE=<profile id> or E85_SCREEN=WxH) and ScreenProfileId.
     void publish(QQmlContext *ctx, bool editorEnabled);
 
     Config &config() { return *m_config; }
     LayoutManager &layouts() { return *m_layouts; }
     ThemeManager &theme() { return *m_theme; }
+    ScreenProfiles &profiles() { return *m_profiles; }
+    VehicleProfiles &vehicles() { return *m_vehicles; }
 
 private:
     // declared in construction order, so they are destroyed in reverse
@@ -56,4 +68,7 @@ private:
     std::unique_ptr<BusCommands> m_commands;
     std::unique_ptr<AudioState> m_audio;
     std::unique_ptr<Projection> m_projection;
+    std::unique_ptr<ScreenProfiles> m_profiles;
+    std::unique_ptr<VehicleProfiles> m_vehicles;
+    std::unique_ptr<ThemeImporter> m_importer;
 };

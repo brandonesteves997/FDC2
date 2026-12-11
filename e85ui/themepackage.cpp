@@ -1,0 +1,417 @@
+#include "themepackage.h"
+
+#include "e85core.h"
+#include "e85zip.h"
+
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QSet>
+
+namespace {
+const QStringList kGeomKeys{ "id", "type", "region", "weight", "x", "y", "w", "h", "z" };
+const QStringList kArtFolders{ "dials", "needles", "info" };
+const QStringList kArtSuffixes{ "svg", "png", "jpg", "jpeg" };
+
+double r3(double v) { return qRound(v * 1000.0) / 1000.0; }
+double r1(double v) { return qRound(v * 10.0) / 10.0; }
+
+QJsonObject parseObject(const QByteArray &b, bool *ok)
+{
+    QJsonParseError e;
+    const QJsonDocument d = QJsonDocument::fromJson(b, &e);
+    *ok = d.isObject();
+    return d.object();
+}
+
+QByteArray pretty(const QJsonObject &o) { return QJsonDocument(o).toJson(QJsonDocument::Indented); }
+
+// Reflow priority (1 = kept longest when a screen is small). Used by the reflow engine later.
+int priorityFor(const QString &type)
+{
+    static const QStringList p1{ "speed", "rpm", "lamps" };
+    static const QStringList p2{ "coolant", "oil", "fuel", "gear", "carplay" };
+    if (p1.contains(type))
+        return 1;
+    if (p2.contains(type))
+        return 2;
+    return 3;
+}
+
+// Spec zones: top, bottom, middle, left, right (inner / outer split arrives with the S2 layout tools).
+QString zoneFor(const QString &region, double x, double y, double w, double h)
+{
+    if (region == "top" || region == "bottom" || region == "left" || region == "right")
+        return region;
+    const double cx = x + w / 2, cy = y + h / 2;
+    if (cx < 0.33)
+        return QStringLiteral("left");
+    if (cx > 0.67)
+        return QStringLiteral("right");
+    if (cy < 0.33)
+        return QStringLiteral("top");
+    if (cy > 0.67)
+        return QStringLiteral("bottom");
+    return QStringLiteral("middle");
+}
+
+QJsonObject derivedNight(const QJsonObject &day)
+{
+    // what the Head Unit does today at night when the theme names no night twin: the backlight turns BMW amber
+    QJsonObject n = day;
+    QJsonObject c = n.value("colours").toObject();
+    c.insert("backlight", QStringLiteral("#FF6B00"));
+    n.insert("colours", c);
+    n.insert("derived", QStringLiteral("amber backlight"));
+    return n;
+}
+} // namespace
+
+namespace ThemePackage {
+
+QString headUnitVersion() { return QStringLiteral(E85_VERSION); }
+
+QString slug(const QString &name)
+{
+    QString s = name.toLower();
+    s.replace(QRegularExpression(QStringLiteral("[^a-z0-9]+")), QStringLiteral("_"));
+    s.replace(QRegularExpression(QStringLiteral("^_+|_+$")), QString());
+    if (s.size() > 40)
+        s = s.left(40);
+    return s.isEmpty() ? QStringLiteral("theme") : s;
+}
+
+bool readBytes(const QByteArray &zip, ThemeDoc *doc, QString *error)
+{
+    QMap<QString, QByteArray> entries;
+    if (!e85zip::readQt(zip, &entries, error))
+        return false;
+    ThemeDoc d;
+    for (auto it = entries.cbegin(); it != entries.cend(); ++it) {
+        const QString &n = it.key();
+        bool ok = true;
+        if (n == "manifest.json")
+            d.manifest = parseObject(it.value(), &ok);
+        else if (n == "layout.json")
+            d.layout = parseObject(it.value(), &ok);
+        else if (n == "palettes.json")
+            d.palettes = parseObject(it.value(), &ok);
+        else if (n.startsWith("widgets/") && n.endsWith(".json") && n.count('/') == 1)
+            d.widgets.insert(n.mid(8, n.size() - 13), parseObject(it.value(), &ok));
+        else
+            d.files.insert(n, it.value());
+        if (!ok) {
+            if (error)
+                *error = QStringLiteral("damaged theme file (%1 is not valid JSON)").arg(n);
+            return false;
+        }
+    }
+    if (d.manifest.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("not a theme file (no manifest.json)");
+        return false;
+    }
+    *doc = d;
+    return true;
+}
+
+bool read(const QString &path, ThemeDoc *doc, QString *error)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) {
+        if (error)
+            *error = QStringLiteral("cannot open ") + path;
+        return false;
+    }
+    return readBytes(f.readAll(), doc, error);
+}
+
+QByteArray toBytes(const ThemeDoc &doc)
+{
+    QMap<QString, QByteArray> e = doc.files;
+    e.insert("manifest.json", pretty(doc.manifest));
+    e.insert("layout.json", pretty(doc.layout));
+    e.insert("palettes.json", pretty(doc.palettes));
+    for (auto it = doc.widgets.cbegin(); it != doc.widgets.cend(); ++it)
+        e.insert("widgets/" + it.key() + ".json", pretty(it.value()));
+    return e85zip::writeQt(e);
+}
+
+bool write(const QString &path, const ThemeDoc &doc, QString *error)
+{
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QSaveFile f(path);                       // atomic: never a half-written theme
+    if (!f.open(QIODevice::WriteOnly)) {
+        if (error)
+            *error = QStringLiteral("cannot write ") + path;
+        return false;
+    }
+    f.write(toBytes(doc));
+    if (!f.commit()) {
+        if (error)
+            *error = QStringLiteral("cannot save ") + path;
+        return false;
+    }
+    return true;
+}
+
+QStringList problems(const ThemeDoc &doc)
+{
+    QStringList p;
+    if (doc.manifest.isEmpty()) {
+        p << QStringLiteral("no manifest");
+        return p;
+    }
+    const int fv = doc.manifest.value("format_version").toInt();
+    if (fv > kFormatVersion)
+        p << QStringLiteral("Needs update: made for a newer Head Unit (theme format %1, this unit reads %2)").arg(fv).arg(kFormatVersion);
+    else if (fv < 2)
+        p << QStringLiteral("unknown theme format %1").arg(fv);
+    if (doc.layout.value("items").toArray().isEmpty())
+        p << QStringLiteral("the theme has no items");
+    if (!doc.palettes.value("day").isObject())
+        p << QStringLiteral("the theme has no day colours");
+    return p;
+}
+
+void updateSizes(ThemeDoc *doc, const QVariantMap &profile)
+{
+    const double W = profile.value("width_mm").toDouble();
+    const double H = profile.value("height_mm").toDouble();
+    if (W <= 0 || H <= 0)
+        return;
+    QJsonObject L = doc->layout;
+    L.insert("canvas_mm", QJsonArray{ r1(W), r1(H) });
+    QJsonArray items;
+    for (const QJsonValue &v : L.value("items").toArray()) {
+        QJsonObject it = v.toObject();
+        const double x = it.value("x").toDouble(), y = it.value("y").toDouble();
+        const double w = it.value("w").toDouble(), h = it.value("h").toDouble();
+        const double wmm = w * W, hmm = h * H;
+        it.insert("size_mm", QJsonArray{ r1(wmm), r1(hmm) });
+        // reflow defaults: may shrink to 60 % or grow to 150 % before items collapse into the menu
+        it.insert("min_mm", QJsonArray{ r1(wmm * 0.6), r1(hmm * 0.6) });
+        it.insert("max_mm", QJsonArray{ r1(wmm * 1.5), r1(hmm * 1.5) });
+        if (!it.contains("priority"))
+            it.insert("priority", priorityFor(it.value("type").toString()));
+        it.insert("zone", zoneFor(it.value("region").toString(), x, y, w, h));
+        items.append(it);
+    }
+    L.insert("items", items);
+    doc->layout = L;
+    QJsonObject m = doc->manifest;
+    m.insert("designed_for", profile.value("id").toString());
+    doc->manifest = m;
+}
+
+ThemeDoc fromLegacy(const QJsonObject &v1In, const QString &key, const LegacySources &src,
+                    const QVariantMap &profile, const QString &vehicleId, const QString &author)
+{
+    ThemeDoc d;
+    // 1. make every widget id explicit and unique (the same rule the Head Unit uses when it loads)
+    QJsonObject v1 = v1In;
+    QJsonArray ws;
+    QSet<QString> used;
+    int n = 0;
+    for (const QJsonValue &v : v1.value("widgets").toArray()) {
+        ++n;
+        QJsonObject w = v.toObject();
+        const QString type = w.value("type").toString();
+        QString id = w.value("id").toString(type + QString::number(n));
+        while (used.contains(id))
+            id += "_" + QString::number(n);
+        used.insert(id);
+        w.insert("id", id);
+        ws.append(w);
+    }
+    v1.insert("widgets", ws);
+
+    // 2. rectangles of every item as fractions of the stage, exactly as the Head Unit lays them out
+    QHash<QString, QVariantMap> rects;
+    if (src.shapes)
+        for (const QVariant &s : src.shapes(v1)) {
+            const QVariantMap m = s.toMap();
+            rects.insert(m.value("id").toString(), m);
+        }
+
+    const QString stage = v1.value("stage").toString() == "free" ? QStringLiteral("free") : QStringLiteral("grid");
+    QJsonArray items;
+    for (const QJsonValue &v : std::as_const(ws)) {
+        const QJsonObject w = v.toObject();
+        const QString id = w.value("id").toString();
+        if (!rects.contains(id))
+            continue;                                   // unknown type: the Head Unit skips it too
+        const QVariantMap r = rects.value(id);
+        QJsonObject it;
+        it.insert("id", id);
+        it.insert("type", w.value("type").toString());
+        it.insert("region", w.value("region").toString(stage == "free" ? "free" : "right"));
+        it.insert("weight", w.value("weight").toDouble(1.0));
+        it.insert("x", r3(r.value("x").toDouble()));
+        it.insert("y", r3(r.value("y").toDouble()));
+        it.insert("w", r3(r.value("w").toDouble()));
+        it.insert("h", r3(r.value("h").toDouble()));
+        it.insert("z", w.value("z").toInt(0));
+        items.append(it);
+        QJsonObject look = w;
+        for (const QString &k : kGeomKeys)
+            look.remove(k);
+        d.widgets.insert(id, look);
+    }
+    QJsonObject L;
+    L.insert("frame", QStringLiteral("stage"));     // fractions are of the area the widgets are drawn in
+    L.insert("stage", stage);
+    L.insert("wing_fraction", v1.value("wing_fraction").toDouble(0.30));
+    L.insert("items", items);
+    d.layout = L;
+
+    // 3. colours: day = the theme block; night = its night twin, else the Head Unit's amber night look
+    QJsonObject day = v1.value("theme").toObject();
+    if (day.isEmpty() && src.presetBlock)
+        day = src.presetBlock(QStringLiteral("ember"));
+    QJsonObject night;
+    const QString twin = day.value("look").toObject().value("night_theme").toString();
+    if (!twin.isEmpty() && src.presetBlock) {
+        night = src.presetBlock(twin);
+        night.insert("source", QString("night_theme " + twin));
+    }
+    if (night.isEmpty())
+        night = derivedNight(day);
+    d.palettes = QJsonObject{ { "day", day }, { "night", night } };
+
+    // 4. the theme's own pictures (dials, needles, info) from its graphics folder
+    const QString g = day.value("graphics").toString();
+    if (!g.isEmpty() && !src.themesDir.isEmpty()) {
+        const QString folder = src.themesDir + "/" + g;
+        for (const QString &sub : kArtFolders) {
+            const QDir dir(folder + "/" + sub);
+            if (!dir.exists())
+                continue;
+            for (const QFileInfo &fi : dir.entryInfoList(QDir::Files, QDir::Name)) {
+                if (!kArtSuffixes.contains(fi.suffix().toLower()))
+                    continue;
+                QFile f(fi.absoluteFilePath());
+                if (f.open(QIODevice::ReadOnly))
+                    d.files.insert("art/" + sub + "/" + fi.fileName(), f.readAll());
+            }
+        }
+    }
+
+    const QString now = QDateTime::currentDateTime().toString(Qt::ISODate);
+    d.manifest = QJsonObject{
+        { "format_version", kFormatVersion },
+        { "id", slug(key) },
+        { "name", v1.value("name").toString(key) },
+        { "author", author },
+        { "created", now },
+        { "modified", now },
+        { "designed_for", profile.value("id").toString() },
+        { "checked_profiles", QJsonArray() },
+        { "vehicle", vehicleId },
+        { "theme_mode", QStringLiteral("head_unit") },
+        { "min_headunit_version", headUnitVersion() },
+        { "converted_from", QString("layouts/" + key + ".json") },
+    };
+    updateSizes(&d, profile);
+    return d;
+}
+
+QJsonObject toLegacy(const ThemeDoc &doc, const QString &graphicsKey)
+{
+    const bool free = doc.layout.value("stage").toString() == "free";
+    QJsonArray ws;
+    for (const QJsonValue &v : doc.layout.value("items").toArray()) {
+        const QJsonObject it = v.toObject();
+        const QString id = it.value("id").toString();
+        QJsonObject w = doc.widgets.value(id);
+        w.insert("id", id);
+        w.insert("type", it.value("type").toString());
+        const QString region = it.value("region").toString(free ? "free" : "right");
+        w.insert("region", region);
+        w.insert("weight", it.value("weight").toDouble(1.0));
+        if (region == "free") {
+            w.insert("x", it.value("x").toDouble());
+            w.insert("y", it.value("y").toDouble());
+            w.insert("w", it.value("w").toDouble());
+            w.insert("h", it.value("h").toDouble());
+            w.insert("z", it.value("z").toInt());
+        }
+        ws.append(w);
+    }
+    QJsonObject theme = doc.palettes.value("day").toObject();
+    if (!graphicsKey.isEmpty())
+        theme.insert("graphics", graphicsKey);
+    QJsonObject o;
+    o.insert("name", doc.name());
+    o.insert("version", 1);
+    o.insert("stage", free ? QStringLiteral("free") : QStringLiteral("grid"));
+    o.insert("wing_fraction", doc.layout.value("wing_fraction").toDouble(0.30));
+    o.insert("widgets", ws);
+    o.insert("theme", theme);
+    o.insert("package", QJsonObject{ { "id", doc.id() },
+                                     { "format_version", doc.manifest.value("format_version").toInt() },
+                                     { "designed_for", doc.manifest.value("designed_for").toString() } });
+    return o;
+}
+
+bool install(const ThemeDoc &doc, const QString &key, const QString &layoutsDir, const QString &themesDir, QString *error)
+{
+    const QStringList p = problems(doc);
+    if (!p.isEmpty()) {
+        if (error)
+            *error = p.first();
+        return false;
+    }
+    QString graphicsKey;
+    bool hasArt = false;
+    for (auto it = doc.files.cbegin(); it != doc.files.cend(); ++it)
+        if (it.key().startsWith("art/"))
+            hasArt = true;
+    if (hasArt) {
+        const QString dir = themesDir + "/packages/" + key;
+        QDir(dir).removeRecursively();                 // only this package's own copy of its pictures
+        for (auto it = doc.files.cbegin(); it != doc.files.cend(); ++it) {
+            const QString n = it.key();
+            if (!n.startsWith("art/"))
+                continue;
+            const QString rel = n.mid(4);
+            if (!kArtFolders.contains(rel.section('/', 0, 0)) || rel.count('/') != 1)
+                continue;                              // only art/dials, art/needles, art/info are used
+            const QString path = dir + "/" + rel;
+            QDir().mkpath(QFileInfo(path).absolutePath());
+            QFile f(path);
+            if (!f.open(QIODevice::WriteOnly) || f.write(it.value()) != it.value().size()) {
+                if (error)
+                    *error = QStringLiteral("cannot write ") + path;
+                return false;
+            }
+        }
+        // a theme.json makes the folder visible to the theme loader (colours come from the layout file)
+        QFile tj(dir + "/theme.json");
+        if (tj.open(QIODevice::WriteOnly))
+            tj.write(pretty(QJsonObject{ { "name", doc.name() }, { "package", key } }));
+        graphicsKey = "packages/" + key;
+    }
+    QDir().mkpath(layoutsDir);
+    QSaveFile f(layoutsDir + "/" + key + ".json");
+    if (!f.open(QIODevice::WriteOnly)) {
+        if (error)
+            *error = QStringLiteral("cannot write ") + layoutsDir;
+        return false;
+    }
+    f.write(QJsonDocument(toLegacy(doc, graphicsKey)).toJson());
+    if (!f.commit()) {
+        if (error)
+            *error = QStringLiteral("cannot save the theme in ") + layoutsDir;
+        return false;
+    }
+    return true;
+}
+
+} // namespace ThemePackage

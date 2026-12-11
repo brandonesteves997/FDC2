@@ -1,0 +1,75 @@
+{
+  "id": "e85-25i",
+  "name": "BMW Z4 E85 2.5i",
+  "engine": "M54B25",
+  "note": "Values match what the head unit uses today (THEME_SPEC v1). Corrected after car capture C0.",
+  "redline_rpm": 6500,
+  "gauges": {
+    "rpm": {
+      "min": 0,
+      "max": 7200,
+      "danger": 6500,
+      "unit": "rpm"
+    },
+    "speed_mph": {
+      "min": 0,
+      "max": 160,
+      "unit": "mph"
+    },
+    "speed_kmh": {
+      "min": 0,
+      "max": 260,
+      "unit": "km/h"
+    },
+    "coolant": {
+      "min": 40,
+      "max": 130,
+      "danger": 115,
+      "unit": "C"
+    },
+    "oil": {
+      "min": 40,
+      "max": 150,
+      "danger": 135,
+      "unit": "C"
+    },
+    "fuel": {
+      "min": 0,
+      "max": 100,
+      "low": 15,
+      "unit": "%"
+    },
+    "volt": {
+      "min": 9,
+      "max": 16,
+      "low": 11.5,
+      "unit": "V"
+    },
+    "throttle": {
+      "min": 0,
+      "max": 100,
+      "unit": "%"
+    }
+  },
+  "signals": {
+    "pt_can": {
+      "0x316": "DME1: rpm, throttle",
+      "0x329": "DME2: coolant",
+      "0x545": "DME4: MIL, cruise, overheat, oil temp, Sport",
+      "0x153": "ASC1/DSC: road speed",
+      "0x1F5": "steering angle",
+      "0x1F8": "brake switch",
+      "0x1F0": "wheel speeds"
+    },
+    "ibus": {
+      "0x11": "ignition",
+      "0x13": "handbrake, reverse",
+      "0x19": "outside temperature",
+      "0x1F": "time",
+      "0x24": "trip computer text",
+      "0x7A": "doors, locks",
+      "0x7C": "windows",
+      "0x7D": "soft top"
+    }
+  }
+}

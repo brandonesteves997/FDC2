@@ -5,6 +5,7 @@
 #include <QJsonObject>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 #include <functional>
 #include <QVariantList>
@@ -86,6 +87,12 @@ public:
     bool isBuiltin() const;
 
     Q_INVOKABLE void select(const QString &key);     // user picked a preset
+    Q_INVOKABLE void rescan();                        // S1: theme files were added or replaced on disk
+    void reloadAndSelect(const QString &key);         // S1: re-read the list, then show this theme (re-reads its file)
+    QString layoutsDir() const { return m_dir; }
+    static QVariantList shapesFromJson(const QJsonObject &layoutFile);   // item rectangles of a layout file
+    static QJsonObject builtinLayout(const QString &key);                // built-in copy ("" when not built in)
+    static QStringList builtinKeys();
 
     // Edit Layout mode (all changes are in memory until saved)
     Q_INVOKABLE void startEdit();

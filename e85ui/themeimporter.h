@@ -1,0 +1,42 @@
+#pragma once
+// Head Unit side of "USB transfer" (spec section "Theme package and USB transfer"):
+// finds <stick>/E85/themes/*.e85theme, copies each package to <dataDir>/themes/, unpacks it for the
+// theme loader and checks it loads. Exposed to QML as "Packages".
+//
+// Where it looks for a stick: every folder in E85_USB (separated by ':'), ~/e85os/usb (a pretend stick
+// for PC testing, the Theme Studio's default export folder), /media/*, /media/*/*, /run/media/*/*, /mnt/*.
+
+#include <QObject>
+#include <QStringList>
+#include <QVariantList>
+
+class Config;
+class LayoutManager;
+
+class ThemeImporter : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(QVariantList usbThemes READ usbThemes NOTIFY changed)   // { file, name, problem }
+    Q_PROPERTY(int usbCount READ usbCount NOTIFY changed)
+
+public:
+    ThemeImporter(Config *config, LayoutManager *layouts, QObject *parent = nullptr);
+
+    static QStringList stickRoots();                      // folders that may hold E85/themes
+    QVariantList usbThemes() const { return m_found; }
+    int usbCount() const { return m_found.size(); }
+
+    Q_INVOKABLE int scanUsb();                            // refresh usbThemes, returns how many were found
+    // Imports every theme found. Returns a short report for the side menu, e.g. "2 themes imported".
+    Q_INVOKABLE QString importUsb();
+    // Imports one package file. Returns "" when it worked, otherwise the reason.
+    Q_INVOKABLE QString importFile(const QString &path);
+
+signals:
+    void changed();
+
+private:
+    Config *m_cfg;
+    LayoutManager *m_layouts;
+    QVariantList m_found;
+};
