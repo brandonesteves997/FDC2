@@ -17,7 +17,9 @@ save it in the Theme Studio again.
                      designed_for     screen profile id, e.g. vsd-14-3840x1100
                      checked_profiles other profiles the author checked (S3)
                      vehicle          car profile id, e.g. e85-25i
-                     theme_mode       head_unit | cluster   (switch arrives in S2)
+                     theme_mode       head_unit | cluster   (S2: switch in the Studio's
+                                      top bar; cluster needs speed, fuel and warning
+                                      lamps before the Studio saves it)
                      min_headunit_version   lowest Head Unit build that shows it
                      converted_from   (converted themes only) old layout file
   layout.json        frame            "stage": x/y/w/h are fractions of the area
@@ -31,14 +33,20 @@ save it in the Theme Studio again.
                                       x, y, w, h, z, size_mm, min_mm, max_mm,
                                       priority (1 kept longest when reflowing)
   palettes.json      day              the colour block: colours {role: colour},
-                                      look {radius, outlines, ...}, preset, graphics
+                                      look {radius, outlines, ..., icon_pack (S2)},
+                                      preset, graphics
                      night            required. Converted themes get their night
                                       twin, or the day colours with the amber
                                       night backlight the Head Unit already uses
+                                      ("derived": it follows the day colours until
+                                      the night colours are edited). S2: the Head
+                                      Unit uses these night colours at night.
                      sport            optional (Sport look arrives in S5)
   widgets/<id>.json  per-item look: style, shape, shapeadj, bare, clip, fade,
                      align, palette, cluster (design parts), lim (limits),
                      txt (text and label), cols (own colours), textfit, wrap
+                     S2, Z4 car (zcar) cluster: zc_speed_lines, zc_lamp_posts,
+                     zc_trees, zc_kerbs, zc_scan, zc_glow (true / false)
   art/dials/*.svg  art/needles/*.svg  art/info/*.(svg|png|jpg)
                      pictures, same rules as sections 3 and 4 below
   preview_<profile>.png   Library preview, grabbed from the Studio canvas
@@ -59,7 +67,18 @@ USB stick layout
 
 In the car an imported theme is kept as <data>/themes/pkg_<id>.e85theme and
 unpacked to <data>/layouts/pkg_<id>.json, with its pictures in
-<themes folder>/packages/pkg_<id>/.
+<themes folder>/packages/pkg_<id>/. S2: the unpacked file's "theme" block also
+holds "night_colours" (the package's night palette).
+
+Warning lamps (S2): always drawn from the fixed e85-telltales set
+(assets/telltales) in its fixed ISO 2575 colours. Icon packs and theme
+colours never change them; a theme picks which lamps, size, position and the
+look around them (glow, tile, LED bar). After changing the set, run
+tools/telltales/make_qml_art.py and rebuild.
+
+The car's Widgets menu (S2) changes a theme's Z4 car (trees, lamp posts,
+speed lines, glow) in the car's config.json "widget_overrides", never in the
+theme file.
 
 Screen profiles: profiles/*.json (shipped) and <data>/profiles/*.json (yours).
 Car profiles:    vehicles/*.json (only e85-25i for now).

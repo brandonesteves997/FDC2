@@ -12,6 +12,8 @@
 //   --convert-to DIR             convert every old theme from the Head Unit data folder into DIR
 //   --check-theme FILE           print what a .e85theme holds; exit code 1 if the Head Unit cannot use it
 //   --install-theme FILE --install-data DIR   unpack FILE exactly as the Head Unit's USB import does
+//   --canvas-test FILE           S2: show FILE on the canvas and read it back (day and night); exit 1 if anything drifts
+//   --new-theme FILE             S2: write an empty new theme to FILE (what Library > New theme makes)
 #include <QCommandLineParser>
 #include <QDir>
 #include <QFile>
@@ -29,6 +31,8 @@
 #include "config.h"
 #include "e85core.h"
 #include "layoutmanager.h"
+#include "screenprofiles.h"
+#include "thememanager.h"
 #include "studiobackend.h"
 #include "themepackage.h"
 
@@ -62,6 +66,10 @@ int checkTheme(const QString &path)
         << "Items:        " << d.layout.value("items").toArray().size() << Qt::endl
         << "Night colours:" << (d.palettes.value("night").isObject() ? " yes" : " MISSING") << Qt::endl
         << "Other files:  " << d.files.keys().join(", ") << Qt::endl;
+    out << "Mode:         " << (ThemePackage::themeMode(d) == QLatin1String("cluster") ? "Cluster" : "Head unit") << Qt::endl;
+    if (ThemePackage::themeMode(d) == QLatin1String("cluster"))
+        for (const QString &s : ThemePackage::clusterMissing(d))
+            out << "CLUSTER MODE NEEDS: " << s << " (the Studio will not save it)" << Qt::endl;
     const QStringList p = ThemePackage::problems(d);
     for (const QString &s : p)
         out << "PROBLEM: " << s << Qt::endl;
@@ -104,6 +112,10 @@ int main(int argc, char *argv[])
     parser.addOption(checkOpt);
     parser.addOption(instOpt);
     parser.addOption(instDataOpt);
+    QCommandLineOption canvasOpt("canvas-test", "Show a .e85theme on the canvas, read it back and check nothing drifts, then exit.", "file");
+    QCommandLineOption newOpt("new-theme", "Write an empty new theme to this file, then exit.", "file");
+    parser.addOption(canvasOpt);
+    parser.addOption(newOpt);
     E85Options opt = e85ParseOptions(app, &parser);
 
     if (parser.isSet(checkOpt))
@@ -125,6 +137,20 @@ int main(int argc, char *argv[])
         opt.themesDir = headUnitThemesDir(huData);                     // same colour presets and graphics as the car
 
     E85Core core(opt);
+
+    if (parser.isSet(canvasOpt))
+        return StudioBackend::canvasRoundTrip(core, parser.value(canvasOpt));
+    if (parser.isSet(newOpt)) {
+        const ThemeDoc d = ThemePackage::newBlank(QStringLiteral("New theme"), core.profiles().get(ScreenProfiles::defaultId()),
+                                                  VehicleProfiles::defaultId(), core.theme().presetTheme(QStringLiteral("ember")));
+        QString err;
+        if (!ThemePackage::write(parser.value(newOpt), d, &err)) {
+            QTextStream(stdout) << "FAIL: " << err << Qt::endl;
+            return 1;
+        }
+        QTextStream(stdout) << "Wrote " << parser.value(newOpt) << Qt::endl;
+        return 0;
+    }
 
     if (parser.isSet(convOpt)) {
         int n = 0;

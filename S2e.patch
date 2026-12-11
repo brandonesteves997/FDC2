@@ -1,0 +1,269 @@
+diff --git a/docs/HANDOVER_S2.txt b/docs/HANDOVER_S2.txt
+index b8ad0bd..5f73978 100644
+--- a/docs/HANDOVER_S2.txt
++++ b/docs/HANDOVER_S2.txt
+@@ -48,7 +48,9 @@ HOW EDITING WORKS IN THE STUDIO
+   has a speed gauge, a fuel gauge and a lamps item showing All or Warning lamps (ThemePackage::clusterMissing).
+ - Old step 18/19 themes are added to the Library automatically when the Studio starts, once each
+   (studio-data/converted.json); there is no Old themes page. A theme deleted from the Library stays deleted.
+-- Library: New theme (empty free stage, Ember colours, current screen). A theme with no items can be saved and
++- Library > New theme: drop-downs for screen size (5 to 40 inch), resolution (800 x 600 and up, plus a custom
++  width / height) and the starting colour set. A matching screen profile is used, or one is added. The theme
++  is "Untitled theme" until its first Save, which asks for the name (Save page). A theme with no items can be saved and
+   reopened in the Studio; the car still refuses it.
+ 
+ SHARED LIBRARY CHANGES (also in the Head Unit)
+diff --git a/studio/CMakeLists.txt b/studio/CMakeLists.txt
+index bc2328e..f8a0693 100644
+--- a/studio/CMakeLists.txt
++++ b/studio/CMakeLists.txt
+@@ -5,7 +5,7 @@ qt_add_qml_module(e85-studio
+     URI E85Studio
+     VERSION 1.0
+     QML_FILES StudioMain.qml PartsPanel.qml Inspector.qml ColourPicker.qml
+-              UiSection.qml UiSwitch.qml UiSlider.qml UiButton.qml UiChoice.qml UiField.qml
++              UiSection.qml UiSwitch.qml UiSlider.qml UiButton.qml UiChoice.qml UiField.qml UiDropdown.qml
+               ItemModel.js UiStyle.js
+ )
+ target_link_libraries(e85-studio PRIVATE e85ui e85uiplugin)
+diff --git a/studio/StudioMain.qml b/studio/StudioMain.qml
+index f942e41..635facc 100644
+--- a/studio/StudioMain.qml
++++ b/studio/StudioMain.qml
+@@ -82,6 +82,7 @@ Window {
+     // asName = "" saves in place (a new theme uses its own name).
+     function doSave(asName) {
+         if (!Studio.hasDoc) return
++        if (asName === "" && Studio.docPath === "") { panel.go("saveas"); return }     // a new theme is named when it is first saved
+         var ok = asName === "" ? Studio.save("") : Studio.saveAs(asName, "")
+         if (!ok) return
+         var tmp = Studio.previewTempFile()
+@@ -146,12 +147,16 @@ Window {
+         readonly property string page: stack[stack.length - 1]
+         property string armed: ""               // a row waiting for its second tap
+         property var libSel: null               // S2: the Library theme whose page is open
+-        function go(p) { armed = ""; Studio.refresh(); win.tab = "file"; stack = stack.concat([p]) }
++        function go(p) {
++            armed = ""; Studio.refresh(); win.tab = "file"
++            if (p === "saveas") saName.text = Studio.docPath === "" ? "" : Studio.docName
++            stack = stack.concat([p])
++        }
+         function back() { armed = ""; if (stack.length > 1) stack = stack.slice(0, stack.length - 1) }
+         function home() { armed = ""; stack = ["root"] }
+         readonly property var titles: ({ root: "THEME", library: "LIBRARY", old: "OLD THEMES", screen: "SCREEN",
+                                          newprofile: "NEW SCREEN PROFILE", car: "CAR", details: "THEME DETAILS",
+-                                         saveas: "SAVE AS", usb: "EXPORT TO USB", libitem: "THEME FILE", newtheme: "NEW THEME" })
++                                         saveas: "SAVE", usb: "EXPORT TO USB", libitem: "THEME FILE", newtheme: "NEW THEME" })
+         // opening something else while there are unsaved changes needs a second tap
+         function guarded(key, action) {
+             if (!Studio.dirty || armed === key) { armed = ""; action(); return }
+@@ -276,19 +281,61 @@ Window {
+                     }
+                 }
+ 
+-                // ---------------- S2: new theme
++                // ---------------- S2: new theme: screen size, resolution, starting colours (named when saved)
+                 Column {
+-                    width: parent.width; spacing: 10
++                    id: nt
++                    x: 14; width: parent.width - 28; spacing: 12
+                     visible: panel.page === "newtheme"
+-                    Item { width: 1; height: 6 }
+-                    Field { id: ntName; label: "Name"; placeholder: "My theme" }
++                    property string size: "14"
++                    property string res: "3840x1100"
++                    property string colours: "ember"
++                    readonly property var sizes: ["5", "5.5", "6", "7", "8", "9", "10.1", "10.25", "11.6", "12.3", "13.3", "14", "15.6", "17.3",
++                                                  "19", "21.5", "24", "27", "32", "40"]
++                    readonly property var resList: ["800x600", "1024x600", "1024x768", "1280x480", "1280x720", "1280x800", "1366x768", "1440x900",
++                                                    "1600x900", "1920x480", "1920x720", "1920x1080", "1920x1200", "2560x720", "2560x1080",
++                                                    "2560x1440", "3440x1440", "3840x1080", "3840x1100", "3840x2160"]
++                    readonly property int w: res === "custom" ? (parseInt(ntW.text) || 0) : parseInt(res.split("x")[0])
++                    readonly property int h: res === "custom" ? (parseInt(ntH.text) || 0) : parseInt(res.split("x")[1])
++                    readonly property var pv: Profiles.preview(Number(size), w, h, 0, 0)
++                    Item { width: 1; height: 4 }
++                    UiDropdown {
++                        label: "Screen size"
++                        options: nt.sizes.map(function (z) { return { k: z, n: z + " inch" } })
++                        current: nt.size
++                        onPicked: (k) => nt.size = k
++                    }
++                    UiDropdown {
++                        label: "Resolution"
++                        options: nt.resList.map(function (r) { return { k: r, n: r.replace("x", " x ") } }).concat([{ k: "custom", n: "Custom resolution ..." }])
++                        current: nt.res
++                        onPicked: (k) => nt.res = k
++                    }
++                    Row {
++                        visible: nt.res === "custom"
++                        width: parent.width; spacing: 8
++                        UiField { id: ntW; width: (parent.width - 8) / 2; label: "Width"; suffix: "px"; numeric: true; placeholder: "1280" }
++                        UiField { id: ntH; width: (parent.width - 8) / 2; label: "Height"; suffix: "px"; numeric: true; placeholder: "720" }
++                    }
++                    UiDropdown {
++                        label: "Starting colours"
++                        options: panel.page === "newtheme" ? Theme.themeList().map(function (t) { return { k: t.key, n: t.name, c1: "" + t.bg, c2: "" + t.accent } }) : []
++                        current: nt.colours
++                        onPicked: (k) => nt.colours = k
++                    }
++                    Text {
++                        width: parent.width; wrapMode: Text.WordWrap; color: cDim; font.pixelSize: 12
++                        text: nt.w > 0 && nt.h > 0 && nt.pv.width_mm > 0
++                              ? "Screen " + nt.pv.width_mm + " x " + nt.pv.height_mm + " mm  ·  shape " + nt.pv.shape + "  ·  " + nt.pv.px_per_mm.toFixed(1) + " px per mm"
++                              : "Enter the width and height in pixels"
++                    }
+                     MenuRow {
++                        width: parent.width
+                         label: panel.armed === "new" ? "Tap again to start anyway" : "Create"
+-                        hint: panel.armed === "new" ? "Your unsaved changes to " + Studio.docName + " are lost" : "Screen: " + (prof.name || "-")
++                        hint: panel.armed === "new" ? "Your unsaved changes to " + Studio.docName + " are lost" : "You name it when you save it"
+                         warn: panel.armed === "new"; accent: true
+-                        onClicked: panel.guarded("new", function() { Studio.newTheme(ntName.text); ntName.text = ""; panel.home(); win.tab = "parts" })
++                        enabled: nt.w >= 320 && nt.h >= 200
++                        onClicked: panel.guarded("new", function() { Studio.newTheme(Number(nt.size), nt.w, nt.h, nt.colours); panel.home(); win.tab = "parts" })
+                     }
+-                    InfoText { text: "The new theme starts empty with the Ember colours. Add parts from the PARTS tab, then Save." }
+                 }
+ 
+                 // ---------------- screen profiles
+@@ -373,9 +420,10 @@ Window {
+                     width: parent.width; spacing: 10
+                     visible: panel.page === "saveas"
+                     Item { width: 1; height: 6 }
+-                    Field { id: saName; label: "New name"; text: Studio.docName }
+-                    MenuRow { label: "Save"; accent: true; onClicked: { win.doSave(saName.text); panel.home() } }
+-                    InfoText { text: "The original file stays as it is." }
++                    Field { id: saName; label: Studio.docPath === "" ? "Name your theme" : "New name"; placeholder: "My theme" }
++                    MenuRow { label: "Save"; accent: true; enabled: saName.text.trim() !== ""
++                              onClicked: { win.doSave(saName.text.trim()); panel.home() } }
++                    InfoText { text: Studio.docPath === "" ? "It goes into the Library under this name." : "The original file stays as it is." }
+                 }
+ 
+                 // ---------------- export to USB
+diff --git a/studio/UiDropdown.qml b/studio/UiDropdown.qml
+new file mode 100644
+index 0000000..1df2b7f
+--- /dev/null
++++ b/studio/UiDropdown.qml
+@@ -0,0 +1,60 @@
++import QtQuick
++import "UiStyle.js" as S
++
++// A drop-down: shows the current choice; click it to open the list underneath, click a row to pick.
++// options = [{ k, n, c1?, c2? }]  (c1 / c2: optional colour swatches)
++Column {
++    id: dd
++    property string label: ""
++    property var options: []
++    property string current: ""
++    property bool open: false
++    property int maxRows: 8
++    signal picked(string k)
++    width: parent ? parent.width : 280
++    spacing: 4
++    function nameOf(k) { for (var i = 0; i < options.length; ++i) if (options[i].k === k) return options[i]; return null }
++
++    Text { visible: dd.label !== ""; text: dd.label; color: S.text; font.pixelSize: S.fs }
++    Rectangle {
++        width: parent.width; height: 32; radius: S.radius
++        color: bm.containsMouse ? S.hover : S.bg; border.color: dd.open ? S.accent : S.line
++        Row {
++            x: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 6
++            Rectangle { visible: dd.nameOf(dd.current) !== null && (dd.nameOf(dd.current).c1 || "") !== ""; width: 14; height: 14; radius: 3
++                        anchors.verticalCenter: parent.verticalCenter; color: dd.nameOf(dd.current) ? (dd.nameOf(dd.current).c1 || "transparent") : "transparent" }
++            Rectangle { visible: dd.nameOf(dd.current) !== null && (dd.nameOf(dd.current).c2 || "") !== ""; width: 14; height: 14; radius: 3
++                        anchors.verticalCenter: parent.verticalCenter; color: dd.nameOf(dd.current) ? (dd.nameOf(dd.current).c2 || "transparent") : "transparent" }
++            Text { text: dd.nameOf(dd.current) ? dd.nameOf(dd.current).n : "Choose ..."; color: S.text; font.pixelSize: S.fs }
++        }
++        Text { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
++               text: dd.open ? "▴" : "▾"; color: S.dim; font.pixelSize: S.fs }
++        MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; onClicked: dd.open = !dd.open }
++    }
++    Rectangle {
++        visible: dd.open
++        width: parent.width; height: Math.min(dd.options.length, dd.maxRows) * 28 + 4; radius: S.radius
++        color: S.panel2; border.color: S.line
++        ListView {
++            id: lv
++            anchors.fill: parent; anchors.margins: 2
++            clip: true; boundsBehavior: Flickable.StopAtBounds
++            model: dd.options
++            delegate: Rectangle {
++                required property var modelData
++                width: lv.width; height: 28; radius: 4
++                color: modelData.k === dd.current ? S.accentDim : (rm.containsMouse ? S.hover : "transparent")
++                Row {
++                    x: 8; anchors.verticalCenter: parent.verticalCenter; spacing: 6
++                    Rectangle { visible: (parent.parent.modelData.c1 || "") !== ""; width: 14; height: 14; radius: 3; anchors.verticalCenter: parent.verticalCenter
++                                color: parent.parent.modelData.c1 || "transparent" }
++                    Rectangle { visible: (parent.parent.modelData.c2 || "") !== ""; width: 14; height: 14; radius: 3; anchors.verticalCenter: parent.verticalCenter
++                                color: parent.parent.modelData.c2 || "transparent" }
++                    Text { text: parent.parent.modelData.n; color: S.text; font.pixelSize: S.fs }
++                }
++                MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; onClicked: { dd.open = false; dd.picked(parent.modelData.k) } }
++            }
++            Component.onCompleted: { for (var i = 0; i < dd.options.length; ++i) if (dd.options[i].k === dd.current) positionViewAtIndex(i, ListView.Center) }
++        }
++    }
++}
+diff --git a/studio/studiobackend.cpp b/studio/studiobackend.cpp
+index 6001467..a85545b 100644
+--- a/studio/studiobackend.cpp
++++ b/studio/studiobackend.cpp
+@@ -676,13 +676,35 @@ void StudioBackend::showOnCanvas()
+ 
+ // ------------------------------------------------------------------ S2 library
+ 
+-void StudioBackend::newTheme(const QString &name)
++void StudioBackend::newTheme(double diagonalIn, int widthPx, int heightPx, const QString &colourSet)
+ {
+-    const QString n = name.trimmed().isEmpty() ? QStringLiteral("New theme") : name.trimmed();
+-    QVariantMap prof = hasDoc() ? profile() : m_core.profiles().get(ScreenProfiles::defaultId());
+-    const QJsonObject day = m_core.theme().presetTheme(QStringLiteral("ember"));
+-    const ThemeDoc d = ThemePackage::newBlank(n, prof, VehicleProfiles::defaultId(), day);
+-    openDoc(d, QString(), ThemeDoc(), QStringLiteral("New theme ") + n + QStringLiteral(" - add parts from the PARTS tab, then Save"));
++    if (diagonalIn < 3 || diagonalIn > 60 || widthPx < 320 || heightPx < 200) {
++        setStatus(QStringLiteral("New theme: choose a screen size and a resolution"));
++        return;
++    }
++    // a screen profile with this size and resolution, or a new one
++    ScreenProfiles &sp = m_core.profiles();
++    QString pid;
++    for (const QVariant &v : sp.list()) {
++        const QVariantMap m = v.toMap();
++        if (qAbs(m.value("diagonal_in").toDouble() - diagonalIn) < 0.05 && m.value("width_px").toInt() == widthPx
++            && m.value("height_px").toInt() == heightPx) {
++            pid = m.value("id").toString();
++            break;
++        }
++    }
++    if (pid.isEmpty()) {
++        const QString nm = QStringLiteral("%1in %2 x %3").arg(diagonalIn).arg(widthPx).arg(heightPx);
++        pid = sp.addCustom(nm, diagonalIn, widthPx, heightPx, 0, 0, 0);
++        if (pid.isEmpty()) {
++            setStatus(QStringLiteral("New theme: ") + sp.lastError());
++            return;
++        }
++    }
++    const QJsonObject day = m_core.theme().presetTheme(colourSet.isEmpty() ? QStringLiteral("ember") : colourSet);
++    const ThemeDoc d = ThemePackage::newBlank(QStringLiteral("Untitled theme"), sp.get(pid), VehicleProfiles::defaultId(), day);
++    openDoc(d, QString(), ThemeDoc(), QStringLiteral("New theme on ") + sp.get(pid).value("name").toString()
++                                          + QStringLiteral(" - add parts, then Save (you name it then)"));
+ }
+ 
+ bool StudioBackend::duplicateFile(const QString &path)
+diff --git a/studio/studiobackend.h b/studio/studiobackend.h
+index 3458e66..ae5d271 100644
+--- a/studio/studiobackend.h
++++ b/studio/studiobackend.h
+@@ -86,7 +86,9 @@ public:
+     Q_INVOKABLE void restoreAutosave();
+     Q_INVOKABLE void discardAutosave();
+     // S2 library
+-    Q_INVOKABLE void newTheme(const QString &name);              // empty theme on the current screen (unsaved)
++    // empty theme (unsaved, named when it is first saved) for a screen of this size and resolution, starting
++    // from a colour set; a matching screen profile is used, or one is added
++    Q_INVOKABLE void newTheme(double diagonalIn, int widthPx, int heightPx, const QString &colourSet);
+     Q_INVOKABLE bool duplicateFile(const QString &path);
+     Q_INVOKABLE bool renameFile(const QString &path, const QString &name);
+     Q_INVOKABLE bool deleteFile(const QString &path);

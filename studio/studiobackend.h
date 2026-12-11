@@ -1,5 +1,5 @@
 #pragma once
-// Theme Studio document and files (phase S1: canvas, screens and files). Exposed to QML as "Studio".
+// Theme Studio document and files (S1: canvas, screens and files; S2: layout and items). Exposed to QML as "Studio".
 //
 // - The open theme is a ThemeDoc (theme package v2). Every change goes through here, so undo / redo
 //   (50 steps) and autosave cover everything; later phases add their edits the same way.
@@ -8,10 +8,15 @@
 // - Library: <studio data>/library/*.e85theme. Old step 18/19 themes come from the Head Unit's data
 //   folder (<hu data>/layouts) and are converted to v2.
 // - Export to USB writes <stick>/E85/themes/<name>.e85theme.
+// - S2: the canvas is edited with the shared library's own editor (LayoutManager / ThemeManager, the same code
+//   the in-car editor used). Every change it makes is read back here (LayoutManager::liveJson), merged into the
+//   package (ThemePackage::mergeLegacy) and recorded as one undo step, so undo / redo / autosave / Save cover it.
+//   Night view shows and edits the night palette on the same canvas.
 
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
+#include <QStringList>
 #include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
@@ -40,6 +45,9 @@ class StudioBackend : public QObject
     Q_PROPERTY(QString autosaveTime READ autosaveTime NOTIFY filesChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(QString canvasKey READ canvasKey CONSTANT)
+    Q_PROPERTY(bool nightView READ nightView NOTIFY docChanged)                 // S2: the canvas shows the night palette
+    Q_PROPERTY(QString themeMode READ themeMode NOTIFY docChanged)              // S2: head_unit | cluster
+    Q_PROPERTY(QStringList clusterMissing READ clusterMissing NOTIFY docChanged) // S2: what Cluster mode still needs
 
 public:
     StudioBackend(E85Core &core, const QString &studioDataDir, const QString &headUnitDataDir, QObject *parent = nullptr);
@@ -61,6 +69,9 @@ public:
     QString autosaveTime() const { return m_autosaveTime; }
     QString status() const { return m_status; }
     QString canvasKey() const { return QStringLiteral("studio_canvas"); }
+    bool nightView() const { return m_nightView; }
+    QString themeMode() const { return ThemePackage::themeMode(m_doc); }
+    QStringList clusterMissing() const { return ThemePackage::clusterMissing(m_doc); }
 
     // files
     Q_INVOKABLE void refresh();                                 // re-read library, old themes and USB sticks
@@ -74,12 +85,21 @@ public:
     Q_INVOKABLE QString previewTempFile() const { return m_studioDir + QStringLiteral("/autosave/preview.png"); }
     Q_INVOKABLE void restoreAutosave();
     Q_INVOKABLE void discardAutosave();
+    // S2 library
+    // empty theme (unsaved, named when it is first saved) for a screen of this size and resolution, starting
+    // from a colour set; a matching screen profile is used, or one is added
+    Q_INVOKABLE void newTheme(double diagonalIn, int widthPx, int heightPx, const QString &colourSet);
+    Q_INVOKABLE bool duplicateFile(const QString &path);
+    Q_INVOKABLE bool renameFile(const QString &path, const QString &name);
+    Q_INVOKABLE bool deleteFile(const QString &path);
 
     // edits (each one is an undo step)
     Q_INVOKABLE void setProfile(const QString &id);
     Q_INVOKABLE void setVehicle(const QString &id);
     Q_INVOKABLE void setName(const QString &name);
     Q_INVOKABLE void setAuthor(const QString &author);
+    Q_INVOKABLE void setThemeMode(const QString &mode);          // S2: head_unit | cluster
+    Q_INVOKABLE void setNightView(bool on);                       // S2: not an edit (no undo step)
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
 
@@ -88,16 +108,23 @@ public:
                                   const QString &profileId, const QString &author);
     static QString convertFolder(E85Core &core, const QString &headUnitDataDir, const QString &outDir,
                                  bool overwrite, int *converted = nullptr);
+    static ThemePackage::LegacySources sources(E85Core &core);
+    // S2 test (command line): open FILE on the canvas, read it back twice and check nothing drifts
+    static int canvasRoundTrip(E85Core &core, const QString &file);
 
 signals:
     void docChanged();
     void filesChanged();
     void statusChanged();
+    void canvasReloaded(bool opened);               // S2: another theme opened (true) or undo / redo (false): the Edit panel resets
 
 private:
     void setStatus(const QString &s);
+    int importOldThemes();                          // S2: old themes go straight into the Library (once each)
     void edit(const ThemeDoc &next);                // records an undo step, then shows the change
     void showOnCanvas();
+    void record(const ThemeDoc &next);              // S2: an edit already on the canvas (undo step, no re-install)
+    void syncFromCanvas();                          // S2: read the editor's changes back into the package
     void autosave();
     void clearAutosave();
     QString libraryDir() const;
@@ -114,4 +141,8 @@ private:
     QString m_autosaveTime;
     QString m_status;
     QTimer m_autosaveTimer;
+    QTimer m_syncTimer;                             // S2: a burst of editor changes becomes one undo step
+    QJsonObject m_lastCanvas;                       // S2: the canvas theme as last installed or read back
+    bool m_applying = false;                        // S2: true while the Studio itself writes the canvas
+    bool m_nightView = false;
 };

@@ -77,7 +77,7 @@ const RoleDef kRoles[] = {
     { "road_marks", nullptr },
 };
 // settings that live in the theme's "look" object
-const char *kLookKeys[] = { "radius", "outlines", "shift_light", "clock_style", "obc_style", "light", "night_theme" };
+const char *kLookKeys[] = { "radius", "outlines", "shift_light", "clock_style", "obc_style", "light", "night_theme", "icon_pack" };   // icon_pack: S2
 
 struct EditDef { const char *key; const char *label; const char *group; QColor ThemeManager::Look::*col; };
 // flat key (old key where the role has one), name shown in the menu, group heading
@@ -588,6 +588,26 @@ QJsonObject ThemeManager::blockFromFlat(const QJsonObject &flat) const
     return b;
 }
 
+QString ThemeManager::iconPack() const
+{
+    const QString p = m_layoutBlock.value("look").toObject().value("icon_pack").toString();
+    return p.isEmpty() ? m_cfg->iconPack() : p;
+}
+
+void ThemeManager::setLookValue(const QString &key, const QVariant &value)
+{
+    if (!m_haveLayout || key.isEmpty())
+        return;
+    QJsonObject b = m_layoutBlock;
+    QJsonObject look = b.value("look").toObject();
+    const QJsonValue v = QJsonValue::fromVariant(value);
+    if (look.value(key) == v)
+        return;
+    look.insert(key, v);
+    b.insert("look", look);
+    emit colourEdited(b, QString());             // LayoutManager stores it in the active theme and hands it back
+}
+
 QJsonObject ThemeManager::presetTheme(const QString &key)
 {
     QJsonObject o = info(key);
@@ -610,6 +630,21 @@ void ThemeManager::setLayoutTheme(const QJsonObject &block, const QString &name)
         info(g);                                         // makes sure its folder is known
     m_cache.insert("__layout__", flat);
     m_folders.insert("__layout__", g.isEmpty() ? QString() : m_folders.value(g));
+    // S2: a theme package brings its own night palette (palettes.json "night", written into the layout file
+    // as "night_colours" when the package is installed). Without one the old night rules apply.
+    const QJsonObject nightCols = block.value("night_colours").toObject();
+    m_haveLayoutNight = !nightCols.isEmpty();
+    if (m_haveLayoutNight) {
+        QJsonObject nb = block;
+        nb.insert("colours", nightCols);
+        QJsonObject nflat = flatFromBlock(nb);
+        nflat.insert("name", name);
+        nflat.remove("night_theme");
+        m_cache.insert("__layout_night__", nflat);
+        m_folders.insert("__layout_night__", m_folders.value("__layout__"));
+    } else {
+        m_cache.remove("__layout_night__");
+    }
     m_layoutBlock = block;
     m_haveLayout = true;
     if (m_editing)
@@ -636,11 +671,17 @@ void ThemeManager::update()
         if (!info(dk).isEmpty())
             want = dk;
     }
+    bool ownNight = false;                       // S2: the theme's own night palette (it already holds the night backlight)
     if (!sport && night) {
-        // light themes name a dark twin for night driving
-        const QString n = info(want).value("night_theme").toString();
-        if (!n.isEmpty() && n != want && !info(n).isEmpty())
-            want = n;
+        if (want == QLatin1String("__layout__") && m_haveLayoutNight) {
+            want = QStringLiteral("__layout_night__");
+            ownNight = true;
+        } else {
+            // light themes name a dark twin for night driving
+            const QString n = info(want).value("night_theme").toString();
+            if (!n.isEmpty() && n != want && !info(n).isEmpty())
+                want = n;
+        }
     }
     if (want != m_loaded)
         load(want);
@@ -658,7 +699,7 @@ void ThemeManager::update()
     m_choiceName = choice;
 
     m = m_base;
-    if (night && !sport)
+    if (night && !sport && !ownNight)
         m.backlight = kAmber;                        // classic BMW amber night illumination
     if (!m.bg2.isValid())
         m.bg2 = m.backlight.darker(700);             // faint glow of the backlight colour

@@ -1,0 +1,1405 @@
+diff --git a/docs/HANDOVER_S2.txt b/docs/HANDOVER_S2.txt
+index 8944006..90870b0 100644
+--- a/docs/HANDOVER_S2.txt
++++ b/docs/HANDOVER_S2.txt
+@@ -26,6 +26,13 @@ HOW EDITING WORKS IN THE STUDIO
+   Night colours in Night view), Look (rounding, outlines, clock and trip styles), Icons and buttons.
+   Lists of looks (type, artwork, design parts, shapes, colour sets, icon packs): click previews (in the panel's
+   preview, or on the canvas for colour sets), click the same one again uses it. Switches and sliders apply at once.
++- S2h flow rework (owner, 11 Dec): settings panel in tabs (Layout, Style, Shape, Text, Colours, Data; only the
++  tabs the item has; theme: Colours, Look, Icons), a toolbar of item tools at the top, design parts as a list
++  that opens one part at a time, the zone picker (ZonePicker.qml: click a zone on a mini screen, hover shows its
++  name; big zones as buttons), Snap snaps to zone edges and centres too (size kept; zones show while dragging),
++  grouped top bar, hover tips on every tool (UiTip.qml, texts in HelpText.js), (i) icons (UiInfo.qml) on panels
++  and sections, and a HELP tab (HelpPanel.qml) listing every tool with what it is for, how to use it and what it
++  shows.
+ - studio/ItemModel.js holds the rules (which parts and colours each gauge shape uses, limits, shapes, zones),
+   taken from the in-car editor so nothing irrelevant is offered. ColourPicker.qml: square, hue, see-through, hex.
+ - Edits go to the canvas theme through LayoutManager (updateWidget / placeWidget / moveLayer / removePlaced) and
+diff --git a/studio/CMakeLists.txt b/studio/CMakeLists.txt
+index f8a0693..5b0c3b5 100644
+--- a/studio/CMakeLists.txt
++++ b/studio/CMakeLists.txt
+@@ -6,6 +6,7 @@ qt_add_qml_module(e85-studio
+     VERSION 1.0
+     QML_FILES StudioMain.qml PartsPanel.qml Inspector.qml ColourPicker.qml
+               UiSection.qml UiSwitch.qml UiSlider.qml UiButton.qml UiChoice.qml UiField.qml UiDropdown.qml
+-              ItemModel.js UiStyle.js
++              UiTip.qml UiInfo.qml UiTabs.qml HelpPanel.qml ZonePicker.qml
++              ItemModel.js UiStyle.js HelpText.js
+ )
+ target_link_libraries(e85-studio PRIVATE e85ui e85uiplugin)
+diff --git a/studio/HelpPanel.qml b/studio/HelpPanel.qml
+new file mode 100644
+index 0000000..14a154e
+--- /dev/null
++++ b/studio/HelpPanel.qml
+@@ -0,0 +1,60 @@
++import QtQuick
++import "UiStyle.js" as S
++import "HelpText.js" as H
++
++// HELP tab (S2): every tool in groups. Click one to read what it is for, how to use it and what it shows.
++Rectangle {
++    id: hp
++    color: S.panel
++    property string openId: "flow"
++    function show(id) { openId = id; for (var i = 0; i < list.count; ++i) if (H.items[i].id === id) list.positionViewAtIndex(i, ListView.Beginning) }
++
++    Text { id: head; x: 12; y: 12; text: "HELP"; color: S.dim; font.pixelSize: S.fsHead; font.bold: true; font.letterSpacing: 0.8 }
++    Text { x: 12; y: 30; width: parent.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
++           text: "Hover any button for a short tip. Click a tool below for the full explanation." }
++    ListView {
++        id: list
++        x: 0; y: 62; width: parent.width; height: parent.height - 62
++        clip: true; boundsBehavior: Flickable.StopAtBounds
++        model: H.items
++        delegate: Column {
++            id: entry
++            required property var modelData
++            required property int index
++            readonly property bool open: hp.openId === modelData.id
++            readonly property bool firstOfGroup: index === 0 || H.items[index - 1].g !== modelData.g
++            width: list.width
++            Text {
++                visible: entry.firstOfGroup
++                x: 12; topPadding: 12; bottomPadding: 4
++                text: { for (var i = 0; i < H.groups.length; ++i) if (H.groups[i].k === entry.modelData.g) return H.groups[i].n.toUpperCase(); return "" }
++                color: S.faint; font.pixelSize: S.fsSmall; font.bold: true; font.letterSpacing: 0.6
++            }
++            Rectangle {
++                width: parent.width; height: 34
++                color: entry.open ? S.panel2 : (em.containsMouse ? S.hover : "transparent")
++                Text { x: 12; anchors.verticalCenter: parent.verticalCenter; text: (entry.open ? "▾  " : "▸  ") + entry.modelData.n
++                       color: S.text; font.pixelSize: S.fs; font.bold: entry.open }
++                MouseArea { id: em; anchors.fill: parent; hoverEnabled: true; onClicked: hp.openId = entry.open ? "" : entry.modelData.id }
++            }
++            Rectangle {
++                visible: entry.open
++                width: parent.width; height: body.height + 16; color: S.panel2
++                Column {
++                    id: body
++                    x: 16; y: 4; width: parent.width - 28; spacing: 8
++                    Repeater {
++                        model: [ { t: "What it is for", v: entry.modelData.what }, { t: "How to use it", v: entry.modelData.how }, { t: "What it shows", v: entry.modelData.shows } ]
++                        Column {
++                            required property var modelData
++                            width: parent.width; spacing: 2
++                            Text { text: parent.modelData.t; color: S.accent; font.pixelSize: S.fsSmall; font.bold: true }
++                            Text { width: parent.width; wrapMode: Text.WordWrap; text: parent.modelData.v; color: S.text; font.pixelSize: S.fs; lineHeight: 1.15 }
++                        }
++                    }
++                }
++            }
++            Rectangle { width: parent.width; height: 1; color: S.line; opacity: 0.5 }
++        }
++    }
++}
+diff --git a/studio/HelpText.js b/studio/HelpText.js
+new file mode 100644
+index 0000000..8891927
+--- /dev/null
++++ b/studio/HelpText.js
+@@ -0,0 +1,183 @@
++.pragma library
++// Theme Studio help (S2): the short hover tips (tip) and the HELP tab entries (what it is for, how to use it,
++// what it shows). One place for every tool, so a tip and its help page always agree.
++
++var groups = [ { k: "start", n: "Getting started" }, { k: "canvas", n: "Canvas" }, { k: "parts", n: "Parts" },
++               { k: "settings", n: "Item settings" }, { k: "theme", n: "Theme settings" }, { k: "files", n: "Files and screens" } ]
++
++var items = [
++    // ---- getting started
++    { id: "flow", g: "start", n: "How a theme is made",
++      tip: "New theme, add parts, place them, style them, Save.",
++      what: "The Studio designs themes for the head unit. What you see on the canvas is exactly what the car will draw.",
++      how: "1. FILE > New theme: pick the screen size, resolution and starting colours.\n2. PARTS: click or drag gauges, lamps and widgets onto the canvas.\n3. Click an item on the canvas and change it in the settings panel on the right.\n4. Click empty canvas to change the whole theme (colours, look, icons).\n5. Save, then FILE > Export to USB to take it to the car.",
++      shows: "The title bar shows the theme's name, with an orange (unsaved) mark until you save." },
++    { id: "undo", g: "start", n: "Undo and Redo",
++      tip: "Step back or forward through your changes (Ctrl+Z / Ctrl+Y).",
++      what: "Every change you make is remembered, up to 50 steps.",
++      how: "Press Undo (Ctrl+Z) to step back and Redo (Ctrl+Y) to step forward again. A drag or a slider move counts as one step.",
++      shows: "The buttons are greyed out when there is nothing to undo or redo." },
++    { id: "save", g: "start", n: "Save",
++      tip: "Keep the theme in the Library (Ctrl+S). A new theme asks for its name.",
++      what: "Writes the theme to the Studio's Library as one .e85theme file.",
++      how: "Press Save or Ctrl+S. The first save of a new theme asks for its name. Unsaved work is also kept every 20 seconds, and FILE > Restore unsaved work brings it back after a crash.",
++      shows: "Save is lit while there are unsaved changes." },
++
++    // ---- canvas
++    { id: "canvas", g: "canvas", n: "Canvas",
++      tip: "The real head-unit screen. Click an item to select it, empty space for theme settings.",
++      what: "The middle of the window runs the same screen code as the car, at the chosen screen's true shape.",
++      how: "Click an item to select it (its settings open on the right). Click empty space to deselect and see the theme's settings. Drag an item to move it, drag its white handles to resize it. Arrow keys nudge the selected item one pixel (Shift: ten).",
++      shows: "A blue box and handles round the selected item, its name and size above it, and a light outline on the item under the mouse." },
++    { id: "snap", g: "canvas", n: "Snap",
++      tip: "On: items snap to zones, edges and other items as you drag. Off: move freely.",
++      what: "Helps line items up while you drag them on the canvas.",
++      how: "With Snap on, a dragged item jumps to the nearest zone edge or centre, screen edge, centre line or neighbouring item. Its size does not change (use the zone picker in Layout to fit an item to a zone). Turn Snap off, or hold Alt while dragging, to place it exactly where you let go.",
++      shows: "Pink guide lines show what the item lined up with. The zones appear on the canvas while you drag." },
++    { id: "zones", g: "canvas", n: "Zones",
++      tip: "Show the layout zones (top and bottom strips, sides, centre) on the canvas.",
++      what: "Zones are the standard places on the screen: outer and inner top, outer and inner bottom, left and right sides, and the centre. They follow the screen's shape, so a very wide screen gets narrower side columns.",
++      how: "Press Zones to see them on the canvas. To put an item in one, use the mini screen in the Layout tab. With Snap on, dragging snaps to them.",
++      shows: "Thin blue boxes with their names." },
++    { id: "layers", g: "canvas", n: "Layers",
++      tip: "Items from front to back. Click to select, Behind / In front to reorder.",
++      what: "When items overlap, the one in front covers the one behind.",
++      how: "The strip under the canvas lists every item, front first. Click one to select it. Behind and In front move it one layer.",
++      shows: "Each card shows the item's name, its layer number and the zone it sits in." },
++    { id: "fit", g: "canvas", n: "Fit and Real size",
++      tip: "Fit: the screen fills the window. Real size: drawn at its true size on your monitor.",
++      what: "Real size lets you judge how big text and buttons will really be in the car.",
++      how: "Press Real size, then hold a ruler to your monitor to check. Fit scales the screen to the window.",
++      shows: "The line under the canvas shows the screen, its size in mm and the zoom." },
++    { id: "daynight", g: "canvas", n: "Day and Night",
++      tip: "Night shows the night colours; colour changes then go to the night palette.",
++      what: "Every theme has day colours and night colours (used when the car's lights are on).",
++      how: "Press Night to see and edit the night colours. Layout and item changes apply to both. Press Day to go back.",
++      shows: "The canvas in the colours of the chosen time of day." },
++    { id: "mode", g: "canvas", n: "Head unit and Cluster mode",
++      tip: "Head unit: for the centre screen. Cluster: replaces the dials, so speed, fuel and lamps are required.",
++      what: "Head unit mode is for the centre screen with the car's own instrument cluster still fitted. Cluster mode is for a screen that replaces the cluster.",
++      how: "Pick the mode in the top bar. In Cluster mode the theme can only be saved with a speed gauge, a fuel gauge and the warning lamps.",
++      shows: "Cluster turns orange while something it needs is missing; the status line says what." },
++
++    // ---- parts
++    { id: "parts", g: "parts", n: "Parts gallery",
++      tip: "Click a part to add it, or drag it onto the canvas.",
++      what: "Every gauge, lamp group, widget and control a theme can hold, shown as it will look.",
++      how: "Click a card to add the part in its usual place, or drag it onto the canvas and let go where it should be. Single items (Z4 car, clock, CarPlay and others) move to the new place if they are already on the screen.",
++      shows: "A live preview of each part in the theme's colours, its name and what it does." },
++    { id: "search", g: "parts", n: "Search",
++      tip: "Type to filter the parts, e.g. rpm, arc, retro, lamps.",
++      what: "Finds parts and ready-made designs by name, purpose or style.",
++      how: "Type one or more words. Clear it with the cross.",
++      shows: "Only the cards that match every word." },
++    { id: "categories", g: "parts", n: "Categories",
++      tip: "Show one kind of part: gauges, lamps, car, info, media, controls or designs.",
++      what: "Groups the parts so the gallery stays short.",
++      how: "Click a category; All shows everything.",
++      shows: "The chosen category is lit." },
++    { id: "designs", g: "parts", n: "Ready-made designs",
++      tip: "Click a design to put it on the selected gauge (or on a new RPM gauge).",
++      what: "Twenty complete gauge looks in style families (retro 80s, Japanese sports, virtual cockpit, curved BMW-style, cyberpunk, race, Android head unit, classic analogue).",
++      how: "Select a gauge on the canvas, then click a design in Designs. With no gauge selected a new RPM gauge is added with it. Fine-tune it afterwards in the Style tab.",
++      shows: "Each design drawn as an RPM gauge." },
++
++    // ---- item settings
++    { id: "tab_layout", g: "settings", n: "Layout tab",
++      tip: "Where the item is and how big: zones, exact size in mm, layer.",
++      what: "Places and sizes the selected item.",
++      how: "Click a zone on the mini screen to move the item there at the zone's size. Type exact positions and sizes in mm. Bring forward and Send back change which item covers which.",
++      shows: "The mini screen with the item's place, and its size in mm." },
++    { id: "zonepicker", g: "settings", n: "Zone picker",
++      tip: "Hover a zone to see its name, click to put the item there at the zone's size.",
++      what: "A small picture of the whole screen with its zones.",
++      how: "Hover to light a zone and read its name; click to move and fit the item to it. The buttons under it pick the larger zones (full-height sides, centre stage, whole screen).",
++      shows: "The item's current place as a grey outline and the other items as faint blocks." },
++    { id: "tab_style", g: "settings", n: "Style tab",
++      tip: "What the item looks like: gauge type, design parts, artwork, options.",
++      what: "The look of the selected item. Gauges get a type and design parts; lamps, controls, the Z4 car and info items get their own options.",
++      how: "Pick a gauge type, then open a design part (needle, scale, glow ...) to choose from its styles. Looks are tried first: click once to preview it in the panel, click the same one again to use it.",
++      shows: "Only the parts that really change this item." },
++    { id: "type", g: "settings", n: "Gauge type",
++      tip: "Dial, wing, arc, bar, digits, text and more. Click to preview, again to use.",
++      what: "How a gauge shows its value.",
++      how: "Click a type to preview it at the top of the panel; click it again to use it. Its design parts change to suit the type.",
++      shows: "Each type drawn with this gauge's value." },
++    { id: "design", g: "settings", n: "Design parts",
++      tip: "Open a part (needle, scale, glow ...) and pick one of its styles.",
++      what: "The pieces a gauge is built from. Only the ones this gauge type uses are listed.",
++      how: "Click a part to open its styles, grouped by style family. Click a style to preview it, click it again to use it. Back returns to the list. Reset design puts every part back to standard.",
++      shows: "Each part with the style it uses now." },
++    { id: "tab_shape", g: "settings", n: "Shape tab",
++      tip: "The card behind the item, its outline shape, edge and points.",
++      what: "The panel the item sits on and how CarPlay or other items are cut to it.",
++      how: "Turn Card behind on for a panel. Pick a shape (click twice). Edge cuts the content to the shape with a hard or soft edge. Drag the dots in Shape points to make your own outline.",
++      shows: "The shapes as small cards and the item's outline with its points." },
++    { id: "tab_text", g: "settings", n: "Text tab",
++      tip: "The value and label on a gauge: on or off, size, position.",
++      what: "The big value and the gauge's name or icon.",
++      how: "Switch the value text on or off, choose a text label, an icon or none, and slide the sizes and positions.",
++      shows: "The preview at the top follows the sliders; the canvas changes when you let go." },
++    { id: "tab_colours", g: "settings", n: "Colours tab",
++      tip: "Give this item its own colours instead of the theme's.",
++      what: "By default every item follows the theme's colours. Own colours lets one item differ.",
++      how: "Turn Own colours on, then click a colour to open the picker. Use the theme's colour puts one back. Warning lamps keep their fixed colours.",
++      shows: "Only the colours this item really uses, named for what they colour." },
++    { id: "tab_data", g: "settings", n: "Data tab",
++      tip: "The gauge's scale: start and end, danger and warning points, marker, invert.",
++      what: "The numbers a gauge runs between and where it warns.",
++      how: "Slide each limit; far left is Off for the optional ones. Danger and Warning above count down from the top of the scale. Back to normal limits uses the car's own values.",
++      shows: "The value of each limit in its unit." },
++    { id: "itemtools", g: "settings", n: "Item tools",
++      tip: "Duplicate, copy and paste a look, reset or remove the selected item.",
++      what: "Quick actions on the selected item, at the top of the settings panel.",
++      how: "Copy look then Paste look on another gauge copies its design, text and colours. Look to all gauges does it to every gauge at once.",
++      shows: "Only the tools the item can use." },
++
++    // ---- theme settings
++    { id: "theme_colours", g: "theme", n: "Theme colours",
++      tip: "Pick a colour set, or change any of the theme's colours.",
++      what: "The colours the whole theme uses (or the night colours in Night view).",
++      how: "Click a colour set to preview it on the canvas, click it again to use it. Under Colours, click any colour to open the picker.",
++      shows: "Every colour of the theme in groups." },
++    { id: "theme_look", g: "theme", n: "Look",
++      tip: "Corner rounding, outlines, clock and trip-info styles for the whole theme.",
++      what: "Settings that change every item at once.",
++      how: "Slide the rounding, switch outlines on or off, pick the clock and trip-info styles.",
++      shows: "The canvas changes straight away." },
++    { id: "theme_icons", g: "theme", n: "Icons and buttons",
++      tip: "The style of every icon and button. Warning lamps never change.",
++      what: "Seven icon and button styles, FDC2 OEM first.",
++      how: "Click a style to preview it, click it again to use it.",
++      shows: "A button and three icons in each style." },
++
++    // ---- files
++    { id: "newtheme", g: "files", n: "New theme",
++      tip: "Start an empty theme for a screen size, resolution and colour set.",
++      what: "A blank canvas for a chosen screen.",
++      how: "FILE > New theme: pick the screen size, the resolution (or a custom one) and the starting colours, then Create. You name it when you first save.",
++      shows: "The screen's size in mm and its shape before you create it." },
++    { id: "library", g: "files", n: "Library",
++      tip: "Your saved themes: open, duplicate, rename or delete one.",
++      what: "Every theme saved in the Studio, including your old themes, which are added the first time the Studio starts.",
++      how: "Click a theme to open its page, then Open, Duplicate, Rename or Delete it.",
++      shows: "Each theme's name, the screen it was made for and when it was saved." },
++    { id: "screen", g: "files", n: "Screen",
++      tip: "The screen the theme is designed for. Add another size with New profile.",
++      what: "Screen profiles give the canvas its true size and shape.",
++      how: "Pick a profile, or add one with its diagonal and resolution (and the datasheet size in mm if you have it).",
++      shows: "Each screen's resolution, diagonal and size in mm." },
++    { id: "car", g: "files", n: "Car",
++      tip: "The car the theme is made for (Z4 E85 2.5i for now).",
++      what: "The car gives the gauges their normal ranges, redline and signals.",
++      how: "Pick the car in FILE > Car.",
++      shows: "The car's redline." },
++    { id: "export", g: "files", n: "Export to USB",
++      tip: "Copy the saved theme to a USB stick for the car.",
++      what: "Puts the theme in E85/themes on a stick.",
++      how: "Save first, then pick the stick (or the PC test folder). In the car: Themes > Library > Import from USB.",
++      shows: "The sticks and drives the Studio can see." }
++]
++
++function byId(id) { for (var i = 0; i < items.length; ++i) if (items[i].id === id) return items[i]; return null }
++function tip(id) { var h = byId(id); return h ? h.tip : "" }
+diff --git a/studio/Inspector.qml b/studio/Inspector.qml
+index 6904ae1..542da47 100644
+--- a/studio/Inspector.qml
++++ b/studio/Inspector.qml
+@@ -2,9 +2,11 @@ import QtQuick
+ import E85
+ import "UiStyle.js" as S
+ import "ItemModel.js" as M
++import "HelpText.js" as H
+ 
+ // Settings panel (S2), right of the canvas.
+-// With an item selected: only the settings that item really has, grouped in sections, with a live preview at the top.
++// With an item selected: a toolbar, a live preview, then tabs (Layout, Style, Shape, Text, Colours, Data) showing
++// only what that item really has, each a short page. Design parts open one part at a time.
+ // Lists of looks (gauge type, design parts, artwork, card shape) follow the spec's rule: click previews it here,
+ // click the same one again uses it. Switches and sliders change the item straight away.
+ // Nothing selected: the theme's own settings (colour set, colours, look, icons and buttons).
+@@ -26,10 +28,34 @@ Rectangle {
+     readonly property string unit: Config.speedUnit
+     property var lookClip: null                 // copied look (design, text, colours)
+ 
++    // ---- tabs: only the ones the selected item (or the theme) has ----
++    property string tab: "layout"
++    property string themeTab: "colours"
++    property string openPart: ""                // Style tab: the design part whose styles are open ("" = the list)
++    readonly property bool hasStyle: gauge || type === "gforce" || type === "lamps" || type === "controls" || type === "zcar" || M.isInfoType(type)
++    readonly property var itemTabs: {
++        if (!item) return []
++        var t = [{ k: "layout", n: "Layout", tip: H.tip("tab_layout") }]
++        if (hasStyle) t.push({ k: "style", n: "Style", tip: H.tip("tab_style") })
++        t.push({ k: "shape", n: "Shape", tip: H.tip("tab_shape") })
++        if (gauge || type === "gforce") t.push({ k: "text", n: "Text", tip: H.tip("tab_text") })
++        if (M.colourRoles(item).length > 0) t.push({ k: "colours", n: "Colours", tip: H.tip("tab_colours") })
++        if (gauge) t.push({ k: "data", n: "Data", tip: H.tip("tab_data") })
++        return t
++    }
++    readonly property string curTab: {
++        for (var i = 0; i < itemTabs.length; ++i) if (itemTabs[i].k === tab) return tab
++        return itemTabs.length > 0 ? itemTabs[0].k : ""
++    }
++    readonly property var themeTabs: [ { k: "colours", n: "Colours", tip: H.tip("theme_colours") }, { k: "look", n: "Look", tip: H.tip("theme_look") },
++                                       { k: "icons", n: "Icons", tip: H.tip("theme_icons") } ]
++    function isTab(k) { return item !== null && curTab === k }
++    function isThemeTab(k) { return item === null && Studio.hasDoc && themeTab === k }
++
+     // ---- click previews, click again uses ----
+     property string tryTag: ""
+     property var tryProps: null
+-    onItemIdChanged: { tryTag = ""; tryProps = null; openRole = ""; themeRole = ""; hoverZone = null }
++    onItemIdChanged: { tryTag = ""; tryProps = null; openRole = ""; themeRole = ""; openPart = "" }
+     function clearTry() { tryTag = ""; tryProps = null }
+     function put(p) {                            // change the item on the canvas
+         if (itemId === "") return
+@@ -61,10 +87,6 @@ Rectangle {
+     function setTxt(k, v) { put({ txt: M.with1(txt(), k, v) }) }
+     function r3(v) { return Math.round(v * 1000) / 1000 }
+ 
+-    // ---- zone hover: a small screen with that zone lit (like the car's placement preview) ----
+-    property var hoverZone: null
+-    property real hoverY: 0
+-    property real hoverH: 0
+ 
+     // ---- own colours ----
+     property string openRole: ""
+@@ -122,15 +144,46 @@ Rectangle {
+             // ================================================================ header + preview
+             Item {
+                 width: parent.width; height: 46
+-                Text { x: 12; y: 8; width: parent.width - 24; elide: Text.ElideRight
++                Text { x: 12; y: 8; width: parent.width - 48; elide: Text.ElideRight
+                        text: ins.item ? M.itemName(ins.item) : "Theme"; color: S.text; font.pixelSize: 16; font.bold: true }
++                UiInfo { x: parent.width - 28; y: 10; tip: ins.item ? H.tip("itemtools") + " Pick a tab below for the item's settings." : "Nothing is selected, so these settings change the whole theme. Click an item on the canvas for its own settings." }
+                 Text { x: 12; y: 28; width: parent.width - 24; elide: Text.ElideRight; color: S.faint; font.pixelSize: S.fsSmall
+                        text: ins.item ? M.zoneOf(ins.item, ins.screenAspect) + "  ·  layer " + ((ins.item.z || 0) + 1)
+                                       : (ins.nightView ? "Night colours are showing: colour changes go to the night palette" : "Nothing selected: these settings are for the whole theme") }
+             }
++            // item tools
++            Flow {
++                visible: ins.item !== null
++                x: 12; width: parent.width - 24; spacing: 4; bottomPadding: 8
++                UiButton { label: "Duplicate"; visible: M.singleTypes.indexOf(ins.type) < 0; tip: "Add a copy of this item next to it"
++                           onClicked: {
++                               var o = ins.item
++                               Layouts.setSnap(false)
++                               var nid = Layouts.placeWidget(o.type, Math.min(1 - o.w, o.x + 0.03), Math.min(1 - o.h, o.y + 0.03), o.w, o.h, o.shape || "", o.bare === true, o.style || "", o.clip === true, o.fade || 0)
++                               if (nid !== "") Layouts.updateWidget(nid, { palette: o.palette || "", cols: o.cols || ({}), cluster: o.cluster || ({}), txt: o.txt || ({}), lim: o.lim || ({}), shapeadj: o.shapeadj || ({}), align: o.align || "", tfit: o.tfit !== false, wrap: o.wrap === true })
++                               Layouts.setSnap(true)
++                           } }
++                UiButton { visible: ins.gauge || ins.type === "gforce"; label: "Copy look"; tip: "Remember this gauge's design, text and colours"
++                           onClicked: ins.lookClip = { cluster: ins.item.cluster || ({}), txt: ins.item.txt || ({}), palette: ins.item.palette || "", cols: ins.item.cols || ({}) } }
++                UiButton { visible: ins.gauge || ins.type === "gforce"; enabled: ins.lookClip !== null; label: "Paste look"; tip: "Put the copied look on this gauge"
++                           onClicked: ins.put(ins.lookClip) }
++                UiButton { visible: ins.gauge; label: "To all gauges"; tip: "Give every gauge this gauge's look"
++                           onClicked: {
++                               var all = Layouts.currentShapes(), lk = { cluster: ins.item.cluster || ({}), txt: ins.item.txt || ({}), palette: ins.item.palette || "", cols: ins.item.cols || ({}) }
++                               Layouts.beginBatch()
++                               for (var i = 0; i < all.length; ++i) if (all[i].id !== ins.itemId && M.isGauge(all[i].type)) Layouts.updateWidget(all[i].id, lk)
++                               Layouts.endBatch()
++                           } }
++                UiButton { label: "Reset"; tip: "Back to how the item looked when it was added"
++                           onClicked: { var n = M.newItemProps({ type: ins.type, cluster: null })
++                                        var keep = (ins.type === "lamps" || ins.type === "controls") ? ins.cl() : ({})
++                                        ins.put({ style: n.style, bare: n.bare, shape: n.shape, shapeadj: ({}), clip: n.clip, fade: n.fade, palette: "", cols: ({}), lim: ({}), txt: ({}), cluster: keep }) } }
++                UiButton { label: "Remove"; danger: true; tip: "Take this item off the theme (Undo brings it back)"
++                           onClicked: { var id = ins.itemId; ins.removed(); Layouts.removePlaced(id) } }
++            }
+             Rectangle {
+                 visible: ins.item !== null
+-                x: 12; width: parent.width - 24; height: Math.min(180, width / Math.max(1, ins.itemAspect) + 16); radius: S.radius
++                x: 12; width: parent.width - 24; height: Math.min(150, width / Math.max(1, ins.itemAspect) + 16); radius: S.radius
+                 color: Theme.bg; border.color: ins.tryTag !== "" ? S.warn : S.line; clip: true
+                 WidgetHost {
+                     anchors.centerIn: parent
+@@ -147,12 +200,22 @@ Rectangle {
+                 UiButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; label: "Cancel"; onClicked: ins.clearTry() }
+             }
+             Item { width: 1; height: 8 }
+-            Rectangle { width: parent.width; height: 1; color: S.line }
++            UiTabs {
++                visible: ins.item !== null
++                tabs: ins.itemTabs; current: ins.curTab
++                onPicked: (k) => { ins.tab = k; ins.openPart = ""; fl.contentY = 0 }
++            }
++            UiTabs {
++                visible: ins.item === null && Studio.hasDoc
++                tabs: ins.themeTabs; current: ins.themeTab
++                onPicked: (k) => { ins.themeTab = k; fl.contentY = 0 }
++            }
+ 
+             // ================================================================ ITEM: position and size
+             UiSection {
+                 title: "Position and size"
+-                shown: ins.item !== null
++                tip: "Type exact positions and sizes in mm, or drag the item on the canvas."
++                shown: ins.isTab("layout")
+                 note: ins.item ? Math.round(ins.item.w * ins.stageMmW) + " x " + Math.round(ins.item.h * ins.stageMmH) + " mm" : ""
+                 Grid {
+                     columns: 2; columnSpacing: 8; rowSpacing: 6; width: parent.width
+@@ -169,36 +232,34 @@ Rectangle {
+                               text: ins.item ? (ins.item.h * ins.stageMmH).toFixed(1) : ""
+                               onDone: if (ins.item) ins.put({ x: ins.item.x, y: ins.item.y, w: ins.item.w, h: ins.r3(Number(text) / ins.stageMmH) }) }
+                 }
++            UiSection {
++                title: "Put it in a zone"
++                tip: H.tip("zonepicker")
++                shown: ins.isTab("layout")
++                ZonePicker {
++                    aspect: ins.screenAspect
++                    item: ins.item
++                    others: ins.item ? Layouts.currentShapes() : []
++                    onPicked: (z) => ins.put({ x: z.x, y: z.y, w: Math.max(0.06, z.w), h: Math.max(0.06, z.h) })
++                }
++            }
++            UiSection {
++                title: "Layer"
++                tip: H.tip("layers")
++                shown: ins.isTab("layout")
++                note: ins.item ? "layer " + ((ins.item.z || 0) + 1) : ""
+                 Row {
+                     spacing: 6
+-                    UiButton { label: "Bring forward"; onClicked: Layouts.moveLayer(ins.itemId, 1) }
+-                    UiButton { label: "Send back"; onClicked: Layouts.moveLayer(ins.itemId, -1) }
+-                }
+-                Text { text: "Put it in a zone"; color: S.dim; font.pixelSize: S.fsSmall }
+-                Flow {
+-                    width: parent.width; spacing: 4
+-                    Repeater {
+-                        model: ins.item ? M.zones(ins.screenAspect).filter(function (z) { return z.n !== "Whole screen" }) : []
+-                        Rectangle {
+-                            required property var modelData
+-                            height: 22; width: zt.implicitWidth + 12; radius: 4
+-                            color: zm.containsMouse ? S.hover : S.row; border.color: S.line
+-                            Text { id: zt; anchors.centerIn: parent; text: parent.modelData.g + " " + parent.modelData.n.toLowerCase(); color: S.text; font.pixelSize: S.fsSmall }
+-                            MouseArea { id: zm; anchors.fill: parent; hoverEnabled: true
+-                                        onContainsMouseChanged: {
+-                                            if (containsMouse) { var p = parent.mapToItem(ins, 0, 0); ins.hoverZone = parent.modelData; ins.hoverY = p.y; ins.hoverH = parent.height }
+-                                            else if (ins.hoverZone === parent.modelData) ins.hoverZone = null
+-                                        }
+-                                        onClicked: ins.put({ x: parent.modelData.x, y: parent.modelData.y, w: Math.max(0.06, parent.modelData.w), h: Math.max(0.06, parent.modelData.h) }) }
+-                        }
+-                    }
++                    UiButton { label: "Bring forward"; tip: "In front of the item above it"; onClicked: Layouts.moveLayer(ins.itemId, 1) }
++                    UiButton { label: "Send back"; tip: "Behind the item below it"; onClicked: Layouts.moveLayer(ins.itemId, -1) }
+                 }
+             }
+ 
+             // ================================================================ ITEM: gauge type
+             UiSection {
+                 title: "Gauge type"
+-                shown: ins.gauge
++                tip: H.tip("type")
++                shown: ins.isTab("style") && ins.gauge
+                 note: ins.item && ins.gauge ? M.typeList[M.typeIndex(ins.item)].n : ""
+                 Grid {
+                     columns: 3; spacing: 6; width: parent.width
+@@ -231,88 +292,108 @@ Rectangle {
+                 }
+             }
+ 
+-            // ================================================================ ITEM: design
++            // ================================================================ ITEM: design (one part open at a time)
+             UiSection {
+                 id: designSec
+-                title: "Design"
+-                shown: ins.gauge || ins.type === "gforce"
++                title: ins.openPart === "" ? "Design" : "Design - " + partName(ins.openPart)
++                tip: H.tip("design")
++                shown: ins.isTab("style") && (ins.gauge || ins.type === "gforce")
+                 readonly property var catalogue: Theme.clusterParts()
+                 readonly property var groups: ins.item && shown ? M.partGroups(ins.item, catalogue, Theme.clusterGroups()) : []
+                 readonly property var art: ins.item && ins.gauge ? M.artFor(ins.item, catalogue) : []
+-                UiButton { visible: ins.gauge; label: "Browse ready-made designs"; onClicked: ins.browseDesigns() }
+-                // artwork for this gauge type
++                readonly property var artOptions: art.length > 0 ? [{ key: "", label: "Plain (drawn)", family: "" }].concat(art.map(function (a) { return { key: a.key, label: a.label, family: "" } })) : []
++                // the parts list: artwork first (when this type has any), then every part this gauge shape uses
++                readonly property var rows: (art.length > 0 ? [{ key: "art", label: "Artwork", options: artOptions }] : []).concat(groups)
++                function partName(k) { for (var i = 0; i < rows.length; ++i) if (rows[i].key === k) return rows[i].label; return "" }
++                function currentLabel(r) {
++                    var v = r.key === "art" ? (ins.cl().art || "") : M.partValue(ins.item, r.key)
++                    for (var i = 0; i < r.options.length; ++i) if (r.options[i].key === v) return r.options[i].label
++                    return "Standard"
++                }
++                readonly property var openRow: { for (var i = 0; i < rows.length; ++i) if (rows[i].key === ins.openPart) return rows[i]; return null }
++
++                // --- the list
++                Column {
++                    visible: ins.openPart === ""
++                    width: parent.width; spacing: 2
++                    UiButton { visible: ins.gauge; label: "Browse ready-made designs"; tip: H.tip("designs"); onClicked: ins.browseDesigns() }
++                    Item { width: 1; height: 4 }
++                    Repeater {
++                        model: ins.openPart === "" ? designSec.rows : []
++                        Rectangle {
++                            id: prow
++                            required property var modelData
++                            width: parent.width; height: 32; radius: 4
++                            color: prm.containsMouse ? S.hover : S.row
++                            Text { x: 10; anchors.verticalCenter: parent.verticalCenter; text: prow.modelData.label; color: S.text; font.pixelSize: S.fs }
++                            Text { anchors.right: parent.right; anchors.rightMargin: 26; anchors.verticalCenter: parent.verticalCenter
++                                   width: parent.width * 0.5; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
++                                   text: designSec.currentLabel(prow.modelData); color: S.dim; font.pixelSize: S.fsSmall }
++                            Text { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; text: "›"; color: S.dim; font.pixelSize: 16 }
++                            MouseArea { id: prm; anchors.fill: parent; hoverEnabled: true; onClicked: { ins.clearTry(); ins.openPart = prow.modelData.key } }
++                        }
++                    }
++                    Item { width: 1; height: 6 }
++                    UiSlider { visible: ins.gauge; label: "Shape position left / right"; tip: "Slides the drawn gauge inside its box"
++                               value: ((ins.txt().bx || 0) + 0.3) / 0.6; valueText: Math.round((ins.txt().bx || 0) * 100) + " %"
++                               onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), "bx", Math.round((v * 0.6 - 0.3) * 100) / 100) }
++                               onReleased: (v) => { ins.tryProps = null; ins.setTxt("bx", Math.round((v * 0.6 - 0.3) * 100) / 100) } }
++                    UiSlider { visible: ins.gauge; label: "Shape position up / down"; tip: "Slides the drawn gauge inside its box"
++                               value: ((ins.txt().by || 0) + 0.3) / 0.6; valueText: Math.round((ins.txt().by || 0) * 100) + " %"
++                               onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), "by", Math.round((v * 0.6 - 0.3) * 100) / 100) }
++                               onReleased: (v) => { ins.tryProps = null; ins.setTxt("by", Math.round((v * 0.6 - 0.3) * 100) / 100) } }
++                    UiButton { label: "Reset design"; tip: "Every design part back to standard"; onClicked: { ins.clearTry(); ins.put({ cluster: ({}) }) } }
++                }
++
++                // --- one part open
+                 Column {
+-                    visible: designSec.art.length > 0
+-                    width: parent.width; spacing: 4
+-                    Text { text: "Artwork"; color: S.text; font.pixelSize: S.fs }
++                    visible: ins.openPart !== "" && designSec.openRow !== null
++                    width: parent.width; spacing: 6
++                    UiButton { label: "‹  All design parts"; onClicked: { ins.clearTry(); ins.openPart = "" } }
++                    Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
++                           text: "Click a style to preview it above, click it again to use it." }
+                     Flow {
+                         width: parent.width; spacing: 4
+                         Repeater {
+-                            model: designSec.art.length > 0 ? [{ key: "", label: "Plain (drawn)" }].concat(designSec.art) : []
++                            model: designSec.openRow ? designSec.openRow.options : []
+                             OptionChip {
+                                 required property var modelData
++                                required property int index
++                                readonly property string part: designSec.openRow ? designSec.openRow.key : ""
+                                 label: modelData.label
+-                                now: (ins.cl().art || "") === modelData.key
+-                                trying: ins.tryTag === "art:" + modelData.key
+-                                onPicked: if (!now) ins.tryOrUse("art:" + modelData.key, { cluster: M.with1(ins.cl(), "art", modelData.key) })
+-                            }
+-                        }
+-                    }
+-                }
+-                // every design part this gauge shape uses
+-                Repeater {
+-                    model: designSec.groups
+-                    Column {
+-                        id: grp
+-                        required property var modelData
+-                        width: parent.width; spacing: 4
+-                        Text { text: grp.modelData.label; color: S.text; font.pixelSize: S.fs }
+-                        Flow {
+-                            width: parent.width; spacing: 4
+-                            Repeater {
+-                                model: grp.modelData.options
+-                                OptionChip {
+-                                    required property var modelData
+-                                    required property int index
+-                                    label: modelData.label
+-                                    family: modelData.family
+-                                    newFamily: index === 0 || grp.modelData.options[index - 1].family !== modelData.family
+-                                    now: M.partValue(ins.item, grp.modelData.key) === modelData.key
+-                                    trying: ins.tryTag === "part:" + grp.modelData.key + "|" + modelData.key
+-                                    onPicked: {
+-                                        if (now) return
+-                                        var def = M.partDefault[grp.modelData.key] || ""
+-                                        var c = M.with1(ins.cl(), grp.modelData.key, modelData.key === def ? "" : modelData.key)
+-                                        if (grp.modelData.key === "dialv") delete c.art
+-                                        ins.tryOrUse("part:" + grp.modelData.key + "|" + modelData.key, { cluster: c })
++                                family: modelData.family
++                                newFamily: index === 0 || designSec.openRow.options[index - 1].family !== modelData.family
++                                now: part === "art" ? (ins.cl().art || "") === modelData.key : M.partValue(ins.item, part) === modelData.key
++                                trying: ins.tryTag === "part:" + part + "|" + modelData.key
++                                onPicked: {
++                                    if (now) return
++                                    var c
++                                    if (part === "art") c = M.with1(ins.cl(), "art", modelData.key)
++                                    else {
++                                        var def = M.partDefault[part] || ""
++                                        c = M.with1(ins.cl(), part, modelData.key === def ? "" : modelData.key)
++                                        if (part === "dialv") delete c.art
+                                     }
++                                    ins.tryOrUse("part:" + part + "|" + modelData.key, { cluster: c })
+                                 }
+                             }
+                         }
+                     }
++                    UiChoice {
++                        visible: designSec.openRow !== null && designSec.openRow.key === "bg" && ins.item !== null && !!ins.cl().bg && ins.cl().bg !== "plain"
++                        label: "Pattern edge"
++                        options: ins.item ? M.bgFitText(ins.item) : []
++                        current: ins.cl().bgfit || "inside"
++                        onPicked: (k) => ins.setCl("bgfit", k === "inside" ? "" : k)
++                    }
+                 }
+-                UiChoice {
+-                    visible: ins.item !== null && M.relevant(ins.item, "bg") && !!ins.cl().bg && ins.cl().bg !== "plain"
+-                    label: "Pattern edge"
+-                    options: ins.item ? M.bgFitText(ins.item) : []
+-                    current: ins.cl().bgfit || "inside"
+-                    onPicked: (k) => ins.setCl("bgfit", k === "inside" ? "" : k)
+-                }
+-                UiSlider { visible: ins.gauge; label: "Shape position left / right"; value: ((ins.txt().bx || 0) + 0.3) / 0.6
+-                           valueText: Math.round((ins.txt().bx || 0) * 100) + " %"
+-                           onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), "bx", Math.round((v * 0.6 - 0.3) * 100) / 100) }
+-                           onReleased: (v) => { ins.tryProps = null; ins.setTxt("bx", Math.round((v * 0.6 - 0.3) * 100) / 100) } }
+-                UiSlider { visible: ins.gauge; label: "Shape position up / down"; value: ((ins.txt().by || 0) + 0.3) / 0.6
+-                           valueText: Math.round((ins.txt().by || 0) * 100) + " %"
+-                           onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), "by", Math.round((v * 0.6 - 0.3) * 100) / 100) }
+-                           onReleased: (v) => { ins.tryProps = null; ins.setTxt("by", Math.round((v * 0.6 - 0.3) * 100) / 100) } }
+-                UiButton { label: "Reset design"; onClicked: { ins.clearTry(); ins.put({ cluster: ({}) }) } }
+             }
+ 
+             // ================================================================ ITEM: limits
+             UiSection {
+                 title: "Limits and marker"
+-                shown: ins.gauge
++                tip: H.tip("tab_data")
++                shown: ins.isTab("data")
+                 note: ins.item && ins.item.lim && Object.keys(ins.item.lim).length > 0 ? "Customised" : "Normal for this gauge"
+                 Repeater {
+                     model: ins.gauge ? M.limRows(ins.type) : []
+@@ -339,7 +420,7 @@ Rectangle {
+                         }
+                     }
+                 }
+-                UiSwitch { visible: ins.item !== null && M.invertRelevant(ins.item); label: "Invert scale"; hint: "Runs the other way"
++                UiSwitch { visible: ins.item !== null && M.invertRelevant(ins.item); label: "Invert scale"; tip: "Makes the gauge run the other way"; hint: "Runs the other way"
+                            checked: ins.item !== null && ins.item.lim !== undefined && ins.item.lim.inv === true
+                            onToggled: (on) => ins.put({ lim: M.with1(ins.item.lim || ({}), "inv", on ? true : "") }) }
+                 UiButton { label: "Back to normal limits"; onClicked: ins.put({ lim: ({}) }) }
+@@ -348,7 +429,8 @@ Rectangle {
+             // ================================================================ ITEM: text and label
+             UiSection {
+                 title: "Text and label"
+-                shown: ins.gauge || ins.type === "gforce"
++                tip: H.tip("tab_text")
++                shown: ins.isTab("text")
+                 UiSwitch { label: "Value text"; checked: ins.txt().val !== false; onToggled: (on) => ins.setTxt("val", on ? "" : false) }
+                 UiChoice {
+                     label: "Label"
+@@ -385,7 +467,8 @@ Rectangle {
+             // ================================================================ ITEM: lamps
+             UiSection {
+                 title: "Lamps"
+-                shown: ins.type === "lamps"
++                tip: "Which lamps this item shows and the look around them. The symbols and their colours are the fixed warning-lamp set."
++                shown: ins.isTab("style") && ins.type === "lamps"
+                 note: "Colours are fixed (ISO 2575)"
+                 UiChoice { label: "Which lamps"; options: M.lmpGroups; current: ins.cl().group || "all"; onPicked: (k) => ins.setCl("group", k) }
+                 UiChoice { visible: (ins.cl().group || "all") === "one"; label: "Lamp"; options: M.lmpLamps; current: ins.cl().lamp || "left"; onPicked: (k) => ins.setCl("lamp", k) }
+@@ -396,7 +479,8 @@ Rectangle {
+             // ================================================================ ITEM: controls
+             UiSection {
+                 title: "Controls"
+-                shown: ins.type === "controls"
++                tip: "Which buttons this item holds and their style."
++                shown: ins.isTab("style") && ins.type === "controls"
+                 UiChoice { label: "Control group"; options: M.ctlGroups; current: ins.cl().group || "roof"; onPicked: (k) => ins.setCl("group", k) }
+                 UiChoice { label: "Buttons"; options: M.ctlVariants; current: ins.cl().variant || "full"; onPicked: (k) => ins.setCl("variant", k) }
+                 UiChoice { label: "Style"; options: M.ctlLooks; current: ins.cl().look || "oem"; onPicked: (k) => ins.setCl("look", k) }
+@@ -405,7 +489,8 @@ Rectangle {
+             // ================================================================ ITEM: info text
+             UiSection {
+                 title: "Text layout"
+-                shown: M.isInfoType(ins.type)
++                tip: "How the clock or trip text sits in its box."
++                shown: ins.isTab("style") && M.isInfoType(ins.type)
+                 UiChoice { label: "Align"; options: M.alignList; current: ins.item ? (ins.item.align || "") : ""; onPicked: (k) => ins.put({ align: k }) }
+                 UiSwitch { label: "Keep text inside the shape"; checked: ins.item !== null && ins.item.tfit !== false; onToggled: (on) => ins.put({ tfit: on }) }
+                 UiSwitch { label: "Wrap text onto more lines"; checked: ins.item !== null && ins.item.wrap === true; onToggled: (on) => ins.put({ wrap: on }) }
+@@ -414,7 +499,8 @@ Rectangle {
+             // ================================================================ ITEM: Z4 car
+             UiSection {
+                 title: "Z4 car"
+-                shown: ins.type === "zcar"
++                tip: "What is drawn round the wireframe car. In the car the Widgets menu can change trees, lamp posts, speed lines and glow."
++                shown: ins.isTab("style") && ins.type === "zcar"
+                 note: "The car's Widgets menu can change these"
+                 Repeater {
+                     model: ins.type === "zcar" ? M.zcSettings : []
+@@ -431,8 +517,9 @@ Rectangle {
+             UiSection {
+                 id: cardSec
+                 title: "Card and edge"
+-                shown: ins.item !== null
+-                UiSwitch { label: "Card behind"; hint: "A panel behind the item"; checked: ins.item !== null && ins.item.bare !== true
++                tip: H.tip("tab_shape")
++                shown: ins.isTab("shape")
++                UiSwitch { label: "Card behind"; hint: "A panel behind the item"; tip: "Draws a panel behind the item in the card colour"; checked: ins.item !== null && ins.item.bare !== true
+                            onToggled: (on) => ins.put({ bare: !on }) }
+                 Text { text: "Shape"; color: S.text; font.pixelSize: S.fs }
+                 Grid {
+@@ -456,7 +543,7 @@ Rectangle {
+                         }
+                     }
+                 }
+-                UiChoice { label: "Edge"; options: M.edgeList.map(function (e, i) { return { k: "" + i, n: e.n } })
++                UiChoice { label: "Edge"; tip: "Cuts what is inside to the shape, with a hard or soft edge (used to blend CarPlay into a shape)"; options: M.edgeList.map(function (e, i) { return { k: "" + i, n: e.n } })
+                            current: ins.item ? "" + M.edgeIndex(ins.item) : "0"
+                            onPicked: (k) => { var e = M.edgeList[parseInt(k)]; ins.put({ clip: e.clip, fade: e.fade }) } }
+                 // shape points: drag a dot to reshape the card
+@@ -514,8 +601,9 @@ Rectangle {
+             // ================================================================ ITEM: own colours
+             UiSection {
+                 title: "Colours"
+-                shown: ins.item !== null && M.colourRoles(ins.item).length > 0
+-                UiSwitch { label: "Own colours"; hint: ins.ownColours ? "This item keeps its own colours" : "Follows the theme's colours"
++                tip: H.tip("tab_colours")
++                shown: ins.isTab("colours")
++                UiSwitch { label: "Own colours"; tip: "On: this item keeps its own colours. Off: it follows the theme"; hint: ins.ownColours ? "This item keeps its own colours" : "Follows the theme's colours"
+                            checked: ins.ownColours; onToggled: (on) => ins.setOwnColours(on) }
+                 Repeater {
+                     model: ins.item && ins.ownColours ? M.colourRoles(ins.item) : []
+@@ -544,42 +632,11 @@ Rectangle {
+                 }
+             }
+ 
+-            // ================================================================ ITEM: tools
+-            UiSection {
+-                title: "Item"
+-                shown: ins.item !== null
+-                Flow {
+-                    width: parent.width; spacing: 6
+-                    UiButton { visible: ins.gauge || ins.type === "gforce"; label: "Copy look"
+-                               onClicked: ins.lookClip = { cluster: ins.item.cluster || ({}), txt: ins.item.txt || ({}), palette: ins.item.palette || "", cols: ins.item.cols || ({}) } }
+-                    UiButton { visible: ins.gauge || ins.type === "gforce"; enabled: ins.lookClip !== null; label: "Paste look"; onClicked: ins.put(ins.lookClip) }
+-                    UiButton { visible: ins.gauge; label: "Look to all gauges"
+-                               onClicked: {
+-                                   var all = Layouts.currentShapes(), lk = { cluster: ins.item.cluster || ({}), txt: ins.item.txt || ({}), palette: ins.item.palette || "", cols: ins.item.cols || ({}) }
+-                                   Layouts.beginBatch()
+-                                   for (var i = 0; i < all.length; ++i) if (all[i].id !== ins.itemId && M.isGauge(all[i].type)) Layouts.updateWidget(all[i].id, lk)
+-                                   Layouts.endBatch()
+-                               } }
+-                    UiButton { visible: M.singleTypes.indexOf(ins.type) < 0; label: "Duplicate"
+-                               onClicked: {
+-                                   var o = ins.item
+-                                   Layouts.setSnap(false)
+-                                   var nid = Layouts.placeWidget(o.type, Math.min(1 - o.w, o.x + 0.03), Math.min(1 - o.h, o.y + 0.03), o.w, o.h, o.shape || "", o.bare === true, o.style || "", o.clip === true, o.fade || 0)
+-                                   if (nid !== "") Layouts.updateWidget(nid, { palette: o.palette || "", cols: o.cols || ({}), cluster: o.cluster || ({}), txt: o.txt || ({}), lim: o.lim || ({}), shapeadj: o.shapeadj || ({}), align: o.align || "", tfit: o.tfit !== false, wrap: o.wrap === true })
+-                                   Layouts.setSnap(true)
+-                               } }
+-                    UiButton { label: "Reset item"
+-                               onClicked: { var n = M.newItemProps({ type: ins.type, cluster: (ins.type === "lamps" || ins.type === "controls") ? ins.cl() : null })
+-                                            ins.put({ style: n.style, bare: n.bare, shape: n.shape, shapeadj: ({}), clip: n.clip, fade: n.fade, palette: "", cols: ({}), lim: ({}), txt: ({}),
+-                                                      cluster: (ins.type === "lamps" || ins.type === "controls") ? ins.cl() : ({}) }) } }
+-                    UiButton { label: "Remove"; danger: true; onClicked: { var id = ins.itemId; ins.removed(); Layouts.removePlaced(id) } }
+-                }
+-            }
+-
+             // ================================================================ THEME: colour set
+             UiSection {
+                 title: "Colour set"
+-                shown: ins.item === null && Studio.hasDoc
++                tip: "Click a set to preview it on the canvas, click it again to use it."
++                shown: ins.isThemeTab("colours")
+                 note: ins.trySet !== "" ? "Previewing - click again to use" : ""
+                 Grid {
+                     columns: 3; spacing: 6; width: parent.width
+@@ -609,8 +666,8 @@ Rectangle {
+             // ================================================================ THEME: colours
+             UiSection {
+                 title: ins.nightView ? "Night colours" : "Theme colours"
+-                shown: ins.item === null && Studio.hasDoc
+-                open: false
++                tip: "Click a colour to open the picker. In Night view these are the night colours."
++                shown: ins.isThemeTab("colours")
+                 Repeater {
+                     model: ins.item === null ? Theme.editRows() : []
+                     Column {
+@@ -642,7 +699,8 @@ Rectangle {
+             // ================================================================ THEME: look
+             UiSection {
+                 title: "Look"
+-                shown: ins.item === null && Studio.hasDoc
++                tip: H.tip("theme_look")
++                shown: ins.isThemeTab("look")
+                 UiSlider { label: "Corner rounding"; value: Theme.radius / 3; valueText: (Math.round(Theme.radius * 10) / 10).toFixed(1)
+                            onReleased: (v) => ins.themeLook(function () { Theme.setEditRadius(Math.round(v * 30) / 10) }) }
+                 UiSwitch { label: "Outlines"; hint: "A thin line round cards and the CarPlay area"; checked: Theme.outlines
+@@ -656,7 +714,8 @@ Rectangle {
+             // ================================================================ THEME: icons and buttons
+             UiSection {
+                 title: "Icons and buttons"
+-                shown: ins.item === null && Studio.hasDoc
++                tip: H.tip("theme_icons")
++                shown: ins.isThemeTab("icons")
+                 note: "Warning lamps never change"
+                 property string tryPack: ""
+                 id: packSec
+@@ -696,48 +755,6 @@ Rectangle {
+         }
+     }
+ 
+-    // zone preview pop-up: the whole screen in miniature, the zone lit, the item's place now as a dashed outline
+-    Rectangle {
+-        id: zonePop
+-        visible: ins.hoverZone !== null && ins.item !== null
+-        z: 50
+-        width: ins.width - 24
+-        height: width / Math.max(1, ins.screenAspect) + 34
+-        x: 12
+-        y: Math.max(4, ins.hoverY - height - 6 < 4 ? ins.hoverY + ins.hoverH + 6 : ins.hoverY - height - 6)
+-        radius: S.radius
+-        color: S.panel2; border.color: S.accent
+-        Text { x: 10; y: 6; text: ins.hoverZone ? ins.hoverZone.g + " " + ins.hoverZone.n.toLowerCase() : ""; color: S.text; font.pixelSize: S.fs }
+-        Rectangle {
+-            id: mini
+-            x: 10; y: 26; width: parent.width - 20; height: parent.height - 34
+-            color: "#000000"; border.color: S.line
+-            Repeater {                               // every other item, faint
+-                model: zonePop.visible ? Layouts.currentShapes() : []
+-                Rectangle {
+-                    required property var modelData
+-                    visible: modelData.id !== "viewport" && modelData.id !== ins.itemId
+-                    x: modelData.x * mini.width; y: modelData.y * mini.height
+-                    width: modelData.w * mini.width; height: modelData.h * mini.height
+-                    color: "#1E2228"; border.color: "#3A4048"; border.width: 1
+-                }
+-            }
+-            Rectangle {                              // where the item is now
+-                visible: ins.item !== null
+-                x: ins.item ? ins.item.x * mini.width : 0; y: ins.item ? ins.item.y * mini.height : 0
+-                width: ins.item ? ins.item.w * mini.width : 0; height: ins.item ? ins.item.h * mini.height : 0
+-                color: "transparent"; border.color: S.dim; border.width: 1; opacity: 0.8
+-            }
+-            Rectangle {                              // the zone
+-                visible: ins.hoverZone !== null
+-                x: ins.hoverZone ? ins.hoverZone.x * mini.width : 0; y: ins.hoverZone ? ins.hoverZone.y * mini.height : 0
+-                width: ins.hoverZone ? Math.max(0.06, ins.hoverZone.w) * mini.width : 0
+-                height: ins.hoverZone ? Math.max(0.06, ins.hoverZone.h) * mini.height : 0
+-                color: Qt.rgba(0.24, 0.55, 0.99, 0.45); border.color: S.accent; border.width: 2
+-            }
+-        }
+-    }
+-
+     // a look option to preview (first click) and use (second click)
+     component OptionChip: Item {
+         id: oc
+diff --git a/studio/PartsPanel.qml b/studio/PartsPanel.qml
+index 67e9f67..cafb099 100644
+--- a/studio/PartsPanel.qml
++++ b/studio/PartsPanel.qml
+@@ -2,6 +2,7 @@ import QtQuick
+ import E85
+ import "UiStyle.js" as S
+ import "ItemModel.js" as M
++import "HelpText.js" as H
+ 
+ // Parts gallery (S2): everything that can go on a theme, as live previews. Search, categories, and the
+ // ready-made gauge designs by style family. Click a card to add it (a design goes onto the selected gauge,
+@@ -52,7 +53,11 @@ Rectangle {
+         id: head
+         x: 12; y: 12; width: parent.width - 24
+         spacing: 10
+-        Text { text: "PARTS"; color: S.dim; font.pixelSize: S.fsHead; font.bold: true; font.letterSpacing: 0.8 }
++        Row {
++            spacing: 8
++            Text { text: "PARTS"; color: S.dim; font.pixelSize: S.fsHead; font.bold: true; font.letterSpacing: 0.8 }
++            UiInfo { tip: H.tip("parts") }
++        }
+         Rectangle {
+             width: parent.width; height: 30; radius: S.radius; color: S.bg; border.color: q.activeFocus ? S.accent : S.line
+             TextInput {
+@@ -61,6 +66,8 @@ Rectangle {
+                 verticalAlignment: TextInput.AlignVCenter; color: S.text; font.pixelSize: S.fs; selectByMouse: true; clip: true
+                 onTextChanged: pp.query = text.trim()
+             }
++            MouseArea { id: qh; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
++            UiTip { text: H.tip("search"); hovered: qh.containsMouse && q.text === "" && !q.activeFocus }
+             Text { visible: q.text === ""; x: 10; anchors.verticalCenter: parent.verticalCenter; text: "Search: rpm, arc, retro, lamps ..."
+                    color: S.faint; font.pixelSize: S.fs }
+             Text { visible: q.text !== ""; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+@@ -78,6 +85,7 @@ Rectangle {
+                     color: on ? S.accent : (cm.containsMouse ? S.hover : S.row)
+                     Text { id: ct; anchors.centerIn: parent; text: parent.modelData.n; color: S.text; font.pixelSize: S.fsSmall + 1 }
+                     MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; onClicked: pp.cat = parent.modelData.k }
++                    UiTip { text: parent.modelData.k === "designs" ? H.tip("designs") : H.tip("categories"); hovered: cm.containsMouse }
+                 }
+             }
+         }
+@@ -122,6 +130,7 @@ Rectangle {
+                 Text { x: 8; y: parent.height - 16; width: parent.width - 16; elide: Text.ElideRight
+                        text: card.modelData.design !== undefined ? card.modelData.family : card.modelData.h; color: S.faint; font.pixelSize: S.fsSmall }
+             }
++            UiTip { text: card.modelData.design !== undefined ? "Click to put this design on the selected gauge" : "Click to add, or drag onto the canvas"; hovered: cma.containsMouse && !cma.pressed }
+             MouseArea {
+                 id: cma
+                 anchors.fill: parent; hoverEnabled: true
+diff --git a/studio/StudioMain.qml b/studio/StudioMain.qml
+index 16c65d4..ba4b09d 100644
+--- a/studio/StudioMain.qml
++++ b/studio/StudioMain.qml
+@@ -3,6 +3,7 @@ import QtQuick.Window
+ import E85
+ import "ItemModel.js" as M
+ import "UiStyle.js" as S
++import "HelpText.js" as H
+ 
+ // E85 Theme Studio. S1: canvas, screens and files. S2: layout and items.
+ // A desktop design tool (not the car's iDrive menus):
+@@ -113,25 +114,39 @@ Window {
+         Row {
+             anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
+             spacing: 8
+-            BarButton { label: "Screen: " + (prof.name || "-"); maxW: 220; onClicked: { win.tab = "file"; panel.go("screen") } }
+-            BarButton { label: "Car: " + Studio.vehicleName; maxW: 200; enabled: Studio.hasDoc; onClicked: { win.tab = "file"; panel.go("car") } }
+-            // S2: theme mode switch, next to the Car setting (spec "Theme modes")
+-            BarButton { label: "Head unit"; enabled: Studio.hasDoc; active: Studio.hasDoc && Studio.themeMode === "head_unit"; onClicked: Studio.setThemeMode("head_unit") }
+-            BarButton { label: "Cluster"; enabled: Studio.hasDoc; active: Studio.hasDoc && Studio.themeMode === "cluster"
+-                        warn: Studio.hasDoc && Studio.themeMode === "cluster" && Studio.clusterMissing.length > 0
+-                        onClicked: Studio.setThemeMode("cluster") }
+-            Item { width: 6; height: 1 }
+-            BarButton { label: "Day"; enabled: Studio.hasDoc; active: !Studio.nightView; onClicked: Studio.setNightView(false) }
+-            BarButton { label: "Night"; enabled: Studio.hasDoc; active: Studio.nightView; onClicked: Studio.setNightView(true) }
+-            Item { width: 6; height: 1 }
+-            BarButton { label: "Fit"; active: !win.realSize; onClicked: win.realSize = false }
+-            BarButton { label: "Real size"; active: win.realSize; onClicked: win.realSize = true }
+-            BarButton { label: "Snap"; active: win.snapOn; onClicked: win.snapOn = !win.snapOn }
+-            BarButton { label: "Zones"; active: win.zonesOn; onClicked: win.zonesOn = !win.zonesOn }
+-            Item { width: 6; height: 1 }
+-            BarButton { label: "Undo"; enabled: Studio.canUndo; onClicked: Studio.undo() }
+-            BarButton { label: "Redo"; enabled: Studio.canRedo; onClicked: Studio.redo() }
+-            BarButton { label: "Save"; enabled: Studio.hasDoc; active: Studio.dirty; onClicked: win.doSave("") }
++            // grouped left to right: what the theme is for | how the canvas shows it | canvas tools | history and saving
++            BarButton { label: "Screen: " + (prof.name || "-"); maxW: 200; tip: H.tip("screen"); onClicked: panel.go("screen") }
++            BarButton { label: "Car: " + Studio.vehicleName; maxW: 170; enabled: Studio.hasDoc; tip: H.tip("car"); onClicked: panel.go("car") }
++            Segment {
++                options: [{ k: "head_unit", n: "Head unit" }, { k: "cluster", n: "Cluster" }]
++                current: Studio.hasDoc ? Studio.themeMode : ""
++                enabled: Studio.hasDoc
++                warnKey: Studio.hasDoc && Studio.themeMode === "cluster" && Studio.clusterMissing.length > 0 ? "cluster" : ""
++                tip: H.tip("mode")
++                onPicked: (k) => Studio.setThemeMode(k)
++            }
++            Sep {}
++            Segment {
++                options: [{ k: "day", n: "Day" }, { k: "night", n: "Night" }]
++                current: Studio.nightView ? "night" : "day"
++                enabled: Studio.hasDoc
++                tip: H.tip("daynight")
++                onPicked: (k) => Studio.setNightView(k === "night")
++            }
++            Segment {
++                options: [{ k: "fit", n: "Fit" }, { k: "real", n: "Real size" }]
++                current: win.realSize ? "real" : "fit"
++                tip: H.tip("fit")
++                onPicked: (k) => win.realSize = k === "real"
++            }
++            Sep {}
++            BarButton { label: "Snap"; active: win.snapOn; tip: H.tip("snap"); onClicked: win.snapOn = !win.snapOn }
++            BarButton { label: "Zones"; active: win.zonesOn; tip: H.tip("zones"); onClicked: win.zonesOn = !win.zonesOn }
++            Sep {}
++            BarButton { label: "Undo"; enabled: Studio.canUndo; tip: H.tip("undo"); onClicked: Studio.undo() }
++            BarButton { label: "Redo"; enabled: Studio.canRedo; tip: H.tip("undo"); onClicked: Studio.redo() }
++            BarButton { label: "Save"; enabled: Studio.hasDoc; active: Studio.dirty; tip: H.tip("save"); onClicked: win.doSave("") }
++            BarButton { label: "?"; tip: "Help: every tool explained"; onClicked: win.tab = "help" }
+         }
+     }
+ 
+@@ -168,10 +183,10 @@ Window {
+             id: tabRow
+             width: parent.width - 1; height: 40
+             Repeater {
+-                model: [ { k: "parts", n: "PARTS" }, { k: "file", n: "FILE" } ]
++                model: [ { k: "parts", n: "PARTS" }, { k: "file", n: "FILE" }, { k: "help", n: "HELP" } ]
+                 Rectangle {
+                     required property var modelData
+-                    width: tabRow.width / 2; height: tabRow.height
++                    width: tabRow.width / 3; height: tabRow.height
+                     color: win.tab === modelData.k ? cRowHi : cPanel
+                     Text { anchors.centerIn: parent; text: modelData.n; color: win.tab === parent.modelData.k ? cText : cDim
+                            font.pixelSize: 12; font.bold: true; font.letterSpacing: 1 }
+@@ -463,6 +478,14 @@ Window {
+         onDragCancel: ghost.visible = false
+     }
+ 
++    // ================================================================= S2: help (left, HELP tab)
++    HelpPanel {
++        id: helpPanel
++        visible: win.tab === "help"
++        x: 0; y: panel.y + tabRow.height
++        width: panel.width - 1; height: panel.height - tabRow.height
++    }
++
+     // ================================================================= S2: settings (right)
+     Inspector {
+         id: inspector
+@@ -583,7 +606,12 @@ Window {
+                     }
+                     // snap one moving edge set to the screen edges, the centre lines and the other items
+                     function targets(axis, selfId) {
+-                        var t = [0, 0.5, 1]
++                        var t = [0, 0.5, 1], zs = M.zones(win.pxW / win.pxH)
++                        for (var z = 0; z < zs.length; ++z) {           // the zones' edges and centres
++                            if (zs[z].n === "Whole screen") continue
++                            var za = axis === "x" ? zs[z].x : zs[z].y, zl = axis === "x" ? zs[z].w : zs[z].h
++                            t.push(za, za + zl / 2, za + zl)
++                        }
+                         for (var i = 0; i < win.shapes.length; ++i) {
+                             var o = win.shapes[i]
+                             if (o.id === selfId || o.id === "viewport") continue
+@@ -644,7 +672,7 @@ Window {
+ 
+                     // zones (spec: inner / outer top and bottom, middle, left and right) - the editor's own placement zones
+                     Repeater {
+-                        model: win.zonesOn ? M.zones(win.pxW / win.pxH) : []
++                        model: win.zonesOn || (win.snapOn && overlay.drag !== null && overlay.live !== null) ? M.zones(win.pxW / win.pxH) : []
+                         Rectangle {
+                             required property var modelData
+                             visible: modelData.n !== "Whole screen" && modelData.n !== "Full height"
+@@ -780,7 +808,8 @@ Window {
+                 }
+                 return best === "" ? "Middle" : best
+             }
+-            Text { id: layHead; text: "LAYERS  (front first)"; color: cDim; font.pixelSize: 13; font.bold: true; font.letterSpacing: 1 }
++            Text { id: layHead; text: "LAYERS  (front first)"; color: cDim; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.8 }
++            UiInfo { x: layHead.implicitWidth + 8; y: -1; tip: H.tip("layers") }
+             Text { visible: layers.order.length === 0; y: 30; text: "Nothing placed yet: click or drag a part from PARTS."; color: cDim; font.pixelSize: 14 }
+             ListView {
+                 id: layList
+@@ -849,15 +878,46 @@ Window {
+         property bool active: false
+         property bool warn: false
+         property real maxW: 1000
++        property string tip: ""
+         signal clicked()
+-        height: 30; width: Math.min(maxW, Math.max(64, bbText.implicitWidth + 24)); radius: 4
++        height: 30; width: Math.min(maxW, Math.max(56, bbText.implicitWidth + 20)); radius: 4
+         color: !enabled ? "transparent" : (bbMa.pressed ? "#2E343C" : (warn ? "#8A5A00" : (active ? "#3D8BFD" : "#252A31")))
+         border.color: "#323840"
+         opacity: enabled ? 1 : 0.4
+         Text { id: bbText; anchors.centerIn: parent; width: Math.min(implicitWidth, bb.maxW - 16); elide: Text.ElideRight
+                text: bb.label; color: "#E8EAED"; font.pixelSize: 13 }
+-        MouseArea { id: bbMa; anchors.fill: parent; onClicked: bb.clicked() }
++        MouseArea { id: bbMa; anchors.fill: parent; hoverEnabled: true; onClicked: bb.clicked() }
++        UiTip { text: bb.tip; hovered: bbMa.containsMouse }
++    }
++
++    // a few options side by side, one lit (e.g. Day | Night)
++    component Segment: Row {
++        id: seg
++        property var options: []
++        property string current: ""
++        property string warnKey: ""
++        property string tip: ""
++        signal picked(string k)
++        spacing: 0
++        opacity: enabled ? 1 : 0.4
++        Repeater {
++            model: seg.options
++            Rectangle {
++                id: sb
++                required property var modelData
++                required property int index
++                readonly property bool on: seg.current === modelData.k
++                height: 30; width: sbt.implicitWidth + 20
++                radius: 4
++                color: seg.warnKey === modelData.k ? "#8A5A00" : (on ? "#3D8BFD" : (sbm.containsMouse ? "#2E343C" : "#252A31"))
++                border.color: "#323840"
++                Text { id: sbt; anchors.centerIn: parent; text: sb.modelData.n; color: "#E8EAED"; font.pixelSize: 13 }
++                MouseArea { id: sbm; anchors.fill: parent; hoverEnabled: true; enabled: seg.enabled; onClicked: seg.picked(sb.modelData.k) }
++                UiTip { text: seg.tip; hovered: sbm.containsMouse }
++            }
++        }
+     }
++    component Sep: Rectangle { width: 1; height: 24; color: "#323840"; anchors.verticalCenter: parent ? parent.verticalCenter : undefined }
+ 
+     component MenuRow: Rectangle {
+         id: mr
+diff --git a/studio/UiButton.qml b/studio/UiButton.qml
+index 3d7bffa..cd731b0 100644
+--- a/studio/UiButton.qml
++++ b/studio/UiButton.qml
+@@ -7,6 +7,7 @@ Rectangle {
+     property bool primary: false
+     property bool danger: false
+     property bool active: false
++    property string tip: ""
+     signal clicked()
+     height: 28
+     width: Math.max(56, t.implicitWidth + 20)
+@@ -17,4 +18,5 @@ Rectangle {
+     opacity: enabled ? 1 : 0.4
+     Text { id: t; anchors.centerIn: parent; text: b.label; color: b.danger ? S.danger : S.text; font.pixelSize: S.fs }
+     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; onClicked: b.clicked() }
++    UiTip { text: b.tip; hovered: ma.containsMouse }
+ }
+diff --git a/studio/UiChoice.qml b/studio/UiChoice.qml
+index 1e870c5..54fa34e 100644
+--- a/studio/UiChoice.qml
++++ b/studio/UiChoice.qml
+@@ -7,10 +7,13 @@ Item {
+     property string label: ""
+     property var options: []
+     property string current: ""
++    property string tip: ""
+     signal picked(string k)
+     width: parent ? parent.width : 280
+     height: (label !== "" ? 20 : 0) + flow.height
+-    Text { visible: ch.label !== ""; text: ch.label; color: S.text; font.pixelSize: S.fs }
++    Text { id: chl; visible: ch.label !== ""; text: ch.label; color: S.text; font.pixelSize: S.fs
++           MouseArea { id: chh; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton } }
++    UiTip { target: chl; text: ch.tip; hovered: chh.containsMouse }
+     Flow {
+         id: flow
+         y: ch.label !== "" ? 20 : 0
+diff --git a/studio/UiDropdown.qml b/studio/UiDropdown.qml
+index 1df2b7f..434bf6c 100644
+--- a/studio/UiDropdown.qml
++++ b/studio/UiDropdown.qml
+@@ -10,6 +10,7 @@ Column {
+     property string current: ""
+     property bool open: false
+     property int maxRows: 8
++    property string tip: ""
+     signal picked(string k)
+     width: parent ? parent.width : 280
+     spacing: 4
+@@ -30,6 +31,7 @@ Column {
+         Text { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                text: dd.open ? "▴" : "▾"; color: S.dim; font.pixelSize: S.fs }
+         MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; onClicked: dd.open = !dd.open }
++        UiTip { text: dd.tip; hovered: bm.containsMouse && !dd.open }
+     }
+     Rectangle {
+         visible: dd.open
+diff --git a/studio/UiInfo.qml b/studio/UiInfo.qml
+new file mode 100644
+index 0000000..9114bba
+--- /dev/null
++++ b/studio/UiInfo.qml
+@@ -0,0 +1,14 @@
++import QtQuick
++import "UiStyle.js" as S
++
++// (i): hover it for a short note on the tool or area next to it
++Rectangle {
++    id: info
++    property string tip: ""
++    width: 16; height: 16; radius: 8
++    color: im.containsMouse ? S.accent : "transparent"
++    border.color: im.containsMouse ? S.accent : S.faint; border.width: 1
++    Text { anchors.centerIn: parent; text: "i"; color: im.containsMouse ? "#FFFFFF" : S.dim; font.pixelSize: 11; font.bold: true; font.italic: true }
++    MouseArea { id: im; anchors.fill: parent; anchors.margins: -3; hoverEnabled: true }
++    UiTip { text: info.tip; hovered: im.containsMouse }
++}
+diff --git a/studio/UiSection.qml b/studio/UiSection.qml
+index 78591ef..7d4185f 100644
+--- a/studio/UiSection.qml
++++ b/studio/UiSection.qml
+@@ -8,6 +8,7 @@ Column {
+     property bool open: true
+     property bool shown: true
+     property string note: ""                 // small text right of the title
++    property string tip: ""                  // (i) beside the title
+     default property alias content: body.data
+     visible: shown
+     width: parent ? parent.width : 300
+@@ -15,11 +16,12 @@ Column {
+     Rectangle {
+         width: parent.width; height: 34
+         color: hm.containsMouse ? S.hover : "transparent"
+-        Text { x: 12; anchors.verticalCenter: parent.verticalCenter; text: (sec.open ? "▾  " : "▸  ") + sec.title.toUpperCase()
++        Text { id: titleText; x: 12; anchors.verticalCenter: parent.verticalCenter; text: (sec.open ? "▾  " : "▸  ") + sec.title.toUpperCase()
+                color: S.dim; font.pixelSize: S.fsHead; font.bold: true; font.letterSpacing: 0.8 }
+         Text { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
+                text: sec.note; color: S.faint; font.pixelSize: S.fsSmall }
+         MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; onClicked: sec.open = !sec.open }
++        UiInfo { visible: sec.tip !== ""; x: titleText.x + titleText.implicitWidth + 8; anchors.verticalCenter: parent.verticalCenter; tip: sec.tip }
+     }
+     Column {
+         id: body
+diff --git a/studio/UiSlider.qml b/studio/UiSlider.qml
+index f8d8ee0..9492db9 100644
+--- a/studio/UiSlider.qml
++++ b/studio/UiSlider.qml
+@@ -9,10 +9,13 @@ Item {
+     property string label: ""
+     property string valueText: ""
+     property real value: 0
++    property string tip: ""
+     signal moved(real v)
+     signal released(real v)
+     width: parent ? parent.width : 280
+     height: 42
++    MouseArea { id: slh; x: 0; y: 0; width: parent.width; height: 20; hoverEnabled: true; acceptedButtons: Qt.NoButton }
++    UiTip { text: sl.tip; hovered: slh.containsMouse }
+     Text { x: 0; y: 0; text: sl.label; color: S.text; font.pixelSize: S.fs; width: parent.width * 0.6; elide: Text.ElideRight }
+     Text { anchors.right: parent.right; y: 0; text: sl.valueText; color: S.dim; font.pixelSize: S.fs }
+     Item {
+diff --git a/studio/UiSwitch.qml b/studio/UiSwitch.qml
+index c54d7c9..570dda4 100644
+--- a/studio/UiSwitch.qml
++++ b/studio/UiSwitch.qml
+@@ -7,6 +7,7 @@ Item {
+     property string label: ""
+     property string hint: ""
+     property bool checked: false
++    property string tip: ""
+     signal toggled(bool on)
+     width: parent ? parent.width : 280
+     height: hint !== "" ? 40 : 28
+@@ -23,5 +24,6 @@ Item {
+         Rectangle { width: 14; height: 14; radius: 7; y: 2; x: sw.checked ? parent.width - 16 : 2; color: "#FFFFFF"
+                     Behavior on x { NumberAnimation { duration: 120 } } }
+     }
+-    MouseArea { anchors.fill: parent; onClicked: sw.toggled(!sw.checked) }
++    MouseArea { id: swm; anchors.fill: parent; hoverEnabled: true; onClicked: sw.toggled(!sw.checked) }
++    UiTip { text: sw.tip; hovered: swm.containsMouse }
+ }
+diff --git a/studio/UiTabs.qml b/studio/UiTabs.qml
+new file mode 100644
+index 0000000..a08ea95
+--- /dev/null
++++ b/studio/UiTabs.qml
+@@ -0,0 +1,30 @@
++import QtQuick
++import "UiStyle.js" as S
++
++// Tabs across the top of a panel. tabs = [{ k, n, tip }]
++Rectangle {
++    id: tb
++    property var tabs: []
++    property string current: ""
++    signal picked(string k)
++    width: parent ? parent.width : 300
++    height: 36
++    color: S.panel
++    Row {
++        anchors.fill: parent
++        Repeater {
++            model: tb.tabs
++            Rectangle {
++                id: tab
++                required property var modelData
++                readonly property bool on: tb.current === modelData.k
++                width: tb.width / Math.max(1, tb.tabs.length); height: tb.height
++                color: on ? S.panel2 : (tm.containsMouse ? S.hover : "transparent")
++                Text { anchors.centerIn: parent; text: tab.modelData.n; color: tab.on ? S.text : S.dim; font.pixelSize: S.fs; font.bold: tab.on }
++                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: tab.on ? 2 : 1; color: tab.on ? S.accent : S.line }
++                MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: tb.picked(tab.modelData.k) }
++                UiTip { text: tab.modelData.tip || ""; hovered: tm.containsMouse }
++            }
++        }
++    }
++}
+diff --git a/studio/UiTip.qml b/studio/UiTip.qml
+new file mode 100644
+index 0000000..227f543
+--- /dev/null
++++ b/studio/UiTip.qml
+@@ -0,0 +1,36 @@
++import QtQuick
++import QtQuick.Window
++import "UiStyle.js" as S
++
++// Hover tip: put it inside a control and bind hovered to the control's mouse area. After a short wait a small
++// bubble with text appears under the control (above it near the bottom of the window), over everything else.
++Item {
++    id: tp
++    property string text: ""
++    property bool hovered: false
++    property Item target: parent
++    width: 0; height: 0
++    Timer { id: wait; interval: 500; onTriggered: bubble.place() }
++    onHoveredChanged: { if (hovered && text !== "") wait.restart(); else { wait.stop(); bubble.visible = false } }
++    TextMetrics { id: tm; font.pixelSize: S.fs; text: tp.text }
++    Rectangle {
++        id: bubble
++        parent: tp.Window.contentItem
++        visible: false
++        z: 10000
++        width: Math.min(300, tm.width + 2) + 20
++        height: tt.implicitHeight + 14
++        radius: 5
++        color: "#2B3139"; border.color: S.line
++        function place() {
++            if (!tp.target || !parent) return
++            var p = tp.target.mapToItem(parent, 0, 0), W = parent.width, H = parent.height
++            var bx = Math.max(6, Math.min(W - width - 6, p.x + tp.target.width / 2 - width / 2))
++            var by = p.y + tp.target.height + 6
++            if (by + height > H - 6) by = p.y - height - 6
++            x = bx; y = Math.max(6, by)
++            visible = true
++        }
++        Text { id: tt; x: 10; y: 7; width: parent.width - 20; wrapMode: Text.WordWrap; text: tp.text; color: S.text; font.pixelSize: S.fs }
++    }
++}
+diff --git a/studio/ZonePicker.qml b/studio/ZonePicker.qml
+new file mode 100644
+index 0000000..a9f8645
+--- /dev/null
++++ b/studio/ZonePicker.qml
+@@ -0,0 +1,83 @@
++import QtQuick
++import "UiStyle.js" as S
++import "ItemModel.js" as M
++
++// Zone picker (S2): the whole screen in miniature with its zones. Hover a zone to light it and read its name,
++// click to put the item there at the zone's size. The larger zones (full-height sides, centre stage, whole
++// screen) overlap the small ones, so they are buttons underneath.
++Column {
++    id: zp
++    property real aspect: 3.5
++    property var item: null                    // the selected item (its place is drawn as an outline)
++    property var others: []                    // every item (drawn faint)
++    signal picked(var zone)
++    spacing: 6
++    width: parent ? parent.width : 300
++    readonly property var all: M.zones(aspect)
++    readonly property var small: all.filter(function (z) { return z.n !== "Full height" && z.n !== "Centre stage" && z.n !== "Whole screen" })
++    readonly property var big: all.filter(function (z) { return z.n === "Full height" || z.n === "Centre stage" || z.n === "Whole screen" })
++    property var hover: null
++
++    Rectangle {
++        id: mini
++        width: parent.width; height: Math.max(40, width / Math.max(1, zp.aspect))
++        color: "#000000"; border.color: S.line; radius: 2
++        Repeater {
++            model: zp.others
++            Rectangle {
++                required property var modelData
++                visible: modelData.id !== "viewport" && (!zp.item || modelData.id !== zp.item.id)
++                x: modelData.x * mini.width; y: modelData.y * mini.height; width: modelData.w * mini.width; height: modelData.h * mini.height
++                color: "#1E2228"; border.color: "#3A4048"
++            }
++        }
++        Repeater {
++            model: zp.small
++            Rectangle {
++                id: zr
++                required property var modelData
++                readonly property bool lit: zp.hover === modelData
++                x: modelData.x * mini.width; y: modelData.y * mini.height; width: modelData.w * mini.width; height: modelData.h * mini.height
++                color: lit ? Qt.rgba(0.24, 0.55, 0.99, 0.45) : "transparent"
++                border.color: lit ? S.accent : "#2C4A75"; border.width: lit ? 2 : 1
++                MouseArea { anchors.fill: parent; hoverEnabled: true
++                            onContainsMouseChanged: { if (containsMouse) zp.hover = zr.modelData; else if (zp.hover === zr.modelData) zp.hover = null }
++                            onClicked: zp.picked(zr.modelData) }
++            }
++        }
++        Rectangle {                                // a big zone being hovered (from the buttons)
++            visible: zp.hover !== null && zp.big.indexOf(zp.hover) >= 0
++            x: zp.hover ? zp.hover.x * mini.width : 0; y: zp.hover ? zp.hover.y * mini.height : 0
++            width: zp.hover ? zp.hover.w * mini.width : 0; height: zp.hover ? zp.hover.h * mini.height : 0
++            color: Qt.rgba(0.24, 0.55, 0.99, 0.35); border.color: S.accent; border.width: 2
++        }
++        Rectangle {                                // where the item is now
++            visible: zp.item !== null
++            x: zp.item ? zp.item.x * mini.width : 0; y: zp.item ? zp.item.y * mini.height : 0
++            width: zp.item ? zp.item.w * mini.width : 0; height: zp.item ? zp.item.h * mini.height : 0
++            color: "transparent"; border.color: "#FFFFFF"; border.width: 1; opacity: 0.7
++        }
++    }
++    Text {
++        width: parent.width; elide: Text.ElideRight
++        text: zp.hover ? zp.hover.g + " - " + zp.hover.n.toLowerCase() + "  (click to put it here)" : "Hover a zone to see its name, click to put the item there"
++        color: zp.hover ? S.text : S.faint; font.pixelSize: S.fsSmall
++    }
++    Flow {
++        width: parent.width; spacing: 4
++        Repeater {
++            model: zp.big
++            Rectangle {
++                id: bz
++                required property var modelData
++                height: 24; width: bt.implicitWidth + 14; radius: 4
++                color: bm.containsMouse ? S.hover : S.row; border.color: S.line
++                Text { id: bt; anchors.centerIn: parent; color: S.text; font.pixelSize: S.fsSmall
++                       text: bz.modelData.n === "Full height" ? bz.modelData.g + ", full height" : bz.modelData.n }
++                MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true
++                            onContainsMouseChanged: { if (containsMouse) zp.hover = bz.modelData; else if (zp.hover === bz.modelData) zp.hover = null }
++                            onClicked: zp.picked(bz.modelData) }
++            }
++        }
++    }
++}

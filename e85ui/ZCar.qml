@@ -21,11 +21,25 @@ WidgetBase {
     property real hb: 0                 // handbrake light 0..1 (smoothed)
     property real lastV: 0
     property real dist: 0               // distance driven (for lamp posts, trees, speed lines)
-    readonly property bool fxSpeed: Config.zcarSpeed
-    readonly property bool fxPosts: Config.zcarPosts
-    readonly property bool fxTrees: Config.zcarTrees
-    readonly property bool fxKerbs: Config.zcarKerbs
-    readonly property bool fxScan: Config.zcarScan && !Config.reduceMotion
+    // S2: the road and glow settings belong to the theme (this item's cluster: zc_speed_lines, zc_lamp_posts,
+    // zc_trees, zc_kerbs, zc_scan, zc_glow). The car's Widgets menu can change them for this theme without
+    // touching the theme file (Config.widgetOverrides).
+    readonly property var zcl: (cfg && cfg.cluster) ? cfg.cluster : ({})
+    readonly property var zov: {
+        var all = Config.widgetOverrides, th = all ? all[Layouts.activeKey] : undefined
+        return (th && cfg && th[cfg.id]) ? th[cfg.id] : ({})
+    }
+    function zfx(k, def) {
+        if (zov[k] !== undefined) return zov[k] === true
+        if (zcl["zc_" + k] !== undefined) return zcl["zc_" + k] === true
+        return def
+    }
+    readonly property bool fxSpeed: zfx("speed_lines", false)
+    readonly property bool fxPosts: zfx("lamp_posts", false)
+    readonly property bool fxTrees: zfx("trees", false)
+    readonly property bool fxKerbs: zfx("kerbs", true)
+    readonly property bool fxScan: zfx("scan", false) && !Config.reduceMotion
+    readonly property bool fxGlow: zfx("glow", true)
     readonly property color line: zc.carLines
     // nose to tail: z, half width, underside, shoulder height (the simple wire car)
     readonly property var body: [[2.08,.30,.30,.42],[2.0,.60,.24,.52],[1.82,.78,.30,.60],[1.62,.86,.68,.77],[1.35,.90,.78,.83],
@@ -138,7 +152,7 @@ WidgetBase {
                     }
                 c.strokeStyle = k || col; c.lineWidth = w; c.globalAlpha = a; c.stroke()
             }
-            function glowLines(lines, w, k, m) { batch(lines, .13, w * 4.2, k, m); batch(lines, .95, w, k, m) }
+            function glowLines(lines, w, k, m) { if (zc.fxGlow) batch(lines, .13, w * 4.2, k, m); batch(lines, .95, w, k, m) }
             function mirror(pts) { return pts.map(function(p) { return [-p[0], p[1], p[2]] }) }
             var i, j, n
 

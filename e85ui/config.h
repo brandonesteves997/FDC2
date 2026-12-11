@@ -56,6 +56,9 @@ class Config : public QObject
     Q_PROPERTY(int screenRotation READ screenRotation NOTIFY displayChanged)
     Q_PROPERTY(bool dualDisplay READ dualDisplay NOTIFY displayChanged)
     Q_PROPERTY(bool displayDirty READ displayDirty NOTIFY displayChanged)   // rotation / dual changed since start-up
+    // S2: the car's own changes to a theme's animated widgets (Widgets menu), never written into the theme:
+    //     { "<theme key>": { "<item id>": { "trees": true, ... } } }
+    Q_PROPERTY(QVariantMap widgetOverrides READ widgetOverrides NOTIFY settingsChanged)
 
 public:
     explicit Config(const QString &dataDir, QObject *parent = nullptr);
@@ -139,6 +142,9 @@ public:
     Q_INVOKABLE void setZcarStyle(const QString &v);                 // wire | cartoon
     Q_INVOKABLE void setZcarFx(const QString &key, bool on);         // speed_lines | lamp_posts | trees | kerbs | scan
     Q_INVOKABLE void setCameraGuides(bool on);
+    QVariantMap widgetOverrides() const { return m_json.value("widget_overrides").toObject().toVariantMap(); }
+    Q_INVOKABLE void setWidgetOverride(const QString &themeKey, const QString &itemId, const QString &key, const QVariant &value);
+    Q_INVOKABLE void clearWidgetOverrides(const QString &themeKey);    // Widgets menu > Back to theme default
     Q_INVOKABLE void setSportThemeMode(const QString &mode);
     Q_INVOKABLE void setDrive(const QString &key, const QVariant &value);   // drive_mode | drive_view | comfort_theme | eco_theme | shrink_dials | mode_sound
     Q_INVOKABLE void setSportTheme(const QString &key);

@@ -12,6 +12,8 @@ Item {
     // no mode chimes and no second cluster window
     property bool allowEditor: true
     property bool previewOnly: false
+    // S2: the Theme Studio canvas has its own Edit panel, so the screen's own side menu and its hints are hidden there
+    property bool showMenu: true
     // drive-mode tone (menu: Sport > Mode sound): plays when Comfort / Eco / Sport changes
     readonly property string modeNow: Vehicle.sport ? "sport" : Config.driveMode
     property string modePrev: ""
@@ -281,6 +283,7 @@ Item {
         id: sideMenu
         anchors.fill: parent
         z: 47
+        visible: win.showMenu
         suppressed: win.menuShown
         clusterTestOn: win.clusterTestOn
         onClusterTest: (on) => win.clusterTestOn = on
@@ -288,7 +291,7 @@ Item {
 
     // ---- empty style hint ----
     FitText {
-        visible: win.free && Layouts.freeWidgets.length === 0 && !Layouts.editing && !sideMenu.shown
+        visible: win.showMenu && win.free && Layouts.freeWidgets.length === 0 && !Layouts.editing && !sideMenu.shown
         z: 5
         anchors.centerIn: parent
         width: parent.width * 0.5; height: win.u * 0.06

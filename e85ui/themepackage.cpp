@@ -161,7 +161,7 @@ bool write(const QString &path, const ThemeDoc &doc, QString *error)
     return true;
 }
 
-QStringList problems(const ThemeDoc &doc)
+QStringList problems(const ThemeDoc &doc, bool allowEmpty)
 {
     QStringList p;
     if (doc.manifest.isEmpty()) {
@@ -173,7 +173,7 @@ QStringList problems(const ThemeDoc &doc)
         p << QStringLiteral("Needs update: made for a newer Head Unit (theme format %1, this unit reads %2)").arg(fv).arg(kFormatVersion);
     else if (fv < 2)
         p << QStringLiteral("unknown theme format %1").arg(fv);
-    if (doc.layout.value("items").toArray().isEmpty())
+    if (doc.layout.value("items").toArray().isEmpty() && !allowEmpty)
         p << QStringLiteral("the theme has no items");
     if (!doc.palettes.value("day").isObject())
         p << QStringLiteral("the theme has no day colours");
@@ -322,6 +322,182 @@ ThemeDoc fromLegacy(const QJsonObject &v1In, const QString &key, const LegacySou
     return d;
 }
 
+QString themeMode(const ThemeDoc &doc)
+{
+    return doc.manifest.value("theme_mode").toString() == QLatin1String("cluster") ? QStringLiteral("cluster")
+                                                                                    : QStringLiteral("head_unit");
+}
+
+QStringList clusterMissing(const ThemeDoc &doc)
+{
+    bool speed = false, fuel = false, lamps = false;
+    for (const QJsonValue &v : doc.layout.value("items").toArray()) {
+        const QJsonObject it = v.toObject();
+        const QString type = it.value("type").toString();
+        if (type == QLatin1String("speed"))
+            speed = true;
+        else if (type == QLatin1String("fuel"))
+            fuel = true;
+        else if (type == QLatin1String("lamps")) {
+            const QString g = doc.widgets.value(it.value("id").toString()).value("cluster").toObject().value("group").toString("all");
+            if (g == QLatin1String("all") || g == QLatin1String("warn"))
+                lamps = true;
+        }
+    }
+    QStringList m;
+    if (!speed)
+        m << QStringLiteral("a speed gauge");
+    if (!fuel)
+        m << QStringLiteral("a fuel gauge");
+    if (!lamps)
+        m << QStringLiteral("warning lamps (All lamps or Warning lamps)");
+    return m;
+}
+
+ThemeDoc newBlank(const QString &name, const QVariantMap &profile, const QString &vehicleId, const QJsonObject &dayBlock)
+{
+    ThemeDoc d;
+    QJsonObject L;
+    L.insert("frame", QStringLiteral("stage"));
+    L.insert("stage", QStringLiteral("free"));
+    L.insert("wing_fraction", 0.30);
+    L.insert("items", QJsonArray());
+    d.layout = L;
+    d.palettes = QJsonObject{ { "day", dayBlock }, { "night", derivedNight(dayBlock) } };
+    const QString now = QDateTime::currentDateTime().toString(Qt::ISODate);
+    d.manifest = QJsonObject{
+        { "format_version", kFormatVersion },
+        { "id", slug(name) },
+        { "name", name },
+        { "author", QString() },
+        { "created", now },
+        { "modified", now },
+        { "designed_for", profile.value("id").toString() },
+        { "checked_profiles", QJsonArray() },
+        { "vehicle", vehicleId },
+        { "theme_mode", QStringLiteral("head_unit") },
+        { "min_headunit_version", headUnitVersion() },
+    };
+    updateSizes(&d, profile);
+    return d;
+}
+
+ThemeDoc viewFor(const ThemeDoc &doc, bool nightView)
+{
+    if (!nightView)
+        return doc;
+    ThemeDoc v = doc;
+    QJsonObject day = doc.palettes.value("day").toObject();
+    const QJsonObject night = doc.palettes.value("night").toObject();
+    if (night.value("colours").isObject())
+        day.insert("colours", night.value("colours"));      // night colours on the day's look and pictures
+    QJsonObject p = v.palettes;
+    p.insert("day", day);
+    v.palettes = p;
+    return v;
+}
+
+ThemeDoc mergeLegacy(const ThemeDoc &base, const QJsonObject &v1, const LegacySources &src, const QVariantMap &profile,
+                     bool nightView)
+{
+    // what the editor made, read the same way an old theme is converted
+    const ThemeDoc tmp = fromLegacy(v1, base.id().isEmpty() ? QStringLiteral("theme") : base.id(), src, profile,
+                                    base.manifest.value("vehicle").toString(), QString());
+    ThemeDoc next = base;
+
+    // layout: geometry from the canvas, unknown top-level fields and per-item reflow priority from the package
+    QHash<QString, QJsonObject> oldItems;
+    for (const QJsonValue &v : base.layout.value("items").toArray())
+        oldItems.insert(v.toObject().value("id").toString(), v.toObject());
+    QJsonObject L = base.layout;
+    for (auto it = tmp.layout.constBegin(); it != tmp.layout.constEnd(); ++it)
+        L.insert(it.key(), it.value());
+    QJsonArray items;
+    for (const QJsonValue &v : tmp.layout.value("items").toArray()) {
+        QJsonObject it = v.toObject();
+        const QJsonObject old = oldItems.value(it.value("id").toString());
+        if (old.contains("priority"))
+            it.insert("priority", old.value("priority"));
+        items.append(it);
+    }
+    L.insert("items", items);
+    next.layout = L;
+
+    // item looks: what the head unit knows comes from the canvas, anything else the package had is kept
+    static const QStringList known{ "style", "bare", "shape", "shapeadj", "align", "palette", "cluster", "txt", "lim",
+                                    "cols", "textfit", "wrap", "clip", "fade" };
+    // (items still in the old grid regions carry only their style in the editor, so their other looks are kept)
+    QSet<QString> freeIds;
+    for (const QJsonValue &v : tmp.layout.value("items").toArray())
+        if (v.toObject().value("region").toString() == QLatin1String("free"))
+            freeIds.insert(v.toObject().value("id").toString());
+    next.widgets.clear();
+    for (auto it = tmp.widgets.constBegin(); it != tmp.widgets.constEnd(); ++it) {
+        QJsonObject w = base.widgets.value(it.key());
+        if (freeIds.contains(it.key()))
+            for (const QString &k : known)
+                w.remove(k);                        // a look switched off in the editor is gone from the package too
+        for (auto f = it.value().constBegin(); f != it.value().constEnd(); ++f)
+            w.insert(f.key(), f.value());
+        next.widgets.insert(it.key(), w);
+    }
+
+    // colours
+    const QJsonObject baseDay = base.palettes.value("day").toObject();
+    QJsonObject baseNight = base.palettes.value("night").toObject();
+    QJsonObject canvas = v1.value("theme").toObject();
+    canvas.remove("night_colours");
+    const QString g = canvas.value("graphics").toString();
+    const bool ownArt = g.startsWith(QLatin1String("packages/"));      // the package's own pictures, as installed on the canvas
+    if (ownArt) {
+        if (baseDay.contains("graphics"))
+            canvas.insert("graphics", baseDay.value("graphics"));
+        else
+            canvas.remove("graphics");
+    } else if (!g.isEmpty() && g != baseDay.value("graphics").toString()) {
+        // another colour set brought its own pictures: they replace the package's
+        for (auto it = next.files.begin(); it != next.files.end();) {
+            if (it.key().startsWith(QLatin1String("art/")))
+                it = next.files.erase(it);
+            else
+                ++it;
+        }
+        for (auto it = tmp.files.constBegin(); it != tmp.files.constEnd(); ++it)
+            if (it.key().startsWith(QLatin1String("art/")))
+                next.files.insert(it.key(), it.value());
+    }
+
+    QJsonObject day = baseDay, night = baseNight;
+    if (nightView) {
+        // the canvas showed night: only its colours belong to the night palette
+        if (canvas.value("colours").toObject() != baseNight.value("colours").toObject()) {
+            night.insert("colours", canvas.value("colours"));
+            night.remove("derived");
+            night.remove("source");
+        }
+    } else {
+        day = canvas;
+        const QString twin = day.value("look").toObject().value("night_theme").toString();
+        const QString oldTwin = baseDay.value("look").toObject().value("night_theme").toString();
+        const bool fromTwin = night.value("source").toString().startsWith(QLatin1String("night_theme"));
+        if (night.contains("derived") || (fromTwin && twin != oldTwin)) {
+            // a night look that was worked out from the day (not drawn by hand) follows the day
+            night = QJsonObject();
+            if (!twin.isEmpty() && src.presetBlock) {
+                night = src.presetBlock(twin);
+                night.insert("source", QString("night_theme " + twin));
+            }
+            if (night.isEmpty())
+                night = derivedNight(day);
+        }
+    }
+    QJsonObject P = base.palettes;
+    P.insert("day", day);
+    P.insert("night", night);
+    next.palettes = P;
+    return next;
+}
+
 QJsonObject toLegacy(const ThemeDoc &doc, const QString &graphicsKey)
 {
     const bool free = doc.layout.value("stage").toString() == "free";
@@ -347,6 +523,12 @@ QJsonObject toLegacy(const ThemeDoc &doc, const QString &graphicsKey)
     QJsonObject theme = doc.palettes.value("day").toObject();
     if (!graphicsKey.isEmpty())
         theme.insert("graphics", graphicsKey);
+    // S2: the package's own night palette; the Head Unit uses it at night instead of the old night rules
+    const QJsonObject nightCols = doc.palettes.value("night").toObject().value("colours").toObject();
+    if (!nightCols.isEmpty())
+        theme.insert("night_colours", nightCols);
+    else
+        theme.remove("night_colours");
     QJsonObject o;
     o.insert("name", doc.name());
     o.insert("version", 1);
@@ -360,9 +542,10 @@ QJsonObject toLegacy(const ThemeDoc &doc, const QString &graphicsKey)
     return o;
 }
 
-bool install(const ThemeDoc &doc, const QString &key, const QString &layoutsDir, const QString &themesDir, QString *error)
+bool install(const ThemeDoc &doc, const QString &key, const QString &layoutsDir, const QString &themesDir, QString *error,
+             bool allowEmpty)
 {
-    const QStringList p = problems(doc);
+    const QStringList p = problems(doc, allowEmpty);
     if (!p.isEmpty()) {
         if (error)
             *error = p.first();

@@ -6,7 +6,7 @@ Canvas {
     property string name: ""
     property color color: Theme.text
     property real lineW: 1.8
-    property string pack: Config.iconPack      // oem (FDC2 OEM) | cartoon | realistic | neon | blueprint | retro | glass
+    property string pack: Theme.iconPack       // S2: part of the theme. oem (FDC2 OEM) | cartoon | realistic | neon | blueprint | retro | glass
     onPackChanged: requestPaint()
     onNameChanged: requestPaint()
     onColorChanged: requestPaint()

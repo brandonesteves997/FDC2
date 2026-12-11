@@ -51,7 +51,15 @@ QByteArray toBytes(const ThemeDoc &doc);
 bool write(const QString &path, const ThemeDoc &doc, QString *error);
 
 // Problems that stop the Head Unit from using the package (empty = fine).
-QStringList problems(const ThemeDoc &doc);
+// allowEmpty: a theme with no items yet is fine (the Theme Studio while a new theme is being built).
+QStringList problems(const ThemeDoc &doc, bool allowEmpty = false);
+
+// Theme modes (manifest "theme_mode"): head_unit (centre screen, factory cluster kept) or cluster
+// (replaces the instrument cluster: speed, fuel and warning lamps are required to save).
+QString themeMode(const ThemeDoc &doc);
+// Cluster mode: what is missing before the theme may be saved (empty = fine). Items count only when they show
+// the value: speed and fuel gauges, and a lamps item that includes the warning lamps.
+QStringList clusterMissing(const ThemeDoc &doc);
 
 // --- converting the step 18/19 layout files (<data>/layouts/<key>.json) ---
 struct LegacySources {
@@ -62,13 +70,30 @@ struct LegacySources {
 ThemeDoc fromLegacy(const QJsonObject &v1, const QString &key, const LegacySources &src,
                     const QVariantMap &profile, const QString &vehicleId, const QString &author);
 
+// S2 (Theme Studio): a new, empty theme for a screen profile and car. dayBlock = the starting colour set
+// (a theme block); the night palette starts as the Head Unit's amber-backlight night look of it.
+ThemeDoc newBlank(const QString &name, const QVariantMap &profile, const QString &vehicleId, const QJsonObject &dayBlock);
+
+// S2 (Theme Studio): folds what the shared library's editor did on the canvas back into the package.
+// v1 = the canvas theme as the Head Unit holds it (LayoutManager::liveJson), base = the package it was made from.
+// Layout, items and their looks come from v1; the manifest, the other files and unknown fields come from base.
+// nightView false: v1's colours are the day palette (a derived night look follows it).
+// nightView true: v1's colours are the night palette (the canvas was showing night); the day palette is kept.
+ThemeDoc mergeLegacy(const ThemeDoc &base, const QJsonObject &v1, const LegacySources &src, const QVariantMap &profile,
+                     bool nightView);
+
+// The package as the canvas shows it: nightView true puts the night colours in the day place, so the shared
+// library (which draws "day") shows night and its colour editor edits night.
+ThemeDoc viewFor(const ThemeDoc &doc, bool nightView);
+
 // Rebuilds the layout file the current Head Unit code reads. graphicsKey = the themes-folder key that
 // holds the package's art ("" = keep the theme's own graphics setting).
 QJsonObject toLegacy(const ThemeDoc &doc, const QString &graphicsKey);
 
 // Unpacks a package for the Head Unit: <layoutsDir>/<key>.json and, when it has art,
 // <themesDir>/packages/<key>/ (dials, needles, info). Returns false with *error on failure.
-bool install(const ThemeDoc &doc, const QString &key, const QString &layoutsDir, const QString &themesDir, QString *error);
+bool install(const ThemeDoc &doc, const QString &key, const QString &layoutsDir, const QString &themesDir, QString *error,
+             bool allowEmpty = false);
 
 // Recomputes the mm sizes and reflow defaults of every item for a screen profile (map from ScreenProfiles).
 void updateSizes(ThemeDoc *doc, const QVariantMap &profile);

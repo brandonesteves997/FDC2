@@ -366,6 +366,32 @@ void Config::putMany(const QJsonObject &kv)
     save();
 }
 
+void Config::setWidgetOverride(const QString &themeKey, const QString &itemId, const QString &key, const QVariant &value)
+{
+    if (themeKey.isEmpty() || itemId.isEmpty() || key.isEmpty())
+        return;
+    QJsonObject all = m_json.value("widget_overrides").toObject();
+    QJsonObject theme = all.value(themeKey).toObject();
+    QJsonObject item = theme.value(itemId).toObject();
+    item.insert(key, QJsonValue::fromVariant(value));
+    theme.insert(itemId, item);
+    all.insert(themeKey, theme);
+    m_json.insert(QStringLiteral("widget_overrides"), all);
+    save();
+    emit settingsChanged();
+}
+
+void Config::clearWidgetOverrides(const QString &themeKey)
+{
+    QJsonObject all = m_json.value("widget_overrides").toObject();
+    if (!all.contains(themeKey))
+        return;
+    all.remove(themeKey);
+    m_json.insert(QStringLiteral("widget_overrides"), all);
+    save();
+    emit settingsChanged();
+}
+
 void Config::setCameraGuides(bool on)
 {
     if (cameraGuides() == on)

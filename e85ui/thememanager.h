@@ -110,6 +110,8 @@ class ThemeManager : public QObject
     Q_PROPERTY(bool editing READ editing NOTIFY editingChanged)           // colour editor is open
     Q_PROPERTY(bool editIsSaved READ editIsSaved NOTIFY editingChanged)   // editing a preset that can be overwritten
     Q_PROPERTY(bool editIsNew READ editIsNew NOTIFY editingChanged)       // starting a brand-new preset
+    // S2: icon and button style pack, part of the theme (look.icon_pack; older themes use the config value)
+    Q_PROPERTY(QString iconPack READ iconPack NOTIFY changed)
 
 public:
     ThemeManager(VehicleState *vehicle, Config *config, QObject *parent = nullptr);
@@ -202,6 +204,7 @@ public:
     bool sportPreview() const { return m_previewSport; }
     Q_INVOKABLE void setSportPreview(bool on);       // show the Sport look without the car being in Sport
     bool night() const { return m_night; }
+    QString iconPack() const;
     bool sportActive() const { return m_sport; }
     qreal sweep() const { return m_sweep; }
     QVariantMap dials() const { return m.dials; }
@@ -240,6 +243,8 @@ public:
     //                  "colours": { role: "#RRGGBB", ... }, "look": { radius, outlines, shift_light, ... } }
     void setLayoutTheme(const QJsonObject &block, const QString &name);   // LayoutManager calls this
     QJsonObject presetTheme(const QString &key);                          // a colour preset as a theme block
+    // S2 (Theme Studio): change one look setting of the active theme (e.g. "icon_pack"); stored like a colour edit
+    Q_INVOKABLE void setLookValue(const QString &key, const QVariant &value);
     Q_INVOKABLE QVariantList themeList();             // pick list: key, name, accent, bg, saved, current
     Q_INVOKABLE QVariantMap presetColors(const QString &key);   // a preset's main colours, for per-widget colours
     Q_INVOKABLE QVariantList sportThemeList();        // same list (includes the built-in Sport theme); "current" = sport theme
@@ -301,4 +306,5 @@ private:
     QJsonObject m_draft;              // its working copy (shown as the hidden theme "__draft__")
     QJsonObject m_layoutBlock;        // the active theme block handed over by LayoutManager
     bool m_haveLayout = false;        // false until the first block arrives (then the old config "theme" is used)
+    bool m_haveLayoutNight = false;   // S2: the theme brings its own night palette ("night_colours", from palettes.json)
 };

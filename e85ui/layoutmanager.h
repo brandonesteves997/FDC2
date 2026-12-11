@@ -90,6 +90,15 @@ public:
     Q_INVOKABLE void rescan();                        // S1: theme files were added or replaced on disk
     void reloadAndSelect(const QString &key);         // S1: re-read the list, then show this theme (re-reads its file)
     QString layoutsDir() const { return m_dir; }
+    // S2: the active theme as it is in memory now (the Studio reads edits back from it). A colour set being
+    // previewed is not part of the theme, so the real colours are reported while a preview shows.
+    QJsonObject liveJson() const
+    {
+        QJsonObject o = toJson();
+        if (!m_previewBackup.isEmpty())
+            o.insert(QStringLiteral("theme"), m_previewBackup);
+        return o;
+    }
     static QVariantList shapesFromJson(const QJsonObject &layoutFile);   // item rectangles of a layout file
     static QJsonObject builtinLayout(const QString &key);                // built-in copy ("" when not built in)
     static QStringList builtinKeys();

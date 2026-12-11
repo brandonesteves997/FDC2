@@ -1,0 +1,119 @@
+HANDOVER - PHASE S2 (Layout and items)
+======================================
+Spec: https://claude.ai/artifact/N1JYv1p4q13fySg3PoQytj  (section "Work packages and build order")
+Repo: https://github.com/brandonesteves997/automotive-headunit   Base: S1 commit 46d56a6
+Delivered as patches applied with git apply in ~/automotive-headunit: S2.patch (first build), then S2b.patch
+(the redone Studio editor).
+NOT YET BUILT OR RUN: Claude's sandbox has no Qt. The owner's build is the first compile.
+
+HOW EDITING WORKS IN THE STUDIO
+- First build (S2.patch) reused the car's side menu as the editor. The owner wanted a real design tool, so the
+  redo (S2b.patch) replaced it. The Studio now has a desktop look (studio/UiStyle.js), not the iDrive one
+  (spec rule changed 11 Dec 2026: iDrive applies to Head Unit screens only).
+- Layout: left PARTS / FILE tabs, canvas in the middle, settings on the right.
+  PARTS (PartsPanel.qml): every placeable part as a live preview (the real WidgetHost drawing), category chips
+  (All, Gauges, Lamps, Car, Info, Media, Controls, Designs), a search box (names, hints and keywords), and the
+  ready-made gauge designs grouped by style family. Click adds a part at its usual zone; drag drops it where you
+  let go on the canvas. Click a design: it goes on the selected gauge, or onto a new RPM gauge.
+  FILE: the S1 pages (Library with New / Open / Duplicate / Rename / Delete, Screen, Car, Theme
+  details, Save as, Export to USB, Restore unsaved work).
+  Settings (Inspector.qml): with an item selected, only the sections that item has - Position and size (mm boxes,
+  layer, put in a zone), Gauge type (12 live previews), Design (artwork for the type, every relevant design part
+  by style family, pattern edge, shape position), Limits and marker (sliders, marker colour, Invert scale),
+  Text and label, Lamps / Controls / Text layout / Z4 car, Card and edge (card behind, 19 shapes, edge, shape
+  points you drag), Colours (Own colours switch, default off, per-role colour picker), and Item tools (copy /
+  paste look, look to all gauges, duplicate, reset, remove). Nothing selected: Colour set, Theme colours (or
+  Night colours in Night view), Look (rounding, outlines, clock and trip styles), Icons and buttons.
+  Lists of looks (type, artwork, design parts, shapes, colour sets, icon packs): click previews (in the panel's
+  preview, or on the canvas for colour sets), click the same one again uses it. Switches and sliders apply at once.
+- S2h flow rework (owner, 11 Dec): settings panel in tabs (Layout, Style, Shape, Text, Colours, Data; only the
+  tabs the item has; theme: Colours, Look, Icons), a toolbar of item tools at the top, design parts as a list
+  that opens one part at a time, the zone picker (ZonePicker.qml: click a zone on a mini screen, hover shows its
+  name; big zones as buttons), Snap snaps to zone edges and centres too (size kept; zones show while dragging),
+  grouped top bar, hover tips on every tool (UiTip.qml, texts in HelpText.js), (i) icons (UiInfo.qml) on panels
+  and sections, and a HELP tab (HelpPanel.qml) listing every tool with what it is for, how to use it and what it
+  shows.
+- S2j-S2l: Flip button (lim.inv, named per gauge), X / Esc closes the item, Studio starts on FILE and PARTS
+  only shows with a theme open, zone picker shows the current zone and sizes, "Show zones on the canvas while
+  moving" switch, side panels resizable (drag the edge) and foldable (double arrow), settings panel hidden until a
+  theme is open. HELP entries have a looping animation (DemoPlayer.qml playing HelpDemos.js scripts), a "where it
+  is" picture (StudioMap.qml) and a Show me button that flashes the real tool.
+- studio/ItemModel.js holds the rules (which parts and colours each gauge shape uses, limits, shapes, zones),
+  taken from the in-car editor so nothing irrelevant is offered. ColourPicker.qml: square, hue, see-through, hex.
+- Edits go to the canvas theme through LayoutManager (updateWidget / placeWidget / moveLayer / removePlaced) and
+  ThemeManager (colour editor, colour sets, icon pack). StudioBackend listens to LayoutManager::changed /
+  themeDataChanged, waits 350 ms of quiet, reads LayoutManager::liveJson() and folds it into the package with
+  ThemePackage::mergeLegacy(): one Studio undo step (50), unsaved mark, autosave. Save / Undo / Redo / Night
+  switch first read back any change still waiting. A colour set being previewed is not part of the theme
+  (liveJson reports the real colours while LayoutManager previews one).
+- showOnCanvas() installs ThemePackage::viewFor(doc, nightView) with allowEmpty and reloads it; m_applying stops
+  the Studio's own writes being read back.
+- Night view (top bar Day / Night): the night colours are put in the day place on the canvas, so the same
+  colour editing changes night; only colours go to palettes.night. A "derived" night (amber backlight) follows
+  the day colours until night is edited; a night twin follows when the day colour set changes its twin.
+- Canvas overlay (StudioMain.qml): click selects (topmost by z), drag moves, 8 handles resize, snap to screen
+  edges, centre lines and other items' edges and centres with pink guides (Snap button; hold Alt for free),
+  arrow keys nudge one screen pixel (Shift: 10). The item follows the mouse live through Layouts.updateWidget
+  with LayoutManager's own snap off. Min size 6 %. Zones button draws the layout zones for the screen's shape.
+- Layers strip under the canvas: front first, click selects, Behind / In front.
+- Theme mode switch (top bar Head unit / Cluster): manifest theme_mode. Cluster mode blocks Save until the theme
+  has a speed gauge, a fuel gauge and a lamps item showing All or Warning lamps (ThemePackage::clusterMissing).
+- Old step 18/19 themes are added to the Library automatically when the Studio starts, once each
+  (studio-data/converted.json); there is no Old themes page. A theme deleted from the Library stays deleted.
+- Library > New theme: drop-downs for screen size (5 to 40 inch), resolution (800 x 600 and up, plus a custom
+  width / height) and the starting colour set. A matching screen profile is used, or one is added. The theme
+  is "Untitled theme" until its first Save, which asks for the name (Save page). A theme with no items can be saved and
+  reopened in the Studio; the car still refuses it.
+
+RULE FOR LATER PHASES (owner, 11 Dec 2026)
+- Every new Studio tool, setting or panel ships with its help: a hover tip (UiTip / tip property), a HELP entry in
+  studio/HelpText.js (what it is for, how to use it, what it shows), a demo in studio/HelpDemos.js and its
+  "where" area on the Studio picture. Choose the wording; ask the owner when unsure. HELP groups are drop-downs.
+
+SHARED LIBRARY CHANGES (also in the Head Unit)
+- Night palette: ThemePackage::toLegacy writes palettes.night.colours as "night_colours" in the installed
+  layout file; ThemeManager uses it at night (key __layout_night__) instead of the night_theme twin / amber.
+- Icon and button packs are part of the theme: look.icon_pack, Theme.iconPack (falls back to the old
+  config value), Theme.setLookValue(). MenuIcon / ShapeCard follow Theme.iconPack. A colour set keeps the
+  theme's icon pack and night colours (LayoutManager::onPresetPicked).
+- Warning lamps: TellTales.qml draws the e85-telltales set (TelltaleArt.js, generated by
+  tools/telltales/make_qml_art.py from assets/telltales) in the set's fixed ISO colours with a Canvas
+  (no Qt SVG module needed). Hazard, locked and reverse are not in the set yet and keep their drawn symbols,
+  in fixed red / white. Icon packs never touch lamps.
+- Z4 car: speed lines, lamp posts, trees, kerbs, scan line and NEW glow are the item's own settings
+  (cluster zc_*), set on the Z4 item's Look page. Converting an old theme copies the old car-wide values in.
+- Car Widgets menu (spec "Widgets menu"): car menu root shows Widgets only when the theme has a Z4 car;
+  trees, lamp posts, speed lines, glow per Z4 item; saved in config.json widget_overrides[<theme key>],
+  never in the theme; "Back to theme default" clears them. The decoration widget joins in S7.
+- HeadUnitScreen.showMenu (false on the Studio canvas).
+- ThemePackage: problems(doc, allowEmpty), themeMode, clusterMissing, newBlank, viewFor, mergeLegacy,
+  install(..., allowEmpty). LayoutManager::liveJson(). Config::widgetOverrides / setWidgetOverride /
+  clearWidgetOverrides.
+
+TESTS
+- tests/run_s2_tests.sh (needs a build): converts the old themes, puts every one on the canvas and reads it
+  back twice in day and night view (--canvas-test: nothing may drift), new empty theme, night colours
+  unpacked, Cluster mode missing-fuel report (--check-theme), TelltaleArt.js up to date.
+- tests/check_packages.py updated for night_colours and the Z4 zc_* keys, so run_s1_tests.sh still applies.
+
+KNOWN LIMITS / LEFT FOR LATER
+- Sport look (palette, transition, layout) is not in the Studio yet: S5. The car-wide Sport settings still
+  come from config.json until then.
+- Ready-made colour sets are used, not edited, in the Studio (they live in the car's shared themes folder);
+  Theme colours changes this theme's own copy.
+- The in-car editor pages are still in SideMenu.qml (switched off in the car); they can be removed later.
+- Lamps keep their look styles (OEM, glow, tile, LED bar); the ISO-only restyle limits and the checks are S3.
+- Zones in layout.json are still worked out from position (zoneFor); the reflow engine is "later".
+
+CHECKS FOR THE OWNER (S2 done when)
+1. ./build.sh finishes.
+2. ./tests/run_s2_tests.sh and ./tests/run_s1_tests.sh both end with "0 failed".
+3. Studio: FILE > New theme > Create. From PARTS add a speed gauge (click), a fuel gauge (drag it
+   onto the canvas) and All lamps; search "arc"; put a ready-made design on the speed gauge. Drag and resize
+   on the canvas (guides show); in the settings panel change the gauge type (click twice) and a design part;
+   with nothing selected, press Night and change a theme colour. Save. Undo / Redo work.
+4. Export to USB > PC test folder; Head Unit: Themes > Library > Import from USB shows the new theme, and at
+   night (simulator dimmer) it uses the night colours.
+5. A theme with the Z4 car: the car menu has Widgets; switching trees on shows them; Back to theme default.
+
+NEXT: phase S3 (Test Drive tab and checks).

@@ -2630,6 +2630,15 @@ void LayoutManager::onPresetPicked(const QString &key)
     m_themeObj = m_theme->presetTheme(key);
     if (keep.contains("night_tint"))
         m_themeObj.insert("night_tint", keep.value("night_tint"));
+    // S2: a colour set changes colours only; the theme's icon pack and its own night palette stay
+    const QString pack = keep.value("look").toObject().value("icon_pack").toString();
+    if (!pack.isEmpty()) {
+        QJsonObject look = m_themeObj.value("look").toObject();
+        look.insert("icon_pack", pack);
+        m_themeObj.insert("look", look);
+    }
+    if (keep.contains("night_colours"))
+        m_themeObj.insert("night_colours", keep.value("night_colours"));
     if (!m_editing)
         saveThemeBlock();
     qInfo("Theme: colours of '%s' copied into '%s'", qPrintable(key), qPrintable(m_activeName));

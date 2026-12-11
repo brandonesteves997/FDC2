@@ -24,7 +24,7 @@ Canvas {
     onAdjTipChanged: requestPaint()
     onAdjTeChanged: requestPaint()
     property string packOverride: ""                 // a fixed style (used by the style preview)
-    readonly property string pk: (shape === "notch" && !mask && !alphaMask) ? (packOverride !== "" ? packOverride : Config.iconPack) : "oem"       // only the OEM button / badge shape is re-skinned by the icon pack
+    readonly property string pk: (shape === "notch" && !mask && !alphaMask) ? (packOverride !== "" ? packOverride : Theme.iconPack) : "oem"       // only the OEM button / badge shape is re-skinned by the icon pack
     onPkChanged: requestPaint()
     property bool alphaMask: false               // white shape with a soft alpha edge (feeds the shader mask)
     property real fade: 0                       // 0..1 (mask mode)

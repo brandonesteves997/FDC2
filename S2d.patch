@@ -1,0 +1,165 @@
+diff --git a/docs/HANDOVER_S2.txt b/docs/HANDOVER_S2.txt
+index c77bf4c..b8ad0bd 100644
+--- a/docs/HANDOVER_S2.txt
++++ b/docs/HANDOVER_S2.txt
+@@ -15,7 +15,7 @@ HOW EDITING WORKS IN THE STUDIO
+   (All, Gauges, Lamps, Car, Info, Media, Controls, Designs), a search box (names, hints and keywords), and the
+   ready-made gauge designs grouped by style family. Click adds a part at its usual zone; drag drops it where you
+   let go on the canvas. Click a design: it goes on the selected gauge, or onto a new RPM gauge.
+-  FILE: the S1 pages (Library with New / Open / Duplicate / Rename / Delete, Old themes, Screen, Car, Theme
++  FILE: the S1 pages (Library with New / Open / Duplicate / Rename / Delete, Screen, Car, Theme
+   details, Save as, Export to USB, Restore unsaved work).
+   Settings (Inspector.qml): with an item selected, only the sections that item has - Position and size (mm boxes,
+   layer, put in a zone), Gauge type (12 live previews), Design (artwork for the type, every relevant design part
+@@ -46,6 +46,8 @@ HOW EDITING WORKS IN THE STUDIO
+ - Layers strip under the canvas: front first, click selects, Behind / In front.
+ - Theme mode switch (top bar Head unit / Cluster): manifest theme_mode. Cluster mode blocks Save until the theme
+   has a speed gauge, a fuel gauge and a lamps item showing All or Warning lamps (ThemePackage::clusterMissing).
++- Old step 18/19 themes are added to the Library automatically when the Studio starts, once each
++  (studio-data/converted.json); there is no Old themes page. A theme deleted from the Library stays deleted.
+ - Library: New theme (empty free stage, Ember colours, current screen). A theme with no items can be saved and
+   reopened in the Studio; the car still refuses it.
+ 
+diff --git a/studio/StudioMain.qml b/studio/StudioMain.qml
+index 3af25a1..f942e41 100644
+--- a/studio/StudioMain.qml
++++ b/studio/StudioMain.qml
+@@ -218,7 +218,6 @@ Window {
+                     width: parent.width; spacing: 2
+                     visible: panel.page === "root"
+                     MenuRow { label: "Library"; hint: Studio.library.length + " saved theme" + (Studio.library.length === 1 ? "" : "s"); arrow: true; onClicked: panel.go("library") }
+-                    MenuRow { label: "Old themes"; hint: "Open or convert a step 18/19 theme"; arrow: true; onClicked: panel.go("old") }
+                     MenuRow { label: "Screen"; hint: (prof.name || "-") + "  ·  " + pxW + " x " + pxH; arrow: true; onClicked: panel.go("screen") }
+                     MenuRow { label: "Car"; hint: Studio.vehicleName; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("car") }
+                     MenuRow { label: "Theme details"; hint: Studio.hasDoc ? Studio.docName + (Studio.docAuthor !== "" ? "  ·  " + Studio.docAuthor : "") : "No theme open"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("details") }
+@@ -248,7 +247,7 @@ Window {
+                             onClicked: { panel.libSel = modelData; panel.go("libitem") }
+                         }
+                     }
+-                    InfoText { visible: Studio.library.length === 0; text: "No saved themes yet. Convert your old themes (Old themes), or open one and Save it." }
++                    InfoText { visible: Studio.library.length === 0; text: "No themes yet. Start one with New theme." }
+                 }
+ 
+                 // ---------------- S2: one Library theme: open, duplicate, rename, delete
+@@ -292,23 +291,6 @@ Window {
+                     InfoText { text: "The new theme starts empty with the Ember colours. Add parts from the PARTS tab, then Save." }
+                 }
+ 
+-                // ---------------- old themes
+-                Column {
+-                    width: parent.width; spacing: 2
+-                    visible: panel.page === "old"
+-                    MenuRow { label: "Convert all into the Library"; hint: "Themes already in the Library are kept"; accent: true; onClicked: Studio.convertAll() }
+-                    SectionHead { text: "OPEN ONE (CONVERTED, NOT SAVED YET)" }
+-                    Repeater {
+-                        model: panel.page === "old" ? Studio.legacyThemes : []
+-                        MenuRow {
+-                            label: modelData.name
+-                            hint: panel.armed === "old" + index ? "Unsaved changes - tap again to open anyway" : modelData.key
+-                            warn: panel.armed === "old" + index
+-                            onClicked: panel.guarded("old" + index, function() { if (Studio.openLegacy(modelData.key)) panel.home() })
+-                        }
+-                    }
+-                }
+-
+                 // ---------------- screen profiles
+                 Column {
+                     width: parent.width; spacing: 2
+@@ -724,7 +706,7 @@ Window {
+             anchors.centerIn: canvasFlick
+             width: canvasFlick.width * 0.6
+             horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+-            text: "Open a theme from the Library, or convert an old one (Old themes)"
++            text: "Open a theme from the Library, or start a new one (FILE > Library)"
+             color: cDim; font.pixelSize: 20
+         }
+ 
+diff --git a/studio/studiobackend.cpp b/studio/studiobackend.cpp
+index c62e82f..6001467 100644
+--- a/studio/studiobackend.cpp
++++ b/studio/studiobackend.cpp
+@@ -46,8 +46,70 @@ StudioBackend::StudioBackend(E85Core &core, const QString &studioDataDir, const
+     connect(lm, &LayoutManager::changed, this, [this] { if (!m_applying) m_syncTimer.start(); });
+     connect(lm, &LayoutManager::themeDataChanged, this, [this] { if (!m_applying) m_syncTimer.start(); });
+     refresh();
+-    setStatus(m_autosaveTime.isEmpty() ? QStringLiteral("Open a theme from the Library, or convert an old one")
+-                                       : QString(QStringLiteral("Unsaved work from ") + m_autosaveTime + QStringLiteral(" can be restored (Restore unsaved work)")));
++    const int added = importOldThemes();
++    if (!m_autosaveTime.isEmpty())
++        setStatus(QString(QStringLiteral("Unsaved work from ") + m_autosaveTime + QStringLiteral(" can be restored (Restore unsaved work)")));
++    else if (added > 0)
++        setStatus(QStringLiteral("%1 old theme%2 added to the Library").arg(added).arg(added == 1 ? "" : "s"));
++    else
++        setStatus(QStringLiteral("Open a theme from the Library, or start a new one"));
++}
++
++// S2: old step 18/19 themes go straight into the Library, once each. A theme deleted from the Library later
++// does not come back (studio-data/converted.json remembers what was brought in).
++int StudioBackend::importOldThemes()
++{
++    const QString listFile = m_studioDir + "/converted.json";
++    QStringList done;
++    {
++        bool ok = false;
++        QFile f(listFile);
++        if (f.open(QIODevice::ReadOnly)) {
++            const QJsonDocument d = QJsonDocument::fromJson(f.readAll());
++            ok = d.isArray();
++            for (const QJsonValue &v : d.array())
++                done << v.toString();
++        }
++        Q_UNUSED(ok);
++    }
++    int added = 0;
++    bool changed = false;
++    for (const QVariant &v : std::as_const(m_legacy)) {
++        const QString key = v.toMap().value("key").toString();
++        if (key.isEmpty() || done.contains(key))
++            continue;
++        done << key;
++        changed = true;
++        const QString out = libraryDir() + "/" + ThemePackage::slug(key) + ".e85theme";
++        if (QFileInfo::exists(out))
++            continue;                               // already converted by hand in S1
++        bool ok = false;
++        QJsonObject o = readJson(m_huDir + "/layouts/" + key + ".json", &ok);
++        if (!ok || o.value("widgets").toArray().isEmpty())
++            o = LayoutManager::builtinLayout(key);
++        if (o.isEmpty())
++            continue;
++        const ThemeDoc d = convertLegacy(m_core, o, key, ScreenProfiles::defaultId(), QString());
++        QString err;
++        if (!ThemePackage::problems(d).isEmpty() || !ThemePackage::write(out, d, &err)) {
++            qWarning("Studio: old theme %s not added: %s", qPrintable(key), qPrintable(err));
++            continue;
++        }
++        ++added;
++    }
++    if (changed) {
++        QJsonArray a;
++        for (const QString &k : std::as_const(done))
++            a.append(k);
++        QSaveFile f(listFile);
++        if (f.open(QIODevice::WriteOnly)) {
++            f.write(QJsonDocument(a).toJson());
++            f.commit();
++        }
++    }
++    if (added > 0)
++        refresh();
++    return added;
+ }
+ 
+ // ------------------------------------------------------------------ helpers
+diff --git a/studio/studiobackend.h b/studio/studiobackend.h
+index 488f5ee..3458e66 100644
+--- a/studio/studiobackend.h
++++ b/studio/studiobackend.h
+@@ -118,6 +118,7 @@ signals:
+ 
+ private:
+     void setStatus(const QString &s);
++    int importOldThemes();                          // S2: old themes go straight into the Library (once each)
+     void edit(const ThemeDoc &next);                // records an undo step, then shows the change
+     void showOnCanvas();
+     void record(const ThemeDoc &next);              // S2: an edit already on the canvas (undo step, no re-install)

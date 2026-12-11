@@ -1,6 +1,11 @@
 import QtQuick
+import "TelltaleArt.js" as TA
 
-// OEM-style warning symbols: drawn icons, nearly invisible until lit.
+// OEM-style warning symbols, nearly invisible until lit.
+// S2: the symbols come from the project's fixed warning-lamp set (assets/telltales, e85-telltales, ISO 2575 shapes)
+// and their lit colours are fixed by the set (red, amber, green, blue, white). Icon packs and theme colours never
+// restyle them; a theme only chooses which lamps, their size, position and the look around them.
+// Lamps the set has no symbol for yet (hazard, locked, reverse) keep their drawn symbol, also in a fixed colour.
 WidgetBase {
     id: tt
     // cfg.cluster = { group: all | signals | lights | warn | status | one, lamp: <id> (when group is "one"),
@@ -63,15 +68,15 @@ WidgetBase {
         }
         return false
     }
+    // lamp -> symbol of the fixed set ("" = not in the set yet, the drawn symbol is used)
+    readonly property var setId: ({ left: "turn_left", right: "turn_right", beam: "low_beam", high: "high_beam", fog: "front_fog",
+                                    hand: "parking_brake", brake: "brake_warning", engine: "check_engine", dsc: "dsc", dscoff: "dsc_off",
+                                    sport: "sport", cruise: "cruise", doorR: "door_open", doorL: "door_open" })
+    function artOf(id) { var k = setId[id]; return (k && TA.icons[k]) ? TA.icons[k] : null }
     function litOf(id) {
-        switch (id) {
-        case "left": case "right": return tt.lampSignal
-        case "beam": case "fog": case "cruise": return tt.lampBeam
-        case "high": return tt.lampHigh
-        case "hazard": case "hand": case "brake": case "sport": case "doorR": case "doorL": return tt.lampAlert
-        case "lock": case "rev": return tt.lampInfo
-        }
-        return tt.warnColor
+        var k = setId[id]
+        if (k && TA.lit[k]) return TA.lit[k]
+        return id === "hazard" ? TA.colours.red : TA.colours.white       // ISO 2575: hazard red, information white
     }
 
     component Lamp: Canvas {
@@ -80,6 +85,8 @@ WidgetBase {
         property color lit: Theme.warning
         property string kind
         property string label: ""
+        property var art: null                  // drawing commands from the fixed set (TelltaleArt.js)
+        onArtChanged: requestPaint()
         width: tt.s; height: tt.s
         opacity: tt.look === "chip" ? (on ? 1 : 0.35) : (on ? 1 : (tt.onlyLit ? 0 : 0.09))
         onOnChanged: requestPaint()
@@ -88,7 +95,29 @@ WidgetBase {
         Connections { target: tt; function onLampOffChanged() { l.requestPaint() } }
         onWidthChanged: requestPaint()
         onPaint: {
-            var c = getContext("2d"); c.reset(); c.scale(width / 24, height / 24)
+            var c = getContext("2d"); c.reset()
+            if (art !== null) {                     // the fixed set: 48 x 48 grid, round line ends like the SVGs
+                c.scale(width / TA.grid, height / TA.grid)
+                c.strokeStyle = c.fillStyle = "" + (on ? lit : tt.lampOff)
+                c.lineCap = "round"; c.lineJoin = "round"
+                for (var ai = 0; ai < art.length; ++ai) {
+                    var op = art[ai]
+                    c.save()
+                    if (op.r) { c.translate(TA.grid / 2, TA.grid / 2); c.rotate(op.r * Math.PI / 180); c.translate(-TA.grid / 2, -TA.grid / 2) }
+                    if (op.k === "t") {
+                        c.font = "bold " + op.fs + "px sans-serif"; c.textAlign = op.a; c.textBaseline = "alphabetic"
+                        c.fillText(op.t, op.x, op.y)
+                    } else {
+                        c.beginPath()
+                        c.path = op.d
+                        if (op.f) c.fill()
+                        if (op.s) { c.lineWidth = op.w; c.stroke() }
+                    }
+                    c.restore()
+                }
+                return
+            }
+            c.scale(width / 24, height / 24)
             c.strokeStyle = c.fillStyle = "" + (on ? lit : tt.lampOff)
             c.lineWidth = 1.8; c.lineCap = "round"; c.textAlign = "center"; c.textBaseline = "middle"
             function path(d) { c.beginPath(); c.moveTo(d[0], d[1]); for (var i = 2; i < d.length; i += 2) c.lineTo(d[i], d[i+1]); c.stroke() }
@@ -156,6 +185,7 @@ WidgetBase {
                     width: tt.look === "chip" ? tt.s * 0.8 : tt.s; height: width
                     kind: tt.meta(cell.modelData).kind
                     label: tt.meta(cell.modelData).label
+                    art: tt.artOf(cell.modelData)
                     on: cell.on
                     lit: cell.lit
                 }

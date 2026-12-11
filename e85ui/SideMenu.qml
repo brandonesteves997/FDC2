@@ -93,7 +93,7 @@ Item {
         w_info:   { title: "Info",   types: ["clock", "obc", "laptimer", "gear"] },
         w_media:  { title: "Media",  types: ["carplay", "volume"] },
         w_ctrl:   { title: "Controls", types: ["ctl_roof", "ctl_window", "ctl_volume", "ctl_bright", "ctl_climate"] } })
-    readonly property var titles: ({ root: "MENU", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "Z4 CAR GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_car: "CAR",
+    readonly property var titles: ({ root: "MENU", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "Z4 CAR GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", cwidgets: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_car: "CAR",
                                      w_info: "INFO", w_media: "MEDIA", w_ctrl: "CONTROLS", w_lamps: "LAMPS", p_lgroup: "LAMP GROUP", p_llamp: "SINGLE LAMP", p_llook: "STYLE", p_lshow: "WHEN TO SHOW", p_cgroup: "CONTROL GROUP", p_cvar: "BUTTONS", p_clook: "STYLE", themes: "THEME COLOURS", place: "PLACE WIDGET", shapes: "SHAPE",
                                      items: "WHAT'S ON SCREEN", zones: "POSITION", scale: "WIDTH AND HEIGHT", fine: "NUDGE" })
     readonly property var sizes: [ { n: "Small", f: 0.7 }, { n: "Medium", f: 1.0 }, { n: "Large", f: 1.25 } ]
@@ -1076,6 +1076,8 @@ Item {
                 add("action", "Discard theme", "trash", "discard", "Throw this theme away")
             } else {
                 add("page", "Themes", "theme", editorOn ? "layouts" : "styles", editorOn ? "Choose, create or edit a theme" : "Choose a theme")
+                if (!editorOn && carWidgets().length > 0)            // S2: only when the theme has animated widgets
+                    add("page", "Widgets", "zcar", "cwidgets", "Change this theme's moving widgets")
                 if (editorOn) add("page", "Sport", "rpm", "sport", "What changes in Sport mode")      // car: Sport is seen by switching Sport mode on
                 add("page", "Sound", "music", "sound", "Volume, source, tone, wheel keys")
                 add("page", "Phone", "carplay", "phone", "Phone status and test connection")
@@ -1122,6 +1124,15 @@ Item {
                 add("action", "Import from USB", "plus", "usbimport",
                     nu > 0 ? nu + " theme" + (nu === 1 ? "" : "s") + " found on the stick" : "No themes found on a USB stick")
             }
+        } else if (page === "cwidgets") {           // S2 car Widgets menu: saved in the car's settings for this theme, never in the theme
+            var zw = carWidgets(), zkeys = [["trees", "Roadside trees"], ["lamp_posts", "Lamp posts"], ["speed_lines", "Speed lines"], ["glow", "Glow"]]
+            for (i = 0; i < zw.length; ++i) {
+                add("head", zw.length > 1 ? "Z4 CAR " + (i + 1) : "Z4 CAR", "", "", "")
+                for (var zj = 0; zj < zkeys.length; ++zj)
+                    add("cycle", zkeys[zj][1], "zcar", "wg|" + zw[i].id + "|" + zkeys[zj][0], wgOn(zw[i], zkeys[zj][0]) ? "On" : "Off", false, "On|Off")
+            }
+            if (zw.length === 0) add("head", "THIS THEME HAS NO MOVING WIDGETS", "", "", "")
+            else add("action", "Back to theme default", "back", "wgreset", "Undo your changes to these widgets")
         } else if (page === "winfo") {
             var cs = ["w_gauges", "w_car", "w_lamps", "w_info", "w_media", "w_ctrl"]
             for (var c = 0; c < cs.length; ++c) {
@@ -1291,12 +1302,13 @@ Item {
                 add("cycle", "Fit text to shape", "obc", "tfit", wTfit ? "On" : "Off", false, "On|Off")
                 add("cycle", "Wrap text", "obc", "wrap", wWrap ? "On" : "Off", false, "On|Off")
             }
-            if (wType === "zcar") {                                    // the Z4 wireframe settings live on the car widget's own Look page
-                add("cycle", "Speed lines", "zcar", "zc_speed_lines", Config.zcarSpeed ? "On" : "Off", false, "On|Off")
-                add("cycle", "Lamp posts", "zcar", "zc_lamp_posts", Config.zcarPosts ? "On" : "Off", false, "On|Off")
-                add("cycle", "Roadside trees", "zcar", "zc_trees", Config.zcarTrees ? "On" : "Off", false, "On|Off")
-                add("cycle", "Kerbs and verge", "zcar", "zc_kerbs", Config.zcarKerbs ? "On" : "Off", false, "On|Off")
-                add("cycle", "Scan line", "zcar", "zc_scan", Config.zcarScan ? "On" : "Off", false, "On|Off")
+            if (wType === "zcar") {                                    // the Z4 wireframe settings live on the car widget's own Look page (S2: stored in the theme)
+                add("cycle", "Speed lines", "zcar", "zc_speed_lines", zcOn("speed_lines") ? "On" : "Off", false, "On|Off")
+                add("cycle", "Lamp posts", "zcar", "zc_lamp_posts", zcOn("lamp_posts") ? "On" : "Off", false, "On|Off")
+                add("cycle", "Roadside trees", "zcar", "zc_trees", zcOn("trees") ? "On" : "Off", false, "On|Off")
+                add("cycle", "Kerbs and verge", "zcar", "zc_kerbs", zcOn("kerbs") ? "On" : "Off", false, "On|Off")
+                add("cycle", "Scan line", "zcar", "zc_scan", zcOn("scan") ? "On" : "Off", false, "On|Off")
+                add("cycle", "Glow", "zcar", "zc_glow", zcOn("glow") ? "On" : "Off", false, "On|Off")
             }
             if (lm.count === 0) add("head", "NOTHING TO CHANGE HERE", "", "", "")
         } else if (page === "p_type") {
@@ -1466,7 +1478,7 @@ Item {
         case "corner": return corners[Config.menuCorner] || "Top left"
         case "side": return onRight ? "Right" : "Left"
         case "mlayout": return sheet ? "Bottom sheet" : "Side panel"
-        case "iconpack": return packNames[Config.iconPack] || "FDC2 OEM"
+        case "iconpack": return packNames[Theme.iconPack] || "FDC2 OEM"
         case "reduce": return Config.reduceMotion ? "On" : "Off"
         case "rotation": return Config.screenRotation + "°"
         case "dual": return Config.dualDisplay ? "On" : "Off"
@@ -1549,7 +1561,7 @@ Item {
         case "corner": return Config.menuCorner
         case "side": return Config.menuSide
         case "mlayout": return Config.menuLayout
-        case "iconpack": return Config.iconPack
+        case "iconpack": return Theme.iconPack
         case "reduce": return Config.reduceMotion
         case "rotation": return Config.screenRotation
         case "dual": return Config.dualDisplay
@@ -1588,7 +1600,7 @@ Item {
         case "corner": Config.setMenuCorner(v); break
         case "side": Config.setMenuSide(v); break
         case "mlayout": Config.setMenuLayout(v); break
-        case "iconpack": Config.setIconPack(v); break
+        case "iconpack": Theme.setLookValue("icon_pack", v); break     // S2: stored in the theme
         case "reduce": Config.setReduceMotion(v); break
         case "rotation": Config.setScreenRotation(v); break
         case "dual": Config.setDualDisplay(v); break
@@ -1644,8 +1656,40 @@ Item {
         return ""
     }
 
+    // S2: Z4 wireframe settings of the item being edited (theme defaults when the item does not set them)
+    readonly property var zcDefaults: ({ speed_lines: false, lamp_posts: false, trees: false, kerbs: true, scan: false, glow: true })
+    function zcOn(k) { return wCl["zc_" + k] !== undefined ? wCl["zc_" + k] === true : zcDefaults[k] === true }
+    // S2: car Widgets menu - the current theme's animated widgets, changed for this theme in the car's own settings
+    function carWidgets() {
+        var it = Layouts.currentShapes(), out = []
+        for (var i = 0; i < it.length; ++i) if (it[i].type === "zcar") out.push(it[i])
+        return out
+    }
+    function wgOn(item, k) {
+        var all = Config.widgetOverrides, th = all ? all[Layouts.activeKey] : undefined, ov = (th && th[item.id]) ? th[item.id] : ({})
+        if (ov[k] !== undefined) return ov[k] === true
+        var cl = item.cluster || ({})
+        if (cl["zc_" + k] !== undefined) return cl["zc_" + k] === true
+        return zcDefaults[k] === true
+    }
     function cycle(what) {
         delArm = false
+        if (what.indexOf("wg|") === 0) {                 // car Widgets menu: wg|<item id>|<setting>
+            var wp = what.split("|"), wit = findItem(wp[1])
+            if (wit === null) return
+            var wnow = !wgOn(wit, wp[2])
+            Config.setWidgetOverride(Layouts.activeKey, wp[1], wp[2], wnow)
+            setHint(what, wnow ? "On" : "Off")
+            return
+        }
+        if (what.indexOf("zc_") === 0 && page === "p_look") {     // the item's own Z4 settings (stored in the theme)
+            var zk = what.slice(3), zm = {}
+            for (var zq in wCl) zm[zq] = wCl[zq]
+            zm["zc_" + zk] = !zcOn(zk)
+            wCl = zm; wClTry = null; pvTick++
+            setHint(what, zcOn(zk) ? "On" : "Off")
+            return
+        }
         if (what.indexOf("zc_") === 0) {                 // Z4 graphic settings (Widgets -> Z4 3D car)
             var k = what.slice(3), on = { speed_lines: Config.zcarSpeed, lamp_posts: Config.zcarPosts, trees: Config.zcarTrees, kerbs: Config.zcarKerbs, scan: Config.zcarScan }[k]
             Config.setZcarFx(k, !on)
@@ -1831,6 +1875,7 @@ Item {
     function doAction(a) {
         // head unit: the theme editor actions do nothing (they live in the Theme Studio)
         if (!editorOn && ["create", "editstyle", "colours", "newpreset", "discard", "savecurrent", "namesave"].indexOf(a) >= 0) return
+        if (a === "wgreset") { Config.clearWidgetOverrides(Layouts.activeKey); fill(); toastShow("Back to the theme's own settings"); return }
         if (a === "restorethemes") { Layouts.restoreHidden(); fill(); toastShow("Built-in themes are back"); return }
         if (a === "usbimport") { var rep = Packages.importUsb(); fill(); toastShow(rep); return }
         if (a === "lfwd" || a === "lback") {
@@ -1988,7 +2033,7 @@ Item {
             toast = "Design applied to this gauge"; toastTimer.restart()
         } else if (cur.kind === "wtype") enterPlace(k)
         else if (cur.kind === "item") enterEdit(k)
-        else if (cur.kind === "winfo" && k === "zcar") push("zgfx")
+        // S2: the Z4 road settings are part of each Z4 item (its Look page) and the car's Widgets menu, so the info page only previews
         else if (cur.kind === "page") push(k)
         else if (cur.kind === "action") doAction(k)
     }
@@ -2800,8 +2845,8 @@ Item {
                     anchors { fill: parent; margins: sm.gap }
                     visible: sm.pmode === "pack" && sm.shown
                     spacing: sm.gap
-                    readonly property string nowPack: Config.iconPack
-                    readonly property string tryPack: (sm.cur !== null && sm.cur.kind === "choice" && sm.cur.arg.indexOf("iconpack:") === 0) ? sm.choices("iconpack")[sm.parseChoice(sm.cur.arg).n].v : Config.iconPack
+                    readonly property string nowPack: Theme.iconPack
+                    readonly property string tryPack: (sm.cur !== null && sm.cur.kind === "choice" && sm.cur.arg.indexOf("iconpack:") === 0) ? sm.choices("iconpack")[sm.parseChoice(sm.cur.arg).n].v : Theme.iconPack
                     Repeater {
                         model: [ { t: "NOW", p: packPv.nowPack }, { t: "WITH THIS STYLE", p: packPv.tryPack } ]
                         delegate: Item {

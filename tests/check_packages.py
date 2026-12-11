@@ -62,7 +62,11 @@ def check_package(pkg, hu_layouts=None):
                     look = j(f"widgets/{w['id']}.json")
                     for k, v in w.items():
                         if k in ("id","type","region","weight","x","y","w","h","z"): continue
-                        if look.get(k) != v: bad(f"{pkg.name}: item {w['id']} setting {k} changed")
+                        lv = look.get(k)
+                        if k == "cluster" and w.get("type") == "zcar" and isinstance(lv, dict):
+                            # S2: the car-wide Z4 road settings are written into the Z4 item (zc_* keys)
+                            lv = {a: b for a, b in lv.items() if not a.startswith("zc_") or a in v}
+                        if lv != v: bad(f"{pkg.name}: item {w['id']} setting {k} changed")
             if old.get("theme") and P.get("day") != old["theme"]: bad(f"{pkg.name}: day colours differ from the old theme")
     print(f"  {pkg.name}: {m.get('name')} - {len(items)} items, {len(names)} files")
 
@@ -84,6 +88,9 @@ def check_installed(layout_path, pkg):
     theme = dict(lay.get("theme", {}))
     day = dict(P["day"])
     theme.pop("graphics", None); day.pop("graphics", None)
+    # S2: the package's night palette is unpacked as "night_colours"
+    night = theme.pop("night_colours", None)
+    if night != P["night"].get("colours"): bad("installed night colours differ from the package's night palette")
     if theme != day: bad("installed colours differ from the package's day colours")
     print(f"  installed copy matches the package ({len(ws)} items)")
 

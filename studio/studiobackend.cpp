@@ -12,7 +12,9 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QPair>
 #include <QSaveFile>
+#include <QTextStream>
 
 namespace {
 const int kMaxUndo = 50;
@@ -36,9 +38,78 @@ StudioBackend::StudioBackend(E85Core &core, const QString &studioDataDir, const 
     QDir().mkpath(m_studioDir + "/autosave");
     connect(&m_autosaveTimer, &QTimer::timeout, this, &StudioBackend::autosave);
     m_autosaveTimer.start(20000);                   // autosave every 20 s while there are changes
+    // S2: the shared editor changes the canvas theme; read it back shortly after it stops changing
+    m_syncTimer.setSingleShot(true);
+    m_syncTimer.setInterval(350);
+    connect(&m_syncTimer, &QTimer::timeout, this, &StudioBackend::syncFromCanvas);
+    LayoutManager *lm = &m_core.layouts();
+    connect(lm, &LayoutManager::changed, this, [this] { if (!m_applying) m_syncTimer.start(); });
+    connect(lm, &LayoutManager::themeDataChanged, this, [this] { if (!m_applying) m_syncTimer.start(); });
     refresh();
-    setStatus(m_autosaveTime.isEmpty() ? QStringLiteral("Open a theme from the Library, or convert an old one")
-                                       : QString(QStringLiteral("Unsaved work from ") + m_autosaveTime + QStringLiteral(" can be restored (Restore unsaved work)")));
+    const int added = importOldThemes();
+    if (!m_autosaveTime.isEmpty())
+        setStatus(QString(QStringLiteral("Unsaved work from ") + m_autosaveTime + QStringLiteral(" can be restored (Restore unsaved work)")));
+    else if (added > 0)
+        setStatus(QStringLiteral("%1 old theme%2 added to the Library").arg(added).arg(added == 1 ? "" : "s"));
+    else
+        setStatus(QStringLiteral("Open a theme from the Library, or start a new one"));
+}
+
+// S2: old step 18/19 themes go straight into the Library, once each. A theme deleted from the Library later
+// does not come back (studio-data/converted.json remembers what was brought in).
+int StudioBackend::importOldThemes()
+{
+    const QString listFile = m_studioDir + "/converted.json";
+    QStringList done;
+    {
+        bool ok = false;
+        QFile f(listFile);
+        if (f.open(QIODevice::ReadOnly)) {
+            const QJsonDocument d = QJsonDocument::fromJson(f.readAll());
+            ok = d.isArray();
+            for (const QJsonValue &v : d.array())
+                done << v.toString();
+        }
+        Q_UNUSED(ok);
+    }
+    int added = 0;
+    bool changed = false;
+    for (const QVariant &v : std::as_const(m_legacy)) {
+        const QString key = v.toMap().value("key").toString();
+        if (key.isEmpty() || done.contains(key))
+            continue;
+        done << key;
+        changed = true;
+        const QString out = libraryDir() + "/" + ThemePackage::slug(key) + ".e85theme";
+        if (QFileInfo::exists(out))
+            continue;                               // already converted by hand in S1
+        bool ok = false;
+        QJsonObject o = readJson(m_huDir + "/layouts/" + key + ".json", &ok);
+        if (!ok || o.value("widgets").toArray().isEmpty())
+            o = LayoutManager::builtinLayout(key);
+        if (o.isEmpty())
+            continue;
+        const ThemeDoc d = convertLegacy(m_core, o, key, ScreenProfiles::defaultId(), QString());
+        QString err;
+        if (!ThemePackage::problems(d).isEmpty() || !ThemePackage::write(out, d, &err)) {
+            qWarning("Studio: old theme %s not added: %s", qPrintable(key), qPrintable(err));
+            continue;
+        }
+        ++added;
+    }
+    if (changed) {
+        QJsonArray a;
+        for (const QString &k : std::as_const(done))
+            a.append(k);
+        QSaveFile f(listFile);
+        if (f.open(QIODevice::WriteOnly)) {
+            f.write(QJsonDocument(a).toJson());
+            f.commit();
+        }
+    }
+    if (added > 0)
+        refresh();
+    return added;
 }
 
 // ------------------------------------------------------------------ helpers
@@ -162,6 +233,7 @@ void StudioBackend::openDoc(const ThemeDoc &doc, const QString &path, const Them
         ThemePackage::updateSizes(&m_doc, m_core.profiles().get(ScreenProfiles::defaultId()));
     showOnCanvas();
     emit docChanged();
+    emit canvasReloaded(true);
     setStatus(msg);
 }
 
@@ -173,7 +245,7 @@ bool StudioBackend::openFile(const QString &path)
         setStatus(QStringLiteral("Cannot open: ") + err);
         return false;
     }
-    const QStringList p = ThemePackage::problems(d);
+    const QStringList p = ThemePackage::problems(d, true);      // a theme still being built may have no items yet
     if (!p.isEmpty()) {
         setStatus(QStringLiteral("Cannot open: ") + p.first());
         return false;
@@ -182,18 +254,42 @@ bool StudioBackend::openFile(const QString &path)
     return true;
 }
 
-ThemeDoc StudioBackend::convertLegacy(E85Core &core, const QJsonObject &layoutFile, const QString &key,
-                                      const QString &profileId, const QString &author)
+ThemePackage::LegacySources StudioBackend::sources(E85Core &core)
 {
     ThemeManager *tm = &core.theme();
     ThemePackage::LegacySources src;
     src.themesDir = core.config().themesDir();
     src.presetBlock = [tm](const QString &k) { return tm->presetTheme(k); };
     src.shapes = [](const QJsonObject &o) { return LayoutManager::shapesFromJson(o); };
+    return src;
+}
+
+ThemeDoc StudioBackend::convertLegacy(E85Core &core, const QJsonObject &layoutFile, const QString &key,
+                                      const QString &profileId, const QString &author)
+{
     QVariantMap prof = core.profiles().get(profileId);
     if (prof.isEmpty())
         prof = core.profiles().get(ScreenProfiles::defaultId());
-    return ThemePackage::fromLegacy(layoutFile, key, src, prof, VehicleProfiles::defaultId(), author);
+    ThemeDoc d = ThemePackage::fromLegacy(layoutFile, key, sources(core), prof, VehicleProfiles::defaultId(), author);
+    // S2: the Z4 road settings used to be one car-wide setting; an old theme keeps the look it had
+    const Config &cfg = core.config();
+    for (const QJsonValue &v : d.layout.value("items").toArray()) {
+        const QJsonObject it = v.toObject();
+        if (it.value("type").toString() != QLatin1String("zcar"))
+            continue;
+        const QString id = it.value("id").toString();
+        QJsonObject w = d.widgets.value(id);
+        QJsonObject cl = w.value("cluster").toObject();
+        const QList<QPair<QString, bool>> fx{ { "zc_speed_lines", cfg.zcarSpeed() }, { "zc_lamp_posts", cfg.zcarPosts() },
+                                              { "zc_trees", cfg.zcarTrees() }, { "zc_kerbs", cfg.zcarKerbs() },
+                                              { "zc_scan", cfg.zcarScan() } };
+        for (const auto &f : fx)
+            if (!cl.contains(f.first))
+                cl.insert(f.first, f.second);
+        w.insert("cluster", cl);
+        d.widgets.insert(id, w);
+    }
+    return d;
 }
 
 bool StudioBackend::openLegacy(const QString &key)
@@ -279,6 +375,12 @@ bool StudioBackend::save(const QString &previewFile)
 {
     if (!hasDoc())
         return false;
+    syncFromCanvas();                               // S2: the very last editor change is saved too
+    if (themeMode() == QLatin1String("cluster") && !clusterMissing().isEmpty()) {
+        setStatus(QStringLiteral("Not saved: Cluster mode needs ") + clusterMissing().join(", ")
+                  + QStringLiteral(" (or switch the theme to Head unit mode)"));
+        return false;
+    }
     if (m_path.isEmpty())
         return saveAs(docName(), previewFile);
     if (!previewFile.isEmpty()) {
@@ -305,6 +407,8 @@ bool StudioBackend::saveAs(const QString &name, const QString &previewFile)
 {
     if (!hasDoc())
         return false;
+    if (themeMode() == QLatin1String("cluster") && !clusterMissing().isEmpty())
+        return save(previewFile);                   // reports what is missing
     const QString n = name.trimmed().isEmpty() ? QStringLiteral("My theme") : name.trimmed();
     if (n != docName()) {
         ThemeDoc next = m_doc;
@@ -424,25 +528,59 @@ void StudioBackend::edit(const ThemeDoc &next)
     emit docChanged();
 }
 
+void StudioBackend::record(const ThemeDoc &next)
+{
+    if (!hasDoc() || next == m_doc)
+        return;
+    m_undo.append(m_doc);
+    while (m_undo.size() > kMaxUndo)
+        m_undo.removeFirst();
+    m_redo.clear();
+    m_doc = next;
+    emit docChanged();
+}
+
+void StudioBackend::syncFromCanvas()
+{
+    if (!hasDoc() || m_applying)
+        return;
+    LayoutManager &lm = m_core.layouts();
+    if (lm.activeKey() != canvasKey())
+        return;
+    const QJsonObject now = lm.liveJson();
+    if (now == m_lastCanvas)
+        return;
+    m_lastCanvas = now;
+    const ThemeDoc next = ThemePackage::mergeLegacy(m_doc, now, sources(m_core), profile(), m_nightView);
+    if (next == m_doc)
+        return;
+    record(next);
+    setStatus(m_nightView ? QStringLiteral("Changed (night colours)") : QStringLiteral("Changed"));
+}
+
 void StudioBackend::undo()
 {
+    syncFromCanvas();                               // an editor change still waiting becomes its own step first
     if (m_undo.isEmpty())
         return;
     m_redo.append(m_doc);
     m_doc = m_undo.takeLast();
     showOnCanvas();
     emit docChanged();
+    emit canvasReloaded(false);
     setStatus(QStringLiteral("Undone"));
 }
 
 void StudioBackend::redo()
 {
+    syncFromCanvas();
     if (m_redo.isEmpty())
         return;
     m_undo.append(m_doc);
     m_doc = m_redo.takeLast();
     showOnCanvas();
     emit docChanged();
+    emit canvasReloaded(false);
     setStatus(QStringLiteral("Redone"));
 }
 
@@ -475,6 +613,35 @@ void StudioBackend::setName(const QString &name)
     edit(next);
 }
 
+void StudioBackend::setThemeMode(const QString &mode)
+{
+    const QString m = mode == QLatin1String("cluster") ? QStringLiteral("cluster") : QStringLiteral("head_unit");
+    if (!hasDoc() || m == themeMode())
+        return;
+    ThemeDoc next = m_doc;
+    next.manifest.insert("theme_mode", m);
+    edit(next);
+    if (m == QLatin1String("cluster")) {
+        const QStringList miss = clusterMissing();
+        setStatus(miss.isEmpty() ? QStringLiteral("Cluster mode: speed, fuel and warning lamps are all on the theme")
+                                 : QStringLiteral("Cluster mode: add ") + miss.join(", ") + QStringLiteral(" before saving"));
+    } else {
+        setStatus(QStringLiteral("Head unit mode: speed, fuel and warning lamps are optional"));
+    }
+}
+
+void StudioBackend::setNightView(bool on)
+{
+    if (on == m_nightView)
+        return;
+    syncFromCanvas();                               // keep anything still waiting in the editor
+    m_nightView = on;
+    showOnCanvas();
+    emit docChanged();
+    setStatus(on ? QStringLiteral("Night view: colour changes now go to the night palette")
+                 : QStringLiteral("Day view: colour changes go to the day palette"));
+}
+
 void StudioBackend::setAuthor(const QString &author)
 {
     if (!hasDoc() || author.trimmed() == docAuthor())
@@ -490,11 +657,186 @@ void StudioBackend::showOnCanvas()
 {
     if (!hasDoc())
         return;
+    m_syncTimer.stop();
     QString err;
     LayoutManager &lm = m_core.layouts();
-    if (!ThemePackage::install(m_doc, canvasKey(), lm.layoutsDir(), m_core.config().themesDir(), &err)) {
+    m_applying = true;
+    if (!ThemePackage::install(ThemePackage::viewFor(m_doc, m_nightView), canvasKey(), lm.layoutsDir(),
+                               m_core.config().themesDir(), &err, true)) {
+        m_applying = false;
         setStatus(QStringLiteral("Canvas cannot show this theme: ") + err);
         return;
     }
     lm.reloadAndSelect(canvasKey());
+    if (!lm.styling())
+        lm.beginStyle(false);                       // S2: the shared editor works on the canvas theme
+    m_lastCanvas = lm.liveJson();
+    m_applying = false;
+}
+
+// ------------------------------------------------------------------ S2 library
+
+void StudioBackend::newTheme(double diagonalIn, int widthPx, int heightPx, const QString &colourSet)
+{
+    if (diagonalIn < 3 || diagonalIn > 60 || widthPx < 320 || heightPx < 200) {
+        setStatus(QStringLiteral("New theme: choose a screen size and a resolution"));
+        return;
+    }
+    // a screen profile with this size and resolution, or a new one
+    ScreenProfiles &sp = m_core.profiles();
+    QString pid;
+    for (const QVariant &v : sp.list()) {
+        const QVariantMap m = v.toMap();
+        if (qAbs(m.value("diagonal_in").toDouble() - diagonalIn) < 0.05 && m.value("width_px").toInt() == widthPx
+            && m.value("height_px").toInt() == heightPx) {
+            pid = m.value("id").toString();
+            break;
+        }
+    }
+    if (pid.isEmpty()) {
+        const QString nm = QStringLiteral("%1in %2 x %3").arg(diagonalIn).arg(widthPx).arg(heightPx);
+        pid = sp.addCustom(nm, diagonalIn, widthPx, heightPx, 0, 0, 0);
+        if (pid.isEmpty()) {
+            setStatus(QStringLiteral("New theme: ") + sp.lastError());
+            return;
+        }
+    }
+    const QJsonObject day = m_core.theme().presetTheme(colourSet.isEmpty() ? QStringLiteral("ember") : colourSet);
+    const ThemeDoc d = ThemePackage::newBlank(QStringLiteral("Untitled theme"), sp.get(pid), VehicleProfiles::defaultId(), day);
+    openDoc(d, QString(), ThemeDoc(), QStringLiteral("New theme on ") + sp.get(pid).value("name").toString()
+                                          + QStringLiteral(" - add parts, then Save (you name it then)"));
+}
+
+bool StudioBackend::duplicateFile(const QString &path)
+{
+    ThemeDoc d;
+    QString err;
+    if (!ThemePackage::read(path, &d, &err)) {
+        setStatus(QStringLiteral("Cannot copy: ") + err);
+        return false;
+    }
+    const QString n = d.name() + QStringLiteral(" copy");
+    const QString out = uniquePath(n, QString());
+    d.manifest.insert("name", n);
+    d.manifest.insert("id", QFileInfo(out).completeBaseName());
+    d.manifest.insert("created", QDateTime::currentDateTime().toString(Qt::ISODate));
+    d.manifest.insert("modified", QDateTime::currentDateTime().toString(Qt::ISODate));
+    if (!ThemePackage::write(out, d, &err)) {
+        setStatus(QStringLiteral("Cannot copy: ") + err);
+        return false;
+    }
+    refresh();
+    setStatus(QStringLiteral("Copied as ") + n);
+    return true;
+}
+
+bool StudioBackend::renameFile(const QString &path, const QString &name)
+{
+    const QString n = name.trimmed();
+    if (n.isEmpty())
+        return false;
+    ThemeDoc d;
+    QString err;
+    if (!ThemePackage::read(path, &d, &err)) {
+        setStatus(QStringLiteral("Cannot rename: ") + err);
+        return false;
+    }
+    d.manifest.insert("name", n);
+    if (!ThemePackage::write(path, d, &err)) {
+        setStatus(QStringLiteral("Cannot rename: ") + err);
+        return false;
+    }
+    if (hasDoc() && QFileInfo(path).absoluteFilePath() == QFileInfo(m_path).absoluteFilePath()) {
+        m_doc.manifest.insert("name", n);           // the open copy and its saved state get the new name too
+        m_saved.manifest.insert("name", n);
+        emit docChanged();
+    }
+    refresh();
+    setStatus(QStringLiteral("Renamed to ") + n);
+    return true;
+}
+
+bool StudioBackend::deleteFile(const QString &path)
+{
+    if (!QFile::remove(path)) {
+        setStatus(QStringLiteral("Cannot delete ") + path);
+        return false;
+    }
+    if (hasDoc() && QFileInfo(path).absoluteFilePath() == QFileInfo(m_path).absoluteFilePath()) {
+        m_path.clear();                             // the open theme stays open, unsaved
+        m_saved = ThemeDoc();
+        emit docChanged();
+    }
+    refresh();
+    setStatus(QStringLiteral("Deleted from the Library"));
+    return true;
+}
+
+// ------------------------------------------------------------------ S2 test
+
+int StudioBackend::canvasRoundTrip(E85Core &core, const QString &file)
+{
+    QTextStream out(stdout);
+    ThemeDoc d;
+    QString err;
+    if (!ThemePackage::read(file, &d, &err)) {
+        out << "FAIL " << file << ": " << err << Qt::endl;
+        return 1;
+    }
+    QVariantMap prof = core.profiles().get(d.manifest.value("designed_for").toString());
+    if (prof.isEmpty())
+        prof = core.profiles().get(ScreenProfiles::defaultId());
+    LayoutManager &lm = core.layouts();
+    const QString key = QStringLiteral("studio_canvas");
+    auto pass = [&](const ThemeDoc &in, bool night, ThemeDoc *outDoc) {
+        if (!ThemePackage::install(ThemePackage::viewFor(in, night), key, lm.layoutsDir(), core.config().themesDir(), &err, true))
+            return false;
+        lm.reloadAndSelect(key);
+        if (lm.activeKey() != key) {
+            err = QStringLiteral("the canvas theme did not load");
+            return false;
+        }
+        *outDoc = ThemePackage::mergeLegacy(in, lm.liveJson(), sources(core), prof, night);
+        return true;
+    };
+    ThemeDoc a, b, n1, n2;
+    if (!pass(d, false, &a) || !pass(a, false, &b) || !pass(b, true, &n1) || !pass(n1, true, &n2)) {
+        out << "FAIL " << file << ": " << err << Qt::endl;
+        return 1;
+    }
+    QStringList bad;
+    auto ids = [](const ThemeDoc &x) {
+        QStringList l;
+        for (const QJsonValue &v : x.layout.value("items").toArray()) {
+            const QJsonObject it = v.toObject();
+            l << it.value("id").toString() + "/" + it.value("type").toString() + "/" + QString::number(it.value("x").toDouble(), 'f', 3)
+                     + "," + QString::number(it.value("y").toDouble(), 'f', 3) + "," + QString::number(it.value("w").toDouble(), 'f', 3)
+                     + "," + QString::number(it.value("h").toDouble(), 'f', 3);
+        }
+        return l;
+    };
+    if (!(a == b))
+        bad << QStringLiteral("a second read-back changed the theme (edits would drift)");
+    if (!(n1 == n2) || !(n1 == b))
+        bad << QStringLiteral("night view changed the theme without an edit");
+    if (ids(a) != ids(d))
+        bad << QStringLiteral("items or positions changed");
+    if (a.palettes.value("day").toObject().value("colours") != d.palettes.value("day").toObject().value("colours"))
+        bad << QStringLiteral("day colours changed");
+    if (a.palettes.value("night").toObject().value("colours") != d.palettes.value("night").toObject().value("colours"))
+        bad << QStringLiteral("night colours changed");
+    for (const QString &id : d.widgets.keys())
+        if (a.widgets.value(id).value("cluster") != d.widgets.value(id).value("cluster"))
+            bad << QString("look of " + id + " changed");
+    if (a.manifest != d.manifest)
+        bad << QStringLiteral("manifest changed");
+    for (const QString &f : d.files.keys())
+        if (a.files.value(f) != d.files.value(f))
+            bad << QString("file " + f + " changed");
+    if (!bad.isEmpty()) {
+        out << "FAIL " << d.name() << ": " << bad.join("; ") << Qt::endl;
+        return 1;
+    }
+    out << "OK   " << d.name() << " (" << ids(d).size() << " items, day and night read back unchanged)" << Qt::endl;
+    return 0;
 }
