@@ -1,0 +1,19 @@
+{
+    "accent": "#E3B04B",
+    "backlight": "#E3B04B",
+    "bg": "#080B16",
+    "bg2": "#0F1426",
+    "button": "#18213B",
+    "card": "#121A30",
+    "card_border": "#222C4A",
+    "dim_text": "#948B7A",
+    "good": "#6FE0A0",
+    "name": "Midnight Gold",
+    "needle": "#E3B04B",
+    "on_accent": "#1D1500",
+    "panel": "#F20B1020",
+    "radius": 1.4,
+    "text": "#F5F0E6",
+    "track": "#232D4B",
+    "viewport": "#0A0E1C"
+}

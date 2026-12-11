@@ -1,0 +1,362 @@
+import QtQuick
+import QtQuick.Window
+
+// Step 6: widget engine. The screen is built from the active layout preset
+// (Layouts): header, top strip, left wing, centre viewport, right wing, bottom
+// strip. Nothing is sized in pixels - everything is a fraction of the window.
+Window {
+    id: win
+    // drive-mode tone (menu: Sport > Mode sound): plays when Comfort / Eco / Sport changes
+    readonly property string modeNow: Vehicle.sport ? "sport" : Config.driveMode
+    property string modePrev: ""
+    onModeNowChanged: { if (modePrev !== "" && Config.modeSound && modeNow !== "off") Audio.chime(modeNow); modePrev = modeNow }
+    Timer { interval: 500; running: true; onTriggered: win.modePrev = win.modeNow }
+    visible: true
+    title: "E85 Head Unit"
+    readonly property bool editorOn: typeof EditorEnabled !== "undefined" && EditorEnabled === true   // false in the head unit (themes are designed in the Theme Studio)
+    // E85_SCREEN=WxH picks the shape of the real screen; the window shrinks to fit the monitor but keeps the aspect ratio
+    readonly property real simK: SimW > 0 ? Math.min(1, Screen.width * 0.95 / SimW, Screen.height * 0.88 / SimH) : 1
+    width: SimW > 0 ? Math.round(SimW * simK) : Screen.width * 0.6
+    height: SimH > 0 ? Math.round(SimH * simK) : Screen.height * 0.4
+    color: Theme.bg
+
+    readonly property real u: Math.min(width, height)
+    property bool clusterTestOn: false        // SETTINGS > CLUSTER TEST: show the cluster as an ordinary window
+    property color backlight: Theme.backlight
+    property color accent: Theme.accent
+    Behavior on backlight { ColorAnimation { duration: 400 } }
+    Behavior on accent { ColorAnimation { duration: 400 } }
+
+    // ---- geometry (all fractions) ----
+    readonly property real pad: u * 0.02
+    // While editing, empty regions are still shown so widgets can be added to them
+    // Layout "stage": "grid" = header + 4 regions + centre viewport; "free" = the whole
+    // screen under the header is free space and every widget has its own x/y/w/h.
+    readonly property bool free: Layouts.stage === "free"
+    readonly property bool hasTop: !free && (Layouts.topWidgets.length > 0 || Layouts.editing)
+    readonly property bool hasLeft: !free && (Layouts.leftWidgets.length > 0 || Layouts.editing)
+    readonly property bool hasRight: !free && (Layouts.rightWidgets.length > 0 || Layouts.editing)
+    readonly property bool hasBottom: !free && (Layouts.bottomWidgets.length > 0 || Layouts.editing)
+    // edit / colour-editor / picker panels: the centre viewport in grid mode, a floating panel in free mode
+    readonly property real panelX: free ? centerX + centerW * 0.15 : centerX
+    readonly property real panelW: free ? centerW * 0.7 : centerW
+    readonly property real headerH: height * 0.075
+    property bool menuOpen: false
+    readonly property bool menuShown: Layouts.editing     // top header only while editing; the normal menu is the side menu
+    readonly property real topInset: Layouts.editing ? headerH + pad : 0
+    readonly property real topH: hasTop ? height * 0.13 : 0
+    readonly property real bottomH: hasBottom ? height * 0.14 : 0
+    readonly property real innerW: width - 2 * pad
+    readonly property real leftW: hasLeft ? innerW * Layouts.wingFraction : 0
+    readonly property real rightW: hasRight ? innerW * Layouts.wingFraction : 0
+    readonly property real bodyY: pad + topInset + (hasTop ? topH + pad : 0)
+    readonly property real bodyH: Math.max(1, height - bodyY - (hasBottom ? bottomH + pad : 0) - pad)
+    readonly property real centerX: pad + leftW + (hasLeft ? pad : 0)
+    readonly property real centerW: Math.max(1, innerW - leftW - rightW - (hasLeft ? pad : 0) - (hasRight ? pad : 0))
+
+    // ---- background: the theme's two background colours ----
+    Rectangle {
+        anchors.fill: parent
+        z: -1
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Theme.bg }
+            GradientStop { position: 1.0; color: Theme.bg2 }
+        }
+    }
+
+    // ---- edge volume strip (Sound > Edge strip) ----
+    VolumeStrip { z: 43 }
+
+    // ---- Sport "sweep": a soft band of the accent colour crosses the screen while the colours change ----
+    Item {
+        anchors.fill: parent
+        z: 45
+        visible: Theme.sweep >= 0
+        enabled: false
+        Rectangle {
+            readonly property real bw: win.width * 0.28
+            width: bw; height: parent.height
+            x: Theme.sweep * (win.width + bw) - bw
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.7; color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.28) }
+                GradientStop { position: 0.92; color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.55) }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
+    }
+
+    PresetBar {
+        visible: win.menuShown
+        z: 46
+        x: win.pad; y: win.pad
+        width: win.innerW; height: win.headerH
+        onThemeClicked: { if (!Theme.editing) { sideMenu.open(); sideMenu.push(win.editorOn ? "layouts" : "styles") } }
+        onSettingsClicked: { if (!Theme.editing) { sideMenu.open(); sideMenu.push("settings") } }
+        onInstallerRequested: { if (!Theme.editing) { sideMenu.open(); sideMenu.push("installer") } }
+    }
+
+    WidgetRegion {
+        id: topR
+        visible: win.hasTop
+        vertical: false
+        editor: editCtl
+        editing: Layouts.editing
+        regionName: "top"
+        selected: editCtl.picking && editCtl.pRegion === "top" && editCtl.pId === ""
+        onTapped: editCtl.pickRegion("top")
+        model: Layouts.topWidgets
+        x: win.pad; y: win.pad + win.topInset
+        width: win.innerW; height: win.topH
+    }
+
+    WidgetRegion {
+        id: leftR
+        visible: win.hasLeft
+        vertical: true
+        editor: editCtl
+        editing: Layouts.editing
+        regionName: "left"
+        selected: editCtl.picking && editCtl.pRegion === "left" && editCtl.pId === ""
+        onTapped: editCtl.pickRegion("left")
+        model: Layouts.leftWidgets
+        x: win.pad; y: win.bodyY
+        width: win.leftW; height: win.bodyH
+    }
+
+    WidgetRegion {
+        id: rightR
+        visible: win.hasRight
+        vertical: true
+        editor: editCtl
+        editing: Layouts.editing
+        regionName: "right"
+        selected: editCtl.picking && editCtl.pRegion === "right" && editCtl.pId === ""
+        onTapped: editCtl.pickRegion("right")
+        model: Layouts.rightWidgets
+        x: win.centerX + win.centerW + (win.hasRight ? win.pad : 0); y: win.bodyY
+        width: win.rightW; height: win.bodyH
+    }
+
+    WidgetRegion {
+        id: bottomR
+        visible: win.hasBottom
+        vertical: false
+        editor: editCtl
+        editing: Layouts.editing
+        regionName: "bottom"
+        selected: editCtl.picking && editCtl.pRegion === "bottom" && editCtl.pId === ""
+        onTapped: editCtl.pickRegion("bottom")
+        model: Layouts.bottomWidgets
+        x: win.pad; y: win.height - win.pad - win.bottomH
+        width: win.innerW; height: win.bottomH
+    }
+
+    // ---- centre viewport: placeholder for CarPlay / Android Auto (Phase 5) ----
+    // Free stage: the viewport only appears as the full-screen reverse camera (when enabled)
+    Item {
+        id: viewport
+        visible: !win.free || (Vehicle.reverse && Config.reverseCameraEnabled && !Layouts.editing)
+        z: win.free ? 40 : 0
+        x: win.centerX; y: win.bodyY
+        width: win.centerW; height: win.bodyH
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Math.min(win.u * 0.02 * Theme.radius, win.u * 0.1)
+            color: Theme.viewport
+            border.color: Theme.light ? Theme.cardBorder : Qt.darker(win.accent, 3)
+            border.width: Theme.outlines ? 1 : 0
+        }
+        FitText {
+            anchors.centerIn: parent
+            width: parent.width * 0.7
+            height: parent.height * 0.12
+            horizontalAlignment: Text.AlignHCenter
+            visible: !win.free && !Layouts.editing && !(Vehicle.reverse && Config.reverseCameraEnabled)
+            text: "CENTRE VIEWPORT  -  CarPlay / Android Auto (Phase 5)"
+            color: Theme.dimText
+        }
+        // With reverse_camera_enabled the camera replaces the viewport while in reverse
+        CameraView {
+            anchors.fill: parent
+            visible: !Layouts.editing && Vehicle.reverse && Config.reverseCameraEnabled
+        }
+        // PDC bars: always shown in reverse (over the camera or the viewport)
+        PdcPanel {
+            visible: Vehicle.reverse && !Layouts.editing
+            anchors.fill: parent
+            anchors.margins: Config.reverseCameraEnabled ? parent.width * 0.2 : parent.width * 0.04
+        }
+    }
+
+    // ---- free stage: widgets placed anywhere (x, y, w, h are fractions of this area) ----
+    Item {
+        id: stage
+        visible: win.free
+        x: win.pad; y: win.pad + win.topInset
+        width: win.innerW; height: win.height - y - win.pad
+        // tap the empty stage in Edit Layout mode to add a widget in free space
+        MouseArea {
+            anchors.fill: parent
+            enabled: Layouts.editing
+            onClicked: editCtl.pickRegion("free")
+        }
+        // The model is only the COUNT, so a change to one widget updates it in place instead of
+        // destroying and re-creating every widget (that made the screen flash while editing).
+        Repeater {
+            model: Layouts.freeWidgets.length
+            delegate: WidgetHost {
+                required property int index
+                readonly property var d: Layouts.freeWidgets[index] || ({ type: "speed", x: 0, y: 0, w: 0, h: 0, z: 0 })
+                cfg: d
+                editor: editCtl
+                x: d.x * stage.width
+                y: d.y * stage.height
+                width: d.w * stage.width
+                height: d.h * stage.height
+                z: d.z
+                // while a theme is being edited with the menu open: tap an item to edit it, press and hold for the quick sheet
+                MouseArea {
+                    anchors.fill: parent
+                    z: 1000
+                    enabled: win.editorOn && Layouts.styling && sideMenu.shown && !sideMenu.naming && !Theme.editing
+                    onClicked: sideMenu.editById(parent.d.id)
+                    onPressAndHold: sideMenu.qsId = parent.d.id
+                }
+            }
+        }
+    }
+
+    // ---- Edit Layout mode: panel in the centre viewport ----
+    EditPanel {
+        visible: win.editorOn && Layouts.editing && !editCtl.picking
+        z: 30
+        edit: editCtl
+        x: win.panelX; y: win.bodyY
+        width: win.panelW; height: win.bodyH
+    }
+
+
+    // ---- Edit Layout mode: "what goes here?" picker (tap a card or an empty area) ----
+    WidgetPicker {
+        visible: win.editorOn && Layouts.editing && editCtl.picking
+        z: 31
+        edit: editCtl
+        x: win.panelX; y: win.bodyY
+        width: win.panelW; height: win.bodyH
+    }
+
+    // ---- Edit Layout mode: which card / area is being picked (no dragging) ----
+    Item {
+        id: editCtl
+        property string pRegion: ""        // region of the tapped card / area ("" = nothing picked)
+        property string pId: ""            // id of the tapped card, "" when an empty area was tapped
+        property string pType: ""          // current widget type of the tapped card
+        property bool pAdd: false          // true = the picker adds a widget instead of changing one
+        readonly property bool picking: pRegion !== ""
+        readonly property real unit: win.u
+
+        function pickCard(cfg) { pRegion = cfg.region; pId = cfg.id; pType = cfg.type; pAdd = false }
+        function pickRegion(name) { pRegion = name; pId = ""; pType = ""; pAdd = true }
+        function close() { pRegion = ""; pId = ""; pType = ""; pAdd = false }
+    }
+    Connections {
+        target: Layouts
+        function onEditingChanged() { editCtl.close() }
+    }
+
+    // ---- screen brightness (software dimming; the Controls "brightness" slider moves it) ----
+    Rectangle {
+        anchors.fill: parent
+        z: 100
+        color: "#000000"
+        opacity: 1.0 - Config.brightness
+        visible: opacity > 0.01
+        enabled: false
+    }
+
+    // ---- OEM side menu (edge tab opens it; layouts, widgets, themes, placement with live preview) ----
+    SideMenu {
+        id: sideMenu
+        anchors.fill: parent
+        z: 47
+        suppressed: win.menuShown
+        clusterTestOn: win.clusterTestOn
+        onClusterTest: (on) => win.clusterTestOn = on
+    }
+
+    // ---- empty style hint ----
+    FitText {
+        visible: win.free && Layouts.freeWidgets.length === 0 && !Layouts.editing && !sideMenu.shown
+        z: 5
+        anchors.centerIn: parent
+        width: parent.width * 0.5; height: win.u * 0.06
+        horizontalAlignment: Text.AlignHCenter
+        color: Theme.dimText
+        text: "Empty style  -  tap the tab on the left to add your first item"
+    }
+
+    // ---- layout change: quick fade through the background colour ----
+    readonly property string layoutKey: Layouts.activeKey
+    onLayoutKeyChanged: layoutFade.restart()
+    Rectangle {
+        id: layoutFade
+        anchors.fill: parent
+        z: 44
+        color: Theme.bg
+        opacity: 0
+        visible: opacity > 0.01
+        function restart() { fadeAnim.restart() }
+        SequentialAnimation {
+            id: fadeAnim
+            NumberAnimation { target: layoutFade; property: "opacity"; to: 0.85; duration: 120 }
+            NumberAnimation { target: layoutFade; property: "opacity"; to: 0; duration: 380; easing.type: Easing.OutCubic }
+        }
+    }
+
+    // ---- second display: instrument cluster (dual display ON + a second screen, or the test window) ----
+    ClusterWindow {
+        visible: (Config.dualDisplay && Qt.application.screens.length > 1) || win.clusterTestOn
+        onUserClosed: win.clusterTestOn = false
+    }
+
+    // ---- pop-ups opened from the header (z below the ignition-off dimmer) ----
+    ThemePicker {
+        id: themePicker
+        visible: false
+        z: 51
+        anchors.fill: parent
+        onClosed: { visible = false; forSport = false }
+        onEditColours: { if (!win.editorOn) return; visible = false; sideMenu.open(); sideMenu.push("layouts"); Theme.startEdit() }
+    }
+    // ---- Ignition-off: dim + countdown (PowerManager) ----
+    Rectangle {
+        id: dimmer
+        anchors.fill: parent
+        z: 100
+        color: "#000000"
+        opacity: Power.state === "running" ? 0.0 : (Power.state === "countdown" ? 0.8 : 1.0)
+        visible: opacity > 0.01
+        Behavior on opacity { NumberAnimation { duration: 800 } }
+    }
+    Column {
+        z: 101
+        anchors.centerIn: parent
+        spacing: win.u * 0.03
+        opacity: dimmer.opacity > 0.5 ? 1 : 0
+        visible: Power.state !== "running"
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            color: win.accent; font.bold: true; font.pixelSize: win.u * 0.12
+            text: Power.state === "countdown" ? "Shutting down in " + Power.secondsLeft + " s" : "POWER OFF"
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            color: "#AAAAAA"; font.pixelSize: win.u * 0.05
+            text: Power.state === "countdown" ? "Ignition off - switch ignition on to cancel"
+                  : (Power.realPoweroff ? "" : "(simulated - PC test, nothing is switched off)")
+        }
+    }
+}

@@ -1,0 +1,23 @@
+{
+    "accent": "#0A6FB8",
+    "backlight": "#0A6FB8",
+    "bg": "#E6EEF4",
+    "bg2": "#D3E0EA",
+    "button": "#DCE6EE",
+    "card": "#FFFFFF",
+    "card_border": "#1A000000",
+    "dim_text": "#5B6B7A",
+    "good": "#0A8F5D",
+    "light": true,
+    "name": "Glacier",
+    "needle": "#D6212B",
+    "night_theme": "ink",
+    "on_accent": "#FFFFFF",
+    "panel": "#F7FFFFFF",
+    "radius": 1.8,
+    "secondary": "#D6212B",
+    "shadow": "#22102030",
+    "text": "#0E1A26",
+    "track": "#CFDBE5",
+    "viewport": "#FFFFFF"
+}

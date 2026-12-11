@@ -1,0 +1,211 @@
+==========================================================================
+ E85 Z4 HEAD UNIT - HANDOVER FOR THE NEXT AGENT  (written 7 Dec 2026)
+ Covers: state after step 17, and the FULL SPEC for step 18 (Themes
+ merge, colour roles, per-widget colours, Sport menu).
+ Read this, then the older HANDOVER.txt in the user's "z4 headunit" folder
+ (sections 1, 2 and the user-working-style rules still apply).
+==========================================================================
+
+0. DO THESE FIRST
+  a) Your sandbox has NO Qt, NO cmake. File system resets between tasks.
+     You cannot compile. NEVER claim anything was compiled or tested.
+     The user builds; you read the last ~20 lines of what they paste back.
+  b) Rebuild the source tree from the user's snapshots folder
+     ("z4 headunit/snapshots", uploaded as z4_headunit.zip). Extract IN ORDER
+     into one folder (each tar holds e85os/headunit/... paths):
+        e85os_project_step12.tar.gz   (full tree)
+        e85os_step13_patch.tar.gz
+        e85os_step14_patch.tar.gz
+        e85os_step15_patch.tar.gz
+        e85os_step16_patch.tar.gz
+        e85os_step17_patch.tar.gz     (NEW, see 1; user may not have saved it
+                                       into snapshots yet - ask them to upload it)
+     If the user uploads a newer full project snapshot, use that instead.
+  c) STEP 17 HAS NOT BEEN BUILT BY THE USER YET. Step 18 must not start until
+     the user has built step 17 and reported (error lines, or a screenshot).
+     Fix step 17 problems first. Likely trouble spots: QML warnings in
+     SideMenu.qml / OSK.qml, ShapeCard mask mode (see 1, "Risks").
+  d) Ubuntu paths: tar xzf "/mnt/c/Users/p0tow/Downloads/z4 headunit/snapshots/<patch>" -C ~
+     then: cmake --build ~/e85os/headunit/build
+     (patch tars hold changed files only; new .qml files must be listed in
+     headunit/CMakeLists.txt QML_FILES or the build will not see them.)
+
+1. STATE AFTER STEP 17 (written, not compiled)
+  Files changed in step 17: CMakeLists.txt, Main.qml, OSK.qml (new),
+  ShapeCard.qml, SideMenu.qml, WidgetHost.qml, layoutmanager.cpp/.h.
+  - Style editor session: Layouts.beginStyle(blank) / finishStyle(name) /
+    cancelStyle(), Q_PROPERTY styling. Menu stays open (no dimming) until the
+    style is named (on-screen keyboard OSK.qml, docked bottom) and saved, or
+    discarded. Edge tab lights up while a session is open.
+  - Layouts.placeWidget(type,x,y,w,h,shape,bare,style,clip,fade),
+    updateWidget(id, map), removePlaced(id). Free-stage widgets carry
+    style / shape / bare / clip / fade.
+  - Placement zones are computed from screen aspect (SideMenu.buildZones):
+    Outer top, Inner top, Left side, Right side, Centre, Inner bottom,
+    Outer bottom (22 zones). Position / Size / Gauge style / Background /
+    Shape / Clip / Edge fade are rows of the "place" page; live preview of the
+    real widget under the mini screen.
+  - 19 card shapes in ShapeCard.qml (added diamond, oval, halfl, halfr,
+    vcutl, vcutr). Mask mode paints a cover over the OUTSIDE of the shape
+    ("destination-out" cut, 14 layered cuts for the fade).
+  Risks to watch: (1) the mask cover is Theme.bg, so a clipped widget hides
+  anything under it in the same box; (2) Canvas globalCompositeOperation
+  "destination-out" is assumed to work in Qt 6.4.2 (WSL) and 6.9.1 (image);
+  if the fade looks wrong, that is the place; (3) Qt 6.4 has no MultiEffect,
+  do not use it; Qt5Compat may not be installed.
+  Old top-bar Edit Layout code (EditPanel etc.) is still in the project but
+  nothing opens it; do not delete without asking.
+
+2. USER'S REQUEST FOR STEP 18 (agreed in full, "yes do all of that")
+  2.1 MERGE Layouts and Themes into ONE thing called a THEME.
+      - A Theme file = layout (items, zones, shapes, clip, fade, style) +
+        its own complete colour set + radius / outlines / shift_light /
+        clock_style / obc_style + (optionally) its SVG graphics folder.
+      - Choosing a Theme switches layout AND colours together.
+      - The old colour themes (10 folders in themes\) become COLOUR PRESETS
+        you can copy from. The old "Layouts" menu entry and "Themes" menu
+        entry become ONE list called "Themes". "Create style" -> "Create
+        theme". The editor gets a "Colours" page so colour is chosen while
+        building the layout.
+      - Migration: each built-in layout is paired with a matching colour
+        preset (suggest: daily_cruise->bmw_amber, sport/other built-ins->
+        the closest of sport / bmw_tech_blue / bmw_purist; the agent should
+        look at the 5 built-ins in layoutmanager.cpp kBuiltins and the
+        themes\ folder and pick sensibly). Existing custom layouts
+        (custom_N.json) take the colours the user has now (their current
+        chosen theme). Old theme folders must keep loading; old colour
+        names map to the new roles (table in 3).
+      - Night: each Theme has a "Night tint" setting, auto-dim by default,
+        plus OPTIONAL darker twin Theme (night_theme key already exists).
+  2.2 COLOUR ROLES renamed to mean something (Android Material + iOS
+      semantic naming). See table in 3. Warning/error colours become
+      changeable (they were fixed red/amber). Extra roles needed for things
+      that currently use fixed colours: Z4 wireframe ("Car lines", "Car
+      highlight"), warning lamp symbols ("Lamp off"), CarPlay frame, roof
+      panel.
+  2.3 COLOUR EDITING INSIDE THE iDRIVE-STYLE MENU (no full-screen panel):
+      one sub-list page per group (Surfaces, Brand, Text, Controls, Gauges,
+      Status). Each colour is a row with a swatch; tapping opens touch
+      hue / saturation / brightness (/alpha) sliders. The preview area must
+      show LIVE which part of a widget that colour changes (e.g. editing
+      "Needle" shows a gauge with that part highlighted). Rows to add:
+      "Reset this colour", "Reset all colours to the preset", "Copy colours
+      from another Theme". Show a small contrast warning when Text and
+      Surface are too close to read.
+      Existing ThemeEditor.qml (full panel) is to be replaced by this; the
+      HSV maths in ThemeManager (editColor / setEditColor) can be reused.
+  2.4 PER-WIDGET "OWN COLOURS" TOGGLE (on the place/edit page of an item):
+      - Toggle "Own colours", DEFAULT OFF. Off = the widget follows the
+        Theme. On = a sub-menu opens listing ONLY the roles that widget
+        uses (gauge: Needle, Scale marks, Scale track, Red zone, Text on
+        gauges; etc.), each editable with the same swatch/slider rows.
+      - Turning it off WIPES the override (widget follows Theme again).
+      - Own colours cover COLOURS ONLY (shape/fade are already per item).
+      - Store as an optional "colours": { role: "#RRGGBB" } object inside
+        the item in the layout JSON. Widgets read a per-item resolved colour
+        (item override else Theme). WidgetBase.qml already gives widgets
+        accent / needle / dialText / textColor / dimText / dimColor
+        properties, which is the natural place to inject overrides.
+  2.5 Graphics (SVG dials, needles, info pictures) belong to the Theme
+      folder: one Theme = one folder = layout + colours + graphics (easy
+      to copy to an SD card). themes_path config stays.
+  2.6 Second display: ClusterWindow follows the same Theme.
+  2.7 SPORT MODE gets its OWN MENU COLUMN / page (edited separately from
+      Themes). Spec:
+      - Uses the active Theme's colour preset, but with a "meaner" palette
+        generated automatically (suggest: darker background, more
+        saturated primary, red-shifted accent/needle, higher contrast,
+        shift light on) - a function of the Theme's colours, not a fixed
+        theme.
+      - A toggle "Custom Sport palette": when on, the user edits their own
+        Sport colour set with the same swatch/slider pages (stored in
+        config or a sport.json; default off).
+      - "What happens when Sport is active" page with toggles for the
+        actions: switch colours, switch layout (existing
+        sport_layout_preset), shift light, gauge/animation changes, etc.
+        The agent should choose sensible toggles ("do what you feel best").
+      - Sport flag is PT-CAN 0x545 (read-only), already handled by
+        ThemeManager (m_sport, config sport_theme) and LayoutManager::poll
+        (sport_layout_preset); revert automatically when the flag clears.
+        Existing SettingsPanel.qml has current sport settings: move/extend
+        them into the new Sport menu page.
+
+3. COLOUR ROLE MAP (agreed table)
+  Group      New role (UI name)                         Old key
+  Surfaces   Background                                 bg
+             Background glow                            bg2
+             Surface (cards)                            card
+             Surface outline                            card_border
+             Menu panel                                 panel
+             Media area                                 viewport
+             Shadow                                     shadow
+             Scrim                                      veil (derived today)
+  Brand      Primary (buttons, selected items)          accent
+             On primary                                 on_accent
+             Secondary (small highlights)               NEW
+             Backlight glow                             backlight
+  Text       Text                                       text
+             Text secondary                             dim_text
+             Text on gauges                             dial_text
+  Controls   Button                                     button
+             Button outline                             outline (derived today)
+             Icon                                       NEW
+  Gauges     Needle                                     needle
+             Scale marks                                NEW (tick colour)
+             Scale track                                track
+             Red zone                                   NEW (was fixed red)
+             Warning zone                               NEW (was fixed amber)
+  Status     Success                                    good
+             Warning                                    NEW
+             Error                                      NEW
+             Info                                       NEW
+  Extra      Car lines, Car highlight, Lamp off         NEW (ZCar, TellTales)
+  Settings that stay (move into the Theme file): radius, outlines,
+  shift_light, clock_style, obc_style, light (bool), night_theme.
+  Code facts: Theme (ThemeManager, thememanager.cpp 547 lines, .h) is a
+  QML singleton "Theme" with ~25 Q_PROPERTYs (see thememanager.h); QML uses
+  Theme.accent 55x, Theme.text 29x, dimText 18x, radius 16x, bg 16x,
+  outline 15x, button 11x, panel 10x. Suggested approach: keep the existing
+  Theme.* property names working (aliases) so nothing breaks, ADD the new
+  role properties, and rename in QML gradually. Fixed warning colours are
+  hard-coded in Gauge.qml / TellTales.qml / ZCar.qml (grep "#FF", "red").
+
+4. USER WORKING STYLE (still true)
+  - Total Linux novice. Windows PC "BoonTV", WSL2 Ubuntu 24.04, user p0tow.
+    Ubuntu prompt p0tow@BoonTV:~$ ; PowerShell prompt PS C:\...> - never mix.
+  - ONE small step at a time, 1-5 short commands per message, each in its
+    own code block, then wait for the paste. Never show expected output in a
+    code block (they paste it back into the terminal). Read the LAST lines
+    of pastes (they sometimes contain old output / stray characters).
+  - Windows folder: C:\Users\p0tow\Downloads\z4 headunit
+    Ubuntu path: "/mnt/c/Users/p0tow/Downloads/z4 headunit" (space -> quotes)
+  - Everything touch friendly: big buttons, no dragging, no typing except
+    the naming keyboard. iDrive-style menus and sub-menus; NOTHING pops up
+    in the middle of the screen except the naming keyboard.
+  - Design: BMW "digital dash" Pinterest look (black, angular pods, blue
+    outlines, red lit scales); user wants STYLED skins, not psychedelic.
+  - Target screen 14" ultrawide 3840x1100 (also test 1920x720, 2560x1080,
+    1920x1080). Keep chat replies short; long detail in .txt files.
+  - When the user says they restarted, give the commands to reopen Ubuntu
+    and run ~/e85os/scripts/sim-up.sh before continuing.
+  - Remaining older items still outstanding: OEM dials and a proper Z4
+    theme, warning icons arranged around the dials, widget entrance
+    animations, Phase 5 CarPlay video, hand-over text file upkeep.
+
+5. SUGGESTED ORDER FOR STEP 18 (small, testable pieces)
+  18a  Fix whatever step 17 reports.
+  18b  Data model: Theme file = layout JSON + "colours" block; load/save in
+       LayoutManager + ThemeManager; migration of the 5 built-ins and the
+       user's custom layouts; keep old theme folders loading.
+  18c  New colour role properties + QML renames/aliases; fixed warning
+       colours become roles.
+  18d  Menu: merge Layouts+Themes into "Themes"; Create theme; Colours
+       pages with swatch rows and HSV sliders; live "what this changes"
+       preview; reset / copy-from / contrast warning.
+  18e  Per-item "Own colours" toggle and sub-menu (item JSON "colours").
+  18f  Sport menu column (auto "meaner" palette, custom palette toggle,
+       action toggles).
+  18g  Night tint / night twin, ClusterWindow follows Theme, docs update
+       (THEME_SPEC.txt, this handover).
+  After each piece: write a patch tar (changed files only, same naming
+  e85os_step18x_patch.tar.gz), give the two commands, wait for the paste.

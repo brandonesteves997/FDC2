@@ -1,0 +1,19 @@
+{
+    "accent": "#F2C94C",
+    "backlight": "#F2C94C",
+    "bg": "#07140F",
+    "bg2": "#0C2218",
+    "button": "#133023",
+    "card": "#0F2A1E",
+    "card_border": "#1B3D2C",
+    "dim_text": "#8DA195",
+    "good": "#5BE08A",
+    "name": "Racing Green",
+    "needle": "#F2C94C",
+    "on_accent": "#1A1400",
+    "panel": "#F20A1A12",
+    "radius": 1,
+    "text": "#F1F4EE",
+    "track": "#1F4130",
+    "viewport": "#08170F"
+}

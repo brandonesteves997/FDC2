@@ -1,0 +1,180 @@
+==========================================================================
+ E85 HEAD UNIT - THEME SPECIFICATION  (how to make your own themes)
+==========================================================================
+A THEME is one folder. It holds a small text file with the colours
+(theme.json) and, optionally, your own SVG pictures for dials and needles.
+Anything a theme does not supply falls back to the built-in look, so you can
+start with just colours and add graphics one at a time.
+
+--------------------------------------------------------------------------
+1. FOLDER LAYOUT
+--------------------------------------------------------------------------
+  themes/                          <- the "themes folder"
+    THEME_SPEC.txt                 this file
+    bmw_amber/                     one folder per theme (folder name = its key)
+      theme.json                   colours and settings          (required)
+      dials/                       dial-face pictures            (optional)
+        default.svg  rpm.svg  speed.svg  ...
+      needles/                     needle pictures               (optional)
+        default.svg  rpm.svg  speed.svg  ...
+    bmw_purist/ ...
+    example_graphics/              a working example with SVG dial + needle
+    saved themes/                  YOUR copies and creations (never touched by
+      my_blue_z4/                  updates)
+        theme.json ...
+
+Folder names: small letters, numbers and _ only (no spaces), except the
+fixed folder "saved themes".
+
+Where the themes folder is:  config.json setting "themes_path".  Empty means
+"<data folder>/themes".  Right now it points at the themes folder next to the
+guide on your Windows drive. Later it can point at an SD card, for example
+"/media/sdcard/themes" - nothing else has to change.
+
+The THEME button in the top bar steps through: the six built-in themes first,
+then your other theme folders (alphabetical), then "saved themes".
+The Sport theme ("sport") is only used automatically while the car's Sport
+mode is on.
+
+--------------------------------------------------------------------------
+2. theme.json
+--------------------------------------------------------------------------
+A text file in JSON format. Colours are "#RRGGBB" or "#AARRGGBB" (the first
+two characters are transparency: 00 = invisible, FF = solid). Every field is
+optional; a missing or misspelt field simply uses the default shown.
+
+  name         text     name shown on the THEME button
+  light        true/false  true for light themes (text becomes dark, shadows on)
+  night_theme  text     key of a darker twin used automatically at night
+                        (headlights on). Light themes should name one.
+  radius       0 - 3    corner roundness of cards and panels (0 sharp, 1 normal,
+                        2.4 very round)  default 1.0
+  shift_light  true/false  flash the RPM element above 6800 rpm (Sport style)
+
+  accent       #FF6B00  buttons, highlights, the active preset
+  needle       #FF6B00  colour of needles, bars and big numbers
+  backlight    #FF6B00  glow in the background (becomes BMW amber at night)
+  text         #FFFFFF  main text
+  dim_text     (auto)   labels and small text
+  bg           #101010  screen background (top)
+  bg2          (auto)   screen background (bottom, faint glow of backlight)
+  card         #14FFFFFF  background of each widget card
+  card_border  #22FFFFFF  thin line around cards
+  shadow       #00000000  soft shadow under cards (light themes use #26000000)
+  track        #363636  empty part of bars and unlit dial ticks
+  button       #262626  button background
+  panel        #E6101010  pop-up panels (edit panel, picker, PDC)
+  viewport     #0B0B0B  the big centre area (CarPlay)
+  on_accent    #000000  text drawn on top of the accent colour
+  good         #40FF40  "OK" indicators
+  dial_text    (needle) colour of the big NUMBERS on gauges (own colour; if left
+                        out it follows "needle" as before). Warnings stay red/amber.
+  outlines     true     false = no thin line round cards and the centre area, so
+                        everything sits flush with the background
+  clock_style  stacked  clock widget layout: stacked | big | inline
+  obc_style    list     trip-computer layout: list | columns
+
+Warning colours (red for danger, amber for caution) are fixed on purpose.
+
+--------------------------------------------------------------------------
+3. DIAL GRAPHICS  (dials/*.svg)         used by the DIAL gauge style only
+--------------------------------------------------------------------------
+A dial file replaces the built-in row of tick marks. Which file is used for
+a gauge:  dials/<gauge>.svg  if it exists, otherwise  dials/default.svg,
+otherwise the built-in ticks.
+
+  Gauge names and the range their needle covers:
+    rpm        0 - 7200 rpm         (red zone starts at 6500)
+    speed      0 - 160 mph          (0 - 260 if the unit is set to km/h)
+    coolant    40 - 130 C           (red from 115)
+    oil        40 - 150 C           (red from 135)
+    fuel       0 - 100 %            (low from 15)
+    volt       9 - 16 V             (low from 11.5)
+    throttle   0 - 100 %
+
+  A "default.svg" has no numbers, because every gauge has a different range.
+  To print numbers, make one file per gauge (rpm.svg, speed.svg ...).
+
+RULES
+  - SQUARE canvas. Any size works (400 x 400 is a good choice) - it is scaled
+    to fit. Use a viewBox so it scales cleanly.
+  - The dial centre is the CENTRE of the canvas.
+  - The sweep is 270 degrees:
+        0 (minimum)  = lower-left,  the 7:30 position   (-135 degrees)
+        full scale   = lower-right, the 4:30 position   (+135 degrees)
+        straight up (12 o'clock)  = half scale
+  - Keep the LOWER MIDDLE of the face empty: the live value (and label) is
+    drawn by the head unit between 60% and 87% of the height, 25% to 75% of
+    the width. Do not paint numbers there.
+  - Transparent background is fine - the card colour shows through.
+
+--------------------------------------------------------------------------
+4. NEEDLE GRAPHICS  (needles/*.svg)     used by the DIAL gauge style only
+--------------------------------------------------------------------------
+Same names as the dials: needles/<gauge>.svg, else needles/default.svg, else
+the built-in needle.
+
+RULES
+  - Use the SAME square canvas size as your dial face (e.g. 400 x 400).
+  - Draw the needle pointing STRAIGHT UP, with its pivot at the EXACT CENTRE
+    of the canvas. The head unit rotates the whole picture around the centre
+    of the canvas, from -135 to +135 degrees.
+  - Draw your own centre hub / cap inside the picture (the built-in hub is
+    switched off when you supply a needle).
+  - Anything below the centre (a tail) is allowed.
+  - The needle keeps the colours you drew. It is not recoloured by the theme
+    (it still flashes with the Sport shift light, and shows "--" position 0
+    when data is missing).
+
+--------------------------------------------------------------------------
+5. DRAWING THE SVG FILES
+--------------------------------------------------------------------------
+  - Inkscape (free, inkscape.org) works well. Save as "Plain SVG".
+  - Convert all text to paths (Path > Object to Path) so it never depends on
+    fonts being installed.
+  - Keep it simple: shapes, strokes, gradients and groups are fine. Avoid
+    filters (blur, glow), masks, embedded photos and animation - they can
+    render wrongly or slowly on the Raspberry Pi. Draw a "glow" with a
+    semi-transparent shape instead.
+  - Keep each file small (well under 200 KB).
+  - Qt's SVG renderer is not a web browser: if something looks different from
+    Inkscape, simplify that part.
+
+--------------------------------------------------------------------------
+6. MAKING A NEW THEME - STEP BY STEP
+--------------------------------------------------------------------------
+  1. Copy the folder  example_graphics  into  "saved themes"  and rename the
+     copy, e.g.  my_blue_z4.
+  2. Open  my_blue_z4/theme.json  in Notepad. Change "name" and the colours.
+  3. Replace  dials/default.svg  and  needles/default.svg  with your own
+     drawings (keep the same file names), or delete them to use the built-in
+     dial and needle.
+  4. Close the head unit and start it again.
+  5. Press THEME until your name appears. To see dial graphics the screen
+     must contain a DIAL widget: the Track Telemetry preset has one, or use
+     EDIT LAYOUT and set a gauge's style to "dial".
+  6. Changes to a theme are read when the head unit starts, so restart after
+     every edit.
+
+If a file cannot be read the head unit does not stop: it logs a warning and
+uses the built-in look for that part.
+
+--------------------------------------------------------------------------
+7. INFO PICTURES AND STYLES  (info/ folder)
+--------------------------------------------------------------------------
+The clock and trip-computer cards can have a picture behind their text:
+    info/clock.svg     behind the clock card
+    info/obc.svg       behind the trip-computer card
+    info/default.svg   used for either one that has no picture of its own
+(.png and .jpg also work.) The picture is stretched to fill the card, so draw
+it with preserveAspectRatio="none" in SVG and keep it subtle - the text sits
+on top of it. Choose the layouts with clock_style and obc_style (section 2).
+The in-app colour editor (THEME > EDIT COLOURS > SHAPE) sets outlines and both
+styles with big buttons; SAVE AS NEW copies the info/ folder along.
+
+--------------------------------------------------------------------------
+8. STILL TO COME
+--------------------------------------------------------------------------
+  - An in-app colour editor is now built in (THEME > EDIT COLOURS).
+  - Mixing parts of different themes (e.g. one theme's needle in another).
+==========================================================================

@@ -1,0 +1,22 @@
+{
+    "accent": "#E60023",
+    "backlight": "#E60023",
+    "bg": "#F1EFEC",
+    "bg2": "#E3E0DA",
+    "button": "#E9E9E9",
+    "card": "#FFFFFF",
+    "card_border": "#14000000",
+    "dim_text": "#767676",
+    "good": "#0A8F3D",
+    "light": true,
+    "name": "Moodboard Light",
+    "needle": "#E60023",
+    "night_theme": "moodboard_dark",
+    "on_accent": "#FFFFFF",
+    "panel": "#F7FFFFFF",
+    "radius": 2.4,
+    "shadow": "#26000000",
+    "text": "#111111",
+    "track": "#E4E4E4",
+    "viewport": "#FFFFFF"
+}

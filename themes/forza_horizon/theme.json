@@ -1,0 +1,22 @@
+{
+    "accent": "#FF7A00",
+    "backlight": "#FF7A00",
+    "bg": "#070B12",
+    "bg2": "#0F1722",
+    "button": "#142133",
+    "card": "#111B28",
+    "card_border": "#26384D",
+    "dim_text": "#8FA3B8",
+    "good": "#3DDC97",
+    "name": "Forza Horizon",
+    "needle": "#FFFFFF",
+    "on_accent": "#000000",
+    "panel": "#F20A111B",
+    "radius": 1.5,
+    "red_zone": "#FF3B30",
+    "secondary": "#1FB6FF",
+    "text": "#FFFFFF",
+    "track": "#22324A",
+    "viewport": "#070B12",
+    "warning_zone": "#FFC400"
+}

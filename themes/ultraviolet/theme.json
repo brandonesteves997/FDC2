@@ -1,0 +1,22 @@
+{
+    "accent": "#A66BFF",
+    "backlight": "#7A3DFF",
+    "bg": "#0A0714",
+    "bg2": "#170D2E",
+    "button": "#1B1538",
+    "card": "#14102A",
+    "card_border": "#2D2352",
+    "dim_text": "#8F82B0",
+    "good": "#5BE3B0",
+    "name": "Ultraviolet",
+    "needle": "#E0C8FF",
+    "on_accent": "#14062E",
+    "panel": "#F20E0A1E",
+    "radius": 1.6,
+    "red_zone": "#FF3B6B",
+    "secondary": "#FF7AD9",
+    "text": "#F4EEFF",
+    "track": "#2E2556",
+    "viewport": "#090612",
+    "warning_zone": "#FFD23F"
+}

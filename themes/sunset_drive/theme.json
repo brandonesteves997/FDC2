@@ -1,0 +1,19 @@
+{
+    "accent": "#FF7A59",
+    "backlight": "#FF7A59",
+    "bg": "#1A0F17",
+    "bg2": "#2B1420",
+    "button": "#3A1F2B",
+    "card": "#2A1822",
+    "card_border": "#43232F",
+    "dim_text": "#B79A94",
+    "good": "#7BE0B0",
+    "name": "Sunset Drive",
+    "needle": "#FFB36B",
+    "on_accent": "#2A0E08",
+    "panel": "#F2201019",
+    "radius": 2,
+    "text": "#FFF3EC",
+    "track": "#4A2A36",
+    "viewport": "#1D1019"
+}

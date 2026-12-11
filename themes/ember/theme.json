@@ -1,0 +1,22 @@
+{
+    "accent": "#FF7A1A",
+    "backlight": "#FF7A1A",
+    "bg": "#0B0705",
+    "bg2": "#1C0F07",
+    "button": "#241710",
+    "card": "#1A110B",
+    "card_border": "#3A2415",
+    "dim_text": "#A8896B",
+    "good": "#7BD88F",
+    "name": "Ember",
+    "needle": "#FFB000",
+    "on_accent": "#1C0A00",
+    "panel": "#F2120B07",
+    "radius": 1,
+    "red_zone": "#FF3B1F",
+    "secondary": "#FFD27A",
+    "text": "#FFF4E6",
+    "track": "#3A2A1C",
+    "viewport": "#0C0806",
+    "warning_zone": "#FFB000"
+}

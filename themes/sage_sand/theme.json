@@ -1,0 +1,22 @@
+{
+    "accent": "#4F7A5A",
+    "backlight": "#4F7A5A",
+    "bg": "#E8E3D6",
+    "bg2": "#D9D2BF",
+    "button": "#E2DCC9",
+    "card": "#F6F2E8",
+    "card_border": "#1F000000",
+    "dim_text": "#7A7767",
+    "good": "#2F7D4F",
+    "light": true,
+    "name": "Sage & Sand",
+    "needle": "#B8532E",
+    "night_theme": "dusk_lilac",
+    "on_accent": "#FFFFFF",
+    "panel": "#F7F6F2E8",
+    "radius": 2,
+    "shadow": "#222B2B1A",
+    "text": "#26261F",
+    "track": "#D6D0BF",
+    "viewport": "#F6F2E8"
+}

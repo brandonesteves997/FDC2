@@ -1,0 +1,202 @@
+# PROJECT BRIEF & TECHNICAL SPECIFICATION: BMW E85 Z4 CUSTOM AUTOMOTIVE LINUX OS (BUILDROOT)
+
+## 1. PROJECT OVERVIEW & OBJECTIVE
+I am building a custom, bare-metal automotive infotainment operating system for a **Raspberry Pi 5** using **Buildroot**, tailored specifically for a **2003 BMW Z4 (E85) 2.5i (M54B25 engine)**.
+
+There is **no desktop environment, no web browser, and no separate windowed apps**—the OS must boot directly (within 2–4 seconds) into a single fullscreen hardware-accelerated graphical shell.
+
+**CRITICAL — CURRENT PHASE (NO PHYSICAL HARDWARE YET):**
+I do **not** have the Raspberry Pi 5, CAN HAT, UPS battery HAT, USB DAC, 14" ultrawide screen, or Resler I-Bus interface yet. My host machine is a **Windows PC**. 
+You must start by walking me step-by-step through setting up a **virtualization and simulation environment on my Windows PC (WSL2 + QEMU)** and building an interactive **BMW E85 PT-CAN & I/K-Bus Simulator** (with sliders and buttons) so I can build, test, and design the entire OS and UI on my PC before the hardware arrives.
+
+---
+
+## 2. TARGET VEHICLE & BUS SPECIFICATIONS (2003 BMW E85 Z4 2.5i - M54B25)
+
+### A. PT-CAN Bus (Powertrain CAN — 500 kbps)
+* **Interface:** Linux SocketCAN (`vcan0` during Windows/WSL2 VM simulation -> `can0` via SPI MCP2515/MCP2518FD CAN HAT on Pi 5 at `500000` bitrate).
+* **Key E85 / MS45.0 DME & DSC Arbitration IDs to Parse & Simulate:**
+  * `0x316` (DME1): Engine RPM (`((Byte3 * 256) + Byte2) / 6.4`), Throttle Position / Torque.
+  * `0x329` (DME2): Coolant Temperature (`(Byte1 * 0.75) - 48` °C), Atmospheric Pressure, Cruise Control status, Throttle Pedal position.
+  * `0x545` (DME4): Check Engine Light (MIL), Cruise Indicator, Overheat warning, Fuel Consumption rate, Oil Temp, **Sport Mode active state (read-only status)**.
+  * `0x153` (ASC1/DSC): Vehicle Speed (`(((Byte2 & 0x0F) * 256) + Byte1) * 0.0625` km/h — convert to MPH for UK cluster), ABS/DSC active intervention flags.
+  * `0x1F0` (ABS Wheel Speeds): Individual wheel speeds (FL, FR, RL, RR).
+  * `0x1F5` / `0x1F8` (Steering Angle / Brake Pressure): Steering wheel angle and brake switch state.
+* **Watchdog Requirement:** If expected CAN frames time out (>500ms), needles must smoothly decay to 0 and flag stale/offline status.
+
+### B. K-Bus / I-Bus (Body & Infotainment Bus — 9600 baud, 8E1 Even Parity)
+* **Interface:** Linux TTY Serial (`socat` virtual PTY pair `/dev/pts/X` during VM simulation -> `/dev/ttyUSB0` via FTDI/Resler USB dongle on Pi 5 configured at **9600 baud, 8 data bits, Even parity, 1 stop bit**).
+* **Packet Format:** `[Source ID] [Length] [Destination ID] [Data...] [XOR Checksum]`
+* **Key E85 Modules & Bidirectional Commands to Parse, Transmit & Simulate:**
+  * **MFL (`0x50` -> `0x68` / `0xC8`):** Steering wheel buttons (Volume Up/Down, Track Next/Prev, R/T, Voice/Phone).
+  * **GM5 (`0x00` <-> `0xBF`):** Door ajar status (Driver/Passenger), Central locking, **Bidirectional Window controls** (Driver/Passenger Up/Down), and **Bidirectional Convertible Soft-Top controls** (Open/Close/Status).
+  * **LSZ (`0xD0` -> `0xBF`):** Left/Right turn indicators, High beams, Fog lights, Dimmer/Illumination level (triggers automatic Night/Day illumination).
+  * **IKE (`0x80` <-> `0xBF`):** Ignition key position (`KL_R` Acc, `KL_15` Run, `KL_50` Start), Handbrake switch, Reverse gear engaged, Exterior ambient temp, Fuel tank level, **OBC Trip Data** (Avg MPG, Range, Avg Speed, Stopwatch), and **System Clock Sync** (read IKE time on boot over I-Bus with zero network overhead so the car's cluster clock remains the single source of truth).
+  * **PDC (`0x60` -> `0x80`):** Rear Park Distance Control sensor distances (4 rear sensors) triggered when Reverse is engaged.
+
+---
+
+## 3. RASPBERRY PI 5 HARDWARE, POWER, AUDIO & CAMERA SPECS
+* **Production Board:** Raspberry Pi 5 (`raspberrypi5_defconfig` in Buildroot; `qemu_aarch64_virt_defconfig` for current PC VM testing).
+* **Video Decoding Note (Pi 5 Specific):** The Raspberry Pi 5 does **not** have hardware H.264 decoding (`v4l2h264dec`). Configure GStreamer to use multi-threaded `avdec_h264` (libav/FFmpeg) for decoding the Carlinkit CPC200-CCPA H.264 CarPlay/Android Auto stream, and snap dynamic CarPlay viewport dimensions to multiples of 16 pixels.
+* **Smart Power-Up & Safe Battery-Backed Shutdown:**
+  * Production setup uses a switched 12V accessory (`KL_R`) trigger + a Pi 5 5V/5A UPS battery HAT (e.g., Geekworm X1200) so the Pi boots immediately when car accessories turn on (the 14" screen will be powered separately via 12V accessory buck converter).
+  * When I-Bus reports Ignition `OFF` (or UPS HAT reports external power loss), the OS dims the screen, runs a configurable grace timer (e.g., 15–30s), and triggers a clean `poweroff` so the car battery is never drained and the SD card is never corrupted.
+  * Root filesystem mounted **read-only**, with all user layouts, presets, and settings saved on a dedicated persistent `/data` partition.
+* **Audio Output (USB DAC -> Aftermarket Amp):**
+  * Configure ALSA / PipeWire to route all CarPlay audio, navigation voice prompts, and PDC/warning chimes exclusively through an external **USB DAC** feeding an aftermarket amplifier.
+* **Optional Reverse Camera + PDC Overlay (User Toggleable):**
+  * Persistent setting (`"reverse_camera_enabled": true/false` in `/data/config.json`).
+  * **When enabled:** Engaging Reverse gear immediately replaces the center CarPlay viewport with a GStreamer V4L2 backup camera feed + E85 4-sensor PDC distance bars, automatically restoring CarPlay when shifted out of reverse.
+  * **When disabled:** Engaging Reverse only pops up the E85 PDC parking sensor widget without switching away from CarPlay.
+
+---
+
+## 4. ADAPTIVE DISPLAY, MULTI-SCREEN & WIDGET CUSTOMISATION ENGINE
+1. **Auto-Detected Resolution, Aspect Ratio & Panel Rotation:**
+   * Dynamically query `Screen.width`, `Screen.height`, and `Screen.devicePixelRatio` from DRM/KMS at runtime—**no hardcoded pixel dimensions**, as I will be trialing multiple screen sizes and aspect ratios (including 14" ultrawide dash displays and standard 16:9 screens).
+   * Include runtime screen rotation support (`QT_QPA_EGLFS_ROTATION` / DRM rotation config) in case an ultrawide display uses a natively portrait panel.
+   * Automatically scale Left Wing, Center CarPlay Viewport, and Right Wing proportions to fit any detected screen geometry.
+2. **Dual-Display Ready Architecture (Disabled by Default):**
+   * Architect the QML window manager and DRM/KMS JSON setup (`/etc/kms.json`) to support a secondary display output (e.g., HDMI-A-2 for a dedicated instrument cluster screen behind the wheel while HDMI-A-1 runs full-width CarPlay), kept **disabled by default** (`"dual_display_enabled": false`).
+3. **Interactive Widget Engine & Layout Presets:**
+   * All gauges, bars, info readouts, and E85 roof/window/OBC buttons are self-contained QML widgets loaded dynamically from `/data/layouts/<preset_name>.json`.
+   * **Edit Layout Mode:** Drag-and-drop repositioning, swapping widgets between Left/Right wings, picking different gauge styles per widget from a rich library, and saving multiple named **Layout Presets** (e.g., *Daily Cruise*, *Track Telemetry*, *Minimalist*) switchable on the fly.
+4. **Dynamic Color Themes & Automatic Sport Mode Theme Shift:**
+   * Full runtime color customization (primary accent, needle color, dial backlight, text color) saved per theme, plus classic BMW Amber (`#FF6B00`) night illumination.
+   * **Sport Mode Visual Reaction (Read-Only Trigger):** When the car's physical Sport button is pressed and PT-CAN (`0x545`) reports Sport Mode active, the head unit automatically switches to a dedicated **Sport Visual Theme** (e.g., sharper accent colors, highlighted RPM shift-light bar, or auto-switching to a Sport layout preset) and reverts smoothly when Sport Mode turns off.
+
+---
+
+## 5. SYSTEM STACK
+* **Build System:** Buildroot (`BR2_EXTERNAL` custom tree `br2-external-e85os`) targeting `qemu_aarch64_virt_defconfig` for Windows PC VM testing now and `raspberrypi5_defconfig` for production.
+* **Graphics Stack:** Native **Qt6 (QML + C++ or PySide6)** running directly on **EGLFS / DRM/KMS** (no X11/Wayland overhead).
+* **CarPlay / Android Auto:** Native C++/GStreamer (`avdec_h264`) video sink rendered inside the center QML viewport with touch-coordinate forwarding to a Carlinkit CPC200-CCPA USB dongle.
+
+---
+
+## 6. STRUCTURED EXECUTION & DESIGN WORKFLOW FOR CLAUDE
+Please execute this project in clear phases and wait for my confirmation at each checkpoint:
+
+### Phase 1: Windows PC VM & Build Environment Setup (WSL2 + QEMU)
+* Walk me step-by-step through configuring WSL2 (Ubuntu) on Windows, installing Buildroot dependencies, and setting up QEMU (`aarch64`) with virtual CAN (`vcan0`), virtual serial port (`pty`), and configurable virtual display resolutions (so I can simulate 14" ultrawide and 16:9 aspect ratios on my PC).
+
+### Phase 2: Interactive BMW E85 PT-CAN & K/I-Bus Simulator
+* Build a GUI control panel (Python Tkinter/PyQt tool running on Windows/WSLg) outputting authentic **BMW E85 PT-CAN frames** to `vcan0` and valid **9600 8E1 I-Bus hex telegrams (with XOR checksums)** to the virtual serial port.
+* Include sliders for Speed, RPM, Coolant Temp, Oil Temp, Fuel Level, Voltage, Exterior Temp, Dimmer, and 4x Rear PDC distances, plus buttons/toggles for Ignition (`OFF`/`ACC`/`RUN`), Indicators, High Beams, Sport Mode (`0x545` state toggle), DSC, Handbrake, Reverse Gear, Doors, Windows, Soft-Top, IKE Time Sync, and MFL Steering Wheel buttons.
+
+### Phase 3: Buildroot External Tree (`br2-external-e85os`)
+* Generate the `BR2_EXTERNAL` structure, kernel config fragments (`CONFIG_CAN`, `CONFIG_CAN_VCAN`, `CONFIG_CAN_MCP251X`, `CONFIG_USB_SERIAL_FTDI_SIO`, USB Audio DAC, V4L2 camera), read-only rootfs + `/data` partition layout, and boot scripts launching directly into Qt6 EGLFS.
+
+
+
+---
+## 7. VERIFIED FINDINGS AND HARDWARE DECISIONS (added 8 Dec 2026)
+Backed by sources unless marked UNVERIFIED. Replaces earlier assumptions where they conflict (OBD CAN pins, battery cells, amplifier, dongle).
+
+
+=====================================================================
+7a. WHERE THE SIGNALS COME FROM ON THE 2003 E85 2.5i (MS45.0)
+=====================================================================
+PT-CAN
+ - [PARTLY] The OBD socket does NOT carry CAN on pins 6/14 on the E85/E86 (Z4-forum thread "Z4 obd2 pinout"; AiM's OBD CAN
+   adapters list E87/E9x/E89, not E85; the MS45 pinout shows the DME's OBD link as a TXD line, not CAN).
+ - [CONFIRMED] MS45 DME connector pins (ms4x.net "MS45.X Pinout v1.0"): X60004 pin 36 CAN-H (yellow/red), pin 37 CAN-L
+   (yellow/brown); X60002 pin 4 and pin 3 (yellow/black and yellow/brown; the document labels these two pins inconsistently).
+   AiM's E85 sheet lists the same wire colours (yellow/red = CAN+, yellow/brown = CAN-, or yellow/black = CAN+).
+ - [UNVERIFIED] Which of those is the PT-CAN used by the cluster and DSC on YOUR car, and bitrate 500 kbit/s (500 kbit/s is
+   confirmed for the E46/MS43). Confirm with a wiring diagram and a listen-only capture.
+ - [CONFIRMED] BMW Z4 training manual: the instrument cluster talks to the car over "the K bus (single-core) or the PT-CAN bus
+   (two-core)"; coolant over-temperature comes to the cluster from the DME via PT-CAN.
+ - [UNVERIFIED] Termination: the MS45 pinout says its CAN terminating resistor is only used with the M56. Do not assume a
+   terminator is present at the point you tap: measure CAN-H to CAN-L resistance with the ignition off (about 60 ohm means two
+   120 ohm terminators are present). Leave the HAT's 120 ohm jumper OFF when tapping into an existing bus.
+
+PT-CAN frames (decode formulas)
+ - [CONFIRMED on E46/MS43] 0x316 RPM = ((byte3*256)+byte2) * 0.15625 (= /6.4, matches the brief); 0x329 coolant =
+   byte1*0.75 - 48 C; 0x545 oil temp = byte4 - 48 C; 500 kbit/s.
+ - [UNVERIFIED] 0x153 speed, 0x1F5 steering, 0x1F8 brake, 0x1F0 wheel speeds: no formula found. 0x1F0 and 0x1F8 are present on
+   the bus but not used by the ECU (ms4x). Treat as to-be-confirmed by capture.
+ - [UNVERIFIED] The Sport-mode bit in 0x545: the head-unit code comments call this a SIMULATOR choice. Nothing found proves it
+   for the E85. Capture while pressing the Sport button and identify the real signal.
+ - Never transmit on the CAN HAT while connected to the car until the frames are understood. Start can0 with:
+     ip link set can0 type can bitrate 500000 listen-only on
+   [CONFIRMED] the "listen-only" option exists in iproute2/SocketCAN; [UNVERIFIED] that the MCP2515 driver honours it. Check
+   with `ip -details link show can0` and by confirming nothing is acknowledged on the bus.
+
+K-BUS / I-BUS
+ - [CONFIRMED] K-bus and I-bus are technically identical; they differ mainly by which models use them (wilhelm-docs glossary).
+   Z4 radios use the K-bus (BMW E85 training manual).
+ - [CONFIRMED, E46-era docs] IKE 0x18: speed = byte0 * 2 km/h, RPM = byte1 * 100. IKE 0x19: ambient and coolant temperature in
+   signed degrees C. [UNVERIFIED] that the E85 cluster sends these the same way: capture and check.
+   NOTE: these are coarse (2 km/h, 100 rpm steps). PT-CAN gives finer data.
+ - [PARTLY] The CD changer in the E85 is in the BOOT. Its connector has a 3-pin plug (forum): one poster says pins 1 and 2 are
+   V+ and GND and pin 1 is the K-bus, which contradicts itself; meter it before connecting. A 6-pin plug is for the changer audio
+   (BlueMusic-type adapters use 3+6 pins). Top-HiFi cars have a coax digital input for the changer.
+ - [UNVERIFIED] Whether the changer's 12 V is switched or constant, and its fuse rating. Use it only for bus + ignition sensing;
+   power the Pi, screen and amp from dedicated fused feeds.
+ - 9600 baud 8E1 serial: stated in the brief; not re-confirmed in sources I could open.
+
+=====================================================================
+7b. AUDIO SYSTEM (check what the car actually has)
+=====================================================================
+ - [CONFIRMED] BMW E85 training manual: HiFi = analogue 10-channel amplifier in the boot next to the battery, controlled by the
+   radio through 4 outputs. Top-HiFi = 10-channel analogue amplifier WITH DSP in the boot, two analogue inputs from the radio plus
+   digital changer input, drives Carver woofers. Speakers: front woofers in A-pillars, front tweeters in mirror-triangle panels,
+   front mid in doors, rear mid behind seats, rear woofers in the partition behind the seats.
+ - => A compact 4-channel amp does NOT replace a 10-channel HiFi system. First decision: open the boot and see whether there is a
+   separate amplifier next to the battery.
+     * No separate amp (standard system): replace with a compact amp wired into the speaker harness.
+     * HiFi (non-DSP) amp present: keep it and feed it line-level from the DAC. [UNVERIFIED] how it wakes without a BMW radio
+       (turn-on signal/inputs): the forum thread "E85 Aftermarket Headunit w/ Hifi non DSP Success" covers it but I could not open it.
+     * Top-HiFi DSP: out of scope (needs a radio-protocol interface).
+ - [CONFIRMED] Alpine KTP-445A: 45 W x4 (2-4 ohm), class D, 7-7/8 x 1-1/2 x 2-9/16 in, 15 A fuse, speaker-level inputs, NO
+   preamp outputs, no RCA input mentioned => not a direct fit for a DAC without a line-to-speaker-level converter.
+   JL JX400/4D 70 W x4 at 4 ohm and Kenwood KAC-M3004 50 W x4 are listed in a buyers' guide; their inputs were not verified.
+ - [UNVERIFIED] Speaker impedance of a standard E85 system.
+ - A 2-channel USB DAC cannot do front/rear fader: use a 4-channel (5.1/7.1) USB sound card for per-zone control.
+
+=====================================================================
+7c. POWER, CAN HAT AND UPS HARDWARE
+=====================================================================
+ - [CONFIRMED] Suptronics/Geekworm X1200 (Pi 5): input 5 V 5 A USB-C, output 5.1 V up to 5 A, charge up to 3 A; fuel gauge on
+   I2C (addr 0x36, pins 3 and 5), GPIO6 = power-loss detect, GPIO16 = charge control; connects by pogo pins, does not use the
+   40-pin header (other HATs can sit on top). Power the Pi through the X1200's USB-C, not the Pi's own port; set
+   PSU_MAX_CURRENT=5000. Auto safe shutdown below 3.20 V by default. NO RTC wake-up. Poor pogo contact = shutdown within 3 s.
+ - CORRECTION: the X1200 wiki says use cells WITHOUT a built-in protection circuit, flat-top, same type in both slots
+   (recommended Samsung 35E or Panasonic NCR18650B); replace at 2 years. No operating-temperature limits are published, so
+   cabin/boot heat is unquantified: test it and keep it out of sun. (My earlier "use protected cells" advice was wrong.)
+ - [CONFIRMED] Waveshare 2-CH Isolated CAN HAT: SPI0 (MISO 9, MOSI 10, SCLK 11), CS0 = GPIO8, CS1 = GPIO7, INT0 = GPIO23,
+   INT1 = GPIO25 (alternates 22/24 by solder pad), 16 MHz oscillator, dtoverlay mcp2515-can0/can1, 120 ohm jumper on board.
+   No pin conflict with the X1200 (GPIO 2, 3, 6, 16). Listed as working with Pi 5. Only one channel is needed.
+ - [CONFIRMED] Pi 5: no hardware H.264 decoder (dropped on BCM2712); hardware HEVC yes. Software H.264 1080p60 rated "almost
+   perfect, only a frame skip now and then" (Jeff Geerling).
+ - [UNVERIFIED] HDMI and USB run lengths of about 4 m from a boot-mounted Pi to a dash screen. I could not open a source.
+   Use an active or fibre HDMI cable and an active USB extension; or mount the Pi behind the screen.
+ - ATD iBUS USB dongle: TH3122 chip, shows as a serial port, 12 V/GND/IBUS wires, lists Z4 E85/E86, about GBP 42 on sale.
+   [UNVERIFIED] 9600 8E1 and Linux: ask the seller.
+
+=====================================================================
+7d. PROJECTION AND SOFTWARE
+=====================================================================
+ - [CONFIRMED] Hudiy: Android Auto wired + wireless natively (USB, or its own Wi-Fi hotspot); CarPlay via a Carlinkit
+   CPC200-CCPA or CPC200-Autokit dongle. Uses PipeWire, GStreamer (camera), Chromium web view.
+ - CORRECTION: one CPC200-CCPA seller page says "wireless CarPlay for iPhone and WIRED Android Auto". My earlier statement that
+   the CCPA does wireless Android Auto is NOT confirmed. If you want wireless Android Auto, it needs a different dongle or a
+   native stack (check before buying).
+ - [CONFIRMED] LIVI / pi-carplay (open source, Linux): supports CPC200 CCPA/CCPW on Pi 4, Pi 5, CM4, CM5; CarPlay is the main
+   path, Android Auto "experimental"; audio via PipeWire; touch and voice input.
+ - [CONFIRMED] CarPlay needs Apple's MFi authentication. DiPlay/xcertplay (Android apps) use either an MFi chip over I2C or a
+   key file; DiPlay bundles an identity taken from Carlinkit firmware. Not used here; the dongle is the supported route.
+ - Buildroot (checked in the Buildroot source):
+     [CONFIRMED] configs/raspberrypi5_defconfig exists: pins a raspberrypi/linux commit, bcm2712 defconfig with a 4K page
+     fragment, Bootlin aarch64 glibc toolchain, ext4 rootfs of 120 M, DTB OVERLAY INSTALL DISABLED, DHCP on eth0.
+       => we must enable overlay installation (needed for mcp2515-can0) and enlarge the rootfs.
+     [CONFIRMED] packages exist: pipewire (bluez5 audio plugins, GStreamer, v4l2 options), wireplumber (needs Lua),
+     bluez5_utils (A2DP and AVRCP "audio" plugin), gst1-libav (via ffmpeg, gives avdec_h264), rauc (A/B updates; needs GLib,
+     OpenSSL, SquashFS).
+     [UNVERIFIED] rtl-sdr, libgpiod, oFono, welle.io (DAB), Qt6 module list for 2026.02.
+ - [CONFIRMED] PipeWire supports A2DP and a native HFP backend ("not all AT commands implemented"), or oFono for full
+   telephony. HFP quality may need mSBC.
+ - Boot time target 2-4 s: [UNVERIFIED]. The only data found: replacing systemd with a custom init cut about 13% of userspace
+   boot on a Pi 4 Boot-to-Qt; no absolute figures. A custom init conflicts with services that expect systemd, so decide early.

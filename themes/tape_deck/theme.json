@@ -1,0 +1,22 @@
+{
+    "accent": "#E8A33D",
+    "backlight": "#E8A33D",
+    "bg": "#14100B",
+    "bg2": "#231A10",
+    "button": "#2A2016",
+    "card": "#1E1710",
+    "card_border": "#3D2F1E",
+    "dim_text": "#A08868",
+    "good": "#9CC96B",
+    "name": "Tape Deck",
+    "needle": "#F4E3C1",
+    "on_accent": "#1D1200",
+    "panel": "#F2191209",
+    "radius": 1.4,
+    "red_zone": "#C8553D",
+    "secondary": "#C8553D",
+    "text": "#F4E3C1",
+    "track": "#3B2E1F",
+    "viewport": "#120E09",
+    "warning_zone": "#E8A33D"
+}

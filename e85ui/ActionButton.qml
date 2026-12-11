@@ -1,0 +1,31 @@
+import QtQuick
+
+// A touch button in the OEM look: notched corners, accent edge when highlighted.
+// label, optional highlight / danger, emits clicked().
+Item {
+    id: btn
+    property string label: ""
+    property bool highlight: false
+    property bool danger: false
+    signal clicked()
+
+    opacity: enabled ? 1.0 : 0.35
+
+    ShapeCard {
+        anchors.fill: parent
+        shape: "notch"
+        fill: ma.pressed ? Qt.darker(Theme.accent, 1.3) : (btn.highlight ? Theme.accent : Theme.button)
+        stroke: btn.danger ? Theme.error : (btn.highlight ? Qt.lighter(Theme.accent, 1.35) : Theme.outline)
+        strokeW: btn.highlight || btn.danger ? 1.6 : 1
+    }
+    FitText {
+        anchors.fill: parent
+        anchors.margins: parent.height * 0.16
+        horizontalAlignment: Text.AlignHCenter
+        font.bold: true
+        text: btn.label
+        color: (ma.pressed || btn.highlight) ? Theme.onAccent
+               : (btn.danger ? (Theme.light ? "#C00018" : "#FF6060") : Theme.text)
+    }
+    MouseArea { id: ma; anchors.fill: parent; onClicked: btn.clicked() }
+}

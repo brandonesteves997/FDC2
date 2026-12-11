@@ -1,0 +1,19 @@
+{
+    "accent": "#5CC8FF",
+    "backlight": "#5CC8FF",
+    "bg": "#0B1620",
+    "bg2": "#102233",
+    "button": "#183147",
+    "card": "#14283A",
+    "card_border": "#1F3A52",
+    "dim_text": "#7F98AB",
+    "good": "#4FE0A8",
+    "name": "Ice Blue",
+    "needle": "#FFFFFF",
+    "on_accent": "#06202E",
+    "panel": "#F20E1C2A",
+    "radius": 1.2,
+    "text": "#EAF6FF",
+    "track": "#243E56",
+    "viewport": "#0A1722"
+}

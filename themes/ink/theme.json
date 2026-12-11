@@ -1,0 +1,19 @@
+{
+    "accent": "#E6E6E6",
+    "backlight": "#8A8F98",
+    "bg": "#000000",
+    "bg2": "#040506",
+    "button": "#0B0C0E",
+    "card": "#00000000",
+    "card_border": "#1C1E22",
+    "dim_text": "#666B73",
+    "good": "#6FCF97",
+    "name": "Ink",
+    "needle": "#FF4A3D",
+    "on_accent": "#000000",
+    "panel": "#F2060607",
+    "radius": 0.3,
+    "text": "#D9DCE0",
+    "track": "#191B1F",
+    "viewport": "#000000"
+}

@@ -1,0 +1,23 @@
+{
+    "accent": "#FFD400",
+    "backlight": "#FFD400",
+    "bg": "#070606",
+    "bg2": "#1A0C0A",
+    "button": "#1A1514",
+    "card": "#121010",
+    "card_border": "#2A1C1A",
+    "dim_text": "#8A8A8A",
+    "good": "#46C98F",
+    "name": "Giallo Rosso",
+    "needle": "#FF2A1A",
+    "on_accent": "#000000",
+    "panel": "#F2090707",
+    "radius": 0.6,
+    "red_zone": "#FF2A1A",
+    "secondary": "#FFD400",
+    "shift_light": true,
+    "text": "#FFFFFF",
+    "track": "#2B2523",
+    "viewport": "#080606",
+    "warning_zone": "#FFD400"
+}

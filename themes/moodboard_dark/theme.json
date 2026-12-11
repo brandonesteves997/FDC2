@@ -1,0 +1,20 @@
+{
+    "accent": "#ffffc800",
+    "backlight": "#ff2a00ff",
+    "bg": "#ff000000",
+    "bg2": "#4fffc800",
+    "button": "#333333",
+    "card": "#232323",
+    "card_border": "#2F2F2F",
+    "dial_text": "#ffffffff",
+    "dim_text": "#ffffffff",
+    "good": "#4ADE80",
+    "name": "Moodboard Dark",
+    "needle": "#ffff0000",
+    "on_accent": "#FFFFFF",
+    "panel": "#F2191919",
+    "radius": 2.4,
+    "text": "#F5F5F5",
+    "track": "#3A3A3A",
+    "viewport": "#1B1B1B"
+}

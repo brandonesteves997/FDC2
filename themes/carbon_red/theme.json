@@ -1,0 +1,20 @@
+{
+    "accent": "#E4202B",
+    "backlight": "#E4202B",
+    "bg": "#0A0A0B",
+    "bg2": "#141416",
+    "button": "#1C1C1F",
+    "card": "#161618",
+    "card_border": "#2A2A2E",
+    "dim_text": "#8A8D93",
+    "good": "#46C98F",
+    "name": "Carbon Red",
+    "needle": "#E4202B",
+    "on_accent": "#FFFFFF",
+    "panel": "#F2111113",
+    "radius": 0.6,
+    "shift_light": true,
+    "text": "#F2F2F2",
+    "track": "#2B2B2F",
+    "viewport": "#0B0B0C"
+}

@@ -1,0 +1,29 @@
+#!/bin/sh
+PIDFILE=/run/e85-ui.pid
+# The head unit exits with code 42 when the settings screen asks for a display
+# restart (rotation / dual display). We then re-read /data/display.env and start it again.
+run_ui() {
+  while :; do
+    export QT_QPA_PLATFORM=eglfs
+    export QT_QPA_EGLFS_KMS_CONFIG=/etc/kms.json
+    [ -f /data/display.env ] && . /data/display.env
+    /usr/bin/e85-headunit >>/data/logs/ui.log 2>&1
+    [ $? -eq 42 ] || break
+  done
+}
+case "$1" in
+  start)
+    if [ -x /usr/bin/e85-headunit ]; then
+      run_ui &
+    else
+      /usr/bin/e85-stub >/dev/console 2>&1 &
+    fi
+    echo $! > $PIDFILE
+    ;;
+  stop)
+    [ -f $PIDFILE ] && kill "$(cat $PIDFILE)" 2>/dev/null
+    killall e85-headunit 2>/dev/null
+    rm -f $PIDFILE
+    ;;
+esac
+exit 0

@@ -1,0 +1,22 @@
+{
+    "accent": "#6CB4FF",
+    "backlight": "#6CB4FF",
+    "bg": "#070B18",
+    "bg2": "#0E1630",
+    "button": "#15213F",
+    "card": "#101A33",
+    "card_border": "#22325C",
+    "dim_text": "#8794B5",
+    "good": "#4FE0A8",
+    "name": "Tri Stripe",
+    "needle": "#E4202B",
+    "on_accent": "#04122B",
+    "panel": "#F20A1228",
+    "radius": 0.8,
+    "red_zone": "#E4202B",
+    "secondary": "#E4202B",
+    "text": "#F1F5FF",
+    "track": "#26365F",
+    "viewport": "#080D1C",
+    "warning_zone": "#FFB020"
+}

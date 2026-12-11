@@ -1,0 +1,47 @@
+{
+  "name": "Minimalist",
+  "version": 1,
+  "wing_fraction": 0.22,
+  "widgets": [
+    {
+      "id": "clock",
+      "type": "clock",
+      "region": "top",
+      "weight": 1
+    },
+    {
+      "id": "coolant",
+      "type": "coolant",
+      "style": "text",
+      "region": "top",
+      "weight": 1
+    },
+    {
+      "id": "rpm",
+      "type": "rpm",
+      "style": "text",
+      "region": "top",
+      "weight": 1
+    },
+    {
+      "id": "speed",
+      "type": "speed",
+      "style": "digital",
+      "region": "left",
+      "weight": 3
+    },
+    {
+      "id": "fuel",
+      "type": "fuel",
+      "style": "text",
+      "region": "left",
+      "weight": 0.5
+    },
+    {
+      "id": "lamps",
+      "type": "lamps",
+      "region": "bottom",
+      "weight": 1
+    }
+  ]
+}

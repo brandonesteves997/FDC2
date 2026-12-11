@@ -1,0 +1,49 @@
+HANDOVER - PHASE S0 (Foundations)
+=================================
+Spec: https://claude.ai/artifact/N1JYv1p4q13fySg3PoQytj  (section "Work packages and build order")
+Repo: https://github.com/brandonesteves997/automotive-headunit
+Source: the owner's working copy ~/e85os (11 Dec 2026), identical to e85os_headunit_FULL_22bp plus
+ZCarModel.js, three helper scripts and dev-data. The old ~/e85os folder is left untouched.
+
+WHAT S0 CHANGED
+- New layout: e85ui/ (shared library), headunit/ (in-car app), studio/ (Theme Studio), sim/, scripts/,
+  br2-external-e85os/, themes/, assets/ (telltales, theme-examples), tools/blender/, docs/.
+- e85ui is a static library that also holds the QML module "E85" (still loaded as qrc:/E85/Main.qml).
+  Apps link e85ui + e85uiplugin and use Q_IMPORT_QML_PLUGIN(E85Plugin).
+- New e85core.h/.cpp: builds every service in the same order as the old main.cpp and publishes them
+  to QML (Vehicle, Power, Config, Theme, Layouts, Commands, Audio, Projection, SimW, SimH) plus a new
+  context property EditorEnabled (false = head unit, true = Theme Studio). Options are unchanged.
+- Head unit: EditorEnabled=false. Hidden or ignored: Create theme, Edit this theme, Icons and buttons,
+  Edit colours, Theme colours, Library RENAME and EDIT, colour-preset EDIT, EDIT LAYOUT header chip,
+  EDIT COLOURS in the theme picker, tap-to-edit and press-and-hold quick sheet on screen items,
+  Edit Layout panels, and the editor actions in SideMenu.doAction. Menu > Themes opens the Library.
+  Library DELETE stays (spec: apply, delete, import in the car).
+- Car menu after S0: Themes (opens the Library), Sound, Phone (test buttons until CarPlay), Settings
+  (speed unit, reverse camera, camera guides, reduce motion). Removed from the car and kept for the Studio:
+  the Sport menu (Sport colours, transition, layout, shift light, drive modes, view, shrink dials, mode sound),
+  Sound > Edge strip, Settings > Menu button / Menu opens on / Menu style / Icons and buttons. Their current
+  values still apply from config.json until they become theme settings (S5 for Sport).
+- Hidden installer page: hold Settings (menu row or top-bar button) for 5 seconds: Screen rotation,
+  Dual display, Cluster test, Apply & restart.
+- build.sh builds in Release mode (owner reported the first unoptimised build felt slow).
+- Theme Studio: empty window (studio/StudioMain.qml) showing the current theme name, which proves the
+  shared library links. EditorEnabled=true there.
+- Buildroot package e85-headunit now builds from the repo root with -DE85_BUILD_STUDIO=OFF.
+- build.sh at the repo root builds both apps (./build.sh clean for a fresh build).
+- assets/telltales: the e85-telltales v1 warning-lamp set (31 SVGs, manifest.json, build.py).
+
+NOT DONE IN S0 (by design, later phases)
+- The editor QML (SideMenu editor pages, ThemeEditor, EditPanel, WidgetPicker, ItemColours, OSK,
+  StyleGlyph, shape and colour editing) still lives in e85ui, switched off in the head unit.
+  S1/S2 move editing into the Studio and can then remove it from the head unit build.
+- Sport menu settings (Sport colours, transition, layout, shift light, drive modes, view, shrink dials,
+  mode sound) are still in the car menu; spec moves them into themes in S5.
+- ZCarModel.js (Blender wireframe) is in e85ui but not yet used by ZCar.qml.
+- Nothing was compiled by Claude (no Qt in its sandbox); the owner's build is the first test.
+
+CHECKS FOR THE OWNER (S0 done when)
+1. ./build.sh finishes and makes build/headunit/e85-headunit and build/studio/e85-studio.
+2. The head unit opens as before, with no editor menus or buttons.
+3. The Theme Studio window opens and names the current theme.
+
+NEXT: phase S1 (Canvas, screens and files).

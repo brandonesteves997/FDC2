@@ -1,0 +1,23 @@
+{
+    "accent": "#8BE000",
+    "backlight": "#8BE000",
+    "bg": "#040704",
+    "bg2": "#0C1A05",
+    "button": "#121C0B",
+    "card": "#0D1409",
+    "card_border": "#20310F",
+    "dim_text": "#7D8F6A",
+    "good": "#8BE000",
+    "name": "Verde Arancio",
+    "needle": "#FF7A00",
+    "on_accent": "#0B1400",
+    "panel": "#F2060A04",
+    "radius": 0.2,
+    "red_zone": "#FF3B1F",
+    "secondary": "#FF7A00",
+    "shift_light": true,
+    "text": "#F4FFE8",
+    "track": "#223314",
+    "viewport": "#050805",
+    "warning_zone": "#FF7A00"
+}

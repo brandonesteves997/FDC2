@@ -1,0 +1,15 @@
+# build output
+build/
+build-*/
+out/
+*.o
+CMakeLists.txt.user*
+__pycache__/
+*.pyc
+# Blender backups
+*.blend1
+# local run data (config, saved themes made on this PC)
+dev-data/
+*.img
+*.bak
+*.bak2

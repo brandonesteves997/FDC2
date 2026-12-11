@@ -1,0 +1,41 @@
+E85 OS - CLUSTER DESIGNER SPEC (agreed with the user 2026-12-08)
+==================================================================
+Goal: build a cluster/gauge look from separate PARTS, browse each part on its own, and mix parts across style FAMILIES.
+Art direction: same feel as the reference photos, ORIGINAL artwork. No brand logos, no traced/copied artwork.
+
+FAMILIES (sub-categories inside every part list)
+  retro80    Retro digital (80s VFD/LCD: green/red, bar-graph tacho, grid)
+  jdm        Japanese sports digital (segment tacho arc, centre digits, small side arcs)
+  cockpit    Virtual cockpit (twin round analogue dials, map/car in the middle)
+  curved     Curved modern (wing-shaped scales, red/orange glow, nav in the middle)
+  future     Futuristic / cyberpunk (neon, thin glowing arcs, glass)
+  race       Race / bike dash (shift bars, lap data, LED edge strips)
+  headunit   Android head-unit style (fancy round clocks, car picture, tiles)
+  classic    Classic analogue (white-on-black needle dials, chrome rings)
+
+PARTS (each is its own category in the designer; stored in the theme block as "cluster": { category: key })
+  needle     line, blade, arrow, bar, glow                       [phase 1]   later: taper-trail, ghost, dual
+  scale      ticks, dots, bars, numbers, none                    [phase 1]   later: wing, ramp, segment arc, odometer
+  glow       off, soft, strong                                   [phase 1]
+  startup    off, sweep, sweep_fast                              [phase 1]   later: boot logo-less intro, per-gauge stagger
+  ease       none, smooth, snappy, floaty, bounce                [phase 1]
+  bg         plain, grid, dots                                   [phase 1]   later: carbon, brushed, blueprint, starfield
+  texture    none, scan                                          [phase 1]   later: lcd pixel mask, vfd mask, crt curve, noise
+  bezel      none, ring, double                                  [phase 1]   later: chrome, glass, LED edge strip
+  font       (needs font files shipped in the theme folder)      [phase 3]
+  lamps      warning-lamp icon sets                              [phase 3]
+  GAUGE STYLES already built (Gauge.qml): dial, bar, digital, text, arc, segments, vbar, spark, minimal
+  MOVEMENTS to add (phase 2): sweep (needle), fill (arc/curve), ramp (80s tacho), rolling digits, mirrored dual arc, wing fill
+
+FAMILY BUNDLES = one tap sets a sensible part for every category, then each part can be swapped.
+
+STORAGE: layout file -> "theme" -> "cluster": { "needle": "blade", "scale": "dots", ... }  ("" / missing = built-in look)
+  ThemeManager exposes Theme.cluster (QVariantMap), Theme.setClusterPart(cat,key), Theme.setCluster(map).
+  LayoutManager keeps the cluster block when colours are picked/edited.
+UI: Themes > (theme editor) Cluster design > category page > rows grouped under family headings; tap twice to apply.
+NO glow shader (Qt 6.4: no MultiEffect) - glow is extra translucent strokes.
+
+PHASES
+  1  plumbing + designer menu + first parts (this build, 20f)
+  2  more needles/scales/movements, per-gauge overrides, family-specific layouts (twin dials + map, wing curved, race strip)
+  3  fonts, lamp icon sets, theme-folder SVG parts, import/export

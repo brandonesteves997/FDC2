@@ -1,0 +1,12 @@
+Reference photos for the Z4 (E85) wireframe. Used only to measure the shape; no photo goes into the head unit.
+All from Wikimedia Commons, free licences, credit as below.
+
+side_roof_up.jpg   "BMW Z4 silver side.jpg" by Darkone, CC BY-SA 2.5
+                   https://commons.wikimedia.org/wiki/File:BMW_Z4_silver_side.jpg
+side_roof_down.jpg "BMW E85.jpg" by Sanjoy Ghosh, CC BY 2.0
+                   https://commons.wikimedia.org/wiki/File:BMW_E85.jpg
+front34.jpg        "BMW Z4 M Roadster front.jpg" by Oxyman, CC BY-SA 3.0 / CC BY 2.5 / GFDL
+                   https://commons.wikimedia.org/wiki/File:BMW_Z4_M_Roadster_front.jpg
+rear34.jpg         "BMW Z4 M Roadster back.jpg" by Oxyman, CC BY-SA 3.0 / CC BY 2.5 / GFDL
+                   https://commons.wikimedia.org/wiki/File:BMW_Z4_M_Roadster_back.jpg
+(Saved as screenshots of the Commons images, scaled.)

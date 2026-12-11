@@ -1,0 +1,8 @@
+{
+  "hwcursor": false,
+  "pbuffers": true,
+  "outputs": [
+    { "name": "HDMI-A-1", "mode": "current" },
+    { "name": "HDMI-A-2", "mode": "off" }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+    "accent": "#FFD400",
+    "backlight": "#FFD400",
+    "bg": "#080808",
+    "bg2": "#141414",
+    "button": "#1B1B16",
+    "card": "#161616",
+    "card_border": "#3A3A2A",
+    "dim_text": "#9A9A92",
+    "good": "#7BE06A",
+    "name": "Need for Speed Heat",
+    "needle": "#FF5A00",
+    "on_accent": "#000000",
+    "panel": "#F2090909",
+    "radius": 0.2,
+    "red_zone": "#FF3B1D",
+    "secondary": "#FF5A00",
+    "text": "#F5F5F0",
+    "track": "#2A2A22",
+    "viewport": "#080808",
+    "warning_zone": "#FFB000"
+}

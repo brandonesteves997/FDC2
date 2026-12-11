@@ -1,0 +1,90 @@
+# PROJECT BRIEF & TECHNICAL SPECIFICATION: BMW E85 Z4 CUSTOM AUTOMOTIVE LINUX OS (BUILDROOT)
+
+## 1. PROJECT OVERVIEW & OBJECTIVE
+I am building a custom, bare-metal automotive infotainment operating system for a **Raspberry Pi 5** using **Buildroot**, tailored specifically for a **2003 BMW Z4 (E85) 2.5i (M54B25 engine)**.
+
+There is **no desktop environment, no web browser, and no separate windowed apps**—the OS must boot directly (within 2–4 seconds) into a single fullscreen hardware-accelerated graphical shell.
+
+**CRITICAL — CURRENT PHASE (NO PHYSICAL HARDWARE YET):**
+I do **not** have the Raspberry Pi 5, CAN HAT, UPS battery HAT, USB DAC, 14" ultrawide screen, or Resler I-Bus interface yet. My host machine is a **Windows PC**. 
+You must start by walking me step-by-step through setting up a **virtualization and simulation environment on my Windows PC (WSL2 + QEMU)** and building an interactive **BMW E85 PT-CAN & I/K-Bus Simulator** (with sliders and buttons) so I can build, test, and design the entire OS and UI on my PC before the hardware arrives.
+
+---
+
+## 2. TARGET VEHICLE & BUS SPECIFICATIONS (2003 BMW E85 Z4 2.5i - M54B25)
+
+### A. PT-CAN Bus (Powertrain CAN — 500 kbps)
+* **Interface:** Linux SocketCAN (`vcan0` during Windows/WSL2 VM simulation -> `can0` via SPI MCP2515/MCP2518FD CAN HAT on Pi 5 at `500000` bitrate).
+* **Key E85 / MS45.0 DME & DSC Arbitration IDs to Parse & Simulate:**
+  * `0x316` (DME1): Engine RPM (`((Byte3 * 256) + Byte2) / 6.4`), Throttle Position / Torque.
+  * `0x329` (DME2): Coolant Temperature (`(Byte1 * 0.75) - 48` °C), Atmospheric Pressure, Cruise Control status, Throttle Pedal position.
+  * `0x545` (DME4): Check Engine Light (MIL), Cruise Indicator, Overheat warning, Fuel Consumption rate, Oil Temp, **Sport Mode active state (read-only status)**.
+  * `0x153` (ASC1/DSC): Vehicle Speed (`(((Byte2 & 0x0F) * 256) + Byte1) * 0.0625` km/h — convert to MPH for UK cluster), ABS/DSC active intervention flags.
+  * `0x1F0` (ABS Wheel Speeds): Individual wheel speeds (FL, FR, RL, RR).
+  * `0x1F5` / `0x1F8` (Steering Angle / Brake Pressure): Steering wheel angle and brake switch state.
+* **Watchdog Requirement:** If expected CAN frames time out (>500ms), needles must smoothly decay to 0 and flag stale/offline status.
+
+### B. K-Bus / I-Bus (Body & Infotainment Bus — 9600 baud, 8E1 Even Parity)
+* **Interface:** Linux TTY Serial (`socat` virtual PTY pair `/dev/pts/X` during VM simulation -> `/dev/ttyUSB0` via FTDI/Resler USB dongle on Pi 5 configured at **9600 baud, 8 data bits, Even parity, 1 stop bit**).
+* **Packet Format:** `[Source ID] [Length] [Destination ID] [Data...] [XOR Checksum]`
+* **Key E85 Modules & Bidirectional Commands to Parse, Transmit & Simulate:**
+  * **MFL (`0x50` -> `0x68` / `0xC8`):** Steering wheel buttons (Volume Up/Down, Track Next/Prev, R/T, Voice/Phone).
+  * **GM5 (`0x00` <-> `0xBF`):** Door ajar status (Driver/Passenger), Central locking, **Bidirectional Window controls** (Driver/Passenger Up/Down), and **Bidirectional Convertible Soft-Top controls** (Open/Close/Status).
+  * **LSZ (`0xD0` -> `0xBF`):** Left/Right turn indicators, High beams, Fog lights, Dimmer/Illumination level (triggers automatic Night/Day illumination).
+  * **IKE (`0x80` <-> `0xBF`):** Ignition key position (`KL_R` Acc, `KL_15` Run, `KL_50` Start), Handbrake switch, Reverse gear engaged, Exterior ambient temp, Fuel tank level, **OBC Trip Data** (Avg MPG, Range, Avg Speed, Stopwatch), and **System Clock Sync** (read IKE time on boot over I-Bus with zero network overhead so the car's cluster clock remains the single source of truth).
+  * **PDC (`0x60` -> `0x80`):** Rear Park Distance Control sensor distances (4 rear sensors) triggered when Reverse is engaged.
+
+---
+
+## 3. RASPBERRY PI 5 HARDWARE, POWER, AUDIO & CAMERA SPECS
+* **Production Board:** Raspberry Pi 5 (`raspberrypi5_defconfig` in Buildroot; `qemu_aarch64_virt_defconfig` for current PC VM testing).
+* **Video Decoding Note (Pi 5 Specific):** The Raspberry Pi 5 does **not** have hardware H.264 decoding (`v4l2h264dec`). Configure GStreamer to use multi-threaded `avdec_h264` (libav/FFmpeg) for decoding the Carlinkit CPC200-CCPA H.264 CarPlay/Android Auto stream, and snap dynamic CarPlay viewport dimensions to multiples of 16 pixels.
+* **Smart Power-Up & Safe Battery-Backed Shutdown:**
+  * Production setup uses a switched 12V accessory (`KL_R`) trigger + a Pi 5 5V/5A UPS battery HAT (e.g., Geekworm X1200) so the Pi boots immediately when car accessories turn on (the 14" screen will be powered separately via 12V accessory buck converter).
+  * When I-Bus reports Ignition `OFF` (or UPS HAT reports external power loss), the OS dims the screen, runs a configurable grace timer (e.g., 15–30s), and triggers a clean `poweroff` so the car battery is never drained and the SD card is never corrupted.
+  * Root filesystem mounted **read-only**, with all user layouts, presets, and settings saved on a dedicated persistent `/data` partition.
+* **Audio Output (USB DAC -> Aftermarket Amp):**
+  * Configure ALSA / PipeWire to route all CarPlay audio, navigation voice prompts, and PDC/warning chimes exclusively through an external **USB DAC** feeding an aftermarket amplifier.
+* **Optional Reverse Camera + PDC Overlay (User Toggleable):**
+  * Persistent setting (`"reverse_camera_enabled": true/false` in `/data/config.json`).
+  * **When enabled:** Engaging Reverse gear immediately replaces the center CarPlay viewport with a GStreamer V4L2 backup camera feed + E85 4-sensor PDC distance bars, automatically restoring CarPlay when shifted out of reverse.
+  * **When disabled:** Engaging Reverse only pops up the E85 PDC parking sensor widget without switching away from CarPlay.
+
+---
+
+## 4. ADAPTIVE DISPLAY, MULTI-SCREEN & WIDGET CUSTOMISATION ENGINE
+1. **Auto-Detected Resolution, Aspect Ratio & Panel Rotation:**
+   * Dynamically query `Screen.width`, `Screen.height`, and `Screen.devicePixelRatio` from DRM/KMS at runtime—**no hardcoded pixel dimensions**, as I will be trialing multiple screen sizes and aspect ratios (including 14" ultrawide dash displays and standard 16:9 screens).
+   * Include runtime screen rotation support (`QT_QPA_EGLFS_ROTATION` / DRM rotation config) in case an ultrawide display uses a natively portrait panel.
+   * Automatically scale Left Wing, Center CarPlay Viewport, and Right Wing proportions to fit any detected screen geometry.
+2. **Dual-Display Ready Architecture (Disabled by Default):**
+   * Architect the QML window manager and DRM/KMS JSON setup (`/etc/kms.json`) to support a secondary display output (e.g., HDMI-A-2 for a dedicated instrument cluster screen behind the wheel while HDMI-A-1 runs full-width CarPlay), kept **disabled by default** (`"dual_display_enabled": false`).
+3. **Interactive Widget Engine & Layout Presets:**
+   * All gauges, bars, info readouts, and E85 roof/window/OBC buttons are self-contained QML widgets loaded dynamically from `/data/layouts/<preset_name>.json`.
+   * **Edit Layout Mode:** Drag-and-drop repositioning, swapping widgets between Left/Right wings, picking different gauge styles per widget from a rich library, and saving multiple named **Layout Presets** (e.g., *Daily Cruise*, *Track Telemetry*, *Minimalist*) switchable on the fly.
+4. **Dynamic Color Themes & Automatic Sport Mode Theme Shift:**
+   * Full runtime color customization (primary accent, needle color, dial backlight, text color) saved per theme, plus classic BMW Amber (`#FF6B00`) night illumination.
+   * **Sport Mode Visual Reaction (Read-Only Trigger):** When the car's physical Sport button is pressed and PT-CAN (`0x545`) reports Sport Mode active, the head unit automatically switches to a dedicated **Sport Visual Theme** (e.g., sharper accent colors, highlighted RPM shift-light bar, or auto-switching to a Sport layout preset) and reverts smoothly when Sport Mode turns off.
+
+---
+
+## 5. SYSTEM STACK
+* **Build System:** Buildroot (`BR2_EXTERNAL` custom tree `br2-external-e85os`) targeting `qemu_aarch64_virt_defconfig` for Windows PC VM testing now and `raspberrypi5_defconfig` for production.
+* **Graphics Stack:** Native **Qt6 (QML + C++ or PySide6)** running directly on **EGLFS / DRM/KMS** (no X11/Wayland overhead).
+* **CarPlay / Android Auto:** Native C++/GStreamer (`avdec_h264`) video sink rendered inside the center QML viewport with touch-coordinate forwarding to a Carlinkit CPC200-CCPA USB dongle.
+
+---
+
+## 6. STRUCTURED EXECUTION & DESIGN WORKFLOW FOR CLAUDE
+Please execute this project in clear phases and wait for my confirmation at each checkpoint:
+
+### Phase 1: Windows PC VM & Build Environment Setup (WSL2 + QEMU)
+* Walk me step-by-step through configuring WSL2 (Ubuntu) on Windows, installing Buildroot dependencies, and setting up QEMU (`aarch64`) with virtual CAN (`vcan0`), virtual serial port (`pty`), and configurable virtual display resolutions (so I can simulate 14" ultrawide and 16:9 aspect ratios on my PC).
+
+### Phase 2: Interactive BMW E85 PT-CAN & K/I-Bus Simulator
+* Build a GUI control panel (Python Tkinter/PyQt tool running on Windows/WSLg) outputting authentic **BMW E85 PT-CAN frames** to `vcan0` and valid **9600 8E1 I-Bus hex telegrams (with XOR checksums)** to the virtual serial port.
+* Include sliders for Speed, RPM, Coolant Temp, Oil Temp, Fuel Level, Voltage, Exterior Temp, Dimmer, and 4x Rear PDC distances, plus buttons/toggles for Ignition (`OFF`/`ACC`/`RUN`), Indicators, High Beams, Sport Mode (`0x545` state toggle), DSC, Handbrake, Reverse Gear, Doors, Windows, Soft-Top, IKE Time Sync, and MFL Steering Wheel buttons.
+
+### Phase 3: Buildroot External Tree (`br2-external-e85os`)
+* Generate the `BR2_EXTERNAL` structure, kernel config fragments (`CONFIG_CAN`, `CONFIG_CAN_VCAN`, `CONFIG_CAN_MCP251X`, `CONFIG_USB_SERIAL_FTDI_SIO`, USB Audio DAC, V4L2 camera), read-only rootfs + `/data` partition layout, and boot scripts launching directly into Qt6 EGLFS.
+

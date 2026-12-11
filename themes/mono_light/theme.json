@@ -1,0 +1,22 @@
+{
+    "accent": "#222222",
+    "backlight": "#222222",
+    "bg": "#ECECEC",
+    "bg2": "#DCDCDC",
+    "button": "#E6E6E6",
+    "card": "#FFFFFF",
+    "card_border": "#14000000",
+    "dim_text": "#707070",
+    "good": "#0A8F3D",
+    "light": true,
+    "name": "Mono Light",
+    "needle": "#D6001C",
+    "night_theme": "stealth",
+    "on_accent": "#FFFFFF",
+    "panel": "#F7FFFFFF",
+    "radius": 1,
+    "shadow": "#22000000",
+    "text": "#151515",
+    "track": "#DADADA",
+    "viewport": "#FFFFFF"
+}

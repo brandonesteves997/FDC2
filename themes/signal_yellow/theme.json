@@ -1,0 +1,19 @@
+{
+    "accent": "#FFD400",
+    "backlight": "#FFD400",
+    "bg": "#0C0C0C",
+    "bg2": "#171717",
+    "button": "#222222",
+    "card": "#1B1B1B",
+    "card_border": "#2F2F2F",
+    "dim_text": "#9A9A9A",
+    "good": "#46C98F",
+    "name": "Signal Yellow",
+    "needle": "#FFD400",
+    "on_accent": "#000000",
+    "panel": "#F2101010",
+    "radius": 0.5,
+    "text": "#FFFFFF",
+    "track": "#2D2D2D",
+    "viewport": "#0E0E0E"
+}

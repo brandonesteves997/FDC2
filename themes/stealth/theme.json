@@ -1,0 +1,19 @@
+{
+    "accent": "#C9CDD2",
+    "backlight": "#9AA0A6",
+    "bg": "#000000",
+    "bg2": "#050505",
+    "button": "#0C0C0D",
+    "card": "#00000000",
+    "card_border": "#1E1F22",
+    "dim_text": "#6C7076",
+    "good": "#6FCF97",
+    "name": "Stealth",
+    "needle": "#FFFFFF",
+    "on_accent": "#000000",
+    "panel": "#F2080808",
+    "radius": 0.4,
+    "text": "#D8DADD",
+    "track": "#1B1C1F",
+    "viewport": "#000000"
+}

@@ -1,0 +1,22 @@
+{
+    "accent": "#3D8BFF",
+    "backlight": "#C9D6E8",
+    "bg": "#000000",
+    "bg2": "#060A12",
+    "button": "#0F141C",
+    "card": "#0A0E15",
+    "card_border": "#1E2733",
+    "dim_text": "#8A94A3",
+    "good": "#46C98F",
+    "name": "Bavarian Blue",
+    "needle": "#FF3B30",
+    "on_accent": "#FFFFFF",
+    "panel": "#F2070A10",
+    "radius": 0.4,
+    "red_zone": "#FF3B30",
+    "secondary": "#E4202B",
+    "text": "#F2F5F9",
+    "track": "#1B222C",
+    "viewport": "#000000",
+    "warning_zone": "#FFB020"
+}

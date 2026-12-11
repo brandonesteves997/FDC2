@@ -1,0 +1,75 @@
+{
+  "name": "Track Telemetry",
+  "version": 1,
+  "wing_fraction": 0.32,
+  "widgets": [
+    {
+      "id": "rpm_bar",
+      "type": "rpm",
+      "style": "bar",
+      "region": "top",
+      "weight": 5
+    },
+    {
+      "id": "clock",
+      "type": "clock",
+      "region": "top",
+      "weight": 1
+    },
+    {
+      "id": "rpm_dial",
+      "type": "rpm",
+      "style": "dial",
+      "region": "left",
+      "weight": 3
+    },
+    {
+      "id": "throttle",
+      "type": "throttle",
+      "style": "bar",
+      "region": "left",
+      "weight": 1
+    },
+    {
+      "id": "speed",
+      "type": "speed",
+      "style": "digital",
+      "region": "right",
+      "weight": 2.4
+    },
+    {
+      "id": "coolant",
+      "type": "coolant",
+      "style": "bar",
+      "region": "right",
+      "weight": 1
+    },
+    {
+      "id": "oil",
+      "type": "oil",
+      "style": "bar",
+      "region": "right",
+      "weight": 1
+    },
+    {
+      "id": "fuel",
+      "type": "fuel",
+      "style": "bar",
+      "region": "right",
+      "weight": 1
+    },
+    {
+      "id": "volt",
+      "type": "volt",
+      "style": "bar",
+      "region": "right",
+      "weight": 1
+    },
+    {
+      "id": "lamps",
+      "type": "lamps",
+      "region": "bottom",
+      "weight": 1
+    }
+  ]
+}

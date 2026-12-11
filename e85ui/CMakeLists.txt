@@ -1,0 +1,35 @@
+# e85ui: everything the head unit and the Theme Studio share.
+# A static library that also holds the QML module "E85" (loaded as qrc:/E85/...).
+qt_add_library(e85ui STATIC
+    e85core.cpp e85core.h
+    vehiclestate.cpp vehiclestate.h cansource.cpp cansource.h ibussource.cpp ibussource.h
+    config.cpp config.h powermanager.cpp powermanager.h thememanager.cpp thememanager.h
+    layoutmanager.cpp layoutmanager.h buscommands.cpp buscommands.h audio.cpp audio.h
+    projection.cpp projection.h)
+
+target_include_directories(e85ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(e85ui PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
+
+file(GLOB E85_ART RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} art/*.png)
+
+# qmlcachegen (Qt 6.4.2) segfaults on Gauge.qml. Skip the ahead-of-time cache for that one file; it is compiled when the app starts instead.
+set_source_files_properties(Gauge.qml StyleGlyph.qml PROPERTIES QT_QML_SKIP_CACHEGEN TRUE)
+
+qt_add_qml_module(e85ui
+    URI E85
+    VERSION 1.0
+    RESOURCES ${E85_ART}
+    QML_FILES Main.qml FitText.qml WidgetBase.qml WidgetHost.qml WidgetRegion.qml Gauge.qml
+              TellTales.qml RoofPanel.qml InfoText.qml PresetBar.qml PdcPanel.qml
+              ActionButton.qml EditPanel.qml WidgetPicker.qml ThemePicker.qml SettingsPanel.qml ThemeEditor.qml TouchSlider.qml ClusterWindow.qml ZCar.qml
+              MenuIcon.qml ShapeCard.qml CarPlayPanel.qml MiniScreen.qml SideMenu.qml OSK.qml StyleGlyph.qml Controls.qml ItemColours.qml
+              VolumeBar.qml VolumeWidget.qml VolumeStrip.qml CameraView.qml GForce.qml LapTimer.qml GearIndicator.qml
+)
+
+if(TARGET Qt6::ShaderTools)
+    qt_add_shaders(e85ui "e85-shaders" BATCHABLE PREFIX "/" FILES shaders/shapemask.frag)
+    # PUBLIC: config.h checks this macro, so every app that includes it must see the same value
+    target_compile_definitions(e85ui PUBLIC E85_SHADERS)
+else()
+    message(WARNING "Qt ShaderTools not found: edge fade falls back to the opaque cover")
+endif()

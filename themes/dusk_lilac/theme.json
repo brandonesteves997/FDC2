@@ -1,0 +1,19 @@
+{
+    "accent": "#B79CFF",
+    "backlight": "#B79CFF",
+    "bg": "#15121C",
+    "bg2": "#1D1829",
+    "button": "#2E2740",
+    "card": "#241F31",
+    "card_border": "#32293F",
+    "dim_text": "#968FA8",
+    "good": "#7BE0B0",
+    "name": "Dusk Lilac",
+    "needle": "#FF8FB1",
+    "on_accent": "#1A1030",
+    "panel": "#F21B1725",
+    "radius": 2.2,
+    "text": "#F1EDFA",
+    "track": "#383048",
+    "viewport": "#1A1624"
+}

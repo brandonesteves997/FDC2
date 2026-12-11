@@ -1,0 +1,22 @@
+{
+    "accent": "#FF3D9A",
+    "backlight": "#FF3D9A",
+    "bg": "#0B0620",
+    "bg2": "#160A33",
+    "button": "#241049",
+    "card": "#1A0C3A",
+    "card_border": "#5B2A9A",
+    "dim_text": "#A892C4",
+    "good": "#2DFFB5",
+    "name": "GTA 6 Vice Neon",
+    "needle": "#00E5FF",
+    "on_accent": "#12001F",
+    "panel": "#F20D0626",
+    "radius": 1,
+    "red_zone": "#FF2E63",
+    "secondary": "#00E5FF",
+    "text": "#FFF1F8",
+    "track": "#2E1A5C",
+    "viewport": "#0B0620",
+    "warning_zone": "#FFC857"
+}

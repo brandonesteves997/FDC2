@@ -1,0 +1,3 @@
+The project specification (phases, rules for each chat, standards, progress checklist) lives here:
+https://claude.ai/artifact/N1JYv1p4q13fySg3PoQytj
+A new chat reads it, takes the first unticked phase, and starts when the owner says "build next".

@@ -1,0 +1,22 @@
+{
+    "accent": "#B6F23A",
+    "backlight": "#7FD13B",
+    "bg": "#050E08",
+    "bg2": "#0C2112",
+    "button": "#12291A",
+    "card": "#0D1F13",
+    "card_border": "#1B3B24",
+    "dim_text": "#8AA17C",
+    "good": "#5BE08A",
+    "name": "Forest Lime",
+    "needle": "#B6F23A",
+    "on_accent": "#0E1A00",
+    "panel": "#F2071A0C",
+    "radius": 1,
+    "red_zone": "#FF5A3C",
+    "secondary": "#F2C94C",
+    "text": "#EEF6E6",
+    "track": "#1E4029",
+    "viewport": "#06110A",
+    "warning_zone": "#F2C94C"
+}

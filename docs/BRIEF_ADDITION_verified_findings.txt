@@ -1,0 +1,109 @@
+PENDING ADDITION FOR docs/PROJECT_BRIEF.txt  (replaces BRIEF_ADDITION_bus_access.txt)
+Written 8 Dec 2026 after a verification pass. Each line says how well it is backed:
+  [CONFIRMED] seen in a source I read    [PARTLY] one source / forum / inconsistent    [UNVERIFIED] my belief, needs a test on the car
+
+=====================================================================
+2a. WHERE THE SIGNALS COME FROM ON THE 2003 E85 2.5i (MS45.0)
+=====================================================================
+PT-CAN
+ - [PARTLY] The OBD socket does NOT carry CAN on pins 6/14 on the E85/E86 (Z4-forum thread "Z4 obd2 pinout"; AiM's OBD CAN
+   adapters list E87/E9x/E89, not E85; the MS45 pinout shows the DME's OBD link as a TXD line, not CAN).
+ - [CONFIRMED] MS45 DME connector pins (ms4x.net "MS45.X Pinout v1.0"): X60004 pin 36 CAN-H (yellow/red), pin 37 CAN-L
+   (yellow/brown); X60002 pin 4 and pin 3 (yellow/black and yellow/brown; the document labels these two pins inconsistently).
+   AiM's E85 sheet lists the same wire colours (yellow/red = CAN+, yellow/brown = CAN-, or yellow/black = CAN+).
+ - [UNVERIFIED] Which of those is the PT-CAN used by the cluster and DSC on YOUR car, and bitrate 500 kbit/s (500 kbit/s is
+   confirmed for the E46/MS43). Confirm with a wiring diagram and a listen-only capture.
+ - [CONFIRMED] BMW Z4 training manual: the instrument cluster talks to the car over "the K bus (single-core) or the PT-CAN bus
+   (two-core)"; coolant over-temperature comes to the cluster from the DME via PT-CAN.
+ - [UNVERIFIED] Termination: the MS45 pinout says its CAN terminating resistor is only used with the M56. Do not assume a
+   terminator is present at the point you tap: measure CAN-H to CAN-L resistance with the ignition off (about 60 ohm means two
+   120 ohm terminators are present). Leave the HAT's 120 ohm jumper OFF when tapping into an existing bus.
+
+PT-CAN frames (decode formulas)
+ - [CONFIRMED on E46/MS43] 0x316 RPM = ((byte3*256)+byte2) * 0.15625 (= /6.4, matches the brief); 0x329 coolant =
+   byte1*0.75 - 48 C; 0x545 oil temp = byte4 - 48 C; 500 kbit/s.
+ - [UNVERIFIED] 0x153 speed, 0x1F5 steering, 0x1F8 brake, 0x1F0 wheel speeds: no formula found. 0x1F0 and 0x1F8 are present on
+   the bus but not used by the ECU (ms4x). Treat as to-be-confirmed by capture.
+ - [UNVERIFIED] The Sport-mode bit in 0x545: the head-unit code comments call this a SIMULATOR choice. Nothing found proves it
+   for the E85. Capture while pressing the Sport button and identify the real signal.
+ - Never transmit on the CAN HAT while connected to the car until the frames are understood. Start can0 with:
+     ip link set can0 type can bitrate 500000 listen-only on
+   [CONFIRMED] the "listen-only" option exists in iproute2/SocketCAN; [UNVERIFIED] that the MCP2515 driver honours it. Check
+   with `ip -details link show can0` and by confirming nothing is acknowledged on the bus.
+
+K-BUS / I-BUS
+ - [CONFIRMED] K-bus and I-bus are technically identical; they differ mainly by which models use them (wilhelm-docs glossary).
+   Z4 radios use the K-bus (BMW E85 training manual).
+ - [CONFIRMED, E46-era docs] IKE 0x18: speed = byte0 * 2 km/h, RPM = byte1 * 100. IKE 0x19: ambient and coolant temperature in
+   signed degrees C. [UNVERIFIED] that the E85 cluster sends these the same way: capture and check.
+   NOTE: these are coarse (2 km/h, 100 rpm steps). PT-CAN gives finer data.
+ - [PARTLY] The CD changer in the E85 is in the BOOT. Its connector has a 3-pin plug (forum): one poster says pins 1 and 2 are
+   V+ and GND and pin 1 is the K-bus, which contradicts itself; meter it before connecting. A 6-pin plug is for the changer audio
+   (BlueMusic-type adapters use 3+6 pins). Top-HiFi cars have a coax digital input for the changer.
+ - [UNVERIFIED] Whether the changer's 12 V is switched or constant, and its fuse rating. Use it only for bus + ignition sensing;
+   power the Pi, screen and amp from dedicated fused feeds.
+ - 9600 baud 8E1 serial: stated in the brief; not re-confirmed in sources I could open.
+
+=====================================================================
+2b. AUDIO SYSTEM (check what the car actually has)
+=====================================================================
+ - [CONFIRMED] BMW E85 training manual: HiFi = analogue 10-channel amplifier in the boot next to the battery, controlled by the
+   radio through 4 outputs. Top-HiFi = 10-channel analogue amplifier WITH DSP in the boot, two analogue inputs from the radio plus
+   digital changer input, drives Carver woofers. Speakers: front woofers in A-pillars, front tweeters in mirror-triangle panels,
+   front mid in doors, rear mid behind seats, rear woofers in the partition behind the seats.
+ - => A compact 4-channel amp does NOT replace a 10-channel HiFi system. First decision: open the boot and see whether there is a
+   separate amplifier next to the battery.
+     * No separate amp (standard system): replace with a compact amp wired into the speaker harness.
+     * HiFi (non-DSP) amp present: keep it and feed it line-level from the DAC. [UNVERIFIED] how it wakes without a BMW radio
+       (turn-on signal/inputs): the forum thread "E85 Aftermarket Headunit w/ Hifi non DSP Success" covers it but I could not open it.
+     * Top-HiFi DSP: out of scope (needs a radio-protocol interface).
+ - [CONFIRMED] Alpine KTP-445A: 45 W x4 (2-4 ohm), class D, 7-7/8 x 1-1/2 x 2-9/16 in, 15 A fuse, speaker-level inputs, NO
+   preamp outputs, no RCA input mentioned => not a direct fit for a DAC without a line-to-speaker-level converter.
+   JL JX400/4D 70 W x4 at 4 ohm and Kenwood KAC-M3004 50 W x4 are listed in a buyers' guide; their inputs were not verified.
+ - [UNVERIFIED] Speaker impedance of a standard E85 system.
+ - A 2-channel USB DAC cannot do front/rear fader: use a 4-channel (5.1/7.1) USB sound card for per-zone control.
+
+=====================================================================
+2c. POWER, CAN HAT AND UPS HARDWARE
+=====================================================================
+ - [CONFIRMED] Suptronics/Geekworm X1200 (Pi 5): input 5 V 5 A USB-C, output 5.1 V up to 5 A, charge up to 3 A; fuel gauge on
+   I2C (addr 0x36, pins 3 and 5), GPIO6 = power-loss detect, GPIO16 = charge control; connects by pogo pins, does not use the
+   40-pin header (other HATs can sit on top). Power the Pi through the X1200's USB-C, not the Pi's own port; set
+   PSU_MAX_CURRENT=5000. Auto safe shutdown below 3.20 V by default. NO RTC wake-up. Poor pogo contact = shutdown within 3 s.
+ - CORRECTION: the X1200 wiki says use cells WITHOUT a built-in protection circuit, flat-top, same type in both slots
+   (recommended Samsung 35E or Panasonic NCR18650B); replace at 2 years. No operating-temperature limits are published, so
+   cabin/boot heat is unquantified: test it and keep it out of sun. (My earlier "use protected cells" advice was wrong.)
+ - [CONFIRMED] Waveshare 2-CH Isolated CAN HAT: SPI0 (MISO 9, MOSI 10, SCLK 11), CS0 = GPIO8, CS1 = GPIO7, INT0 = GPIO23,
+   INT1 = GPIO25 (alternates 22/24 by solder pad), 16 MHz oscillator, dtoverlay mcp2515-can0/can1, 120 ohm jumper on board.
+   No pin conflict with the X1200 (GPIO 2, 3, 6, 16). Listed as working with Pi 5. Only one channel is needed.
+ - [CONFIRMED] Pi 5: no hardware H.264 decoder (dropped on BCM2712); hardware HEVC yes. Software H.264 1080p60 rated "almost
+   perfect, only a frame skip now and then" (Jeff Geerling).
+ - [UNVERIFIED] HDMI and USB run lengths of about 4 m from a boot-mounted Pi to a dash screen. I could not open a source.
+   Use an active or fibre HDMI cable and an active USB extension; or mount the Pi behind the screen.
+ - ATD iBUS USB dongle: TH3122 chip, shows as a serial port, 12 V/GND/IBUS wires, lists Z4 E85/E86, about GBP 42 on sale.
+   [UNVERIFIED] 9600 8E1 and Linux: ask the seller.
+
+=====================================================================
+2d. PROJECTION AND SOFTWARE
+=====================================================================
+ - [CONFIRMED] Hudiy: Android Auto wired + wireless natively (USB, or its own Wi-Fi hotspot); CarPlay via a Carlinkit
+   CPC200-CCPA or CPC200-Autokit dongle. Uses PipeWire, GStreamer (camera), Chromium web view.
+ - CORRECTION: one CPC200-CCPA seller page says "wireless CarPlay for iPhone and WIRED Android Auto". My earlier statement that
+   the CCPA does wireless Android Auto is NOT confirmed. If you want wireless Android Auto, it needs a different dongle or a
+   native stack (check before buying).
+ - [CONFIRMED] LIVI / pi-carplay (open source, Linux): supports CPC200 CCPA/CCPW on Pi 4, Pi 5, CM4, CM5; CarPlay is the main
+   path, Android Auto "experimental"; audio via PipeWire; touch and voice input.
+ - [CONFIRMED] CarPlay needs Apple's MFi authentication. DiPlay/xcertplay (Android apps) use either an MFi chip over I2C or a
+   key file; DiPlay bundles an identity taken from Carlinkit firmware. Not used here; the dongle is the supported route.
+ - Buildroot (checked in the Buildroot source):
+     [CONFIRMED] configs/raspberrypi5_defconfig exists: pins a raspberrypi/linux commit, bcm2712 defconfig with a 4K page
+     fragment, Bootlin aarch64 glibc toolchain, ext4 rootfs of 120 M, DTB OVERLAY INSTALL DISABLED, DHCP on eth0.
+       => we must enable overlay installation (needed for mcp2515-can0) and enlarge the rootfs.
+     [CONFIRMED] packages exist: pipewire (bluez5 audio plugins, GStreamer, v4l2 options), wireplumber (needs Lua),
+     bluez5_utils (A2DP and AVRCP "audio" plugin), gst1-libav (via ffmpeg, gives avdec_h264), rauc (A/B updates; needs GLib,
+     OpenSSL, SquashFS).
+     [UNVERIFIED] rtl-sdr, libgpiod, oFono, welle.io (DAB), Qt6 module list for 2026.02.
+ - [CONFIRMED] PipeWire supports A2DP and a native HFP backend ("not all AT commands implemented"), or oFono for full
+   telephony. HFP quality may need mSBC.
+ - Boot time target 2-4 s: [UNVERIFIED]. The only data found: replacing systemd with a custom init cut about 13% of userspace
+   boot on a Pi 4 Boot-to-Qt; no absolute figures. A custom init conflicts with services that expect systemd, so decide early.

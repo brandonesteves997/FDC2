@@ -1,0 +1,22 @@
+{
+    "accent": "#FF2E97",
+    "backlight": "#B026FF",
+    "bg": "#0E0720",
+    "bg2": "#1F0B3D",
+    "button": "#25134A",
+    "card": "#1A0F33",
+    "card_border": "#3C1E6B",
+    "dim_text": "#9A7FB8",
+    "good": "#3DF2B0",
+    "name": "Arcade Dusk",
+    "needle": "#00E5FF",
+    "on_accent": "#FFFFFF",
+    "panel": "#F2150A2B",
+    "radius": 0.6,
+    "red_zone": "#FF2E97",
+    "secondary": "#00E5FF",
+    "text": "#FDF2FF",
+    "track": "#3A2466",
+    "viewport": "#0B0618",
+    "warning_zone": "#FFD23F"
+}

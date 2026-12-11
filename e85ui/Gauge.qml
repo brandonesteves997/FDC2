@@ -1,0 +1,2416 @@
+import QtQuick
+
+// Gauge widget. cfg.type picks the quantity, cfg.style the look:
+//   dial | bar | digital | text | arc | segments | vbar | spark | minimal
+// A theme folder may supply SVG graphics for the dial style (see THEME_SPEC.txt):
+//   dials/<type>.svg or dials/default.svg      replaces the built-in tick scale
+//   needles/<type>.svg or needles/default.svg  replaces the built-in needle + hub
+WidgetBase {
+    id: g
+
+    readonly property var specs: ({
+        "rpm":      { label: "RPM",      unit: "rpm", min: 0,  max: 7200, red: 6500, low: -1,   dec: 0, stale: "none" },
+        "speed":    { label: "SPEED",    unit: "mph", min: 0,  max: 160,  red: -1,   low: -1,   dec: 0, stale: "none" },
+        "coolant":  { label: "COOLANT",  unit: "°C",  min: 40, max: 130,  red: 115,  low: -1,   dec: 0, stale: "can" },
+        "oil":      { label: "OIL",      unit: "°C",  min: 40, max: 150,  red: 135,  low: -1,   dec: 0, stale: "can" },
+        "fuel":     { label: "FUEL",     unit: "%",   min: 0,  max: 100,  red: -1,   low: 15,   dec: 0, stale: "ibus" },
+        "volt":     { label: "BATTERY",  unit: "V",   min: 9,  max: 16,   red: -1,   low: 11.5, dec: 1, stale: "ibus" },
+        "throttle": { label: "THROTTLE", unit: "%",   min: 0,  max: 100,  red: -1,   low: -1,   dec: 0, stale: "none" }
+    })
+    // this gauge's own limits (cfg.lim: min, max, red, low, high, divs, mark, markCol) sit over the car's normal ones
+    readonly property var lim: cfg.lim || ({})
+    readonly property string limKey: JSON.stringify(lim)
+    readonly property var specBase: specs[cfg.type] || specs["speed"]
+    function lv(k, d) { return (lim[k] !== undefined && lim[k] !== null) ? lim[k] : d }
+    readonly property var spec: ({
+        label: specBase.label, unit: specBase.unit, dec: specBase.dec, stale: specBase.stale,
+        min: lv("min", specBase.min),
+        max: lv("max", (cfg.type === "speed" && Config.speedUnit === "kmh") ? 260 : specBase.max),
+        red: lv("red", specBase.red),
+        low: lv("low", specBase.low),
+        shift: lv("shift", -1)
+    })
+    // Invert: the scale runs the other way (0 on the right, the dial sweeps anticlockwise, a vertical bar fills from the top).
+    // The whole drawn shape is mirrored; every readout and number counter-mirrors itself so text stays readable.
+    readonly property bool inv: lim.inv === true && ["dial", "bar", "arc", "segments", "vbar", "minimal"].indexOf(cfg.style || "digital") >= 0
+    readonly property real mirrorX: inv && (cfg.style || "digital") !== "vbar" ? -1 : 1
+    readonly property real mirrorY: inv && (cfg.style || "digital") === "vbar" ? -1 : 1
+    // face pattern: its own colour (role "pattern"); the default is a light touch of the track colour
+    readonly property color patDefault: Theme.light ? Qt.darker(Theme.track, 1.5) : Qt.lighter(Theme.track, 2.0)
+    readonly property color patColor: pc("pattern", patDefault)
+    readonly property string pBgFit: cl.bgfit || "inside"       // fill = the whole item, inside / outside = against the shape's own outline
+    // which outline the face pattern follows: a round dial / open arc / twin arcs / wing use a circle, the angled path uses its line
+    readonly property string bgShape: {
+        if (style !== "dial") return "box"
+        if (pArt !== "" && dialSrc === "" && artShape !== "") return artShape === "step" ? "step" : "box"
+        if (pArt !== "" && pDial === "round" && dialSrc === "") return "circle"
+        if (pDial === "wing") return "wing"
+        if (pDial === "arc") return "arc"
+        if (pDial === "twin") return "twin"
+        if (pDial === "step") return "step"
+        return "circle"
+    }
+    function regionPath(c, w, h, outside) {
+        var s = g.bgShape, cx = w / 2, cy = h / 2, r = 0, TP = Math.PI * 2
+        c.beginPath()
+        if (s === "step") {
+            if (!outside) {                                   // inside: only the pocket under the path, stopping at the bar's own ends
+                var slw = Math.max(3, h * 0.07), yb = h * 0.92 + slw / 2, xr = w * 0.95 + slw / 2
+                c.moveTo(w * 0.06, h * 0.92); c.lineTo(w * 0.38, h * 0.2); c.lineTo(xr, h * 0.2); c.lineTo(xr, yb); c.lineTo(w * 0.06, yb)
+                c.closePath(); return
+            }
+            var C = [[0, h * 0.92], [w * 0.06, h * 0.92], [w * 0.38, h * 0.2], [w * 0.95, h * 0.2], [w, h * 0.2]], i
+            c.moveTo(C[0][0], C[0][1])
+            for (i = 1; i < C.length; ++i) c.lineTo(C[i][0], C[i][1])
+            c.lineTo(w, 0); c.lineTo(0, 0)
+            c.closePath(); return
+        }
+        if (s === "circle") r = Math.min(w, h) * 0.47
+        else if (s === "arc") r = Math.min(w, h) * 0.45
+        else if (s === "twin") r = Math.min(w * 0.44, h * 0.46)
+        else if (s === "wing") { r = Math.min(w * 0.46, h * 0.8); cy = h * 0.97 }
+        if (r > 0) {
+            if (outside) { c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, h); c.lineTo(0, h); c.closePath(); c.moveTo(cx + r, cy) }
+            c.arc(cx, cy, r, 0, TP, outside); c.closePath(); return
+        }
+        var mg = Math.min(w, h) * 0.03
+        if (outside) {
+            c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, h); c.lineTo(0, h); c.closePath()
+            c.moveTo(mg, mg); c.lineTo(mg, h - mg); c.lineTo(w - mg, h - mg); c.lineTo(w - mg, mg); c.closePath()
+        } else c.rect(mg, mg, w - 2 * mg, h - 2 * mg)
+    }
+    function paintBg(c, w, h, st) {
+        var col = g.patColor
+        c.save()
+        if (g.pBgFit !== "fill") { regionPath(c, w, h, g.pBgFit === "outside"); c.clip() }
+        c.strokeStyle = Qt.rgba(col.r, col.g, col.b, col.a * 0.9); c.fillStyle = c.strokeStyle        // the SEE-THRU slider is the colour's own alpha; c.lineWidth = Math.max(1, st * 0.05)
+        var x, y, k = g.pBg, r = Math.max(1.6, st * 0.11)
+        if (k === "grid") {
+            for (x = st; x < w; x += st) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke() }
+            for (y = st; y < h; y += st) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke() }
+        } else if (k === "dots") {
+            for (x = st; x < w; x += st) for (y = st; y < h; y += st) { c.beginPath(); c.arc(x, y, r * 1.2, 0, Math.PI * 2); c.fill() }
+        } else if (k === "lines") {
+            for (y = st * 0.5; y < h; y += st * 0.5) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke() }
+        } else if (k === "diag") {
+            for (x = -h; x < w; x += st * 0.7) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + h, 0); c.stroke() }
+        } else if (k === "cross") {
+            var a = st * 0.18
+            for (x = st; x < w; x += st) for (y = st; y < h; y += st) {
+                c.beginPath(); c.moveTo(x - a, y); c.lineTo(x + a, y); c.moveTo(x, y - a); c.lineTo(x, y + a); c.stroke() }
+        } else if (k === "carbon") {                      // carbon-fibre weave: small twill squares
+            var cq = Math.max(3, st * 0.16), cx = 0, cy
+            for (x = 0; x < w; x += cq, ++cx) { cy = 0; for (y = 0; y < h; y += cq, ++cy) {
+                c.globalAlpha = ((cx + cy) % 2 === 0) ? 0.55 : 0.2
+                c.fillRect(x, y, cq, cq * 0.5); c.globalAlpha = ((cx + cy) % 2 === 0) ? 0.2 : 0.55; c.fillRect(x, y + cq * 0.5, cq, cq * 0.5) } }
+            c.globalAlpha = 1
+        } else if (k === "brushed") {                     // brushed metal: many fine horizontal strokes of uneven strength
+            for (y = 0; y < h; y += 2) { c.globalAlpha = 0.25 + 0.75 * (((y * 7919) % 13) / 13); c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke() }
+            c.globalAlpha = 1
+        } else if (k === "hex") {                         // hexagon mesh
+            var hr = st * 0.5, hw = hr * 1.732, hrow = 0
+            for (y = 0; y < h + hr; y += hr * 1.5, ++hrow)
+                for (x = (hrow % 2) * hw * 0.5; x < w + hw; x += hw) {
+                    c.beginPath()
+                    for (var hi = 0; hi < 6; ++hi) { var ha = Math.PI / 6 + hi * Math.PI / 3; c.lineTo(x + hr * Math.cos(ha), y + hr * Math.sin(ha)) }
+                    c.closePath(); c.stroke() }
+        } else if (k === "checker") {
+            var q = st * 0.5, ix = 0, iy
+            for (x = 0; x < w; x += q, ++ix) { iy = 0; for (y = 0; y < h; y += q, ++iy) if ((ix + iy) % 2 === 0) c.fillRect(x, y, q, q) }
+        }
+        c.restore()
+    }
+    // Angled path artwork: a colour run along the path (start colour -> end colour), each end recolourable in "This item's colours"
+    readonly property bool stepArt: pArt.indexOf("step_") === 0
+    readonly property var stepPresets: ({
+        step_bmw:  ["#2F7BFF", "#FF2A2A"], step_ice:  ["#D6F6FF", "#3AA4FF"],
+        step_fire: ["#FFC000", "#FF2400"], step_neon: ["#00F0FF", "#B04DFF"] })
+    readonly property color artFrom: pc("artFrom", stepArt && stepPresets[pArt] ? stepPresets[pArt][0] : needle)
+    readonly property color artTo: pc("artTo", stepArt && stepPresets[pArt] ? stepPresets[pArt][1] : redZone)
+    readonly property real highV: lv("high", -1)
+    readonly property real markV: lv("mark", -1)
+    readonly property color markColor: lim.markCol ? lim.markCol : "#33c8ff"
+    readonly property real markFrac: markV < 0 ? -1 : Math.max(0, Math.min(1, (markV - spec.min) / (maxV - spec.min)))
+    function nLab(d) { return lv("divs", d) > 0 ? Math.round(lv("divs", d)) : d }
+    readonly property string style: cfg.style || "digital"
+    readonly property string dialSrc: Theme.dials[cfg.type] || Theme.dials["default"] || ""
+    readonly property string needleSrc: Theme.needles[cfg.type] || Theme.needles["default"] || ""
+    readonly property bool useKmh: cfg.type === "speed" && Config.speedUnit === "kmh"
+    readonly property string unitText: useKmh ? "km/h" : spec.unit
+    readonly property real maxV: Math.max(spec.min + 1, spec.max)
+
+    // Stale data is shown as "--" (never a believable-looking old value)
+    readonly property bool stale: spec.stale === "can" ? Vehicle.canStale
+                                  : (spec.stale === "ibus" ? Vehicle.ibusStale : false)
+    readonly property real value: {
+        switch (cfg.type) {
+        case "rpm": return Vehicle.rpm
+        case "speed": return Vehicle.speedMph * (useKmh ? 1.609344 : 1)
+        case "coolant": return Vehicle.coolant
+        case "oil": return Vehicle.oil
+        case "fuel": return Vehicle.fuel
+        case "volt": return Vehicle.volt
+        case "throttle": return Vehicle.throttle
+        }
+        return 0
+    }
+    readonly property real frac: stale ? 0 : Math.max(0, Math.min(1, (value - spec.min) / (maxV - spec.min)))
+    // ---- cluster designer parts (theme block "cluster"; missing = the built-in look)
+    readonly property var cl: cfg.cluster || ({})      // this widget's own gauge design (set in its Edit page); empty = built-in look
+    readonly property string pNeedle: cl.needle || "line"
+    readonly property string pScale: cl.scale || "ticks"
+    readonly property string pGlow: cl.glow || "off"
+    readonly property string pStartup: cl.startup || "off"
+    readonly property string pEase: "smooth"     // gauge movement follows the car data; no bounce / floaty styles
+    readonly property string pBg: cl.bg || "plain"
+    readonly property string pBgLayer: cl.bglayer || "std"      // std | top (over everything) | under (behind the dial)
+    readonly property string pTexture: cl.texture || "none"
+    readonly property string pBezel: cl.bezel || "none"
+    readonly property string pDial: cl.dialv || "round"
+    readonly property string pBar: cl.barv || "flat"
+    readonly property string pBarMarks: cl.barmarks || "none"
+    readonly property string pBarTrack: cl.bartrack || "filled"
+    readonly property string pDig: cl.digv || "plain"
+    readonly property string pText: cl.textv || "plain"
+    readonly property bool glowOn: pGlow !== "off"
+    // text editing (menu: Text page): show/hide value and label, size, and nudge up/down/left/right. Same for every shape.
+    readonly property var tx: cfg.txt || ({})
+    readonly property bool tVal: tx.val !== false
+    readonly property bool tLab: tx.lab !== false
+    readonly property bool labelIcon: tx.lab === "icon" && iconNm !== ""          // label shown as a small drawn icon instead of its word
+    readonly property string iconNm: ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle"].indexOf(cfg.type) >= 0 ? cfg.type : ""
+    readonly property string labelOut: labelIcon ? "\u2003" : spec.label
+    readonly property real tScale: tx.size > 0 ? tx.size : 1
+    readonly property real tDx: tx.dx || 0
+    readonly property real labScale: tx.lsize > 0 ? tx.lsize : 1       // the label's own size, separate from the value's
+    readonly property real labDx: (tx.ldx || 0) * width       // the label (word or icon) has its own position, separate from the value
+    readonly property real labDy: (tx.ldy || 0) * height
+    readonly property real valDx: tDx * width
+    readonly property real valDy: (tx.dy || 0) * height
+    readonly property real bodyX: (tx.bx || 0) * width       // the shape (bar / dial) can be slid on its own; the value and label text stay where they are
+    readonly property real bodyY: (tx.by || 0) * height
+    readonly property real zText: tx.layer === "under" ? -1 : 20       // value / label text: in front of the bar or dial (standard) or behind it
+    readonly property real tDy: tx.dy || 0
+    // depth: flat | soft | rich. Layers on top of every shape: lit face, chrome bezel, needle shadow + highlight,
+    // glass sheen, gloss on bar fills. No theme setting = soft.
+    readonly property string pArt: cl.art || ""        // rendered artwork pack for round dials ("" = drawn shapes)
+    readonly property string artShape: pArt.indexOf("_") > 0 ? pArt.split("_")[0] : ""   // wing_bmw -> wing
+    // image-space geometry of the shape artwork (art/<shape>_<palette>_face_* / _lit_*): size, progress mask, text boxes
+    readonly property var artShapes: ({
+        wing:   { iw: 800, ih: 500, ang: [400, 485, 201.6, 136.8], face: ["speed", "rpm"], lit: ["speed", "rpm"], tx: [0.3, 0.46, 0.4, 0.26], lb: [0.3, 0.74, 0.4, 0.08] },
+        prog:   { iw: 800, ih: 500, ang: [400, 440, 180, 180], face: [], lit: [], tx: [0.3, 0.46, 0.4, 0.26], lb: [0.3, 0.74, 0.4, 0.08] },
+        arcbar: { iw: 800, ih: 500, ang: [400, 450, 180, 180], face: ["speed", "rpm"], lit: [], tx: [0.3, 0.46, 0.4, 0.26], lb: [0.3, 0.74, 0.4, 0.08] },
+        dots:   { iw: 800, ih: 500, ang: [400, 440, 180, 180], face: [], lit: [], tx: [0.3, 0.46, 0.4, 0.26], lb: [0.3, 0.74, 0.4, 0.08] },
+        hex:    { iw: 800, ih: 500, lin: "x", face: [], lit: [], tx: [0.3, 0.3, 0.4, 0.34], lb: [0.3, 0.66, 0.4, 0.1] },
+        vbar:   { iw: 300, ih: 500, lin: "y", face: ["speed", "rpm"], lit: [], tx: [0.25, 0.9, 0.5, 0.08], lb: [0.0, 0.0, 0.0, 0.0] }
+    })
+    readonly property string pDepth: cl.depth || "flat"
+    readonly property bool lit3d: pDepth !== "flat"
+    readonly property bool rich: pDepth === "rich"
+    // the value as drawn: eased (movement part) and driven by the start-up sweep for a moment
+    property bool boosting: false
+    property real boostV: 0
+    property bool demoing: false          // preview playback after a design choice is tapped in the menu
+    property real demoV: 0
+    readonly property real tgt: boosting ? boostV : (demoing ? demoV : frac)
+    property real dfrac: 0
+    Binding on dfrac { value: Math.max(0, Math.min(1, g.tgt)) }
+    Behavior on dfrac {
+        enabled: !g.boosting && g.pEase !== "none"
+        NumberAnimation {
+            duration: g.pEase === "snappy" ? 90 : (g.pEase === "floaty" ? 650 : (g.pEase === "bounce" ? 520 : 240))
+            easing.type: g.pEase === "snappy" ? Easing.OutQuad : (g.pEase === "floaty" ? Easing.InOutSine
+                         : (g.pEase === "bounce" ? Easing.OutBack : Easing.OutCubic))
+        }
+    }
+    SequentialAnimation {
+        id: bootSweep
+        ScriptAction { script: g.boosting = true }
+        NumberAnimation { target: g; property: "boostV"; from: 0; to: 1; duration: g.pStartup === "sweep_fast" ? 450 : 900; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: g; property: "boostV"; from: 1; to: 0; duration: g.pStartup === "sweep_fast" ? 450 : 900; easing.type: Easing.InOutQuad }
+        ScriptAction { script: g.boosting = false }
+    }
+    function demoStart() { demoing = true; demoV = 0 }
+    function demoSet(v) { demoV = v }
+    function demoEnd() { demoing = false }
+    SequentialAnimation {
+        id: demoAnim
+        ScriptAction { script: g.demoStart() }
+        PauseAnimation { duration: 250 }
+        ScriptAction { script: g.demoSet(1) }
+        PauseAnimation { duration: 1150 }
+        ScriptAction { script: g.demoSet(0.3) }
+        PauseAnimation { duration: 850 }
+        ScriptAction { script: g.demoSet(0.75) }
+        PauseAnimation { duration: 850 }
+        ScriptAction { script: g.demoEnd() }
+    }
+    function playSweep() {
+        if (Config.reduceMotion) return
+        if (pStartup === "fade") { fadeIn.restart(); return }
+        demoAnim.stop(); g.demoing = false
+        bootSweep.stop(); g.boosting = false
+        bootSweep.start()
+    }
+    function playDemo() {
+        if (Config.reduceMotion) return
+        bootSweep.stop(); g.boosting = false
+        demoAnim.stop()
+        demoAnim.start()
+    }
+    property bool clReady: false
+    // explicit play token from the menu ("<n>:run" / "<n>:sweep"): plays even when the same choice is tapped again
+    readonly property string demoStr: cfg.demo || ""
+    onDemoStrChanged: {
+        if (!clReady || demoStr === "") return
+        if (demoStr.indexOf(":sweep") > 0) { if (pStartup !== "off") playSweep() }
+        else playDemo()
+    }
+    Component.onCompleted: {
+        clReady = true
+        if (!Config.reduceMotion && g.pStartup === "fade") fadeIn.start()
+        else if (!Config.reduceMotion && g.pStartup !== "off" && g.style === "dial") bootSweep.start()
+    }
+    readonly property bool danger: !stale && ((spec.red >= 0 && value > spec.red)
+                                              || (cfg.type === "coolant" && Vehicle.overheat))
+    readonly property bool caution: !stale && ((spec.low >= 0 && value < spec.low) || (highV >= 0 && value > highV))
+    readonly property color mainColor: danger ? redZone : (caution ? vivid(warningZone) : needle)
+    // the scale marks have their own colour (theme role "Scale marks"); warnings still override it
+    // dial infill = the lit ticks / the bar as the value rises; the needle and its hub have their own colours
+    readonly property color tickColor: danger ? redZone : (caution ? vivid(warningZone) : infill)
+    readonly property color hubColor: danger ? redZone : (caution ? vivid(warningZone) : needleHub)
+    readonly property color labelColor: Theme.night ? Qt.darker(gaugeLabels, 1.5) : gaugeLabels
+    // The big numbers have their own colour (theme "dial_text"); warnings still override it
+    readonly property color valueColor: danger ? redZone : (caution ? vivid(warningZone) : dialText)
+    readonly property string valueText: stale ? "--" : value.toFixed(spec.dec)
+
+    // Shift light: the rpm element flashes above 6800 rpm when the theme asks for it
+    property real flash: 1.0
+    readonly property bool shifting: cfg.type === "rpm" && Theme.shiftLight && !stale && value > 6800
+    SequentialAnimation on flash {
+        running: g.shifting
+        loops: Animation.Infinite
+        NumberAnimation { to: 0.2; duration: 90 }
+        NumberAnimation { to: 1.0; duration: 90 }
+        onRunningChanged: if (!running) g.flash = 1.0
+    }
+
+    // history for the "spark" style: one sample every 0.5 s, the last 60 s
+    property var hist: []
+    Timer {
+        interval: 500; repeat: true; running: g.style === "spark" && g.visible
+        onTriggered: { var a = g.hist.slice(-119); a.push(g.stale ? -1 : g.value); g.hist = a }
+    }
+
+    Loader {
+        id: shapeLoader
+        anchors.fill: parent
+        transform: [
+            Scale { origin.x: shapeLoader.width / 2; origin.y: shapeLoader.height / 2; xScale: g.mirrorX; yScale: g.mirrorY },
+            Rotation { origin.x: shapeLoader.width / 2; origin.y: shapeLoader.height / 2; axis.x: 0; axis.y: 1; axis.z: 0; angle: g.pTilt === "left" ? -16 : (g.pTilt === "right" ? 16 : 0) },
+            Translate { x: g.bodyX; y: g.bodyY }
+        ]
+        sourceComponent: {
+            switch (g.style) {
+            case "dial":
+                if (g.vecArt) return vecDialC
+                if (g.pArt !== "" && g.dialSrc === "" && g.artShape !== "") return g.artShape === "step" ? stepC : artShapeC
+                if (g.pArt !== "" && g.pDial === "round" && g.dialSrc === "") return artDialC
+                if (g.pDial === "wing") return wingC
+                if (g.pDial === "arc") return arcC
+                if (g.pDial === "twin") return twinC
+                if (g.pDial === "step") return stepC
+                return dialC
+            case "bar":
+                if (g.pBar === "slant") return barSlantC
+                if (g.pBar === "ramp") return barRampC
+                if (g.pBar === "line") return barLineC
+                if (g.pBar === "blocks") return segC
+                return barC
+            case "text":
+                if (g.pText === "caps") return textCapsC
+                if (g.pText === "rule") return textRuleC
+                return textC
+            case "arc": return arcC
+            case "segments": return segC
+            case "vbar": return vbarC
+            case "spark": return sparkC
+            case "minimal": return minC
+            }
+            if (g.pDig === "boxed") return digBoxC
+            if (g.pDig === "ghost") return digGhostC
+            if (g.pDig === "split") return digSplitC
+            return digitalC
+        }
+    }
+    // Background pattern, glow bloom and scan lines for every dial shape that does not draw its own (arc, wing, twin, stepped, artwork).
+    // The plain round drawn dial has its own versions inside dialC.
+    readonly property bool dialOverlay: style === "dial" && !(pArt === "" && pDial === "round" && dialSrc === "")
+    Item {
+        id: ovl
+        anchors.fill: parent
+        transform: Translate { x: g.bodyX; y: g.bodyY }
+        visible: g.dialOverlay
+        Canvas {                          // glow: a soft bloom in the gauge colour that gets brighter as the value rises
+            id: pcv2
+            anchors.fill: parent
+            visible: g.glowOn
+            opacity: 0.45 + 0.55 * g.dfrac
+            onPaint: {
+                var c = getContext("2d"); c.reset()
+                var w = width, h = height, r = Math.min(w, h) * 0.62
+                var gr = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, r)
+                var a = g.pGlow === "strong" ? 0.42 : 0.2
+                gr.addColorStop(0, Qt.rgba(g.mainColor.r, g.mainColor.g, g.mainColor.b, a))
+                gr.addColorStop(1, Qt.rgba(g.mainColor.r, g.mainColor.g, g.mainColor.b, 0))
+                c.fillStyle = gr; c.fillRect(0, 0, w, h)
+            }
+            Component.onCompleted: requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            Connections { target: g; function onPGlowChanged() { pcv2.requestPaint() } function onMainColorChanged() { pcv2.requestPaint() } }
+        }
+        Canvas {                          // scan lines
+            anchors.fill: parent
+            visible: g.pTexture === "scan"
+            onPaint: {
+                var c = getContext("2d"); c.reset()
+                c.fillStyle = Qt.rgba(0, 0, 0, 0.22)
+                for (var sy = 0; sy < height; sy += 4) c.fillRect(0, sy, width, 2)
+            }
+            Component.onCompleted: requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onVisibleChanged: requestPaint()
+        }
+    }
+    Canvas {                          // face pattern (its own layer: over everything or behind the dial)
+        id: pcv1
+        anchors.fill: parent
+        transform: Translate { x: g.bodyX; y: g.bodyY }
+        z: g.pBgLayer === "under" ? -1 : 45
+        visible: g.dialOverlay && g.pBg !== "plain"
+        onPaint: {
+            var c = getContext("2d"); c.reset()
+            var w = width, h = height, st = Math.max(8, Math.min(w, h) / 12)
+            g.paintBg(c, w, h, st)
+        }
+        Component.onCompleted: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        Connections { target: g; function onPBgChanged() { pcv1.requestPaint() } function onPatColorChanged() { pcv1.requestPaint() } function onPBgFitChanged() { pcv1.requestPaint() } function onBgShapeChanged() { pcv1.requestPaint() } }
+    }
+    Rectangle {                       // glass sheen over any shape (depth soft / rich)
+        anchors.fill: parent
+        visible: g.lit3d && g.style !== "dial"
+        radius: Math.min(width, height) * 0.08
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, g.rich ? 0.16 : 0.07) }
+            GradientStop { position: 0.45; color: Qt.rgba(1, 1, 1, 0.0) }
+            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, g.rich ? 0.12 : 0.04) }
+        }
+    }
+
+    // ---- extra effects (cluster parts glass / vignette / shimmer / tilt / trail / peak / shift)
+    readonly property string pGlass: cl.glass || "off"
+    readonly property string pVig: cl.vignette || "off"
+    readonly property string pShim: cl.shimmer || "off"
+    readonly property string pTilt: cl.tilt || "off"
+    readonly property string pTrail: cl.trail || "off"
+    readonly property string pPeak: cl.peak || "off"
+    readonly property string pShift: cl.shift || "off"
+    readonly property real zShift: cl.shiftlayer === "under" ? -1 : 41
+    readonly property real zFx: cl.fxlayer === "under" ? -1 : 40
+    readonly property bool shOuter: (cl.shiftside || "outer") === "outer"
+    readonly property string shQty: cl.shiftqty || "many"
+    readonly property bool vecArt: pArt.indexOf("vec") === 0 && dialSrc === ""
+    readonly property bool roundShape: style === "dial" && (pArt === "" || vecArt) && pDial === "round" && dialSrc === ""
+    NumberAnimation { id: fadeIn; target: shapeLoader; property: "opacity"; from: 0; to: 1; duration: 1100; easing.type: Easing.InOutQuad }
+    // peak marker: the highest value of the last few seconds, held for 3 s and then falling back
+    property real peakF: 0
+    property real peakAt: 0
+    Timer {
+        interval: 100; repeat: true; running: g.pPeak === "on" && g.visible
+        onTriggered: {
+            var now = Date.now()
+            if (g.dfrac >= g.peakF) { g.peakF = g.dfrac; g.peakAt = now }
+            else if (now - g.peakAt > 3000) g.peakF = Math.max(g.dfrac, g.peakF - 0.02)
+        }
+    }
+    // shift lights (rpm only): 12 LEDs across the top, or a segmented bar along the bottom; green, amber, red; all flash red at the limit
+    property bool shiftBlink: false
+    readonly property real shiftPoint: spec.shift > 0 ? spec.shift : spec.red
+    readonly property real shiftFrac: shiftPoint > 0 ? Math.max(0.2, Math.min(1, (shiftPoint - spec.min) / (spec.max - spec.min))) : 1
+    readonly property bool atLimit: cfg.type === "rpm" && !stale && shiftPoint > 0 && value >= shiftPoint
+    Timer { interval: 110; repeat: true; running: g.atLimit && g.pShift !== "off" && !Config.reduceMotion; onTriggered: g.shiftBlink = !g.shiftBlink; onRunningChanged: if (!running) g.shiftBlink = false }
+    Item {
+        id: fxLayer
+        anchors.fill: parent
+        z: g.zFx
+        enabled: false
+        clip: true
+        visible: g.pGlass !== "off" || g.pVig !== "off" || g.pShim !== "off"
+        Rectangle {                                   // glass reflection
+            visible: g.pGlass !== "off"
+            anchors.centerIn: parent
+            width: g.roundShape ? Math.min(parent.width, parent.height) : parent.width
+            height: g.roundShape ? width : parent.height
+            radius: g.roundShape ? width / 2 : Math.min(width, height) * 0.08
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, g.pGlass === "strong" ? 0.30 : 0.14) }
+                GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.0) }
+                GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, g.pGlass === "strong" ? 0.08 : 0.03) }
+            }
+        }
+        Canvas {                                      // edge shading: soft / strong vignette, or a curved-screen look (dark left and right edges)
+            id: fxVig
+            anchors.fill: parent
+            visible: g.pVig !== "off"
+            onPaint: {
+                var c = getContext("2d"); c.reset()
+                var w = width, h = height
+                if (w < 2 || h < 2) return
+                var gr
+                if (g.pVig === "curved") {
+                    gr = c.createLinearGradient(0, 0, w, 0)
+                    gr.addColorStop(0, Qt.rgba(0, 0, 0, 0.55)); gr.addColorStop(0.2, Qt.rgba(0, 0, 0, 0)); gr.addColorStop(0.8, Qt.rgba(0, 0, 0, 0)); gr.addColorStop(1, Qt.rgba(0, 0, 0, 0.55))
+                } else {
+                    gr = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.72)
+                    gr.addColorStop(0, Qt.rgba(0, 0, 0, 0)); gr.addColorStop(1, Qt.rgba(0, 0, 0, g.pVig === "strong" ? 0.7 : 0.38))
+                }
+                c.fillStyle = gr; c.fillRect(0, 0, w, h)
+            }
+            Component.onCompleted: requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            Connections { target: g; function onPVigChanged() { fxVig.requestPaint() } }
+        }
+        Rectangle {                                   // moving light sweep
+            id: shimBar
+            visible: g.pShim !== "off" && !Config.reduceMotion
+            y: -height * 0.15
+            height: parent.height * 1.5
+            width: parent.width * 0.16
+            rotation: 18
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "#00FFFFFF" }
+                GradientStop { position: 0.5; color: "#2AFFFFFF" }
+                GradientStop { position: 1.0; color: "#00FFFFFF" }
+            }
+            SequentialAnimation {
+                running: g.pShim !== "off" && g.visible && !Config.reduceMotion
+                loops: Animation.Infinite
+                NumberAnimation { target: shimBar; property: "x"; from: -shimBar.width * 1.5; to: fxLayer.width + shimBar.width; duration: g.pShim === "fast" ? 1800 : 4200; easing.type: Easing.InOutSine }
+                PauseAnimation { duration: g.pShim === "fast" ? 900 : 3000 }
+            }
+        }
+    }
+    Item {                                            // needle trail: faded copies of the needle that follow it a moment later (plain round dial)
+        anchors.centerIn: parent
+        width: Math.min(parent.width, parent.height); height: width
+        z: 39
+        visible: g.pTrail !== "off" && g.roundShape
+        Repeater {
+            model: 3
+            delegate: Item {
+                id: ghost
+                property real f: g.dfrac
+                Behavior on f { NumberAnimation { duration: (index + 1) * (g.pTrail === "long" ? 380 : 170); easing.type: Easing.OutCubic } }
+                anchors.fill: parent
+                rotation: g.mirrorX < 0 ? 135 - 270 * f : -135 + 270 * f
+                Rectangle {
+                    x: (parent.width - width) / 2; y: parent.height * 0.14
+                    width: Math.max(2, parent.width * 0.014); height: parent.height * 0.34; radius: width / 2
+                    color: g.mainColor; opacity: 0.30 - index * 0.08
+                }
+            }
+        }
+    }
+    Item {                                            // peak marker (plain round dial)
+        anchors.centerIn: parent
+        width: Math.min(parent.width, parent.height); height: width
+        z: 39
+        visible: g.pPeak === "on" && g.roundShape
+        rotation: g.mirrorX < 0 ? 135 - 270 * g.peakF : -135 + 270 * g.peakF
+        Rectangle {
+            x: (parent.width - width) / 2; y: parent.height * 0.015
+            width: Math.max(3, parent.width * 0.022); height: parent.height * 0.06; radius: 1
+            color: g.redZone
+        }
+    }
+    // shift lights follow the shape of the gauge: along the angled path, around the dial, along the wing / arc, or along the bar
+    readonly property string shiftShape: {
+        if (style === "dial") {
+            if (pArt.indexOf("step_") === 0 || pDial === "step") return "step"
+            if (artShape === "wing" || pDial === "wing") return "wing"
+            if (artShape === "prog" || artShape === "arcbar" || artShape === "dots") return "semi"
+            if (artShape === "hex" || artShape === "vbar") return "line"
+            return "circle"
+        }
+        if (style === "arc") return "circle"
+        return "line"
+    }
+    // shift light types: leds = Pearls, bar = Blocks, ribbon = one continuous Ribbon, ticks = Spikes, beacon = Beacon (dark until the limit, then the whole strip flashes)
+    readonly property int shiftBase: pShift === "leds" ? 12 : (pShift === "bar" ? 24 : (pShift === "ribbon" ? 60 : (pShift === "ticks" ? 20 : (pShift === "beacon" ? 40 : 0))))
+    readonly property int shiftCount: shQty === "few" ? Math.round(shiftBase / 2) : (shQty === "travel" ? Math.max(shiftBase, 24) : (shQty === "solo" ? 1 : shiftBase))
+    readonly property real shiftT0: pShift === "leds" ? 0.55 : (pShift === "ticks" ? 0.5 : (pShift === "beacon" ? 0.7 : 0.45))
+    readonly property real shiftBig: shQty === "solo" ? 2.2 : 1
+    readonly property real shiftW: shiftBig * (pShift === "leds" ? 1 : (pShift === "bar" ? 1.8 : (pShift === "ribbon" ? (shQty === "few" ? 2.6 : 1.3) : (pShift === "ticks" ? 0.35 : 1.0))))
+    readonly property real shiftH: shiftBig * (pShift === "leds" ? 1 : (pShift === "bar" ? 0.7 : (pShift === "ribbon" ? 0.7 : (pShift === "ticks" ? 2.4 : 0.9))))
+    // position of a light at fraction t of the scale: [x, y, rotation in degrees, size]
+    function shiftPos(t) {
+        var w = width, h = height, sz = Math.max(4, Math.min(w, h) * (pShift === "leds" ? 0.036 : 0.032)), x, y, rot, a, r, cx, cy
+        var k = shiftShape
+        if (k === "step") {
+            var P = [[w * 0.06, h * 0.92], [w * 0.38, h * 0.2], [w * 0.95, h * 0.2]]
+            var dx = P[1][0] - P[0][0], dy = P[1][1] - P[0][1], l1 = Math.sqrt(dx * dx + dy * dy), l2 = P[2][0] - P[1][0], d = t * (l1 + l2)
+            var lw = Math.max(3, h * 0.07), off = (shOuter ? -1 : 1) * lw * 1.5, ux, uy, bx, by
+            if (d <= l1) { ux = dx / l1; uy = dy / l1; bx = P[0][0] + ux * d; by = P[0][1] + uy * d }
+            else { ux = 1; uy = 0; bx = P[1][0] + (d - l1); by = P[1][1] }
+            x = bx - uy * off; y = by + ux * off
+            rot = Math.atan2(uy, ux) * 180 / Math.PI
+        } else if (k === "line") {
+            x = w * (0.1 + 0.8 * t); y = shOuter ? h * 0.96 : h * 0.96 - sz * 3; rot = 0
+        } else {
+            if (k === "wing") { cx = w / 2; cy = h * 0.97; r = Math.min(w * 0.47, h * 0.85) - (shOuter ? 0 : sz * 3); a = (195 + 150 * t) * Math.PI / 180 }
+            else if (k === "semi") { cx = w / 2; cy = h * 0.9; r = Math.min(w * 0.47, h * 0.82) - (shOuter ? 0 : sz * 3); a = (180 + 180 * t) * Math.PI / 180 }
+            else { cx = w / 2; cy = h / 2; r = Math.min(w, h) * 0.5 - (shOuter ? sz * 0.6 : sz * 3.4); a = (-225 + 270 * t) * Math.PI / 180 }
+            x = cx + r * Math.cos(a); y = cy + r * Math.sin(a); rot = a * 180 / Math.PI + 90
+        }
+        if (mirrorX < 0) { x = w - x; rot = 180 - rot }
+        return [x, y, rot, sz]
+    }
+    Item {                                            // shift lights (rpm only): green, amber, red; all flash red at the limit
+        id: shiftLayer
+        anchors.fill: parent
+        transform: Translate { x: g.bodyX; y: g.bodyY }
+        z: g.zShift
+        visible: g.pShift !== "off" && g.cfg.type === "rpm"
+        Repeater {
+            model: g.shiftCount
+            delegate: Rectangle {
+                readonly property real fs: g.shiftFrac
+                readonly property real t0: g.shiftT0 * fs
+                readonly property real u: g.shQty === "solo" ? 0.9 : (index + 0.5) / g.shiftCount
+                readonly property real tt: g.shQty === "solo" ? fs * 0.96 : t0 + (fs - t0) * u
+                readonly property real step: (fs - t0) / g.shiftCount
+                readonly property real uf: Math.max(0, Math.min(1, (g.dfrac - t0) / (fs - t0)))   // how far through the lit range the needle is
+                readonly property var p: g.shiftPos(tt)
+                readonly property bool on: g.stale ? false : (g.shQty === "solo" ? g.dfrac >= t0 : (g.shQty === "travel" ? Math.abs(g.dfrac - tt) <= step * 0.75 : (g.pShift !== "beacon" && g.dfrac >= tt - 0.5 * step)))
+                readonly property bool lit: g.atLimit ? g.shiftBlink : on
+                readonly property real cu: g.shQty === "solo" ? uf : u
+                width: p[3] * g.shiftW
+                height: p[3] * g.shiftH
+                x: p[0] - width / 2; y: p[1] - height / 2
+                rotation: p[2]
+                radius: g.pShift === "leds" ? width / 2 : (g.pShift === "ribbon" ? 0 : 1)
+                color: !lit ? Qt.rgba(1, 1, 1, g.pShift === "beacon" ? 0.05 : 0.10) : (g.atLimit ? g.redZone : (cu < 0.7 ? "#33DD66" : (cu < 0.85 ? "#FFB020" : "#FF3030")))
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- digital
+    Component {
+        id: digitalC
+        Item {
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; right: parent.right; top: parent.top }
+                height: parent.height * 0.68
+                horizontalAlignment: Text.AlignHCenter
+                font.bold: true
+                text: g.valueText
+                color: g.valueColor
+                opacity: g.flash
+            }
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: parent.height * 0.26
+                horizontalAlignment: Text.AlignHCenter
+                text: g.labelOut + "  " + g.unitText
+                color: g.labelColor
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- text
+    Component {
+        id: textC
+        Item {
+            FitText {
+                isLabel: true
+                visible: g.tVal || g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors.fill: parent
+                horizontalAlignment: Text.AlignLeft
+                text: (g.tLab ? g.labelOut + "  " : "") + (g.tVal ? g.valueText + " " + g.unitText : "")
+                color: g.danger ? g.redZone : (g.caution ? g.vivid(g.warningZone) : g.textColor)
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- bar
+    Gradient {
+        id: glossGrad
+        GradientStop { position: 0.0; color: Qt.lighter(g.tickColor, 1.5) }
+        GradientStop { position: 0.5; color: g.tickColor }
+        GradientStop { position: 1.0; color: Qt.darker(g.tickColor, 1.5) }
+    }
+    Component {
+        id: barC
+        Item {
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; top: parent.top }
+                width: parent.width * 0.55
+                height: parent.height * 0.5
+                text: g.labelOut
+                color: g.labelColor
+            }
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { right: parent.right; top: parent.top }
+                width: parent.width * 0.45
+                height: parent.height * 0.5
+                horizontalAlignment: Text.AlignRight
+                font.bold: true
+                text: g.valueText + " " + g.unitText
+                color: g.valueColor
+            }
+            Rectangle {
+                id: track
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: parent.height * 0.3
+                radius: height / 2
+                color: g.pBarTrack === "outline" ? "transparent" : g.dimColor
+                border.color: g.dimColor
+                border.width: g.pBarTrack === "outline" ? Math.max(1, height * 0.1) : 0
+                Rectangle {
+                    height: parent.height
+                    radius: height / 2
+                    width: parent.width * g.dfrac
+                    visible: width > 1
+                    color: g.lit3d ? "transparent" : g.tickColor
+                    gradient: g.lit3d ? glossGrad : null
+                    opacity: g.flash
+                }
+                Item {                       // bar marks part: ticks / numbers along the bar
+                    anchors.fill: parent
+                    visible: g.pBarMarks !== "none"
+                    Repeater {
+                        model: 11
+                        delegate: Rectangle {
+                            required property int index
+                            x: track.width * index / 10 - width / 2
+                            width: Math.max(1, track.height * 0.06)
+                            height: track.height * (index % 5 === 0 ? 0.55 : 0.3)
+                            y: track.height - height
+                            color: Theme.bg
+                            opacity: 0.8
+                        }
+                    }
+                    Repeater {
+                        model: g.pBarMarks === "numbers" ? g.nLab(5) + 1 : 0
+                        delegate: Text {
+                            id: bn
+                            required property int index
+                            transform: Scale { origin.x: bn.width / 2; origin.y: bn.height / 2; xScale: g.mirrorX; yScale: g.mirrorY }
+                            width: track.height * 1.6; height: track.height * 0.6
+                            x: Math.max(0, Math.min(track.width - width, track.width * index / g.nLab(5) - width / 2))
+                            y: 0
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            font.pixelSize: Math.max(6, track.height * 0.5)
+                            text: g.maxV >= 1000 ? "" + Math.round((g.spec.min + (g.maxV - g.spec.min) * index / g.nLab(5)) / 100) / 10 : "" + Math.round(g.spec.min + (g.maxV - g.spec.min) * index / g.nLab(5))
+                            color: Theme.bg
+                        }
+                    }
+                }
+                Rectangle {          // the extra marker
+                    visible: g.markFrac >= 0
+                    x: track.width * g.markFrac - width / 2
+                    width: Math.max(2, track.height * 0.12)
+                    height: track.height
+                    color: g.markColor
+                }
+                Rectangle {          // start of the red zone
+                    visible: g.spec.red >= 0
+                    x: track.width * Math.max(0, Math.min(1, (g.spec.red - g.spec.min) / (g.maxV - g.spec.min)))
+                    width: Math.max(2, track.height * 0.15)
+                    height: track.height
+                    color: g.redZone
+                    opacity: 0.8
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- dial
+    // Built from rotated rectangles (no Canvas / extra Qt modules needed).
+    // 28 ticks over a 270 degree sweep; the needle sweeps -135 .. +135 degrees.
+    Component {
+        id: dialC
+        Item {
+            id: dialRoot
+            readonly property real d: Math.min(width, height)
+            Item {
+                id: face
+                anchors.centerIn: parent
+                width: dialRoot.d
+                height: dialRoot.d
+
+                Image {                       // dial face from the theme folder (if any)
+                    anchors.fill: parent
+                    visible: g.dialSrc !== ""
+                    source: g.dialSrc
+                    sourceSize.width: width
+                    sourceSize.height: height
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    cache: false
+                }
+
+                Canvas {                      // lit dial face: lighter in the middle, dark rim, inner shadow under the bezel
+                    id: pcv3
+                    anchors.fill: parent
+                    visible: g.dialSrc === "" && g.lit3d
+                    onPaint: {
+                        var c = getContext("2d"); c.reset()
+                        var w = width, r = w * 0.5
+                        var base = Theme.bg
+                        var gr = c.createRadialGradient(w * 0.42, w * 0.38, w * 0.02, w / 2, w / 2, r)
+                        gr.addColorStop(0, Qt.lighter(base, g.rich ? 2.2 : 1.6))
+                        gr.addColorStop(0.7, base)
+                        gr.addColorStop(1, Qt.darker(base, 1.8))
+                        c.fillStyle = gr
+                        c.beginPath(); c.arc(w / 2, w / 2, r * 0.985, 0, Math.PI * 2); c.fill()
+                        var sh = c.createRadialGradient(w / 2, w / 2, r * 0.86, w / 2, w / 2, r)
+                        sh.addColorStop(0, Qt.rgba(0, 0, 0, 0)); sh.addColorStop(1, Qt.rgba(0, 0, 0, g.rich ? 0.55 : 0.3))
+                        c.fillStyle = sh
+                        c.beginPath(); c.arc(w / 2, w / 2, r * 0.985, 0, Math.PI * 2); c.fill()
+                    }
+                    Component.onCompleted: requestPaint()
+                    onWidthChanged: requestPaint()
+                    Connections { target: Theme; function onChanged() { pcv3.requestPaint() } }
+                    Connections { target: g; function onPDepthChanged() { pcv3.requestPaint() } }
+                }
+                Item {                        // dial background part
+                    anchors.fill: parent
+                    z: g.pBgLayer === "top" ? 50 : (g.pBgLayer === "under" ? -1 : 0)
+                    visible: g.dialSrc === "" && g.pBg !== "plain"
+                    Canvas {
+                        id: pcv4
+                        anchors.fill: parent
+                        onPaint: {
+                            var c = getContext("2d"); c.reset()
+                            var w = width, st = w / 12
+                            g.paintBg(c, w, w, st)
+                        }
+                        Component.onCompleted: requestPaint()
+                        onWidthChanged: requestPaint()
+                        Connections {
+                            target: g
+                            function onPBgChanged() { pcv4.requestPaint() }
+                            function onPatColorChanged() { pcv4.requestPaint() }
+                            function onPBgFitChanged() { pcv4.requestPaint() }
+                            function onBgShapeChanged() { pcv4.requestPaint() }
+                        }
+                    }
+                }
+                Canvas {                      // chrome bezel (depth soft / rich)
+                    id: pcv5
+                    anchors.fill: parent
+                    visible: g.pBezel !== "none" && g.lit3d
+                    onPaint: {
+                        var c = getContext("2d"); c.reset()
+                        var w = width, r = w * 0.5, t = w * (g.pBezel === "double" ? 0.05 : 0.032)
+                        var lg = c.createLinearGradient(0, 0, w, w)
+                        lg.addColorStop(0, Qt.rgba(1, 1, 1, g.rich ? 0.95 : 0.7))
+                        lg.addColorStop(0.35, Qt.rgba(0.45, 0.45, 0.47, 1))
+                        lg.addColorStop(0.65, Qt.rgba(0.12, 0.12, 0.13, 1))
+                        lg.addColorStop(1, Qt.rgba(0.85, 0.85, 0.88, g.rich ? 0.9 : 0.6))
+                        c.strokeStyle = lg; c.lineWidth = t
+                        c.beginPath(); c.arc(w / 2, w / 2, r - t / 2 - w * 0.004, 0, Math.PI * 2); c.stroke()
+                        if (g.pBezel === "double") {
+                            c.strokeStyle = "" + g.tickColor; c.lineWidth = Math.max(1, w * 0.006)
+                            c.beginPath(); c.arc(w / 2, w / 2, r - t - w * 0.02, 0, Math.PI * 2); c.stroke()
+                        }
+                        c.strokeStyle = Qt.rgba(0, 0, 0, 0.6); c.lineWidth = Math.max(1, w * 0.008)
+                        c.beginPath(); c.arc(w / 2, w / 2, r - t - w * 0.004, 0, Math.PI * 2); c.stroke()
+                    }
+                    Component.onCompleted: requestPaint()
+                    onWidthChanged: requestPaint()
+                    Connections { target: g; function onPBezelChanged() { pcv5.requestPaint() } function onPDepthChanged() { pcv5.requestPaint() } function onTickColorChanged() { pcv5.requestPaint() } }
+                }
+                Rectangle {                   // bezel part (flat)
+                    anchors.fill: parent
+                    anchors.margins: face.width * 0.005
+                    visible: g.pBezel !== "none" && !g.lit3d
+                    radius: width / 2
+                    color: "transparent"
+                    border.color: g.dimColor
+                    border.width: Math.max(1, face.width * 0.012)
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: face.width * 0.025
+                        visible: g.pBezel === "double"
+                        radius: width / 2
+                        color: "transparent"
+                        border.color: g.tickColor
+                        border.width: Math.max(1, face.width * 0.006)
+                    }
+                }
+
+                Repeater {
+                    model: (g.dialSrc === "" && g.pScale !== "none") ? 28 : 0   // wedge keeps small ticks
+                    delegate: Rectangle {
+                        id: tk
+                        required property int index
+                        readonly property bool major: index % 3 === 0
+                        readonly property real pos: index / 27
+                        readonly property bool inRed: g.spec.red >= 0
+                                                      && pos >= (g.spec.red - g.spec.min) / (g.maxV - g.spec.min)
+                        readonly property bool lit: !g.stale && pos <= g.dfrac
+                        width: face.width * (g.pScale === "dots" ? (major ? 0.034 : 0.022)
+                                             : (g.pScale === "bars" ? 0.034 : (major ? 0.024 : 0.014)))
+                        height: g.pScale === "dots" ? width
+                                : face.width * (g.pScale === "bars" ? (major ? 0.11 : 0.07) : (major ? 0.085 : 0.05))
+                        x: face.width / 2 - width / 2
+                        y: face.width * 0.02
+                        radius: g.pScale === "bars" ? width * 0.15 : width / 2
+                        color: lit ? (inRed ? g.redZone : g.tickColor)
+                                   : (inRed ? Qt.tint(Theme.light ? "#FFFFFF" : "#000000", Qt.rgba(g.redZone.r, g.redZone.g, g.redZone.b, Theme.light ? 0.28 : 0.35)) : g.dimColor)
+                        transform: Rotation {
+                            origin.x: tk.width / 2
+                            origin.y: face.height / 2 - tk.y
+                            angle: -135 + tk.index * 10
+                        }
+                    }
+                }
+                Rectangle {                   // the extra marker on the dial
+                    id: dMark
+                    visible: g.dialSrc === "" && g.markFrac >= 0
+                    width: face.width * 0.03; height: face.width * 0.13
+                    x: face.width / 2 - width / 2
+                    y: face.width * 0.01
+                    radius: width / 2
+                    color: g.markColor
+                    transform: Rotation {
+                        origin.x: dMark.width / 2
+                        origin.y: face.height / 2 - dMark.y
+                        angle: -135 + 270 * g.markFrac
+                    }
+                }
+                Canvas {                      // "Big numbers + red wedge": the red zone as a solid block (VW / Audi look)
+                    id: pcv6
+                    anchors.fill: parent
+                    visible: g.dialSrc === "" && g.pScale === "wedge" && g.spec.red >= 0
+                    onPaint: {
+                        var c = getContext("2d"); c.reset()
+                        var w = width, rs = (g.spec.red - g.spec.min) / (g.maxV - g.spec.min)
+                        var a0 = (-135 + 270 * rs - 90) * Math.PI / 180, a1 = (135 - 90) * Math.PI / 180
+                        c.fillStyle = "" + g.redZone
+                        c.beginPath(); c.arc(w / 2, w / 2, w * 0.475, a0, a1); c.arc(w / 2, w / 2, w * 0.36, a1, a0, true); c.closePath(); c.fill()
+                    }
+                    Component.onCompleted: requestPaint()
+                    onWidthChanged: requestPaint()
+                    Connections { target: g; function onPScaleChanged() { pcv6.requestPaint() } function onRedZoneChanged() { pcv6.requestPaint() } function onLimKeyChanged() { pcv6.requestPaint() } }
+                }
+                Repeater {                    // "Ticks + numbers"
+                    model: (g.dialSrc === "" && (g.pScale === "numbers" || g.pScale === "wedge")) ? g.nLab(6) + 1 : 0
+                    delegate: Text {
+                        id: nm
+                        required property int index
+                        transform: Scale { origin.x: nm.width / 2; origin.y: nm.height / 2; xScale: g.mirrorX; yScale: g.mirrorY }
+                        readonly property real a: (-135 + 270 * index / g.nLab(6)) * Math.PI / 180
+                        readonly property real v: g.spec.min + index * (g.maxV - g.spec.min) / g.nLab(6)
+                        width: face.width * 0.16; height: face.width * 0.1
+                        x: face.width / 2 + Math.sin(a) * face.width * 0.33 - width / 2
+                        y: face.width / 2 - Math.cos(a) * face.width * 0.33 - height / 2
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        font.pixelSize: Math.max(6, face.width * (g.pScale === "wedge" ? 0.1 : 0.07))
+                        font.bold: g.pScale === "wedge"
+                        text: g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v)
+                        color: g.labelColor
+                    }
+                }
+
+                Image {                       // needle from the theme folder (if any)
+                    id: needleImg
+                    anchors.fill: parent
+                    visible: g.needleSrc !== ""
+                    source: g.needleSrc
+                    sourceSize.width: width
+                    sourceSize.height: height
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    cache: false
+                    opacity: g.flash
+                    transform: Rotation {
+                        origin.x: needleImg.width / 2
+                        origin.y: needleImg.height / 2
+                        angle: -135 + 270 * g.dfrac
+                    }
+                }
+
+                Canvas {                      // built-in needle (shape from the "needle" part, glow from the "glow" part)
+                    id: needleCv
+                    visible: g.needleSrc === ""
+                    anchors.fill: parent
+                    opacity: g.flash
+                    onPaint: {
+                        var c = getContext("2d"); c.reset()
+                        var w = width, cx = w / 2, cy = w / 2, L = w * 0.36, k = g.pNeedle
+                        var col = g.mainColor
+                        var lw = k === "bar" ? w * 0.04 : (k === "line" ? w * 0.014 : w * 0.02)
+                        var tail = w * 0.04
+                        function body(width_, a) {
+                            c.strokeStyle = Qt.rgba(col.r, col.g, col.b, a)
+                            c.lineWidth = width_
+                            c.lineCap = k === "bar" ? "butt" : "round"
+                            c.beginPath(); c.moveTo(cx, cy + tail); c.lineTo(cx, cy - L); c.stroke()
+                        }
+                        if (g.lit3d) {                                  // drop shadow under the needle
+                            c.save(); c.translate(w * 0.012, w * 0.018)
+                            c.strokeStyle = Qt.rgba(0, 0, 0, g.rich ? 0.5 : 0.3); c.lineWidth = lw * 1.3; c.lineCap = "round"
+                            c.beginPath(); c.moveTo(cx, cy + tail); c.lineTo(cx, cy - L); c.stroke()
+                            c.restore()
+                        }
+                        var gl = g.pGlow
+                        if (gl !== "off") {
+                            var m = gl === "strong" ? [3, 0.30, 6, 0.15, 9, 0.07] : [2.5, 0.18, 4, 0.08]
+                            for (var i = m.length - 2; i >= 0; i -= 2)
+                                body(lw * m[i], m[i + 1])
+                        }
+                        if (k === "blade") {
+                            c.fillStyle = Qt.rgba(col.r, col.g, col.b, 1)
+                            c.beginPath(); c.moveTo(cx, cy - L); c.lineTo(cx - w * 0.024, cy + tail); c.lineTo(cx + w * 0.024, cy + tail)
+                            c.closePath(); c.fill()
+                        } else if (k === "arrow") {
+                            c.strokeStyle = Qt.rgba(col.r, col.g, col.b, 1); c.lineWidth = lw; c.lineCap = "round"
+                            c.beginPath(); c.moveTo(cx, cy + tail); c.lineTo(cx, cy - L * 0.78); c.stroke()
+                            c.fillStyle = c.strokeStyle
+                            c.beginPath(); c.moveTo(cx, cy - L); c.lineTo(cx - w * 0.04, cy - L * 0.74); c.lineTo(cx + w * 0.04, cy - L * 0.74)
+                            c.closePath(); c.fill()
+                        } else if (k === "glow") {
+                            body(lw * 2.2, 0.35)
+                            body(lw, 1)
+                            c.strokeStyle = Qt.rgba(1, 1, 1, 0.55); c.lineWidth = Math.max(1, lw * 0.35); c.lineCap = "round"
+                            c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx, cy - L * 0.97); c.stroke()
+                        } else {
+                            body(lw, 1)
+                        }
+                        if (g.rich && k !== "glow") {                   // specular highlight along the needle
+                            c.strokeStyle = Qt.rgba(1, 1, 1, 0.35); c.lineWidth = Math.max(1, lw * 0.3); c.lineCap = "round"
+                            c.beginPath(); c.moveTo(cx - lw * 0.15, cy); c.lineTo(cx - lw * 0.15, cy - L * 0.95); c.stroke()
+                        }
+                    }
+                    Component.onCompleted: requestPaint()
+                    onWidthChanged: requestPaint()
+                    Connections {
+                        target: g
+                        function onMainColorChanged() { needleCv.requestPaint() }
+                        function onPNeedleChanged() { needleCv.requestPaint() }
+                        function onPGlowChanged() { needleCv.requestPaint() }
+                        function onPDepthChanged() { needleCv.requestPaint() }
+                    }
+                    transform: Rotation {
+                        origin.x: needleCv.width / 2
+                        origin.y: needleCv.height / 2
+                        angle: -135 + 270 * g.dfrac
+                    }
+                }
+                Canvas {                      // domed hub cap (depth soft / rich)
+                    id: pcv7
+                    visible: g.needleSrc === "" && g.lit3d
+                    anchors.centerIn: parent
+                    width: face.width * 0.1; height: width
+                    onPaint: {
+                        var c = getContext("2d"); c.reset()
+                        var r = width / 2
+                        var gr = c.createRadialGradient(r * 0.7, r * 0.6, r * 0.05, r, r, r)
+                        gr.addColorStop(0, Qt.rgba(1, 1, 1, 0.9)); gr.addColorStop(0.35, g.hubColor); gr.addColorStop(1, Qt.darker(g.hubColor, 2.2))
+                        c.fillStyle = gr
+                        c.beginPath(); c.arc(r, r, r * 0.95, 0, Math.PI * 2); c.fill()
+                        c.strokeStyle = Qt.rgba(0, 0, 0, 0.5); c.lineWidth = 1
+                        c.beginPath(); c.arc(r, r, r * 0.95, 0, Math.PI * 2); c.stroke()
+                    }
+                    Component.onCompleted: requestPaint()
+                    Connections { target: g; function onHubColorChanged() { pcv7.requestPaint() } }
+                }
+                Rectangle {
+                    visible: g.needleSrc === "" && !g.lit3d
+                    width: face.width * 0.09
+                    height: width
+                    radius: width / 2
+                    anchors.centerIn: parent
+                    color: Theme.bg
+                    border.color: g.hubColor
+                    border.width: Math.max(1, face.width * 0.01)
+                }
+
+                FitText {
+                    visible: g.tVal
+                    scale: g.tScale
+                    offX: g.tDx * g.width; offY: g.tDy * g.height
+                    x: face.width * 0.25; y: face.height * 0.60
+                    width: face.width * 0.5; height: face.height * 0.17
+                    horizontalAlignment: Text.AlignHCenter
+                    font.bold: true
+                    text: g.valueText
+                    color: g.valueColor
+                }
+                FitText {
+                    isLabel: true
+                    visible: g.tLab
+                    scale: g.tScale
+                    offX: g.tDx * g.width; offY: g.tDy * g.height
+                    x: face.width * 0.25; y: face.height * 0.78
+                    width: face.width * 0.5; height: face.height * 0.09
+                    horizontalAlignment: Text.AlignHCenter
+                    text: g.labelOut + " " + g.unitText
+                    color: g.labelColor
+                }
+                Canvas {                      // glass glare across the top of the dial (depth rich)
+                    anchors.fill: parent
+                    visible: g.rich
+                    onPaint: {
+                        var c = getContext("2d"); c.reset()
+                        var w = width
+                        c.save(); c.beginPath(); c.arc(w / 2, w / 2, w * 0.47, 0, Math.PI * 2); c.clip()
+                        var lg = c.createLinearGradient(0, 0, 0, w * 0.55)
+                        lg.addColorStop(0, Qt.rgba(1, 1, 1, 0.2)); lg.addColorStop(1, Qt.rgba(1, 1, 1, 0))
+                        c.fillStyle = lg
+                        c.beginPath(); c.ellipse(w * 0.1, -w * 0.22, w * 0.8, w * 0.72); c.fill()
+                        c.restore()
+                    }
+                    Component.onCompleted: requestPaint()
+                    onWidthChanged: requestPaint()
+                }
+                Canvas {                      // screen texture part
+                    anchors.fill: parent
+                    visible: g.pTexture === "scan"
+                    onPaint: {
+                        var c = getContext("2d"); c.reset()
+                        c.save(); c.beginPath(); c.arc(width / 2, height / 2, width * 0.5, 0, Math.PI * 2); c.clip()
+                        c.fillStyle = Qt.rgba(0, 0, 0, 0.22)
+                        for (var y = 0; y < height; y += 3) c.fillRect(0, y, width, 1)
+                        c.restore()
+                    }
+                    Component.onCompleted: requestPaint()
+                    onWidthChanged: requestPaint()
+                    onVisibleChanged: requestPaint()
+                }
+            }
+        }
+    }
+    // ---------------------------------------------------------------- arc (modern open ring)
+    Component {
+        id: arcC
+        Item {
+            id: arcRoot
+            readonly property real d: Math.min(width, height)
+            Canvas {
+                id: cv
+                anchors.centerIn: parent
+                width: arcRoot.d; height: arcRoot.d
+                onPaint: {
+                    var c = getContext("2d"); c.reset()
+                    var r = width * 0.43, lw = width * 0.085, cx = width / 2, cy = height / 2
+                    var a0 = Math.PI * 0.75, sweep = Math.PI * 1.5
+                    c.lineCap = "round"; c.lineWidth = lw
+                    c.strokeStyle = "" + g.dimColor
+                    c.beginPath(); c.arc(cx, cy, r, a0, a0 + sweep); c.stroke()
+                    if (g.spec.red >= 0) {                          // red zone, faint
+                        var rs = (g.spec.red - g.spec.min) / (g.maxV - g.spec.min)
+                        c.strokeStyle = Qt.rgba(g.redZone.r, g.redZone.g, g.redZone.b, 0.35)
+                        c.beginPath(); c.arc(cx, cy, r, a0 + sweep * rs, a0 + sweep); c.stroke()
+                    }
+                    if (g.markFrac >= 0) {
+                        c.strokeStyle = "" + g.markColor; c.lineCap = "butt"; c.lineWidth = lw * 1.5
+                        c.beginPath(); c.arc(cx, cy, r, a0 + sweep * g.markFrac - 0.03, a0 + sweep * g.markFrac + 0.03); c.stroke()
+                        c.lineCap = "round"
+                    }
+                    if (g.dfrac > 0.003) {
+                        c.strokeStyle = "" + g.mainColor
+                        c.beginPath(); c.arc(cx, cy, r, a0, a0 + sweep * g.dfrac); c.stroke()
+                    }
+                }
+                Component.onCompleted: requestPaint()
+                onWidthChanged: requestPaint()
+                Connections {
+                    target: g
+                    function onDfracChanged() { cv.requestPaint() } function onLimKeyChanged() { cv.requestPaint() }
+                    function onMainColorChanged() { cv.requestPaint() }
+                    function onStaleChanged() { cv.requestPaint() }
+                }
+            }
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: (arcRoot.width - arcRoot.d) / 2 + arcRoot.d * 0.2; y: (arcRoot.height - arcRoot.d) / 2 + arcRoot.d * 0.33
+                width: arcRoot.d * 0.6; height: arcRoot.d * 0.24
+                horizontalAlignment: Text.AlignHCenter
+                font.bold: true
+                text: g.valueText
+                color: g.valueColor
+                opacity: g.flash
+            }
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: (arcRoot.width - arcRoot.d) / 2 + arcRoot.d * 0.25; y: (arcRoot.height - arcRoot.d) / 2 + arcRoot.d * 0.58
+                width: arcRoot.d * 0.5; height: arcRoot.d * 0.1
+                horizontalAlignment: Text.AlignHCenter
+                text: g.labelOut + "  " + g.unitText
+                color: g.labelColor
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- segments (shift-light / LED bar)
+    Component {
+        id: segC
+        Item {
+            id: segRoot
+            readonly property int n: 24
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; top: parent.top }
+                width: parent.width * 0.5; height: parent.height * 0.34
+                text: g.labelOut
+                color: g.labelColor
+            }
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { right: parent.right; top: parent.top }
+                width: parent.width * 0.5; height: parent.height * 0.4
+                horizontalAlignment: Text.AlignRight
+                font.bold: true
+                text: g.valueText + " " + g.unitText
+                color: g.valueColor
+            }
+            Row {
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: parent.height * 0.5
+                spacing: width * 0.012
+                Repeater {
+                    model: segRoot.n
+                    delegate: Rectangle {
+                        required property int index
+                        readonly property real pos: (index + 1) / segRoot.n
+                        readonly property bool inRed: g.spec.red >= 0 && pos > (g.spec.red - g.spec.min) / (g.maxV - g.spec.min)
+                        readonly property bool lit: !g.stale && pos - 0.5 / segRoot.n <= g.dfrac
+                        width: (segRoot.width - (segRoot.n - 1) * segRoot.width * 0.012) / segRoot.n
+                        height: parent.height
+                        radius: width * 0.25
+                        color: lit ? (inRed ? g.redZone : g.tickColor)
+                                   : Qt.tint(Theme.light ? "#FFFFFF" : "#000000", Qt.rgba(g.dimColor.r, g.dimColor.g, g.dimColor.b, 0.9))
+                        opacity: lit ? g.flash : 1
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- vbar (upright thermometer)
+    Component {
+        id: vbarC
+        Item {
+            id: vbRoot
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; right: parent.right; top: parent.top }
+                height: parent.height * 0.18
+                horizontalAlignment: Text.AlignHCenter
+                font.bold: true
+                text: g.valueText
+                color: g.valueColor
+                opacity: g.flash
+            }
+            Rectangle {
+                id: vTrack
+                anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; bottom: parent.bottom
+                          topMargin: parent.height * 0.21; bottomMargin: parent.height * 0.2 }
+                width: Math.min(parent.width * 0.4, parent.height * 0.14)
+                radius: width / 2
+                color: g.dimColor
+                Rectangle {
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                    height: parent.height * g.dfrac
+                    visible: height > 1
+                    radius: width / 2
+                    color: g.mainColor
+                    opacity: g.flash
+                }
+                Rectangle {                                  // the extra marker
+                    visible: g.markFrac >= 0
+                    anchors { left: parent.left; right: parent.right }
+                    y: parent.height * (1 - g.markFrac) - height / 2
+                    height: Math.max(2, parent.width * 0.1)
+                    color: g.markColor
+                }
+                Rectangle {                                  // start of the red zone
+                    visible: g.spec.red >= 0
+                    anchors { left: parent.left; right: parent.right }
+                    y: parent.height * (1 - Math.max(0, Math.min(1, (g.spec.red - g.spec.min) / (g.maxV - g.spec.min))))
+                    height: Math.max(2, parent.width * 0.12)
+                    color: g.redZone
+                    opacity: 0.85
+                }
+            }
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: parent.height * 0.17
+                horizontalAlignment: Text.AlignHCenter
+                text: g.labelOut + " " + g.unitText
+                color: g.labelColor
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- spark (last 60 seconds)
+    Component {
+        id: sparkC
+        Item {
+            id: spRoot
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; top: parent.top }
+                width: parent.width * 0.5; height: parent.height * 0.26
+                text: g.labelOut
+                color: g.labelColor
+            }
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { right: parent.right; top: parent.top }
+                width: parent.width * 0.5; height: parent.height * 0.34
+                horizontalAlignment: Text.AlignRight
+                font.bold: true
+                text: g.valueText + " " + g.unitText
+                color: g.valueColor
+            }
+            Canvas {
+                id: scv
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: parent.height * 0.62
+                onPaint: {
+                    var c = getContext("2d"); c.reset()
+                    var a = g.hist, n = a.length
+                    c.strokeStyle = "" + g.dimColor; c.lineWidth = 1
+                    c.beginPath(); c.moveTo(0, height - 0.5); c.lineTo(width, height - 0.5); c.stroke()
+                    if (n < 2) return
+                    var lo = g.spec.min, hi = g.maxV, step = width / 119
+                    var x0 = width - (n - 1) * step
+                    function yy(v) { return height - Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * (height - 3) - 1 }
+                    c.strokeStyle = "" + g.mainColor; c.lineWidth = Math.max(2, height * 0.04); c.lineJoin = "round"
+                    c.beginPath()
+                    var started = false
+                    for (var i = 0; i < n; ++i) {
+                        if (a[i] < 0) { started = false; continue }         // stale sample: break the line
+                        var x = x0 + i * step, y = yy(a[i])
+                        if (!started) { c.moveTo(x, y); started = true } else c.lineTo(x, y)
+                    }
+                    c.stroke()
+                }
+                Connections { target: g; function onHistChanged() { scv.requestPaint() } }
+                onWidthChanged: requestPaint()
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- minimal (thin, text first)
+    Component {
+        id: minC
+        Item {
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; top: parent.top }
+                width: parent.width * 0.6; height: parent.height * 0.22
+                text: g.labelOut + "  " + g.unitText
+                color: g.labelColor
+            }
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                height: parent.height * 0.5
+                horizontalAlignment: Text.AlignLeft
+                text: g.valueText
+                color: g.valueColor
+                opacity: g.flash
+            }
+            Rectangle {
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: Math.max(2, parent.height * 0.03)
+                color: g.dimColor
+                Rectangle {
+                    width: parent.width * g.dfrac
+                    height: parent.height
+                    color: g.mainColor
+                }
+            }
+        }
+    }
+
+    // ================================================================ theme-chosen shapes (cluster parts dialv/barv/digv/textv)
+    // wing: a BMW-style curved, angled scale that thickens as it rises, with ticks and numbers along it.
+    // The rpm gauge is mirrored (starts on the right) so a speed + rpm pair frames the middle of the screen.
+    Component {
+        id: wingC
+        Item {
+            id: wRoot
+            readonly property bool mirror: g.cfg.type === "rpm"
+            Canvas {
+                id: wcv
+                anchors.fill: parent
+                onPaint: {
+                    var c = getContext("2d"); c.reset()
+                    var w = width, h = height
+                    var R = Math.min(w * 0.46, h * 0.8), cx = w / 2, cy = h * 0.97
+                    var a0 = Math.PI * 1.12, a1 = Math.PI * 1.88, mir = wRoot.mirror
+                    function ang(u) { return a0 + (a1 - a0) * (mir ? 1 - u : u) }
+                    function thick(u) { return R * (0.05 + 0.16 * u) }
+                    function band(u0, u1, grow) {
+                        var n = Math.max(2, Math.round(40 * (u1 - u0))), i, u, a
+                        c.beginPath()
+                        for (i = 0; i <= n; ++i) {
+                            u = u0 + (u1 - u0) * i / n; a = ang(u)
+                            if (i === 0) c.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R)
+                            else c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R)
+                        }
+                        for (i = n; i >= 0; --i) {
+                            u = u0 + (u1 - u0) * i / n; a = ang(u)
+                            c.lineTo(cx + Math.cos(a) * (R - thick(u) - grow), cy + Math.sin(a) * (R - thick(u) - grow))
+                        }
+                        c.closePath(); c.fill()
+                    }
+                    c.fillStyle = "" + g.dimColor
+                    band(0, 1, 0)
+                    if (g.spec.red >= 0) {
+                        var rs = (g.spec.red - g.spec.min) / (g.maxV - g.spec.min)
+                        c.fillStyle = Qt.rgba(g.redZone.r, g.redZone.g, g.redZone.b, 0.45)
+                        band(rs, 1, 0)
+                    }
+                    if (g.markFrac >= 0) {
+                        c.fillStyle = "" + g.markColor
+                        band(Math.max(0, g.markFrac - 0.008), Math.min(1, g.markFrac + 0.008), R * 0.04)
+                    }
+                    var f = g.dfrac
+                    if (f > 0.004) {
+                        if (g.glowOn) {
+                            c.fillStyle = Qt.rgba(g.mainColor.r, g.mainColor.g, g.mainColor.b, g.pGlow === "strong" ? 0.28 : 0.16)
+                            band(0, f, R * 0.05)
+                        }
+                        c.fillStyle = "" + g.mainColor
+                        band(0, f, 0)
+                    }
+                    // outer edge line, ticks and numbers
+                    c.strokeStyle = "" + g.tickColor
+                    c.lineWidth = Math.max(1, R * 0.012)
+                    c.beginPath()
+                    var k
+                    for (k = 0; k <= 40; ++k) {
+                        var aa = ang(k / 40), ox = cx + Math.cos(aa) * (R + R * 0.03), oy = cy + Math.sin(aa) * (R + R * 0.03)
+                        if (k === 0) c.moveTo(ox, oy); else c.lineTo(ox, oy)
+                    }
+                    c.stroke()
+                    c.fillStyle = "" + g.labelColor
+                    c.font = Math.max(7, Math.round(R * 0.1)) + "px sans-serif"
+                    c.textAlign = "center"; c.textBaseline = "middle"
+                    for (k = 0; k <= g.nLab(6); ++k) {
+                        var ua = k / g.nLab(6), a2 = ang(ua), v = g.spec.min + (g.maxV - g.spec.min) * ua
+                        c.beginPath()
+                        c.moveTo(cx + Math.cos(a2) * (R + R * 0.03), cy + Math.sin(a2) * (R + R * 0.03))
+                        c.lineTo(cx + Math.cos(a2) * (R + R * 0.08), cy + Math.sin(a2) * (R + R * 0.08))
+                        c.stroke()
+                        c.save(); c.translate(cx + Math.cos(a2) * (R + R * 0.17), cy + Math.sin(a2) * (R + R * 0.17)); c.scale(g.mirrorX, g.mirrorY)
+                        c.fillText(g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v), 0, 0)
+                        c.restore()
+                    }
+                }
+                Component.onCompleted: requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                Connections {
+                    target: g
+                    function onDfracChanged() { wcv.requestPaint() } function onLimKeyChanged() { wcv.requestPaint() }
+                    function onMainColorChanged() { wcv.requestPaint() }
+                    function onStaleChanged() { wcv.requestPaint() }
+                    function onPGlowChanged() { wcv.requestPaint() }
+                }
+            }
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: wRoot.width * 0.3; y: wRoot.height * 0.42
+                width: wRoot.width * 0.4; height: wRoot.height * 0.3
+                horizontalAlignment: Text.AlignHCenter
+                font.bold: true
+                text: g.valueText
+                color: g.valueColor
+                opacity: g.flash
+            }
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: wRoot.width * 0.3; y: wRoot.height * 0.74
+                width: wRoot.width * 0.4; height: wRoot.height * 0.12
+                horizontalAlignment: Text.AlignHCenter
+                text: g.labelOut + "  " + g.unitText
+                color: g.labelColor
+            }
+        }
+    }
+
+    // step: a straight angled path with a flat top (race / bike tachometer); fills along the path
+    Component {
+        id: stepC
+        Item {
+            id: stRoot
+            Canvas {
+                id: stcv
+                anchors.fill: parent
+                onPaint: {
+                    var c = getContext("2d"); c.reset()
+                    var w = width, h = height
+                    var P = [[w * 0.06, h * 0.92], [w * 0.38, h * 0.2], [w * 0.95, h * 0.2]]
+                    var l1 = Math.sqrt(Math.pow(P[1][0] - P[0][0], 2) + Math.pow(P[1][1] - P[0][1], 2)), l2 = P[2][0] - P[1][0], L = l1 + l2
+                    function at(t) {                       // point at fraction t along the path
+                        var d = t * L
+                        if (d <= l1) return [P[0][0] + (P[1][0] - P[0][0]) * d / l1, P[0][1] + (P[1][1] - P[0][1]) * d / l1]
+                        return [P[1][0] + (d - l1), P[1][1]]
+                    }
+                    function stroke(t1, col, lw) {
+                        c.strokeStyle = col; c.lineWidth = lw; c.lineCap = "round"; c.lineJoin = "round"
+                        c.beginPath(); c.moveTo(P[0][0], P[0][1])
+                        if (t1 * L > l1) { c.lineTo(P[1][0], P[1][1]); c.lineTo(P[1][0] + (t1 * L - l1), P[1][1]) }
+                        else { var q = at(t1); c.lineTo(q[0], q[1]) }
+                        c.stroke()
+                    }
+                    var lw = Math.max(3, h * 0.07)
+                    if (g.lit3d) stroke(1, Qt.rgba(1, 1, 1, g.rich ? 0.22 : 0.12), lw * 1.3)      // chrome rim under the track
+                    stroke(1, "" + g.dimColor, lw)
+                    if (g.spec.red >= 0 && !g.stepArt) {
+                        var rs = (g.spec.red - g.spec.min) / (g.maxV - g.spec.min)
+                        c.strokeStyle = Qt.rgba(g.redZone.r, g.redZone.g, g.redZone.b, 0.5); c.lineWidth = lw; c.lineCap = "butt"
+                        var q0 = at(rs)
+                        c.beginPath(); c.moveTo(q0[0], q0[1]); c.lineTo(P[2][0], P[2][1]); c.stroke()
+                    }
+                    if (g.markFrac >= 0) {
+                        var qm = at(g.markFrac)
+                        c.fillStyle = "" + g.markColor
+                        c.beginPath(); c.arc(qm[0], qm[1], lw * 0.75, 0, Math.PI * 2); c.fill()
+                    }
+                    if (g.dfrac > 0.004) {
+                        if (g.glowOn) stroke(g.dfrac, Qt.rgba(g.mainColor.r, g.mainColor.g, g.mainColor.b, 0.2), lw * 2)
+                        var fillStyle = "" + g.mainColor
+                        if (g.stepArt) {
+                            var gr = c.createLinearGradient(P[0][0], P[0][1], P[2][0], P[2][1])
+                            gr.addColorStop(0, "" + g.artFrom); gr.addColorStop(1, "" + g.artTo)
+                            fillStyle = gr
+                        }
+                        stroke(g.dfrac, fillStyle, lw)
+                        if (g.lit3d) {                                                       // glass highlight along the lit part
+                            c.save(); c.translate(0, -lw * 0.2)
+                            stroke(g.dfrac, Qt.rgba(1, 1, 1, g.rich ? 0.42 : 0.24), lw * 0.28)
+                            c.restore()
+                        }
+                    }
+                    c.fillStyle = "" + g.labelColor
+                    c.font = Math.max(7, Math.round(h * 0.08)) + "px sans-serif"
+                    c.textAlign = "center"; c.textBaseline = "middle"
+                    for (var k = 0; k <= g.nLab(8); ++k) {
+                        var p = at(k / g.nLab(8)), v = g.spec.min + (g.maxV - g.spec.min) * k / g.nLab(8)
+                        c.save(); c.translate(p[0] - h * 0.02, p[1] - lw * 1.6); c.scale(g.mirrorX, g.mirrorY)
+                        c.fillText(g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v), 0, 0)
+                        c.restore()
+                    }
+                }
+                Component.onCompleted: requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                Connections {
+                    target: g
+                    function onDfracChanged() { stcv.requestPaint() } function onLimKeyChanged() { stcv.requestPaint() }
+                    function onMainColorChanged() { stcv.requestPaint() }
+                    function onArtFromChanged() { stcv.requestPaint() } function onArtToChanged() { stcv.requestPaint() }
+                    function onPDepthChanged() { stcv.requestPaint() } function onPArtChanged() { stcv.requestPaint() }
+                    function onStaleChanged() { stcv.requestPaint() }
+                    function onPGlowChanged() { stcv.requestPaint() }
+                }
+            }
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: stRoot.width * 0.5; y: stRoot.height * 0.38
+                width: stRoot.width * 0.4; height: stRoot.height * 0.4
+                horizontalAlignment: Text.AlignRight
+                font.bold: true
+                text: g.valueText
+                color: g.valueColor
+                opacity: g.flash
+            }
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: stRoot.width * 0.5; y: stRoot.height * 0.78
+                width: stRoot.width * 0.4; height: stRoot.height * 0.12
+                horizontalAlignment: Text.AlignRight
+                text: g.labelOut + "  " + g.unitText
+                color: g.labelColor
+            }
+        }
+    }
+
+    // twin: two mirrored arcs either side of the value
+    Component {
+        id: twinC
+        Item {
+            id: tRoot
+            Canvas {
+                id: tcv
+                anchors.fill: parent
+                onPaint: {
+                    var c = getContext("2d"); c.reset()
+                    var w = width, h = height, r = Math.min(w * 0.44, h * 0.46), cx = w / 2, cy = h / 2
+                    var span = Math.PI * 0.5, lw = r * 0.16, f = g.dfrac
+                    c.lineWidth = lw; c.lineCap = "round"
+                    c.strokeStyle = "" + g.dimColor
+                    c.beginPath(); c.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 0.75 + span); c.stroke()
+                    c.beginPath(); c.arc(cx, cy, r, Math.PI * 0.25, Math.PI * 0.25 - span, true); c.stroke()
+                    if (f > 0.004) {
+                        if (g.glowOn) {
+                            c.lineWidth = lw * 1.8
+                            c.strokeStyle = Qt.rgba(g.mainColor.r, g.mainColor.g, g.mainColor.b, 0.18)
+                            c.beginPath(); c.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 0.75 + span * f); c.stroke()
+                            c.beginPath(); c.arc(cx, cy, r, Math.PI * 0.25, Math.PI * 0.25 - span * f, true); c.stroke()
+                            c.lineWidth = lw
+                        }
+                        c.strokeStyle = "" + g.mainColor
+                        c.beginPath(); c.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 0.75 + span * f); c.stroke()
+                        c.beginPath(); c.arc(cx, cy, r, Math.PI * 0.25, Math.PI * 0.25 - span * f, true); c.stroke()
+                    }
+                }
+                Component.onCompleted: requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                Connections {
+                    target: g
+                    function onDfracChanged() { tcv.requestPaint() } function onLimKeyChanged() { tcv.requestPaint() }
+                    function onMainColorChanged() { tcv.requestPaint() }
+                    function onStaleChanged() { tcv.requestPaint() }
+                    function onPGlowChanged() { tcv.requestPaint() }
+                }
+            }
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: tRoot.width * 0.28; y: tRoot.height * 0.3
+                width: tRoot.width * 0.44; height: tRoot.height * 0.28
+                horizontalAlignment: Text.AlignHCenter
+                font.bold: true
+                text: g.valueText
+                color: g.valueColor
+                opacity: g.flash
+            }
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: tRoot.width * 0.3; y: tRoot.height * 0.6
+                width: tRoot.width * 0.4; height: tRoot.height * 0.1
+                horizontalAlignment: Text.AlignHCenter
+                text: g.labelOut + "  " + g.unitText
+                color: g.labelColor
+            }
+        }
+    }
+
+    // slanted bar: parallelogram track and fill (race look)
+    Component {
+        id: barSlantC
+        Item {
+            id: bsRoot
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; top: parent.top }
+                width: parent.width * 0.55; height: parent.height * 0.5
+                text: g.labelOut
+                color: g.labelColor
+            }
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { right: parent.right; top: parent.top }
+                width: parent.width * 0.45; height: parent.height * 0.5
+                horizontalAlignment: Text.AlignRight
+                font.bold: true
+                text: g.valueText + " " + g.unitText
+                color: g.valueColor
+            }
+            Canvas {
+                id: bscv
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: parent.height * 0.36
+                onPaint: {
+                    var c = getContext("2d"); c.reset()
+                    var w = width, h = height, sk = h * 0.8
+                    function para(xr) {
+                        c.beginPath(); c.moveTo(sk, 0); c.lineTo(xr, 0); c.lineTo(xr - sk, h); c.lineTo(0, h); c.closePath(); c.fill()
+                    }
+                    c.fillStyle = "" + g.dimColor
+                    para(w)
+                    if (g.spec.red >= 0) {
+                        var rx = w * (g.spec.red - g.spec.min) / (g.maxV - g.spec.min)
+                        c.fillStyle = Qt.rgba(g.redZone.r, g.redZone.g, g.redZone.b, 0.4)
+                        c.beginPath(); c.moveTo(rx + sk, 0); c.lineTo(w, 0); c.lineTo(w - sk, h); c.lineTo(rx, h); c.closePath(); c.fill()
+                    }
+                    if (g.markFrac >= 0) {
+                        var mx = sk + (w - sk) * g.markFrac
+                        c.strokeStyle = "" + g.markColor; c.lineWidth = Math.max(2, h * 0.12)
+                        c.beginPath(); c.moveTo(mx, 0); c.lineTo(mx - sk, h); c.stroke()
+                    }
+                    var xr = sk + (w - sk) * g.dfrac
+                    if (g.dfrac > 0.01) { c.fillStyle = "" + g.tickColor; para(xr) }
+                }
+                Component.onCompleted: requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                Connections {
+                    target: g
+                    function onDfracChanged() { bscv.requestPaint() } function onLimKeyChanged() { bscv.requestPaint() }
+                    function onTickColorChanged() { bscv.requestPaint() }
+                }
+            }
+        }
+    }
+
+    // ramp: a wedge that rises left to right (80s tachometer bar)
+    Component {
+        id: barRampC
+        Item {
+            id: brRoot
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; top: parent.top }
+                width: parent.width * 0.55; height: parent.height * 0.34
+                text: g.labelOut
+                color: g.labelColor
+            }
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { right: parent.right; top: parent.top }
+                width: parent.width * 0.45; height: parent.height * 0.4
+                horizontalAlignment: Text.AlignRight
+                font.bold: true
+                text: g.valueText + " " + g.unitText
+                color: g.valueColor
+            }
+            Canvas {
+                id: brcv
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: parent.height * 0.52
+                onPaint: {
+                    var c = getContext("2d"); c.reset()
+                    var w = width, h = height
+                    function wedge(x0, x1) {
+                        c.beginPath(); c.moveTo(x0, h); c.lineTo(x1, h)
+                        c.lineTo(x1, h - h * (0.12 + 0.88 * x1 / w)); c.lineTo(x0, h - h * (0.12 + 0.88 * x0 / w)); c.closePath(); c.fill()
+                    }
+                    c.fillStyle = "" + g.dimColor
+                    wedge(0, w)
+                    if (g.spec.red >= 0) {
+                        c.fillStyle = Qt.rgba(g.redZone.r, g.redZone.g, g.redZone.b, 0.4)
+                        wedge(w * (g.spec.red - g.spec.min) / (g.maxV - g.spec.min), w)
+                    }
+                    if (g.markFrac >= 0) {
+                        c.fillStyle = "" + g.markColor
+                        wedge(Math.max(0, w * g.markFrac - w * 0.008), Math.min(w, w * g.markFrac + w * 0.008))
+                    }
+                    if (g.dfrac > 0.01) { c.fillStyle = "" + g.tickColor; wedge(0, w * g.dfrac) }
+                }
+                Component.onCompleted: requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                Connections {
+                    target: g
+                    function onDfracChanged() { brcv.requestPaint() } function onLimKeyChanged() { brcv.requestPaint() }
+                    function onTickColorChanged() { brcv.requestPaint() }
+                }
+            }
+        }
+    }
+
+    // hairline with a marker and ticks
+    Component {
+        id: barLineC
+        Item {
+            id: blRoot
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; top: parent.top }
+                width: parent.width * 0.55; height: parent.height * 0.5
+                text: g.labelOut
+                color: g.labelColor
+            }
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { right: parent.right; top: parent.top }
+                width: parent.width * 0.45; height: parent.height * 0.5
+                horizontalAlignment: Text.AlignRight
+                font.bold: true
+                text: g.valueText + " " + g.unitText
+                color: g.valueColor
+            }
+            Item {
+                id: blTrack
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: parent.height * 0.34
+                Rectangle {
+                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                    height: Math.max(1, parent.height * 0.08)
+                    color: g.dimColor
+                }
+                Rectangle {
+                    anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                    width: parent.width * g.dfrac
+                    height: Math.max(2, parent.height * 0.12)
+                    color: g.tickColor
+                }
+                Repeater {
+                    model: 11
+                    delegate: Rectangle {
+                        required property int index
+                        x: blTrack.width * index / 10 - width / 2
+                        width: Math.max(1, blTrack.height * 0.05)
+                        height: blTrack.height * (index % 5 === 0 ? 0.4 : 0.22)
+                        y: blTrack.height / 2 + blTrack.height * 0.12
+                        color: g.dimColor
+                    }
+                }
+                Rectangle {                      // marker
+                    x: blTrack.width * g.dfrac - width / 2
+                    y: 0
+                    width: Math.max(3, blTrack.height * 0.12)
+                    height: blTrack.height * 0.7
+                    radius: width / 2
+                    color: g.mainColor
+                    opacity: g.flash
+                }
+            }
+        }
+    }
+
+    // boxed LCD readout
+    Component {
+        id: digBoxC
+        Item {
+            Rectangle {
+                anchors { fill: parent; margins: parent.height * 0.04 }
+                radius: Math.min(width, height) * 0.08
+                color: Qt.rgba(g.dimColor.r, g.dimColor.g, g.dimColor.b, 0.25)
+                border.color: g.dimColor
+                border.width: Math.max(1, parent.height * 0.02)
+                FitText {
+                    visible: g.tVal
+                    scale: g.tScale
+                    offX: g.tDx * g.width; offY: g.tDy * g.height
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: parent.height * 0.06 }
+                    height: parent.height * 0.62
+                    horizontalAlignment: Text.AlignHCenter
+                    font.bold: true
+                    text: g.valueText
+                    color: g.valueColor
+                    opacity: g.flash
+                }
+                FitText {
+                    isLabel: true
+                    visible: g.tLab
+                    scale: g.tScale
+                    offX: g.tDx * g.width; offY: g.tDy * g.height
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: parent.height * 0.06 }
+                    height: parent.height * 0.2
+                    horizontalAlignment: Text.AlignHCenter
+                    text: g.labelOut + "  " + g.unitText
+                    color: g.labelColor
+                }
+            }
+        }
+    }
+
+    // ghost digits: unlit "8888" behind the live number (7-segment feel)
+    Component {
+        id: digGhostC
+        Item {
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; right: parent.right; top: parent.top }
+                height: parent.height * 0.68
+                horizontalAlignment: Text.AlignHCenter
+                font.bold: true
+                font.family: "monospace"
+                text: g.valueText.replace(/[0-9]/g, "8")
+                color: g.dimColor
+                opacity: 0.5
+            }
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; right: parent.right; top: parent.top }
+                height: parent.height * 0.68
+                horizontalAlignment: Text.AlignHCenter
+                font.bold: true
+                font.family: "monospace"
+                text: g.valueText
+                color: g.valueColor
+                opacity: g.flash
+            }
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: parent.height * 0.26
+                horizontalAlignment: Text.AlignHCenter
+                text: g.labelOut + "  " + g.unitText
+                color: g.labelColor
+            }
+        }
+    }
+
+    // big value with the label and unit small beside it
+    Component {
+        id: digSplitC
+        Item {
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+                width: parent.width * 0.68
+                horizontalAlignment: Text.AlignRight
+                font.bold: true
+                text: g.valueText
+                color: g.valueColor
+                opacity: g.flash
+            }
+            FitText {
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: parent.width * 0.72; y: parent.height * 0.18
+                width: parent.width * 0.28; height: parent.height * 0.26
+                text: g.unitText
+                color: g.labelColor
+            }
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: parent.width * 0.72; y: parent.height * 0.5
+                width: parent.width * 0.28; height: parent.height * 0.26
+                text: g.labelOut
+                color: g.labelColor
+            }
+        }
+    }
+
+    // text line in capitals: label dim, value bold
+    Component {
+        id: textCapsC
+        Item {
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+                width: parent.width * 0.5
+                text: g.labelOut.toUpperCase()
+                color: g.labelColor
+            }
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+                width: parent.width * 0.5
+                horizontalAlignment: Text.AlignRight
+                font.bold: true
+                text: g.valueText + " " + g.unitText.toUpperCase()
+                color: g.danger ? g.redZone : (g.caution ? g.vivid(g.warningZone) : g.textColor)
+            }
+        }
+    }
+
+    // text line with an underline rule
+    Component {
+        id: textRuleC
+        Item {
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { left: parent.left; top: parent.top; bottom: parent.bottom; bottomMargin: parent.height * 0.14 }
+                width: parent.width * 0.5
+                text: g.labelOut
+                color: g.labelColor
+            }
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors { right: parent.right; top: parent.top; bottom: parent.bottom; bottomMargin: parent.height * 0.14 }
+                width: parent.width * 0.5
+                horizontalAlignment: Text.AlignRight
+                text: g.valueText + " " + g.unitText
+                color: g.danger ? g.redZone : (g.caution ? g.vivid(g.warningZone) : g.textColor)
+            }
+            Rectangle {
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: Math.max(1, parent.height * 0.06)
+                color: g.tickColor
+            }
+        }
+    }
+
+    // ================================================================ artwork dial: pre-rendered layers (art/<pack>_*.png)
+    // face (rim, lit glass, ticks, numbers) + glowing arc masked to the value + needle image + live value text
+    Component {
+        id: artDialC
+        Item {
+            id: aRoot
+            readonly property real d: Math.min(width, height)
+            readonly property string kind: g.cfg.type === "speed" ? "speed" : (g.cfg.type === "rpm" ? "rpm" : "gen")
+            readonly property bool hasArc: g.pArt !== "cockpit" && g.pArt !== "classic"
+            readonly property bool hasNeedle: g.pArt !== "curved"
+            readonly property url arcUrl: Qt.resolvedUrl("art/" + g.pArt + "_arc.png")
+            readonly property color tx: g.pArt === "classic" ? "#1d1d1d" : g.valueColor
+            Image {
+                anchors.centerIn: parent
+                width: aRoot.d; height: aRoot.d
+                source: Qt.resolvedUrl("art/" + g.pArt + "_face_" + aRoot.kind + (g.cleanFace ? "_clean" : "") + ".png")
+                sourceSize.width: 560; sourceSize.height: 560
+                smooth: true
+            }
+            Canvas {
+                id: arcMask
+                visible: aRoot.hasArc
+                anchors.centerIn: parent
+                width: aRoot.d; height: aRoot.d
+                opacity: g.flash
+                onPaint: {
+                    var c = getContext("2d"); c.reset()
+                    if (!isImageLoaded(aRoot.arcUrl) || g.dfrac < 0.004) return
+                    var w = width, a1 = (-135 + 270 * g.dfrac - 90) * Math.PI / 180
+                    c.save(); c.beginPath(); c.moveTo(w / 2, w / 2); c.arc(w / 2, w / 2, w, -225 * Math.PI / 180, a1); c.closePath(); c.clip()
+                    c.drawImage(aRoot.arcUrl, 0, 0, w, w)
+                    c.restore()
+                }
+                Component.onCompleted: loadImage(aRoot.arcUrl)
+                onImageLoaded: requestPaint()
+                onWidthChanged: requestPaint()
+                Connections {
+                    target: g
+                    function onDfracChanged() { arcMask.requestPaint() } function onLimKeyChanged() { arcMask.requestPaint() }
+                    function onPArtChanged() { arcMask.loadImage(aRoot.arcUrl); arcMask.requestPaint() }
+                }
+            }
+            Image {
+                visible: aRoot.hasNeedle
+                anchors.centerIn: parent
+                width: aRoot.d; height: aRoot.d
+                source: Qt.resolvedUrl("art/" + g.pArt + "_needle.png")
+                sourceSize.width: 560; sourceSize.height: 560
+                smooth: true
+                opacity: g.flash
+                transform: Rotation {
+                    origin.x: aRoot.d / 2; origin.y: aRoot.d / 2
+                    angle: -135 + 270 * g.dfrac
+                }
+            }
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: (aRoot.width - aRoot.d) / 2 + aRoot.d * 0.27; y: (aRoot.height - aRoot.d) / 2 + aRoot.d * 0.6
+                width: aRoot.d * 0.46; height: aRoot.d * 0.17
+                horizontalAlignment: Text.AlignHCenter
+                font.bold: true
+                text: g.valueText
+                color: aRoot.tx
+            }
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: (aRoot.width - aRoot.d) / 2 + aRoot.d * 0.3; y: (aRoot.height - aRoot.d) / 2 + aRoot.d * 0.78
+                width: aRoot.d * 0.4; height: aRoot.d * 0.07
+                horizontalAlignment: Text.AlignHCenter
+                text: g.labelOut + "  " + g.unitText
+                color: g.pArt === "classic" ? "#555" : g.labelColor
+            }
+        }
+    }
+
+    // ================================================================ drawn brand dials (art keys vecaudi, vecferrari, veclambo, vecbmw)
+    // Drawn at the real size, so they stay sharp at any screen size, and they use the theme / item colours.
+    Component {
+        id: vecDialC
+        Item {
+            id: vRoot
+            readonly property real d: Math.min(width, height)
+            readonly property string kind: g.pArt
+            readonly property bool needleStyle: kind === "vecaudi" || kind === "vecferrari"
+            function rc(col, a) { return Qt.rgba(col.r, col.g, col.b, a === undefined ? col.a : a) }
+            function mix(a, b, t) { return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1) }
+            function ang(f) { return (-225 + 270 * f) * Math.PI / 180 }
+            function lab(i, n) {
+                var v = g.spec.min + (g.maxV - g.spec.min) * i / n
+                return g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v)
+            }
+            readonly property real redF: g.spec.red > 0 ? Math.max(0, Math.min(1, (g.spec.red - g.spec.min) / (g.maxV - g.spec.min))) : 1.01
+            // everything that does not move: bezel, face, scale, numbers, redline
+            Canvas {
+                id: vFace
+                anchors.centerIn: parent
+                width: vRoot.d; height: vRoot.d
+                onPaint: {
+                    var c = getContext("2d"); c.reset()
+                    var w = width, R = w / 2, cx = R, cy = R, i, n = g.nLab(8), f, a, r0, r1
+                    if (w < 8) return
+                    var k = vRoot.kind
+                    c.lineCap = "butt"
+                    c.textAlign = "center"; c.textBaseline = "middle"
+                    if (k === "vecaudi") {
+                        var bz = c.createLinearGradient(0, 0, w, w)
+                        bz.addColorStop(0, "#F4F6F8"); bz.addColorStop(0.3, "#7C8188"); bz.addColorStop(0.5, "#E3E6EA"); bz.addColorStop(0.75, "#4A4E54"); bz.addColorStop(1, "#C9CDD2")
+                        c.fillStyle = bz; c.beginPath(); c.arc(cx, cy, R * 0.985, 0, 2 * Math.PI); c.fill()
+                        c.fillStyle = "#0B0C0E"; c.beginPath(); c.arc(cx, cy, R * 0.935, 0, 2 * Math.PI); c.fill()
+                        var fg = c.createRadialGradient(cx * 0.9, cy * 0.85, R * 0.05, cx, cy, R * 0.9)
+                        fg.addColorStop(0, Qt.lighter(Theme.bg, 2.4)); fg.addColorStop(0.65, Theme.bg); fg.addColorStop(1, Qt.darker(Theme.bg, 2))
+                        c.fillStyle = fg; c.beginPath(); c.arc(cx, cy, R * 0.915, 0, 2 * Math.PI); c.fill()
+                        for (i = 0; i <= n * 5; ++i) {
+                            f = i / (n * 5); a = vRoot.ang(f); var major = i % 5 === 0
+                            r0 = R * (major ? 0.72 : 0.78); r1 = R * 0.85
+                            c.strokeStyle = f >= vRoot.redF ? vRoot.rc(g.redZone, 1) : vRoot.rc(g.scaleMarks, 1)
+                            c.lineWidth = R * (major ? 0.018 : 0.008)
+                            c.beginPath(); c.moveTo(cx + r0 * Math.cos(a), cy + r0 * Math.sin(a)); c.lineTo(cx + r1 * Math.cos(a), cy + r1 * Math.sin(a)); c.stroke()
+                        }
+                        if (vRoot.redF < 1) {
+                            c.strokeStyle = vRoot.rc(g.redZone, 1); c.lineWidth = R * 0.03
+                            c.beginPath(); c.arc(cx, cy, R * 0.885, vRoot.ang(vRoot.redF), vRoot.ang(1)); c.stroke()
+                        }
+                        c.fillStyle = vRoot.rc(g.dialText, 1); c.font = "bold " + Math.round(R * 0.115) + "px sans-serif"
+                        for (i = 0; i <= n; ++i) { a = vRoot.ang(i / n); c.fillText(vRoot.lab(i, n), cx + R * 0.58 * Math.cos(a), cy + R * 0.58 * Math.sin(a)) }
+                    } else if (k === "vecferrari") {
+                        c.fillStyle = Qt.darker(Theme.bg, 1.6); c.beginPath(); c.arc(cx, cy, R * 0.99, 0, 2 * Math.PI); c.fill()
+                        var fr = c.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 0.98)
+                        fr.addColorStop(0, vRoot.rc(g.infill, 0.10)); fr.addColorStop(1, vRoot.rc(g.infill, 0.0))
+                        c.fillStyle = fr; c.beginPath(); c.arc(cx, cy, R * 0.98, 0, 2 * Math.PI); c.fill()
+                        c.strokeStyle = vRoot.rc(g.infill, 0.9); c.lineWidth = R * 0.012
+                        c.beginPath(); c.arc(cx, cy, R * 0.975, 0, 2 * Math.PI); c.stroke()
+                        c.strokeStyle = vRoot.rc(g.dimColor, 1); c.lineWidth = R * 0.085          // the rev ring (unlit part)
+                        c.beginPath(); c.arc(cx, cy, R * 0.86, vRoot.ang(0), vRoot.ang(1)); c.stroke()
+                        if (vRoot.redF < 1) {
+                            c.strokeStyle = vRoot.rc(g.redZone, 0.45); c.lineWidth = R * 0.085
+                            c.beginPath(); c.arc(cx, cy, R * 0.86, vRoot.ang(vRoot.redF), vRoot.ang(1)); c.stroke()
+                        }
+                        for (i = 0; i <= n * 4; ++i) {
+                            f = i / (n * 4); a = vRoot.ang(f); var mj = i % 4 === 0
+                            r0 = R * (mj ? 0.72 : 0.76); r1 = R * 0.79
+                            c.strokeStyle = vRoot.rc(g.scaleMarks, 1); c.lineWidth = R * (mj ? 0.016 : 0.007)
+                            c.beginPath(); c.moveTo(cx + r0 * Math.cos(a), cy + r0 * Math.sin(a)); c.lineTo(cx + r1 * Math.cos(a), cy + r1 * Math.sin(a)); c.stroke()
+                        }
+                        c.fillStyle = vRoot.rc(g.infill, 1); c.font = "bold " + Math.round(R * 0.15) + "px sans-serif"
+                        for (i = 0; i <= n; ++i) { a = vRoot.ang(i / n); c.fillText(vRoot.lab(i, n), cx + R * 0.6 * Math.cos(a), cy + R * 0.6 * Math.sin(a)) }
+                    } else if (k === "veclambo") {
+                        c.fillStyle = Qt.darker(Theme.bg, 1.5); c.beginPath()
+                        for (i = 0; i < 6; ++i) { a = Math.PI / 6 + i * Math.PI / 3; c.lineTo(cx + R * 0.97 * Math.cos(a), cy + R * 0.97 * Math.sin(a)) }
+                        c.closePath(); c.fill()
+                        c.strokeStyle = vRoot.rc(g.dimColor, 1); c.lineWidth = R * 0.012; c.stroke()
+                        c.strokeStyle = vRoot.rc(g.infill, 0.5); c.lineWidth = R * 0.008; c.beginPath()
+                        for (i = 0; i < 6; ++i) { a = Math.PI / 6 + i * Math.PI / 3; c.lineTo(cx + R * 0.5 * Math.cos(a), cy + R * 0.5 * Math.sin(a)) }
+                        c.closePath(); c.stroke()
+                        var nb = 36, sw = 270 / nb
+                        for (i = 0; i < nb; ++i) {
+                            var a0 = (-225 + sw * i + sw * 0.1) * Math.PI / 180, a1 = (-225 + sw * (i + 1) - sw * 0.1) * Math.PI / 180, sk = 0.035
+                            c.fillStyle = vRoot.rc(g.dimColor, 1); c.beginPath()
+                            c.moveTo(cx + R * 0.74 * Math.cos(a0), cy + R * 0.74 * Math.sin(a0))
+                            c.lineTo(cx + R * 0.74 * Math.cos(a1), cy + R * 0.74 * Math.sin(a1))
+                            c.lineTo(cx + R * 0.90 * Math.cos(a1 + sk), cy + R * 0.90 * Math.sin(a1 + sk))
+                            c.lineTo(cx + R * 0.90 * Math.cos(a0 + sk), cy + R * 0.90 * Math.sin(a0 + sk))
+                            c.closePath(); c.fill()
+                        }
+                        c.fillStyle = vRoot.rc(g.gaugeLabels, 1); c.font = "bold " + Math.round(R * 0.095) + "px sans-serif"
+                        for (i = 0; i <= n; ++i) { a = vRoot.ang(i / n); c.fillText(vRoot.lab(i, n), cx + R * 0.62 * Math.cos(a), cy + R * 0.62 * Math.sin(a)) }
+                    } else {                                                   // vecbmw: thin progressive arc
+                        c.strokeStyle = vRoot.rc(g.dimColor, 1); c.lineWidth = R * 0.05; c.lineCap = "round"
+                        c.beginPath(); c.arc(cx, cy, R * 0.88, vRoot.ang(0), vRoot.ang(1)); c.stroke()
+                        c.lineCap = "butt"
+                        if (vRoot.redF < 1) {
+                            c.strokeStyle = vRoot.rc(g.redZone, 0.55); c.lineWidth = R * 0.016
+                            c.beginPath(); c.arc(cx, cy, R * 0.80, vRoot.ang(vRoot.redF), vRoot.ang(1)); c.stroke()
+                        }
+                        for (i = 0; i <= n * 4; ++i) {
+                            f = i / (n * 4); a = vRoot.ang(f); var m4 = i % 4 === 0
+                            r0 = R * (m4 ? 0.70 : 0.73); r1 = R * 0.76
+                            c.strokeStyle = vRoot.rc(g.scaleMarks, 0.9); c.lineWidth = R * (m4 ? 0.012 : 0.005)
+                            c.beginPath(); c.moveTo(cx + r0 * Math.cos(a), cy + r0 * Math.sin(a)); c.lineTo(cx + r1 * Math.cos(a), cy + r1 * Math.sin(a)); c.stroke()
+                        }
+                        c.fillStyle = vRoot.rc(g.gaugeLabels, 1); c.font = Math.round(R * 0.085) + "px sans-serif"
+                        for (i = 0; i <= n; ++i) { a = vRoot.ang(i / n); c.fillText(vRoot.lab(i, n), cx + R * 0.60 * Math.cos(a), cy + R * 0.60 * Math.sin(a)) }
+                    }
+                }
+                Component.onCompleted: requestPaint()
+                onWidthChanged: requestPaint()
+                Connections {
+                    target: g
+                    function onPArtChanged() { vFace.requestPaint() } function onLimKeyChanged() { vFace.requestPaint() }
+                    function onInfillChanged() { vFace.requestPaint() } function onRedZoneChanged() { vFace.requestPaint() }
+                    function onScaleMarksChanged() { vFace.requestPaint() } function onDialTextChanged() { vFace.requestPaint() }
+                    function onGaugeLabelsChanged() { vFace.requestPaint() } function onDimColorChanged() { vFace.requestPaint() }
+                }
+                Connections { target: Theme; function onChanged() { vFace.requestPaint() } }
+            }
+            // the moving part: lit ring / blocks / progressive arc and the needle
+            Canvas {
+                id: vLive
+                anchors.centerIn: parent
+                width: vRoot.d; height: vRoot.d
+                opacity: g.flash
+                onPaint: {
+                    var c = getContext("2d"); c.reset()
+                    var w = width, R = w / 2, cx = R, cy = R, i, a, k = vRoot.kind, fr = g.dfrac
+                    if (w < 8) return
+                    if (k === "vecaudi" || k === "vecferrari") {
+                        if (k === "vecferrari" && fr > 0.004) {
+                            c.strokeStyle = fr >= vRoot.redF ? vRoot.rc(g.redZone, 1) : vRoot.rc(g.infill, 1); c.lineWidth = R * 0.085; c.lineCap = "butt"
+                            c.beginPath(); c.arc(cx, cy, R * 0.86, vRoot.ang(0), vRoot.ang(fr)); c.stroke()
+                        }
+                        a = vRoot.ang(fr)
+                        c.save(); c.translate(cx, cy); c.rotate(a)
+                        c.shadowColor = "rgba(0,0,0,0.6)"; c.shadowBlur = R * 0.03; c.shadowOffsetY = R * 0.01
+                        c.fillStyle = vRoot.rc(g.mainColor, 1); c.beginPath()
+                        if (k === "vecaudi") {
+                            c.moveTo(R * 0.86, 0); c.lineTo(0, -R * 0.022); c.lineTo(-R * 0.14, -R * 0.016); c.lineTo(-R * 0.14, R * 0.016); c.lineTo(0, R * 0.022)
+                        } else {
+                            c.moveTo(R * 0.80, 0); c.lineTo(0, -R * 0.012); c.lineTo(-R * 0.2, -R * 0.02); c.lineTo(-R * 0.2, R * 0.02); c.lineTo(0, R * 0.012)
+                        }
+                        c.closePath(); c.fill(); c.restore()
+                        var hg = c.createRadialGradient(cx - R * 0.02, cy - R * 0.02, R * 0.005, cx, cy, R * 0.07)
+                        hg.addColorStop(0, k === "vecaudi" ? "#F4F6F8" : vRoot.rc(g.hubColor, 1)); hg.addColorStop(1, k === "vecaudi" ? "#4A4E54" : Qt.darker(g.hubColor, 2))
+                        c.fillStyle = hg; c.beginPath(); c.arc(cx, cy, R * 0.07, 0, 2 * Math.PI); c.fill()
+                    } else if (k === "veclambo") {
+                        var nb = 36, sw = 270 / nb, lit = Math.round(fr * nb), t
+                        for (i = 0; i < lit; ++i) {
+                            t = i / nb
+                            var col = t >= vRoot.redF ? g.redZone : (t > 0.6 ? vRoot.mix(g.infill, g.warningZone, (t - 0.6) / 0.4) : g.infill)
+                            var a0 = (-225 + sw * i + sw * 0.1) * Math.PI / 180, a1 = (-225 + sw * (i + 1) - sw * 0.1) * Math.PI / 180, sk = 0.035
+                            c.fillStyle = vRoot.rc(col, 1); c.beginPath()
+                            c.moveTo(cx + R * 0.74 * Math.cos(a0), cy + R * 0.74 * Math.sin(a0))
+                            c.lineTo(cx + R * 0.74 * Math.cos(a1), cy + R * 0.74 * Math.sin(a1))
+                            c.lineTo(cx + R * 0.90 * Math.cos(a1 + sk), cy + R * 0.90 * Math.sin(a1 + sk))
+                            c.lineTo(cx + R * 0.90 * Math.cos(a0 + sk), cy + R * 0.90 * Math.sin(a0 + sk))
+                            c.closePath(); c.fill()
+                        }
+                        a = vRoot.ang(fr)
+                        c.save(); c.translate(cx, cy); c.rotate(a); c.fillStyle = vRoot.rc(g.needle, 1); c.beginPath()
+                        c.moveTo(R * 0.70, 0); c.lineTo(R * 0.60, -R * 0.035); c.lineTo(R * 0.60, R * 0.035); c.closePath(); c.fill(); c.restore()
+                    } else {
+                        if (fr > 0.004) {
+                            var steps = Math.max(2, Math.round(fr * 90)), s
+                            c.lineWidth = R * 0.07; c.lineCap = "butt"
+                            for (s = 0; s < steps; ++s) {
+                                var f0 = fr * s / steps, f1 = fr * (s + 1) / steps
+                                c.strokeStyle = f1 >= vRoot.redF ? vRoot.rc(g.redZone, 1) : vRoot.mix(g.infill, g.needle, f1)
+                                c.beginPath(); c.arc(cx, cy, R * 0.88, vRoot.ang(f0) - 0.004, vRoot.ang(f1) + 0.004); c.stroke()
+                            }
+                        }
+                        a = vRoot.ang(fr)
+                        c.shadowColor = vRoot.rc(g.mainColor, 0.9); c.shadowBlur = R * 0.05
+                        c.fillStyle = "#FFFFFF"; c.beginPath(); c.arc(cx + R * 0.88 * Math.cos(a), cy + R * 0.88 * Math.sin(a), R * 0.04, 0, 2 * Math.PI); c.fill()
+                    }
+                }
+                Component.onCompleted: requestPaint()
+                onWidthChanged: requestPaint()
+                Connections {
+                    target: g
+                    function onDfracChanged() { vLive.requestPaint() } function onMainColorChanged() { vLive.requestPaint() }
+                    function onPArtChanged() { vLive.requestPaint() } function onLimKeyChanged() { vLive.requestPaint() }
+                    function onInfillChanged() { vLive.requestPaint() } function onNeedleChanged() { vLive.requestPaint() }
+                }
+            }
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: (vRoot.width - vRoot.d) / 2 + vRoot.d * (vRoot.needleStyle ? 0.27 : 0.25)
+                y: (vRoot.height - vRoot.d) / 2 + vRoot.d * (vRoot.needleStyle ? 0.62 : 0.40)
+                width: vRoot.d * (vRoot.needleStyle ? 0.46 : 0.5); height: vRoot.d * (vRoot.needleStyle ? 0.15 : 0.22)
+                horizontalAlignment: Text.AlignHCenter
+                font.bold: true
+                text: g.valueText
+                color: g.valueColor
+            }
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: (vRoot.width - vRoot.d) / 2 + vRoot.d * 0.3
+                y: (vRoot.height - vRoot.d) / 2 + vRoot.d * (vRoot.needleStyle ? 0.78 : 0.62)
+                width: vRoot.d * 0.4; height: vRoot.d * 0.07
+                horizontalAlignment: Text.AlignHCenter
+                text: g.labelOut + "  " + g.unitText
+                color: g.labelColor
+            }
+        }
+    }
+
+    // ================================================================ artwork shapes: wing, progressive arc, arc bar, dots, hexagon, ladder
+    // images: art/<shape>_<palette>_face_<kind>.png (frame, numbers) and _lit_<kind>.png (gradient + bloom), the lit one revealed up to the value
+    Component {
+        id: artShapeC
+        Item {
+            id: sRoot
+            readonly property var sh: g.artShapes[g.artShape]
+            readonly property string kind: g.cfg.type === "speed" ? "speed" : (g.cfg.type === "rpm" ? "rpm" : "gen")
+            readonly property string faceKind: sh.face.indexOf(kind) >= 0 ? kind : "gen"
+            readonly property string litKind: sh.lit.length === 0 ? "gen" : (sh.lit.indexOf(kind) >= 0 ? kind : sh.lit[0])
+            readonly property bool mirror: g.artShape === "wing" && kind === "rpm"
+            readonly property real sc: Math.min(width / sh.iw, height / sh.ih)
+            readonly property url litUrl: Qt.resolvedUrl("art/" + g.pArt + "_lit_" + litKind + ".png")
+            Image {
+                id: faceImg
+                anchors.centerIn: parent
+                width: sRoot.sh.iw * sRoot.sc; height: sRoot.sh.ih * sRoot.sc
+                source: Qt.resolvedUrl("art/" + g.pArt + "_face_" + sRoot.faceKind + ".png")
+                smooth: true
+            }
+            Canvas {
+                id: litMask
+                anchors.centerIn: parent
+                width: faceImg.width; height: faceImg.height
+                opacity: g.flash
+                onPaint: {
+                    var c = getContext("2d"); c.reset()
+                    var f = g.dfrac
+                    if (!isImageLoaded(sRoot.litUrl) || f < 0.004) return
+                    var s = width / sRoot.sh.iw
+                    c.scale(s, s)
+                    c.beginPath()
+                    if (sRoot.sh.ang) {
+                        var a = sRoot.sh.ang, st = a[2], sw = a[3]
+                        if (sRoot.mirror) { st = a[2] + a[3]; sw = -a[3] }
+                        c.moveTo(a[0], a[1])
+                        c.arc(a[0], a[1], 900, st * Math.PI / 180, (st + sw * f) * Math.PI / 180, sw < 0)
+                    } else if (sRoot.sh.lin === "x") {
+                        c.rect(50, 0, 700 * f, sRoot.sh.ih)
+                    } else {
+                        c.rect(0, 460 - 420 * f, sRoot.sh.iw, sRoot.sh.ih)
+                    }
+                    c.closePath(); c.clip()
+                    c.drawImage(sRoot.litUrl, 0, 0, sRoot.sh.iw, sRoot.sh.ih)
+                }
+                Component.onCompleted: loadImage(sRoot.litUrl)
+                onImageLoaded: requestPaint()
+                onWidthChanged: requestPaint()
+                Connections {
+                    target: g
+                    function onDfracChanged() { litMask.requestPaint() } function onLimKeyChanged() { litMask.requestPaint() }
+                    function onPArtChanged() { litMask.loadImage(sRoot.litUrl); litMask.requestPaint() }
+                }
+            }
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: faceImg.x + faceImg.width * sRoot.sh.tx[0]; y: faceImg.y + faceImg.height * sRoot.sh.tx[1]
+                width: faceImg.width * sRoot.sh.tx[2]; height: faceImg.height * sRoot.sh.tx[3]
+                horizontalAlignment: Text.AlignHCenter
+                font.bold: true
+                text: g.valueText
+                color: g.valueColor
+            }
+            FitText {
+                isLabel: true
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                visible: (g.tLab) && (sRoot.sh.lb[2] > 0)
+                x: faceImg.x + faceImg.width * sRoot.sh.lb[0]; y: faceImg.y + faceImg.height * sRoot.sh.lb[1]
+                width: faceImg.width * sRoot.sh.lb[2]; height: faceImg.height * sRoot.sh.lb[3]
+                horizontalAlignment: Text.AlignHCenter
+                text: g.labelOut + "  " + g.unitText
+                color: g.labelColor
+            }
+        }
+    }
+}

@@ -1,0 +1,19 @@
+{
+    "accent": "#19E3C4",
+    "backlight": "#19E3C4",
+    "bg": "#050B0C",
+    "bg2": "#0A1819",
+    "button": "#0F2A2C",
+    "card": "#0D1F20",
+    "card_border": "#164043",
+    "dim_text": "#76A59E",
+    "good": "#4ADE80",
+    "name": "Teal Digital",
+    "needle": "#19E3C4",
+    "on_accent": "#00221D",
+    "panel": "#F2071213",
+    "radius": 0.8,
+    "text": "#E8FFFB",
+    "track": "#173537",
+    "viewport": "#060F10"
+}

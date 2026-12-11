@@ -1,0 +1,332 @@
+{
+  "name": "E85 tell-tales",
+  "version": 1,
+  "grid": 48,
+  "note": "Original artwork after ISO 2575 conventional shapes. Colours are fixed by state; themes may change size and position only.",
+  "colours": {
+    "red": "#FF3B30",
+    "amber": "#FFB000",
+    "green": "#34C759",
+    "blue": "#2F7BFF",
+    "white": "#F2F2F2"
+  },
+  "icons": [
+    {
+      "id": "turn_left",
+      "title": "Turn signal, left",
+      "group": "Lighting",
+      "file": "svg/turn_left.svg",
+      "default_state": "on",
+      "states": {
+        "on": "green"
+      }
+    },
+    {
+      "id": "turn_right",
+      "title": "Turn signal, right",
+      "group": "Lighting",
+      "file": "svg/turn_right.svg",
+      "default_state": "on",
+      "states": {
+        "on": "green"
+      }
+    },
+    {
+      "id": "high_beam",
+      "title": "High beam",
+      "group": "Lighting",
+      "file": "svg/high_beam.svg",
+      "default_state": "on",
+      "states": {
+        "on": "blue"
+      }
+    },
+    {
+      "id": "low_beam",
+      "title": "Low beam",
+      "group": "Lighting",
+      "file": "svg/low_beam.svg",
+      "default_state": "on",
+      "states": {
+        "on": "green"
+      }
+    },
+    {
+      "id": "front_fog",
+      "title": "Front fog light",
+      "group": "Lighting",
+      "file": "svg/front_fog.svg",
+      "default_state": "on",
+      "states": {
+        "on": "green"
+      }
+    },
+    {
+      "id": "rear_fog",
+      "title": "Rear fog light",
+      "group": "Lighting",
+      "file": "svg/rear_fog.svg",
+      "default_state": "on",
+      "states": {
+        "on": "amber"
+      }
+    },
+    {
+      "id": "position_lights",
+      "title": "Position lights",
+      "group": "Lighting",
+      "file": "svg/position_lights.svg",
+      "default_state": "on",
+      "states": {
+        "on": "green"
+      }
+    },
+    {
+      "id": "bulb_failure",
+      "title": "Exterior bulb failure",
+      "group": "Lighting",
+      "file": "svg/bulb_failure.svg",
+      "default_state": "fault",
+      "states": {
+        "fault": "amber"
+      }
+    },
+    {
+      "id": "brake_warning",
+      "title": "Brake system warning",
+      "group": "Braking",
+      "file": "svg/brake_warning.svg",
+      "default_state": "fault",
+      "states": {
+        "fault": "red"
+      }
+    },
+    {
+      "id": "parking_brake",
+      "title": "Parking brake applied",
+      "group": "Braking",
+      "file": "svg/parking_brake.svg",
+      "default_state": "on",
+      "states": {
+        "on": "red"
+      }
+    },
+    {
+      "id": "abs",
+      "title": "Anti-lock brakes fault",
+      "group": "Braking",
+      "file": "svg/abs.svg",
+      "default_state": "fault",
+      "states": {
+        "fault": "amber"
+      }
+    },
+    {
+      "id": "brake_pads",
+      "title": "Brake pad wear",
+      "group": "Braking",
+      "file": "svg/brake_pads.svg",
+      "default_state": "fault",
+      "states": {
+        "fault": "amber"
+      }
+    },
+    {
+      "id": "dsc",
+      "title": "Stability control active or fault",
+      "group": "Handling",
+      "file": "svg/dsc.svg",
+      "default_state": "active",
+      "states": {
+        "active": "amber",
+        "fault": "amber"
+      }
+    },
+    {
+      "id": "dsc_off",
+      "title": "Stability control off",
+      "group": "Handling",
+      "file": "svg/dsc_off.svg",
+      "default_state": "on",
+      "states": {
+        "on": "amber"
+      }
+    },
+    {
+      "id": "airbag",
+      "title": "Airbag system fault",
+      "group": "Safety",
+      "file": "svg/airbag.svg",
+      "default_state": "fault",
+      "states": {
+        "fault": "red"
+      }
+    },
+    {
+      "id": "seatbelt",
+      "title": "Seat belt not fastened",
+      "group": "Safety",
+      "file": "svg/seatbelt.svg",
+      "default_state": "warning",
+      "states": {
+        "warning": "red"
+      }
+    },
+    {
+      "id": "battery",
+      "title": "Charging fault",
+      "group": "Electric",
+      "file": "svg/battery.svg",
+      "default_state": "fault",
+      "states": {
+        "fault": "red"
+      }
+    },
+    {
+      "id": "oil_pressure",
+      "title": "Oil pressure low",
+      "group": "Engine",
+      "file": "svg/oil_pressure.svg",
+      "default_state": "warning",
+      "states": {
+        "warning": "red"
+      }
+    },
+    {
+      "id": "coolant_temp",
+      "title": "Coolant temperature",
+      "group": "Engine",
+      "file": "svg/coolant_temp.svg",
+      "default_state": "normal",
+      "states": {
+        "cold": "blue",
+        "normal": "white",
+        "hot": "amber",
+        "overheat": "red"
+      }
+    },
+    {
+      "id": "check_engine",
+      "title": "Engine fault",
+      "group": "Engine",
+      "file": "svg/check_engine.svg",
+      "default_state": "fault",
+      "states": {
+        "fault": "amber"
+      }
+    },
+    {
+      "id": "fuel_low",
+      "title": "Fuel low",
+      "group": "Fuel",
+      "file": "svg/fuel_low.svg",
+      "default_state": "warning",
+      "states": {
+        "warning": "amber"
+      }
+    },
+    {
+      "id": "door_open",
+      "title": "Door open",
+      "group": "Body",
+      "file": "svg/door_open.svg",
+      "default_state": "warning",
+      "states": {
+        "warning": "red",
+        "info": "white"
+      }
+    },
+    {
+      "id": "bonnet_open",
+      "title": "Bonnet open",
+      "group": "Body",
+      "file": "svg/bonnet_open.svg",
+      "default_state": "warning",
+      "states": {
+        "warning": "red"
+      }
+    },
+    {
+      "id": "boot_open",
+      "title": "Boot open",
+      "group": "Body",
+      "file": "svg/boot_open.svg",
+      "default_state": "warning",
+      "states": {
+        "warning": "red"
+      }
+    },
+    {
+      "id": "soft_top",
+      "title": "Soft top not locked",
+      "group": "Body",
+      "file": "svg/soft_top.svg",
+      "default_state": "warning",
+      "states": {
+        "warning": "amber"
+      }
+    },
+    {
+      "id": "tyre_pressure",
+      "title": "Tyre pressure warning",
+      "group": "Wheels",
+      "file": "svg/tyre_pressure.svg",
+      "default_state": "warning",
+      "states": {
+        "warning": "amber"
+      }
+    },
+    {
+      "id": "washer_fluid",
+      "title": "Washer fluid low",
+      "group": "Visibility",
+      "file": "svg/washer_fluid.svg",
+      "default_state": "warning",
+      "states": {
+        "warning": "amber"
+      }
+    },
+    {
+      "id": "frost",
+      "title": "Ice warning",
+      "group": "Info",
+      "file": "svg/frost.svg",
+      "default_state": "warning",
+      "states": {
+        "warning": "white"
+      }
+    },
+    {
+      "id": "service",
+      "title": "Service due",
+      "group": "Maintenance",
+      "file": "svg/service.svg",
+      "default_state": "due",
+      "states": {
+        "due": "amber",
+        "info": "white"
+      }
+    },
+    {
+      "id": "cruise",
+      "title": "Cruise control active",
+      "group": "Handling",
+      "file": "svg/cruise.svg",
+      "default_state": "on",
+      "states": {
+        "on": "green",
+        "standby": "white"
+      }
+    },
+    {
+      "id": "sport",
+      "title": "Sport mode on",
+      "group": "Project (non-ISO)",
+      "file": "svg/sport.svg",
+      "default_state": "on",
+      "states": {
+        "on": "white"
+      }
+    }
+  ]
+}

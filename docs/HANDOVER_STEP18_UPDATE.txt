@@ -1,0 +1,211 @@
+==========================================================================
+ E85 Z4 HEAD UNIT - HANDOVER UPDATE (7 Dec 2026, late)  - replaces HANDOVER_STEP18.txt
+==========================================================================
+STATE
+  Rebuild the source: extract IN ORDER from the user's snapshots folder
+  step12, step13, 14, 15, 16, 17, 18b, 18d, 18e, 18f, 18g, 18h, 18i, 18j,
+  18k, 18l, 18m, 18n  (all e85os_*.tar.gz; each holds changed files only).
+  Sandbox has NO Qt: never claim anything was compiled. The user builds.
+  Last user-confirmed build: 18l ("works perfect"). 18m (menu restyle) and
+  18n (below) are NOT yet reported back. Ask for the last 20 lines first.
+
+STEP 18n (written, untested) = menu flow + Sport rebuild
+  - Sport is now 3 pages under Sport: Colours / Layout / Actions, plus a
+    "Preview Sport" row on each page. Preview shows the Sport look on screen
+    without the car in Sport (Theme.setSportPreview + Layouts.setSportPreview).
+  - Tapping a Sport choice previews it live; USE THIS keeps it; back or
+    closing the menu puts the old values back (SideMenu spBack / spLeave).
+  - Colours modes: Auto meaner (old "darken"; now also blends accent, needle,
+    scale marks, car lines toward Sport red #E4202B), Colour preset (old
+    "theme"), Off. Config reads old values and maps them. Irrelevant sections
+    hide (How mean only for Auto meaner, preset list only for Colour preset).
+  - Layout: Keep my layout, or any theme from the Library; previewed via
+    Layouts.previewSportLayout(active,key). Config: sport_layout_preset is
+    now settable (Config.setSportLayoutPreset).
+  - Actions: Shift light On/Off (Config sport_shift_light, default on).
+  - Names: Themes > "Styles" is now "Library". Choose-buttons all say USE THIS
+    / IN USE. Dead old cycle-row code removed.
+  NOT in 18n: "My Sport palette" (custom Sport colours). Needs the colour
+  editor to edit a dedicated Sport preset without it becoming the chosen
+  theme (saveEditAsNew currently sets the chosen theme). Do in 18o.
+
+STEP 18o = COLOUR SPLIT (user decisions: every new part is INDEPENDENT, i.e.
+  has its own stored colour from the start; old themes get them filled from
+  the old colour so they look unchanged)
+  Today one colour does too much: "needle" draws needle + bar infill + dial
+  outline, and ZCar uses Vehicle.sport ? needle : carLines (the car mesh is
+  tied to the needle in Sport). "scale_marks" = ticks, "track" = empty arc.
+  Add roles and make them editable (editor currently lists only 10 colours:
+  accent, needle, dial_text, backlight, text, dim_text, bg, bg2, card, button):
+   Gauge: needle, needle_hub, scale_ticks, scale_sweep (empty arc),
+          infill (lit part as value rises), numbers, labels, red_zone, warning_zone
+   Car:   car_lines (mesh), car_highlight, car_fault (brake glow), roof_panel
+   Group the editor rows: Surfaces / Brand / Text / Controls / Gauges / Car /
+   Status, with UI names (Primary instead of Accent, etc).
+  Then: per-widget "Own colours" toggle (default off, item JSON "colours"),
+  custom Sport palette, night tint row, reset-colour rows, contrast warning.
+
+USER DECISIONS THIS SESSION: Sport = three pages; list of whole designs is
+  called Library; new colour parts independent; Preview Sport = a button.
+USER STYLE: novice; ONE small step, 1-5 commands, each in own code block;
+  never show expected output in a code block; Windows folder
+  C:\Users\p0tow\Downloads\z4 headunit = "/mnt/c/Users/p0tow/Downloads/z4 headunit".
+  Keep the original iDrive menu design language for every new screen: left list
+  with notched icon badges, right preview, big button at bottom, nothing pops
+  up in the centre except the naming keyboard.
+
+--------------------------------------------------------------------------
+UPDATE 23:55: step 18n2 = "New preset" row on Colour presets page (Theme.startEditNew,
+  editIsNew hides SAVE). Step 18o = COLOUR SPLIT, written, untested:
+  patch order: ... 18m, 18n, 18n2, 18o.
+  - 17 new independent roles (defaults reproduce the old look): needle_hub, infill
+    (lit dial ticks + bar fill; default = scale_marks), gauge_labels, car_roof,
+    car_wheels, car_fault, car_glass, car_headlights, car_taillights, car_signal,
+    car_highbeam, car_reverse, lamp_signal, lamp_beam, lamp_high, lamp_alert, lamp_info.
+  - The Z4 mesh no longer uses the needle colour in Sport (uses car_lines).
+  - ThemeEditor builds its list from Theme.editRows() (table kEdit in thememanager.cpp),
+    grouped: SURFACES / BRAND / TEXT / CONTROLS / GAUGES / Z4 CAR / WARNING LAMPS / STATUS / STYLE.
+  - STILL TO DO: per-widget "Own colours", custom Sport palette, night tint row,
+    reset-colour rows, contrast warning, live "what this changes" highlight in the editor,
+    THEME_SPEC.txt update with the new keys.
+
+UPDATE 00:05: step 18p = info-tile text options (clock, trip info): item JSON "align"
+  (left|centre|right, empty = style default), "textfit" (default true: text area is inset
+  to the card shape via WidgetHost.shapeInset), "wrap" (word wrap). Menu rows on the place
+  page: Text align / Fit text to shape / Wrap text (info types only). Not yet applied to
+  gauge text/digital styles. Patch order: ... 18o, 18p.
+
+== 18q: true transparent edge fade ==
+ShapeCard.alphaMask (white shape, alpha ramp) + shaders/shapemask.frag (qsb via qt_add_shaders, only if Qt6::ShaderTools found;
+defines E85_SHADERS -> Config.shaderMask). WidgetHost.trueMask uses ShaderEffect(content * mask alpha). Fallback = old opaque cover.
+Untested/uncompiled. Buildroot image must enable qt6shadertools (host) for the true mask.
+
+== 18r ==
+User reported: with 18q no edge fade visible at all. Made mask sources robust (alphaCard visible + hideSource), console log of Config.shaderMask.
+Added snapRect() auto-align in layoutmanager.cpp (placeWidget + updateWidget): snaps to screen/neighbour edges, 0.008 gap. Untested.
+
+== 18s ==
+Place page: "Fine tune" (page fine: X/Y sliders wDx/wDy, bypass snapping via Layouts.setSnap(false)) and "Scale" (page scale: width/height multipliers wScW/wScH, link toggle) in SideMenu.qml; sliders drawn under the mini screen (sliderPage). Untested.
+
+== 18t == live apply: place/edit page updates the real widget as you change (liveApply/liveTimer, wLiveNew places new non-single widgets immediately; Back removes). Single-instance types (zcar, carplay, lamps, roof, clock, obc) still place on press. Untested.
+
+== 18v == Main.qml free-stage Repeater now uses count model (Layouts.freeWidgets.length) + index lookup so edits don't recreate every WidgetHost (fixes flashing/stutter). Grid-region repeaters (WidgetRegion.qml) still rebuild on change. Untested.
+
+== 18w == FULL headunit source tree (all of 18n-18v + shader mask now OPT-IN: E85_SHADER_MASK=1). User reports crashes after editing; cause not yet confirmed (need terminal output). Use CLEAN_REBUILD.sh.
+
+== 18x == swap-side button (swapBtn) in SideMenu header while editing (editingMenu). Full tree tar = 18x.
+
+== 18y == swap tab moved out of header to panel inner edge top (>> / <<). Full tree = 18y.
+
+== 18z == swap tab now small, inside panel top-right corner (swapBtn child of panel). Full tree = 18z.
+
+== 19a == Z4 widget: far more detailed wireframe; cartoon cel-shaded 3D renderer (Theme.carStyle wire|cartoon); road detail (grain, lane dashes, kerbs, verge, hills); FX toggles Theme.fxSpeed/fxPosts/fxTrees/fxKerbs; new colour roles car_paint, car_ink, road_marks (Z4 CAR group); ThemeEditor 'Z4 GRAPHIC' page (zgfx). thememanager look keys car_style, fx_*. Untested/uncompiled; cartoon draws ~450 polygons/frame - check Pi 5 performance.
+
+== 19b == Z4 graphic settings moved from the theme editor to the Z4 widget's own edit page (per-item fields cstyle/fxs/fxp/fxt/fxk, JSON keys car_style/speed_lines/lamp_posts/trees/kerbs). Theme-level car_style/fx_* removed; roles car_paint/car_ink/road_marks stay. Untested.
+
+== 19c == Clock/Trip info layout moved from colour editor 'Shape and style' to those widgets' Place page (item field istyle, JSON info_style; InfoText prefers cfg.istyle). Catalogue button for Z4 reads 'SET UP Z4 CAR >'. NOTE for builds: tar needs --touch or ninja says 'no work to do'. Untested.
+
+== 19d == Widgets (winfo) list rows were info-only with no button; now primary 'WIDGET SETTINGS >' calls openWidgetSettings(type): edits the on-screen widget of that type or adds one. Untested.
+
+== 19e == REVERTED 19b-19d per-widget fields (layoutmanager.cpp/InfoText.qml back to 19a; Clock/Trip layout stays in colour editor). Z4 graphic settings now GLOBAL Config (zcar_style, zcar_speed_lines, zcar_lamp_posts, zcar_trees, zcar_kerbs), reached ONLY via Widgets -> Z4 3D car -> 'Z4 GRAPHIC >' (page zgfx in SideMenu). Theme-level car_style/fx_* removed. Untested.
+
+== 19f == ZCarModel.js (new, pragma library): E85 body lofted from 21 stations -> 1188 verts / 3364 segs triangulated mesh + ~74 detail polylines (built once). ZCar.qml uses it: wire = 2 batched strokes + details; cartoon = coarser quads (cel shading, ink halo), FIXED palette (only 'Cartoon car paint' editable, default silver; car_ink no longer editable), fixed cartoon road/scenery colours. Wheels scaled to r=.335. Preview renders were done offline (node + matplotlib), QML itself untested.
+
+== 19g == Z4 model scaled to published E85 2.5i specs (auto-data.net): L 4091, W 1781, H 1299, wheelbase 2495, track F1473/R1523, tyre 225/50R16 (r=.316). ZCarModel.mapZ stretches model z to real axle/nose/tail positions (applied in ZCar.W). Only external dimensions are published; surface curves still approximated from photos.
+
+19h  Z4 model: all BMW badges/roundels removed (bonnet, front-wing gill, boot) from ZCarModel.js and ZCar.qml.
+     Sills lowered to about .14-.17 m between the wheels (measured from the side photo). NOT compiled/tested by me.
+
+19i  Wireframe simplified to a Fast&Furious-4 sat-nav style neon outline: only the sill, belt, shoulder and centre-crown lines
+     (glow + bright line), lights, glass, arches, door, mirrors, grilles, 4 wheel rings + 5 spokes, roof. Dense mesh no longer drawn.
+     Cartoon unchanged. NOT compiled/tested by me.
+
+19j  Wireframe style = the step 12 top-down live mesh again (ZCarWire.qml, lines in Theme.carLines). Cartoon = ZCar3D.qml (the 3D renderer).
+     ZCar.qml is now a small Loader choosing by Config.zcarStyle. The speed lines / lamp posts / trees / kerbs toggles only affect the cartoon.
+     CMake QML_FILES gained ZCarWire.qml ZCar3D.qml. NOT compiled/tested by me.
+
+19k  Correction to 19j: ZCarWire.qml is now the 3D wire car from steps 13-18 (chase camera, orbit, folding roof, DSC slide; the version
+     before the 19a rewrite), not the step 12 top-down mesh. Cartoon stays ZCar3D.qml. NOT compiled/tested by me.
+
+19l  Back to ONE ZCar.qml (ZCarWire.qml / ZCar3D.qml removed, CMake restored). Wire style = the simple 3D wire car from steps 13-18 (old body table,
+     no ZCarModel mapZ) drawn on the NEW road + scenery (speed lines, lamp posts, trees, kerbs toggles work in both styles). Cartoon unchanged.
+     NOT compiled/tested by me.
+
+19m  Cartoon car REMOVED (ZCarModel.js deleted, removed from CMake QML_FILES; "Car style" row and zc_style handler removed from SideMenu).
+     Config.zcarStyle / zcar_style still exist in config.h/.cpp but nothing reads them (harmless; remove later).
+     ZCar.qml rewritten as ONE hologram wireframe: translucent skin (3 batched fills, edge-light by facing), fine mesh, glowing sill /
+     shoulder / crown lines, a bright scan cross-section sweeping nose to tail, glowing wheel rings, ground ring + 4 corner crosses,
+     lamps, doors, folding roof. Fixes the 19l bug where wheels, doors and lamps were drawn twice. Road + the four Widgets > Z4 toggles kept.
+     Edge fade and auto-align: user says leave as they are. Checked offline with a mock canvas (render only), NOT compiled in Qt.
+
+== 19n (ZCar brake glow) - UNCOMPILED, untested on the user's build ==
+- Rear wheels light up (Theme.carFault, whole wheel) ONLY for the handbrake (smoothed zc.hb).
+- Foot brake: Vehicle has no pressure/bias property, so intensity is inferred:
+  bkI = pedal (Vehicle.brake, min .3) scaled by sharpness = speed drop (mph/s)/18, smoothed;
+  bkHeat = slow-cooling disc heat. Bias: front share .6 + .2*sharpness, rear = remainder.
+  Glow colour = Theme.carTaillights on disc + tyre ring + inner rim.
+- To use real inputs later: add brakePressure (PT-CAN 0x1F8, unverified on car) to vehiclestate.h and feed bkI from it.
+
+== 19o (Sport menu cleanup + colour transition) - UNCOMPILED, untested ==
+- Removed the "Auto meaner / darken" Sport colour mode (C++ branch deleted). Sport colours are now: Colour preset | Off.
+  Old config values "mean"/"darken"/"theme" all read as "preset". Config sport_darken_level left in place, unused.
+- Sport menu now follows the Settings flow: SPORT page = rows with "Now: X" -> o_smode, o_stheme (only if preset),
+  o_stransition, o_sspeed (hidden if transition off), o_slayout, o_sshift; tap twice / USE THIS applies. Preview Sport row on top of each.
+  Old sp_* pages and the tap-to-preview/revert machinery (spBack, spTry, spCommit...) removed.
+- New config: sport_transition off|breathe|swell|sweep (default breathe); sport_transition_speed quick|smooth|slow (450/900/1600 ms, leaving Sport x1.4).
+- ThemeManager: Look blend (all QColor roles), startFade/fadeTick on 33 ms timer, only on Sport on/off flips (not night/theme changes).
+  Swell = lit colours push towards red mid-fade. Sweep = Theme.sweep 0..1 drives a soft accent band overlay in Main.qml (z 45).
+- SettingsPanel.qml (not instantiated anywhere) still mentions the old darken buttons; harmless.
+
+== 20a (Pi 5 Buildroot pack, step 1 of "build the Pi 5 defconfig") - configured-only, NOT built ==
+File: snapshots/e85os_pi5_pack_20a.tar.gz (extract with tar xzf ... --touch -C ~, then run ~/e85os/scripts/apply_pi5.sh).
+- apply_pi5.sh patches mkconfig.sh (backup mkconfig.sh.before_pi5): for "rpi5" it drops the stock lines we replace,
+  filters softpipe + 1G rootfs out of common.defconfig.frag and appends board/e85os/rpi5.defconfig.frag. qemu path unchanged.
+  Tested only against the step12 mkconfig.sh with a mock Buildroot (generated defconfig looked right); real Buildroot not run.
+- rpi5.defconfig.frag: Mesa V3D (no software GL), DTB overlays installed (stock defconfig leaves them out), own config.txt/cmdline.txt,
+  rootfs 768M, host-e2fsprogs, own post-image script.
+- rpi5/config.txt: vc4-kms-v3d, dtparam=spi=on, dtoverlay=mcp2515-can0,oscillator=16000000,interrupt=23 (Waveshare 2-CH CAN HAT, channel 0,
+  CS GPIO8 / INT GPIO23), usb_max_current_enable=1. cmdline: root=/dev/mmcblk0p2 ro, console ttyAMA10.
+- SD image = 3 partitions (boot FAT 64M, rootfs ext4, data ext4 256M) so the existing fstab (/dev/mmcblk0p3 -> /data) and S10e85-data work.
+- Not yet done / to verify on the first real build: option names against Buildroot 2026.02.3 (mkconfig CHECK lines), DTB location in
+  BINARIES_DIR (post-image.sh globs *.dtb), kernel/Qt EGLFS on V3D, X1200 UPS (GPIO6/16) handling, PipeWire/BlueZ/GStreamer/v4l (step 2-3).
+- Next steps queued: (2) CarPlay dongle pipeline (LIVI-style, avdec_h264, projection-source layer), (3) camera + audio/Bluetooth packages.
+
+== 20b (Audio / volume control) - UNCOMPILED, untested ==
+- New C++ class AudioState (audio.h/.cpp), QML name "Audio": volume 0-100, mute, bass/treble/balance/fade -10..10, source
+  (carplay|bluetooth|usb|aux), speed-dependent volume (0-5, +vol per 20 mph), wheel keys on/off, edge strip off|left|right|bottom.
+  Settings saved to config.json (audio_* keys, 1 s debounce, via new Config::putMany). Config::value() added.
+- Volume + mute really drive ALSA: `amixer -q sset <audio_control, default Master> N%` (only if amixer exists; none on a PC).
+  Bass/treble/balance/fade/source are stored and passed to optional script /usr/bin/e85-audio-apply (args: vol mute bass treble bal fade src).
+  USB DACs usually have no tone controls, so a real tone/fade chain (PipeWire filter-chain or similar) is still TO DO.
+- I-Bus steering-wheel volume: VehicleState::volumeButton(+1/-1) from MFL(0x50)->RAD(0x68) 0x32 0x11/0x10. The simulator already sends
+  exactly this ("Vol +"/"Vol -" in MFL STEERING WHEEL). NOT verified on a real E85 (E46/E39 telegram).
+- QML: VolumeBar.qml (touch level bar), VolumeWidget.qml (widget type "volume": MUTE + bar + SOURCE, flat or upright),
+  VolumeStrip.qml (edge strip, z 43, rail opens on touch / wheel key, folds after 3.5 s), side menu SOUND page (root menu):
+  Louder / Quieter / Mute, Source, Bass, Treble, Balance, Fade, Speed volume, Wheel keys, Edge strip, Reset tone.
+- "volume" added to kTypes / single-widget list (layoutmanager.cpp), WidgetHost, WidgetPicker, SideMenu (Media category).
+
+== 20c (Phone projection slot + rear camera view) - UNCOMPILED, untested ==
+- Projection (projection.h/.cpp, QML "Projection"): state idle|connecting|connected, kind carplay|androidauto, phoneName.
+  Only driven by TEST buttons today (menu: Phone > Test CarPlay / Test Android Auto / Disconnect). The dongle code will call setStatus().
+  When a phone connects the audio source switches to CarPlay. CarPlayPanel shows waiting / connecting / connected states.
+- CameraView.qml replaces the "REAR CAMERA (Phase 5)" placeholder (Main.qml): drawn TEST VIEW + steering-following guide lines
+  (red/amber/green). property `live` is the hook for a real feed (needs QtMultimedia or a GStreamer sink later: NOT added, to avoid a new Qt dependency).
+  New setting Settings > Camera guides (config camera_guides, default on). Camera still only shows when Settings > Reverse camera is On and reverse is engaged.
+
+== 20d (new gauge styles + G-force widget) - UNCOMPILED, untested ==
+- Gauge.qml styles added: arc (open ring, Canvas), segments (24-LED bar, red zone, shift flash), vbar (upright thermometer),
+  spark (last 60 s graph, 0.5 s samples), minimal (thin text + hairline bar). Registered in kStyles (layoutmanager.cpp) and SideMenu styleList.
+  They cycle in the existing Gauge style row / Edit buttons. Saved layouts with the old four styles are unaffected.
+- New widget type "gforce" (GForce.qml): ESTIMATED lateral g (speed + steering, bicycle model, 14:1 ratio, 2.5 m wheelbase) and
+  longitudinal g (speed change). No accelerometer is fitted. Listed under Widgets > Car. Dot direction = felt force (sign may need flipping on the car).
+
+== 20e (10 new colour presets + per-widget colours) - UNCOMPILED, untested ==
+- New built-in colour presets (seeded into the themes folder if missing, added to the THEME button cycle): Carbon Red, Ice Blue,
+  Racing Green, Sunset Drive, Mono Light (light, night twin Stealth), Teal Digital, Heritage Cream (light, night twin Stealth),
+  Midnight Gold, Stealth, Signal Yellow. All 16 built-in JSON blocks validated offline.
+- Per-widget colours: widget key "palette" (a colour preset key, "" = follow the theme). Saved/loaded in layouts (layoutmanager.cpp: freeWidgets,
+  load, save, updateWidget). ThemeManager::presetColors(key) returns a preset's main colours. WidgetBase uses them for accent/needle/text/
+  dial text/red+warning zones/scale/infill/hub/labels (Gauge, Volume and G-force follow it; the card behind stays the theme's; ZCar/lamps do not yet).
+  Menu: widget place/edit page > "Widget colours" (cycles Theme colours, then every preset).
+- "Pair colour + layout" already existed: Themes > Colour presets copies a preset's colours into the current theme; Library holds saved pairs.
