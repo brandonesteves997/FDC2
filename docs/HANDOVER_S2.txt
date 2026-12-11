@@ -116,4 +116,8 @@ CHECKS FOR THE OWNER (S2 done when)
    night (simulator dimmer) it uses the night colours.
 5. A theme with the Z4 car: the car menu has Widgets; switching trees on shows them; Back to theme default.
 
-NEXT: phase S3 (Test Drive tab and checks).
+STATUS: DONE 11 Dec 2026. Owner confirmed the Studio works with S2 to S2m applied and that
+run_s1_tests.sh and run_s2_tests.sh pass. Ticked in the spec.
+
+NEXT: phase S3 (Test Drive tab and checks). The owner asked for a Test button next to Save that runs a quick
+sweep / sample drive: build it as part of the Test Drive tab, with its help entry (see the rule above).
