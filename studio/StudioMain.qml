@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import E85
 import "ItemModel.js" as M
+import "CarList.js" as CL
 import "UiStyle.js" as S
 import "HelpText.js" as H
 
@@ -33,11 +34,15 @@ Window {
     readonly property color cAccent: S.accent
     readonly property color cWarn: S.warn
     // S3e: the car the open theme is made for gives the gauges their normal ranges (File > Car)
-    Binding { target: Vehicles; property: "current"; value: Studio.vehicleId }
+    // S3e: the car can be picked before a theme is started: with no theme open, it is the car new themes start with
+    property string nextCar: "e85-25i"
+    readonly property string carId: Studio.hasDoc ? Studio.vehicleId : nextCar
+    function useCar(id) { if (Studio.hasDoc) Studio.setVehicle(id); nextCar = id }
+    Binding { target: Vehicles; property: "current"; value: win.carId }
     Connections { target: Vehicles; function onChanged() { M.setCar(Vehicles.ranges) } }
     Component.onCompleted: M.setCar(Vehicles.ranges)
     readonly property string carName: { var l = Vehicles.list
-                                        for (var i = 0; i < l.length; ++i) if (l[i].id === Studio.vehicleId) return l[i].name
+                                        for (var i = 0; i < l.length; ++i) if (l[i].id === win.carId) return l[i].name
                                         return Studio.vehicleName }
 
     property bool realSize: false
@@ -215,7 +220,7 @@ Window {
             Sep {}
             BarButton { id: screenBtn; label: "Screen: " + (prof.name || "-") + "  ▾"; maxW: 220; active: screenMenu.visible; tip: H.tip("screen")
                         onClicked: screenMenu.openUnder(screenBtn) }
-            BarButton { id: carBtn; label: "Car: " + win.carName; maxW: 170; enabled: Studio.hasDoc; tip: H.tip("car"); onClicked: panel.go("car") }
+            BarButton { id: carBtn; label: "Car: " + win.carName; maxW: 170; tip: H.tip("car"); onClicked: panel.go("car") }
             UiSegment {
                 id: modeSeg
                 options: [{ k: "head_unit", n: "Head unit" }, { k: "cluster", n: "Cluster" }]
@@ -278,6 +283,10 @@ Window {
         function home() { armed = ""; Studio.endFilePreview(); stack = ["root"] }
         // S3e: a car being made or changed (File > Car > Add a car / Change)
         property var carDraft: null
+        property string pickB: ""                 // S3e: the pick list: brand, model, engine ("" = not chosen yet)
+        property string pickM: ""
+        property string pickE: ""
+        property bool picked: false               // the boxes were filled from the list (shows the check note)
         readonly property var carRows: [
             { k: "rpm", n: "RPM", u: "rpm", f: ["min", "max", "danger"] },
             { k: "speed_mph", n: "Speed in mph", u: "mph", f: ["min", "max"] },
@@ -290,8 +299,9 @@ Window {
         readonly property var carFieldNames: ({ min: "Starts at", max: "Ends at", danger: "Danger from", low: "Warning below" })
         function editCar(v, asNew) {             // v: a car from Vehicles.list; asNew: start a new car from it
             var d = JSON.parse(JSON.stringify(v))
-            panel.carDraft = { id: asNew ? "" : d.id, name: asNew ? "" : d.name, engine: asNew ? "" : (d.engine || ""),
+            panel.carDraft = { id: asNew ? "" : d.id, base: d.id || "", name: asNew ? "" : d.name, engine: asNew ? "" : (d.engine || ""),
                                redline_rpm: d.redline_rpm || 6500, gauges: d.gauges || {} }
+            panel.pickB = ""; panel.pickM = ""; panel.pickE = ""; panel.picked = false
             Vehicles.reload()
             go("editcar")
         }
@@ -317,7 +327,7 @@ Window {
         UiTabs {
             id: tabRow
             width: parent.width - 1 - 30
-            tabs: Studio.hasDoc ? [ { k: "parts", n: "Parts", tip: H.tip("parts") }, { k: "file", n: "File", tip: H.tip("files") }, { k: "help", n: "Help", tip: H.tip("help") } ]
+            tabs: Studio.hasDoc ? [ { k: "file", n: "File", tip: H.tip("files") }, { k: "parts", n: "Parts", tip: H.tip("parts") }, { k: "help", n: "Help", tip: H.tip("help") } ]
                                 : [ { k: "file", n: "File", tip: H.tip("files") }, { k: "help", n: "Help", tip: H.tip("help") } ]
             current: win.tab
             onPicked: (k) => win.tab = k
@@ -375,7 +385,7 @@ Window {
                     MenuRow { tip: H.tip("newtheme"); label: "New theme"; hint: "Choose the screen and starting colours"; accent: true; arrow: true; onClicked: panel.go("newtheme") }
                     MenuRow { tip: H.tip("library"); label: "Library"; hint: Studio.library.length + " saved theme" + (Studio.library.length === 1 ? "" : "s"); arrow: true; onClicked: panel.go("library") }
                     MenuRow { tip: H.tip("screen"); label: "Screen"; hint: (prof.name || "-") + "  ·  " + pxW + " x " + pxH; arrow: true; onClicked: panel.go("screen") }
-                    MenuRow { tip: H.tip("car"); label: "Car"; hint: win.carName; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("car") }
+                    MenuRow { tip: H.tip("car"); label: "Car"; hint: win.carName + (Studio.hasDoc ? "" : "  ·  for new themes"); arrow: true; onClicked: panel.go("car") }
                     MenuRow { tip: H.tip("details"); label: "Theme details"; hint: Studio.hasDoc ? Studio.docName + (Studio.docAuthor !== "" ? "  ·  " + Studio.docAuthor : "") : "No theme open"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("details") }
                     MenuRow { tip: H.tip("save"); label: "Save"; hint: !Studio.hasDoc ? "No theme open" : (Studio.dirty ? "Unsaved changes" : "Saved"); enabled: Studio.hasDoc; onClicked: win.doSave("") }
                     MenuRow { tip: H.tip("saveas"); label: "Save as"; hint: "Save a copy under a new name"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("saveas") }
@@ -471,6 +481,13 @@ Window {
                         UiField { tip: H.tip("newtheme"); id: ntW; width: (parent.width - 8) / 2; label: "Width"; suffix: "px"; numeric: true; placeholder: "1280" }
                         UiField { tip: H.tip("newtheme"); id: ntH; width: (parent.width - 8) / 2; label: "Height"; suffix: "px"; numeric: true; placeholder: "720" }
                     }
+                    // S3e: the car, chosen before starting (File > Car adds or changes cars)
+                    UiDropdown { tip: H.tip("car");
+                        label: "Car"
+                        options: panel.page === "newtheme" ? Vehicles.list.map(function (v) { return { k: v.id, n: v.name } }) : []
+                        current: win.nextCar
+                        onPicked: (k) => win.nextCar = k
+                    }
                     UiDropdown { tip: H.tip("newtheme");
                         label: "Starting colours"
                         options: panel.page === "newtheme" ? Theme.themeList().map(function (t) { return { k: t.key, n: t.name, c1: "" + t.bg, c2: "" + t.accent } }) : []
@@ -489,7 +506,7 @@ Window {
                         hint: panel.armed === "new" ? "Your unsaved changes to " + Studio.docName + " are lost" : "You name it when you save it"
                         warn: panel.armed === "new"; accent: true
                         enabled: nt.w >= 320 && nt.h >= 200 && nt.diag >= 3
-                        onClicked: panel.guarded("new", function() { Studio.newTheme(nt.diag, nt.w, nt.h, nt.colours); panel.home(); win.tab = "parts" })
+                        onClicked: panel.guarded("new", function() { Studio.newTheme(nt.diag, nt.w, nt.h, nt.colours, win.nextCar); panel.home(); win.tab = "parts" })
                     }
                 }
 
@@ -551,12 +568,12 @@ Window {
                                 label: modelData.name
                                 hint: "Redline " + modelData.redline_rpm + " rpm" + (modelData.engine ? "  ·  " + modelData.engine : "")
                                       + (modelData.custom ? "  ·  made by you" : "  ·  built in")
-                                marked: modelData.id === Studio.vehicleId
-                                onClicked: Studio.setVehicle(modelData.id)
+                                marked: modelData.id === win.carId
+                                onClicked: win.useCar(modelData.id)
                             }
                             // the car in use can be changed (a built-in car is copied into a new one) or, if you made it, deleted
                             Flow {
-                                visible: modelData.id === Studio.vehicleId
+                                visible: modelData.id === win.carId
                                 x: 20; width: parent.width - 40; spacing: S.sp2; bottomPadding: S.sp2
                                 UiButton { label: modelData.custom ? "Change" : "Change a copy"; tip: H.tip("caredit")
                                            onClicked: panel.editCar(modelData, !modelData.custom) }
@@ -566,14 +583,14 @@ Window {
                                                if (panel.armed !== "delcar" + modelData.id) { panel.armed = "delcar" + modelData.id; return }
                                                panel.armed = ""
                                                var id = modelData.id
-                                               Studio.setVehicle(Vehicles.list[0].id)
+                                               win.useCar(Vehicles.list[0].id)
                                                Vehicles.removeCustom(id)
                                            } }
                             }
                         }
                     }
                     MenuRow { tip: H.tip("caradd"); label: "Add a car"; hint: "Name it and set its gauge ranges"; accent: true; arrow: true
-                              onClicked: { var v = Vehicles.get(Studio.vehicleId); panel.editCar(v.id ? v : Vehicles.list[0], true) } }
+                              onClicked: { var v = Vehicles.get(win.carId); panel.editCar(v.id ? v : Vehicles.list[0], true) } }
                 }
 
                 // ---------------- car details (S3e: a new car, or one you made, being changed)
@@ -581,6 +598,38 @@ Window {
                     width: parent.width; spacing: S.sp1
                     visible: panel.page === "editcar" && panel.carDraft !== null
                     Item { width: 1; height: 6 }
+                    // S3e: fill the boxes from the pick list: brand, then model, then engine (or type it in)
+                    InfoText { text: "Pick the car from the list to fill the boxes below, or type them in." }
+                    Column {
+                        x: 20; width: parent.width - 40; spacing: S.sp2
+                        UiDropdown { tip: H.tip("carlist"); label: "Brand"
+                            options: panel.page === "editcar" ? CL.brandOptions() : []
+                            current: panel.pickB
+                            onPicked: (k) => { panel.pickB = k; panel.pickM = ""; panel.pickE = "" } }
+                        UiDropdown { tip: H.tip("carlist"); label: "Model"
+                            visible: panel.pickB !== "" && panel.pickB !== CL.NOT
+                            options: visible ? CL.modelOptions(panel.pickB) : []
+                            current: panel.pickM
+                            onPicked: (k) => {
+                                panel.pickM = k; panel.pickE = ""
+                                if (k === CL.NOT) panel.setCar1("name", panel.pickB + " ")
+                            } }
+                        UiDropdown { tip: H.tip("carlist"); label: "Engine"
+                            visible: panel.pickM !== "" && panel.pickM !== CL.NOT
+                            options: visible ? CL.engineOptions(panel.pickB, panel.pickM) : []
+                            current: panel.pickE
+                            onPicked: (k) => {
+                                panel.pickE = k
+                                var c = CL.carFor(panel.pickB, panel.pickM, k)
+                                if (c) {
+                                    var d = JSON.parse(JSON.stringify(panel.carDraft))
+                                    d.name = c.name; d.engine = c.engine; d.redline_rpm = c.redline_rpm; d.gauges = c.gauges
+                                    panel.carDraft = d; panel.picked = true
+                                } else panel.setCar1("name", panel.pickB + " " + panel.pickM + " ")
+                            } }
+                    }
+                    InfoText { visible: panel.picked; color: win.cWarn
+                               text: "Filled from the list. The redline is the usual figure for that engine: check it against your own rev counter, and change any box that is different on your car." }
                     Field { label: "Car name"; placeholder: "For example BMW Z4 E85 3.0i"; tip: H.tip("caradd")
                             text: panel.carDraft ? panel.carDraft.name : ""; onDone: panel.setCar1("name", text) }
                     Field { label: "Engine (optional)"; placeholder: "For example M54B30"; tip: H.tip("caradd")
@@ -618,7 +667,7 @@ Window {
                             if (win.activeFocusItem) win.activeFocusItem.focus = false        // keep a box still being typed in
                             Qt.callLater(function () {
                                 var id = Vehicles.saveCustom(panel.carDraft)
-                                if (id !== "") { Studio.setVehicle(id); panel.back() }
+                                if (id !== "") { win.useCar(id); panel.back() }
                             })
                         }
                     }

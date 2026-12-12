@@ -622,6 +622,10 @@ QJsonObject toLegacy(const ThemeDoc &doc, const QString &graphicsKey)
     o.insert("wing_fraction", doc.layout.value("wing_fraction").toDouble(0.30));
     o.insert("widgets", ws);
     o.insert("theme", theme);
+    // S3e: the car the theme was made for, so the head unit's gauges use its ranges
+    const QJsonObject car = doc.manifest.value("vehicle_profile").toObject();
+    if (!car.isEmpty())
+        o.insert("car", car);
     o.insert("package", QJsonObject{ { "id", doc.id() },
                                      { "format_version", doc.manifest.value("format_version").toInt() },
                                      { "designed_for", doc.manifest.value("designed_for").toString() } });

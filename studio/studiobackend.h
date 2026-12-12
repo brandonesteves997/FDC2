@@ -98,7 +98,7 @@ public:
     // S2 library
     // empty theme (unsaved, named when it is first saved) for a screen of this size and resolution, starting
     // from a colour set; a matching screen profile is used, or one is added
-    Q_INVOKABLE void newTheme(double diagonalIn, int widthPx, int heightPx, const QString &colourSet);
+    Q_INVOKABLE void newTheme(double diagonalIn, int widthPx, int heightPx, const QString &colourSet, const QString &vehicleId = QString());   // S3e: the car chosen before starting
     Q_INVOKABLE bool duplicateFile(const QString &path);
     Q_INVOKABLE bool renameFile(const QString &path, const QString &name);
     Q_INVOKABLE bool deleteFile(const QString &path);
@@ -142,6 +142,7 @@ signals:
     void canvasReloaded(bool opened);               // S2: another theme opened (true) or undo / redo (false): the Edit panel resets
 
 private:
+    ThemeDoc withCar(const ThemeDoc &d) const;          // S3e: the doc with its car written into the manifest
     QVariantList m_customShapes;
     void loadCustomShapes();
     void writeCustomShapes();

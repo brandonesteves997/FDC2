@@ -33,6 +33,9 @@ Rectangle {
     readonly property string type: item ? item.type : ""
     readonly property bool gauge: M.isGauge(type)
     readonly property string unit: Config.speedUnit
+    // S3e: the speed unit plus the chosen car's ranges, for the gauge limit sliders: when the car or its ranges
+    // change, everything worked out from them is worked out again
+    readonly property string limUnit: { M.setCar(Vehicles.ranges); return Config.speedUnit + "|" + JSON.stringify(Vehicles.ranges) }
     property var lookClip: null                 // copied look (design, text, colours)
     // ---- S3e: card shape points ----
     property bool ptsOnScreen: false            // the dots are edited on the canvas (StudioMain draws them there)
@@ -178,7 +181,7 @@ Rectangle {
     onTypeChanged: testOn = false
     function testRange() {
         if (!item || !gauge) return [0, 1]
-        return [M.limVal(item, "min", unit), M.limVal(item, "max", unit)]
+        return [M.limVal(item, "min", ins.limUnit), M.limVal(item, "max", ins.limUnit)]
     }
     function fxOf(o) { return (o && o.fx) ? o.fx : ({}) }
     function setFx(k, v) { put({ fx: M.with1(fxOf(item), k, v) }) }
@@ -197,7 +200,7 @@ Rectangle {
                     txt: o.txt || ({}), fx: { card: (o.fx || {}).card || "", edge: (o.fx || {}).edge || ({}) },
                     testlit: o.type === "lamps", demo: "", x: 0, y: 0, w: 1, h: 1, z: 0 }
         // tiles hold still (a fixed value, the Z4 parked) so a page of them stays quick
-        if (M.isGauge(o.type)) baseCfg.testv = M.limVal(o, "min", unit) + (M.limVal(o, "max", unit) - M.limVal(o, "min", unit)) * 0.62
+        if (M.isGauge(o.type)) baseCfg.testv = M.limVal(o, "min", ins.limUnit) + (M.limVal(o, "max", ins.limUnit) - M.limVal(o, "min", ins.limUnit)) * 0.62
         if (o.type === "zcar") baseCfg.still = true
     }
     function bcl() { return baseCfg.cluster || ({}) }
@@ -342,7 +345,7 @@ Rectangle {
                 visible: ins.testOn && ins.gauge
                 readonly property var rg: ins.testRange()
                 label: "Value"; value: (ins.testV - rg[0]) / Math.max(0.001, rg[1] - rg[0])
-                valueText: ins.testV.toFixed(ins.type === "volt" || ins.type === "boost" ? 1 : 0) + " " + M.limInfo(ins.type, ins.unit, ins.item).unit
+                valueText: ins.testV.toFixed(ins.type === "volt" || ins.type === "boost" ? 1 : 0) + " " + M.limInfo(ins.type, ins.limUnit, ins.item).unit
                 onMoved: (v) => ins.testV = rg[0] + v * (rg[1] - rg[0])
             }
             Flow {
@@ -350,12 +353,12 @@ Rectangle {
                 width: parent.width; spacing: S.sp1
                 UiButton { tip: H.tip("tester"); label: "Bottom"; onClicked: ins.testV = ins.testRange()[0] }
                 UiButton { tip: H.tip("tester"); label: "Top"; onClicked: ins.testV = ins.testRange()[1] }
-                UiButton { tip: H.tip("tester"); visible: ins.item !== null && M.limVal(ins.item, "red", ins.unit) >= 0; label: "Danger"
-                           onClicked: ins.testV = Math.min(ins.testRange()[1], M.limVal(ins.item, "red", ins.unit) + (ins.testRange()[1] - ins.testRange()[0]) * 0.03) }
-                UiButton { tip: H.tip("tester"); visible: ins.item !== null && M.limVal(ins.item, "low", ins.unit) >= 0; label: "Low warning"
-                           onClicked: ins.testV = Math.max(ins.testRange()[0], M.limVal(ins.item, "low", ins.unit) - (ins.testRange()[1] - ins.testRange()[0]) * 0.03) }
-                UiButton { tip: H.tip("tester"); visible: ins.item !== null && M.limVal(ins.item, "high", ins.unit) >= 0; label: "High warning"
-                           onClicked: ins.testV = Math.min(ins.testRange()[1], M.limVal(ins.item, "high", ins.unit) + (ins.testRange()[1] - ins.testRange()[0]) * 0.03) }
+                UiButton { tip: H.tip("tester"); visible: ins.item !== null && M.limVal(ins.item, "red", ins.limUnit) >= 0; label: "Danger"
+                           onClicked: ins.testV = Math.min(ins.testRange()[1], M.limVal(ins.item, "red", ins.limUnit) + (ins.testRange()[1] - ins.testRange()[0]) * 0.03) }
+                UiButton { tip: H.tip("tester"); visible: ins.item !== null && M.limVal(ins.item, "low", ins.limUnit) >= 0; label: "Low warning"
+                           onClicked: ins.testV = Math.max(ins.testRange()[0], M.limVal(ins.item, "low", ins.limUnit) - (ins.testRange()[1] - ins.testRange()[0]) * 0.03) }
+                UiButton { tip: H.tip("tester"); visible: ins.item !== null && M.limVal(ins.item, "high", ins.limUnit) >= 0; label: "High warning"
+                           onClicked: ins.testV = Math.min(ins.testRange()[1], M.limVal(ins.item, "high", ins.limUnit) + (ins.testRange()[1] - ins.testRange()[0]) * 0.03) }
                 UiButton { tip: H.tip("tester"); label: sweepAnim.running ? "Stop sweep" : "Sweep"; onClicked: sweepAnim.running ? sweepAnim.stop() : sweepAnim.start() }
             }
             SequentialAnimation {
@@ -689,9 +692,9 @@ Rectangle {
                 tip: H.tip("colourshift")
                 shown: designSec.shownHere && designSec.isStep
                 note: (ins.cl().stepfill || "") === "shift" ? "Colour shift" : "One colour"
-                readonly property real lo: ins.item ? Number(M.limVal(ins.item, "min", ins.unit)) : 0
-                readonly property real hi: ins.item ? Math.max(lo + 1, Number(M.limVal(ins.item, "max", ins.unit))) : 1
-                readonly property var info: ins.item ? M.limInfo(ins.item.type, ins.unit, ins.item) : ({ unit: "", st: 1 })
+                readonly property real lo: ins.item ? Number(M.limVal(ins.item, "min", ins.limUnit)) : 0
+                readonly property real hi: ins.item ? Math.max(lo + 1, Number(M.limVal(ins.item, "max", ins.limUnit))) : 1
+                readonly property var info: ins.item ? M.limInfo(ins.item.type, ins.limUnit, ins.item) : ({ unit: "", st: 1 })
                 readonly property var pts: { var a = ins.cl().cshift; return a && a.length ? a : [] }
                 property int openPt: -1
                 function setPts(a) { ins.setCl("cshift", a.length ? a : "") }
@@ -776,7 +779,7 @@ Rectangle {
                         id: limRow
                         required property var modelData
                         width: parent.width; spacing: S.sp1
-                        readonly property bool fxShown: modelData.fx !== undefined && ins.item !== null && M.limVal(ins.item, modelData.k, ins.unit) >= 0
+                        readonly property bool fxShown: modelData.fx !== undefined && ins.item !== null && M.limVal(ins.item, modelData.k, ins.limUnit) >= 0
                         readonly property string fxNow: (ins.item && ins.item.lim ? ins.item.lim[modelData.fx] : "") || ""
                         Item {
                             width: parent.width; height: limSl.height
@@ -784,10 +787,10 @@ Rectangle {
                                 id: limSl
                                 width: parent.width
                                 label: limRow.modelData.t
-                                value: ins.shownItem ? M.limPos(ins.shownItem, limRow.modelData.k, ins.unit) : 0
-                                valueText: ins.shownItem ? M.limText(ins.shownItem, limRow.modelData.k, ins.unit) : ""
-                                onMoved: (v) => ins.tryProps = { lim: M.with1(ins.item.lim || ({}), limRow.modelData.k, M.limFromPos(ins.item, limRow.modelData.k, v, ins.unit)) }
-                                onReleased: (v) => { var l = M.with1(ins.item.lim || ({}), limRow.modelData.k, M.limFromPos(ins.item, limRow.modelData.k, v, ins.unit)); ins.tryProps = null; ins.put({ lim: l }) }
+                                value: ins.shownItem ? M.limPos(ins.shownItem, limRow.modelData.k, ins.limUnit) : 0
+                                valueText: ins.shownItem ? M.limText(ins.shownItem, limRow.modelData.k, ins.limUnit) : ""
+                                onMoved: (v) => ins.tryProps = { lim: M.with1(ins.item.lim || ({}), limRow.modelData.k, M.limFromPos(ins.item, limRow.modelData.k, v, ins.limUnit)) }
+                                onReleased: (v) => { var l = M.with1(ins.item.lim || ({}), limRow.modelData.k, M.limFromPos(ins.item, limRow.modelData.k, v, ins.limUnit)); ins.tryProps = null; ins.put({ lim: l }) }
                             }
                         }
                         // plugin trial: the effect is an on/off switch (off = steady colour, the standard); its styles show once on
@@ -823,7 +826,7 @@ Rectangle {
                     }
                 }
                 Row {
-                    visible: ins.item !== null && ins.gauge && M.limVal(ins.item, "mark", ins.unit) >= 0
+                    visible: ins.item !== null && ins.gauge && M.limVal(ins.item, "mark", ins.limUnit) >= 0
                     spacing: S.sp2
                     Text { anchors.verticalCenter: parent.verticalCenter; text: "Marker colour"; color: S.text; font.pixelSize: S.fs }
                     Repeater {

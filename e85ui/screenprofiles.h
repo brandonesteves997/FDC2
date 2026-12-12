@@ -77,6 +77,12 @@ public:
     Q_INVOKABLE QString saveCustom(const QVariantMap &car);
     Q_INVOKABLE bool removeCustom(const QString &id);
     Q_INVOKABLE void reload();
+    // S3e: a theme carries its car (manifest "vehicle_profile"). The head unit follows the car of the theme on
+    // screen (setThemeCar from the active layout); the Studio does not (it edits the car itself).
+    void setThemeCar(const QVariantMap &car);
+    void setFollowTheme(bool on) { m_followTheme = on; emit changed(); }
+    // a car met inside a theme opened in the Studio that this PC does not have yet: kept as one of your cars
+    bool adopt(const QVariantMap &car);
 
 signals:
     void changed();
@@ -86,4 +92,6 @@ private:
     QString m_error;
     QString m_current;
     QVariantList m_list;
+    QVariantMap m_themeCar;
+    bool m_followTheme = true;
 };

@@ -39,6 +39,7 @@ StudioBackend::StudioBackend(E85Core &core, const QString &studioDataDir, const 
     QDir().mkpath(libraryDir());
     QDir().mkpath(m_studioDir + "/autosave");
     loadCustomShapes();                                   // S3e
+    m_core.vehicles().setFollowTheme(false);             // S3e: the Studio shows the car picked in File > Car, not a saved copy
     connect(&m_autosaveTimer, &QTimer::timeout, this, &StudioBackend::autosave);
     // S3: shownProfile follows the open theme, but only says so when the screen really changes (not on every edit)
     connect(this, &StudioBackend::docChanged, this, [this] {
@@ -145,6 +146,22 @@ QString StudioBackend::vehicleId() const
 {
     const QString id = m_doc.manifest.value("vehicle").toString();
     return id.isEmpty() ? VehicleProfiles::defaultId() : id;
+}
+
+// S3e: the theme file carries the whole car it is made for (name, redline, gauge ranges), so the head unit's
+// gauges use the same ranges as the Studio, whatever car it is
+ThemeDoc StudioBackend::withCar(const ThemeDoc &d) const
+{
+    ThemeDoc out = d;
+    QString id = out.manifest.value("vehicle").toString();
+    if (id.isEmpty())
+        id = VehicleProfiles::defaultId();
+    QVariantMap v = m_core.vehicles().get(id);
+    if (v.isEmpty())
+        return out;                                      // keep whatever copy the file already has
+    v.remove("custom");
+    out.manifest.insert("vehicle_profile", QJsonObject::fromVariantMap(v));
+    return out;
 }
 
 QString StudioBackend::vehicleName() const
@@ -339,7 +356,10 @@ bool StudioBackend::openFile(const QString &path)
         setStatus(QStringLiteral("Cannot open: ") + p.first());
         return false;
     }
-    openDoc(d, path, d, QStringLiteral("Opened ") + d.name());
+    // S3e: a theme made for a car this PC does not have brings that car with it
+    const bool kept = m_core.vehicles().adopt(d.manifest.value("vehicle_profile").toObject().toVariantMap());
+    openDoc(d, path, d, QStringLiteral("Opened ") + d.name()
+                        + (kept ? QStringLiteral(" (its car was added to File > Car)") : QString()));
     return true;
 }
 
@@ -501,7 +521,7 @@ bool StudioBackend::save(const QString &previewFile)
     }
     m_doc.manifest.insert("modified", QDateTime::currentDateTime().toString(Qt::ISODate));
     QString err;
-    if (!ThemePackage::write(m_path, m_doc, &err)) {
+    if (!ThemePackage::write(m_path, withCar(m_doc), &err)) {
         setStatus(QStringLiteral("Not saved: ") + err);
         emit docChanged();
         return false;
@@ -567,8 +587,9 @@ QString StudioBackend::exportTo(const QString &stickRoot)
     QDir().mkpath(dir);
     const QString out = dir + "/" + QFileInfo(m_path).fileName();
     QFile::remove(out);
-    if (!QFile::copy(m_path, out)) {
-        setStatus(QStringLiteral("Export failed: cannot write ") + dir);
+    QString werr;
+    if (!ThemePackage::write(out, withCar(m_doc), &werr)) {      // S3e: written fresh, so it carries the car as it is now
+        setStatus(QStringLiteral("Export failed: cannot write ") + dir + (werr.isEmpty() ? QString() : QStringLiteral(" (") + werr + QStringLiteral(")")));
         return status();
     }
     QString note;
@@ -589,7 +610,7 @@ void StudioBackend::attachPreview(const QString &previewFile)
         return;
     m_doc.files.insert("preview_" + profileId() + ".png", f.readAll());
     QString err;
-    if (ThemePackage::write(m_path, m_doc, &err))
+    if (ThemePackage::write(m_path, withCar(m_doc), &err))
         m_saved = m_doc;
     else
         qWarning("Studio: preview not stored: %s", qPrintable(err));
@@ -605,7 +626,7 @@ void StudioBackend::autosave()
     ThemeDoc d = m_doc;
     d.manifest.insert("autosave_of", m_path);          // where it belongs, for Restore
     QString err;
-    if (ThemePackage::write(autosaveFile(), d, &err)) {
+    if (ThemePackage::write(autosaveFile(), withCar(d), &err)) {
         m_autosaved = m_doc;
         qInfo("Studio: autosaved %s", qPrintable(docName()));
     } else {
@@ -805,7 +826,7 @@ void StudioBackend::showOnCanvas()
 
 // ------------------------------------------------------------------ S2 library
 
-void StudioBackend::newTheme(double diagonalIn, int widthPx, int heightPx, const QString &colourSet)
+void StudioBackend::newTheme(double diagonalIn, int widthPx, int heightPx, const QString &colourSet, const QString &vehicleId)
 {
     if (diagonalIn < 3 || diagonalIn > 60 || widthPx < 320 || heightPx < 200) {
         setStatus(QStringLiteral("New theme: choose a screen size and a resolution"));
@@ -831,7 +852,8 @@ void StudioBackend::newTheme(double diagonalIn, int widthPx, int heightPx, const
         }
     }
     const QJsonObject day = m_core.theme().presetTheme(colourSet.isEmpty() ? QStringLiteral("ember") : colourSet);
-    const ThemeDoc d = ThemePackage::newBlank(QStringLiteral("Untitled theme"), sp.get(pid), VehicleProfiles::defaultId(), day);
+    const QString car = m_core.vehicles().has(vehicleId) ? vehicleId : VehicleProfiles::defaultId();
+    const ThemeDoc d = ThemePackage::newBlank(QStringLiteral("Untitled theme"), sp.get(pid), car, day);
     openDoc(d, QString(), ThemeDoc(), QStringLiteral("New theme on ") + sp.get(pid).value("name").toString()
                                           + QStringLiteral(" - add parts, then Save (you name it then)"));
 }

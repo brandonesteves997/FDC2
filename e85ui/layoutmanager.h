@@ -70,6 +70,7 @@ public:
     QString activeName() const { return m_activeName; }
     bool sportAuto() const { return m_sport; }
     double wingFraction() const { return m_wing; }
+    QVariantMap activeCar() const { return m_car.toVariantMap(); }      // S3e: the car the theme on screen was made for
     QVariantList presets() const { return m_presets; }
     QVariantList topWidgets() const { return m_regions.value("top"); }
     QVariantList leftWidgets() const { return m_regions.value("left"); }
@@ -210,6 +211,7 @@ private:
     QByteArray m_sessBackup;
     QJsonObject m_previewBackup;
     double m_wing = 0.30;
+    QJsonObject m_car;
     QString m_stage = "grid";
     QVariantList m_presets;
     QHash<QString, QVariantList> m_regions;

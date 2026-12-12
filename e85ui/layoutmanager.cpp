@@ -2757,6 +2757,7 @@ void LayoutManager::parse(const QJsonObject &o)
         m_regions[r] = QVariantList();
     m_wing = qBound(0.15, o.value("wing_fraction").toDouble(0.30), 0.45);
     m_stage = (o.value("stage").toString() == "free") ? "free" : "grid";
+    m_car = o.value("car").toObject();                  // S3e: the car the theme was made for (may be empty)
 
     const QJsonArray arr = o.value("widgets").toArray();
     int n = 0;
@@ -3269,6 +3270,8 @@ QJsonObject LayoutManager::toJson() const
     o.insert(QStringLiteral("widgets"), arr);
     if (!m_themeObj.isEmpty())
         o.insert(QStringLiteral("theme"), m_themeObj);
+    if (!m_car.isEmpty())
+        o.insert(QStringLiteral("car"), m_car);
     return o;
 }
 

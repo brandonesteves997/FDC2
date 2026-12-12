@@ -331,8 +331,9 @@ var warnFx = [ { k: "", n: "Steady", h: "Colour only" }, { k: "flash", n: "Flash
 var carRanges = null
 function setCar(r) { carRanges = r || null }
 function limInfo(t, speedUnit, o) {
+    speedUnit = String(speedUnit).split("|")[0]          // the Inspector passes "mph|<car>" so its bindings follow the car
     var b = limInfoBase(t, speedUnit, o)
-    if (!carRanges || (t === "boost")) return b
+    if (!carRanges || (t === "boost" && o && o.lim && o.lim.unit === "psi")) return b
     var c = carRanges[t === "speed" ? (speedUnit === "kmh" ? "speed_kmh" : "speed_mph") : t]
     if (!c) return b
     var r = {}; for (var k in b) r[k] = b[k]

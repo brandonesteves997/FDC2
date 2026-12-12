@@ -247,8 +247,36 @@ void VehicleProfiles::setCurrent(const QString &id)
     emit changed();
 }
 
+void VehicleProfiles::setThemeCar(const QVariantMap &car)
+{
+    if (car == m_themeCar)
+        return;
+    m_themeCar = car;
+    emit changed();
+}
+
+bool VehicleProfiles::adopt(const QVariantMap &car)
+{
+    const QString id = car.value("id").toString();
+    if (id.isEmpty() || has(id) || car.value("gauges").toMap().isEmpty() || slug(id) != id)
+        return false;
+    QJsonObject o = QJsonObject::fromVariantMap(car);
+    o.remove("custom");
+    QDir().mkpath(m_dir);
+    QSaveFile f(m_dir + "/" + id + ".json");
+    bool ok = f.open(QIODevice::WriteOnly);
+    if (ok) { f.write(QJsonDocument(o).toJson()); ok = f.commit(); }
+    if (ok) {
+        qInfo("Vehicles: kept %s from a theme", qPrintable(id));
+        reload();
+    }
+    return ok;
+}
+
 QVariantMap VehicleProfiles::ranges() const
 {
+    if (m_followTheme && !m_themeCar.value("gauges").toMap().isEmpty())
+        return m_themeCar.value("gauges").toMap();          // the car the theme on screen was made for
     QVariantMap v = get(m_current);
     if (v.isEmpty())
         v = get(defaultId());
@@ -277,12 +305,16 @@ QString VehicleProfiles::saveCustom(const QVariantMap &car)
     QString id = car.value("id").toString();
     const QVariantMap old = get(id);
     if (id.isEmpty() || old.isEmpty() || !old.value("custom").toBool()) {     // new car (or a copy of a built-in one)
-        const QString base = slug(name).isEmpty() ? QStringLiteral("car") : slug(name);
+        const QString s = slug(name);
+        const QString base = (s.isEmpty() || s == QLatin1String("screen")) ? QStringLiteral("car") : s;   // slug() says "screen" for a name with no letters
         id = base;
         for (int n = 2; has(id); ++n)
             id = base + "-" + QString::number(n);
     }
-    QJsonObject o = QJsonObject::fromVariantMap(old.isEmpty() ? get(defaultId()) : old);   // keeps the signal map
+    QVariantMap from = old.isEmpty() ? get(car.value("base").toString()) : old;     // a copy keeps its car's signal map
+    if (from.isEmpty())
+        from = get(defaultId());
+    QJsonObject o = QJsonObject::fromVariantMap(from);
     o.remove("custom");
     o["id"] = id;
     o["name"] = name;

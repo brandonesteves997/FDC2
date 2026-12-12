@@ -85,6 +85,10 @@ E85Core::E85Core(const E85Options &opt)
     m_profiles = std::make_unique<ScreenProfiles>(opt.dataDir);
     m_vehicles = std::make_unique<VehicleProfiles>(opt.dataDir);
     m_importer = std::make_unique<ThemeImporter>(m_config.get(), m_layouts.get());
+    // S3e: the gauges use the ranges of the car the theme on screen was made for
+    VehicleProfiles *vehicles = m_vehicles.get();
+    QObject::connect(layouts, &LayoutManager::changed, vehicles, [layouts, vehicles] { vehicles->setThemeCar(layouts->activeCar()); });
+    vehicles->setThemeCar(layouts->activeCar());
     AudioState *audio = m_audio.get();
     QObject::connect(m_projection.get(), &Projection::becameConnected, audio, [audio] { audio->setSource("carplay"); });
 }

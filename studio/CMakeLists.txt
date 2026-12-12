@@ -7,6 +7,6 @@ qt_add_qml_module(e85-studio
     QML_FILES StudioMain.qml PartsPanel.qml Inspector.qml ColourPicker.qml
               UiSection.qml UiSwitch.qml UiSlider.qml UiButton.qml UiChoice.qml UiField.qml UiDropdown.qml
               UiTip.qml UiInfo.qml UiTabs.qml HelpPanel.qml ZonePicker.qml DemoPlayer.qml StudioMap.qml TestDrive.qml UiTiles.qml FullPreview.qml FadeTone.qml UiFold.qml UiSegment.qml UiScrollBar.qml
-              ItemModel.js UiStyle.js HelpText.js HelpDemos.js
+              ItemModel.js UiStyle.js HelpText.js HelpDemos.js CarList.js
 )
 target_link_libraries(e85-studio PRIVATE e85ui e85uiplugin)
