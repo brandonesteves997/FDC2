@@ -1,0 +1,142 @@
+HANDOVER S3 - Test Drive tab, standards checks, and the owner's Studio rework list (12 Dec 2026)
+=============================================================================================
+
+Status: built in one patch (S3.patch), not yet compiled or tested by the owner. Phase S3 stays unticked in the
+spec until the owner says "all good". Then the fix patches are rolled into ONE final patch, committed as one
+commit, and every patch file is deleted (spec rule "Patches and GitHub").
+
+What S3 adds (spec phase S3)
+----------------------------
+Studio
+- TEST DRIVE tab (top bar: Edit | Test Drive). The real head-unit screen at the profile (own side menu, touch,
+  no editor boxes). Fit / Real size / Full screen (= the Preview window below). Another screen profile can be
+  previewed (preview only). Touch sizes overlay (red under 12 mm). Day/Night, Sport, CarPlay quick switches.
+- Built-in simulator (studio/drivesim.*, QML "Drive"). Feeds VehicleState with real PT-CAN frames and I-Bus
+  telegrams (same encoding as sim/e85_sim.py) through VehicleState::injectFrame/injectTelegram; the real buses
+  are muted while it is on. Every value has a control; gear N/1-6/R makes rpm follow speed; steering-wheel keys
+  send the real MFL telegrams. Ten drives: Start-up, Idle, Town, Motorway, Redline sweep, Test sweep (30 s, the
+  Test button by Save), Redline pulls, Sport on and off, Reverse park, Night drive. Play/pause (Space), 0.5-4x,
+  scrub. Touching a control pauses a drive.
+- Standards checks (studio/studiochecks.*, QML "Checks"; file-only part in ThemePackage::standardsIssues).
+  File checks: Cluster mode required items (block), warning lamps covered (block, both modes), speed covered
+  (block in Cluster, warn in Head unit mode), a value shown twice. Rendered checks (day picture, then night with
+  the simulator's lights on): every Text measured where it lands - cap height in mm against ISO 15008 levels at
+  the profile's viewing distance (viewing_mm, default 750: 4.4 / 3.5 / 2.6 mm), contrast against the real pixels
+  behind it (4.5:1 day, 5:1 night), lamp symbol size (>= 4.4 mm), night glare (> 12 % bright = warning).
+  Save refuses on file-check blocks; Export runs the checks first and refuses on any block or a stale run.
+  NOT measured yet: dial numbers drawn inside a gauge's Canvas (only Text items are found).
+- CLI: --check-standards FILE, --drive-test. tests/run_s3_tests.sh.
+
+The owner's rework list (asked for in the same phase, 12 Dec)
+--------------------------------------------------------------
+Canvas
+- Rotate handle (round arrow above the box, 15° steps, Alt = free) + Rotation slider. Stored in the item's new
+  "fx" map: fx.rot (degrees). WidgetHost applies rotation.
+- The blue box hugs what the item really draws: an off-screen copy of the selected (bare) item is grabbed and
+  StudioBackend::inkBounds finds the drawn area. Moving/resizing works on that area and keeps it on the screen,
+  so the item's box may hang over the edge. LayoutManager now allows x in [0.02-w, 0.98] (same for y).
+- Layout tab: Move and size sliders (left/right, up/down, width, height, rotation) + 1 px buttons.
+- Layers strip: foldable, each card shows the layer number big, front/back, zone, and a mini screen.
+- Right panel can be dragged as wide as wanted (canvas keeps 320 px). Single click everywhere (double clicks gone).
+Look
+- Higher contrast (UiStyle.js), gradients on panels, buttons and sliders, thicker sliders and switches, a lit
+  frame round the screen with its size in px and mm, accent bar on open sections.
+- Style choices as pictures (UiTiles.qml): design parts, lamps (group, lamp, look, when to show), controls,
+  text align, card effects, edge strengths, warning effects (animated).
+Screens and files
+- Screen button: drop-down list (scrolls) + Custom resolution pop-out (W, H, diagonal). New theme: Custom size.
+  New screen profile: the optional datasheet fields are gone (worked out from diagonal + resolution).
+- Library: clicking a theme shows it on the canvas (StudioBackend::previewFile, layout key "studio_preview",
+  editing off, orange frame); Open opens it; going back ends the preview.
+- Preview button (top bar): full screen on black, Esc closes, see-through floating TEST menu (drag by its bar,
+  fold it): drives, play/speed/scrub, switches, value sliders. TestDrive's Full screen opens the same window.
+Parts
+- Designs group removed (Layout and Style do it). "Roof and windows" removed from Car (Controls has them).
+- Shapes: type "shape" (a card on its own). One "Shapes" card in All opens the Shapes group. 8 new shapes
+  (octagon, chamfer, trapup, trapdown, triangle, shield, tab, ticket) for every card. Card effects in fx.card:
+  gradient, glass, glow, neon, carbon, scan, bevel, inner, stripes (ShapeCard.paintFx).
+- Boost gauge (type "boost"): add-on sensor only (the 2.5i has none). VehicleState.boost / boostFitted from the
+  project-defined CAN message 0x6A0 (B0-B1 signed millibar above outside air); shows -- until seen. lim.unit
+  "psi" switches units (1 bar = 14.5038 psi). Drive has a "boost" value; e85_sim.py does not send it yet.
+- Reverse camera widget (type "camera", Media) and a Camera button (Controls group "camera") that toggles
+  Config.cameraManual (not saved) so the camera shows without reverse.
+- Lamp previews in the gallery are lit (cfg.testlit).
+Behaviour
+- Edge: strength buttons as before + distance sliders (fx.edge = { h, v } or { split: true, l, r, t, b },
+  1 = standard), for every item (ShapeCard.edgeK).
+- Warning effects per warning on gauges: lim.fxRed / fxLow / fxHigh = flash | strobe | pulse | glow | shake
+  ("" steady). Reduce motion keeps them steady.
+- Z4 car: Intensity (cluster.zc_intensity 0..2) scales turning, sliding, brake glow and camera swing.
+- Preview tester (Inspector, "Test it here"): gauge value slider + Bottom/Top/Danger/warnings/Sweep, lamps lit,
+  Z4 speed/steering/brake. Preview only (cfg.testv, cfg.testlit, cfg.ztest).
+- Gauge and label icons (MenuIcon: speed, rpm, coolant, oil, fuel, volt, throttle, boost) redrawn after the
+  ISO 2575 symbols with thinner lines (FitText icon line 1.6).
+Help: every new tool has a hover tip, a HELP entry, an animation and a "where it is" area (standing rule).
+
+Open points
+- Dial numbers inside gauge Canvas drawings are not size/contrast checked yet.
+- Check Control messages are not in the simulator: the head unit has no notice area yet (S9 reserved area).
+- Pi 5 frame-rate estimate in Test Drive readouts is S8.
+- Thresholds are from public summaries of ISO 15008: confirm against the owner's copy.
+
+S3g - Head unit "Import from USB" (Themes > Library):
+- Now opens a list of the themes on the stick (E85/themes/*.e85theme). Tap one to import it; it is then
+  selected and shown at once with a "<name> imported, showing now" message. Rows say "Tap to import",
+  "Already in the car: tap to update it" or "Can't be used: <reason>". "Look again" rescans the stick.
+- Importing brings the theme back if it had been removed from the Library before (hidden list).
+- Packages.importTheme(path) returns { ok, key, name, error }; importUsb() (import all) is kept.
+
+S3g - Checks are advice in Head unit mode:
+- saveBlocker() and the export check gate apply only when the theme is in Cluster mode. Head unit themes
+  save and export whatever the checks find; the export status adds "(the checks flagged N things...)".
+- Export panel text, Help (export, checks) and the Test Drive checks summary say so.
+
+S3i - Edge fade: See-through (default), Colour or Darken:
+- Gauge Edge shading (cluster.vignette) gets cluster.vig_tone ("" see-through | "colour" | "dark") and
+  cluster.vig_col (theme colour name bg/card/accent/text/panel, or "#rrggbb"). Card/shape soft edges get
+  fx.edgeTone and fx.edgeCol with the same values.
+- See-through uses the shape-mask shader (needs Qt ShaderTools at build time; Config.shaderMask). The
+  shader now multiplies two masks: the card shape (maskTex) and the gauge edge shading (vigTex, drawn by
+  EdgeShade.qml with alphaOut). Without the shader, see-through falls back to fading into Theme.bg.
+- Colour / Darken: gauges tint with EdgeShade; cards keep a hard shape and a ShapeCard "tint" band fades
+  inwards from the edge in the colour.
+- Studio: FadeTone.qml ("Fade into" picker: See-through | Colour | Darken, theme colour chips, Any colour
+  wheel) under Design > Edge shading and Shape tab > Edge. "Darkness" slider renamed "Strength".
+  Help entry and demo: edgefade.
+- Note: existing themes with Edge shading now fade see-through instead of darkening (by request).
+
+S3j - Edge fade follows the item:
+- EdgeShade clips to the gauge face outline (Gauge.regionPath / bgShape): round dials fade in a ring from the
+  circle, side bands fade those sides of the outline, box faces as before. Nothing is drawn outside the face
+  (the old version shaded the whole square tile).
+- WidgetHost masks in two layers for gauges: cardLayer (card + gauge card colour band) fades by the card Edge
+  (fx.edgeTone / fade); the gauge (contentLoader) is cut hard to the card shape when clip is on and fades by its
+  Edge shading. Other items keep one mask over card and content. Shader inputs: source, maskTex, vigTex.
+- Without the shader, see-through falls back to the colour usually behind the gauge (card blended over the
+  screen, or the screen background for a gauge with no card).
+- Fixed log errors: ItemModel partValue with no item; WidgetBase colours of an item preset missing a role.
+
+S3l - One click everywhere in the right panel:
+- Inspector.tryOrUse() now uses the look at once (gauge type, design parts, card shape); colour sets and icon
+  packs too. Undo in the top bar takes a pick back. tryProps is still used for live slider and wheel drags.
+- Help texts and the gauge type demo say "one click".
+
+S3m - Effects stay inside the element; glow direction; card layers:
+- FaceFx.js (shared): geom() for face outlines (circle, arc band, twin, wing, semi, step, box), arcBand(),
+  pattern() (face patterns, also used by cards), glow() (in | out | both | centre).
+- Gauge.bgShape: the arc gauge is "arc" (its band), half-round artwork (prog, arcbar, dots) is "semi", wing
+  artwork "wing". regionPath draws those. Glass reflection, glass sheen, scan lines and the light sweep (masked
+  with the shader) are cut to the outline. The old full-square glow bloom is replaced by GlowFx.
+- GlowFx.qml: glow along the outline; used for the Glow part and the warning glow. cluster.glowdir
+  ("" inside, default | out | both | centre). Studio: Glow direction under Design > Glow and under a warning's
+  Glow effect.
+- Card layers: fx.cpat, fx.ctex ("scan"), fx.cfin (soft | rich), fx.cglow (soft | strong), fx.cglowdir, drawn
+  by ShapeCard inside the card shape (outward glow behind the card). Studio: Shape tab > Card layers, with
+  "Copy from the gauge". Help: glowdir, cardlayers.
+- New gauges already start with no card (bare); existing themes are unchanged.
+- The right panel preview now carries all of fx (edge fade tone, card layers), except rotation.
+
+S3n - Tidier right panel:
+- UiFold.qml: a drop-down row (name + what is chosen now) that opens its choices. The Shape tab uses it for
+  Shape, Card effect, Card layers and Edge (with its sliders and Fade into). Tiles are only built while open.
+- Gauge type starts folded (UiSection open: false).

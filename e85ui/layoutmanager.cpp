@@ -16,13 +16,15 @@
 
 namespace {
 const QStringList kRegions{"top", "left", "right", "bottom", "free"};
-const QStringList kTypes{"rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle",
-                         "clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "gforce", "controls", "laptimer", "gear"};
+const QStringList kTypes{"rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost",
+                         "clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "gforce", "controls", "laptimer", "gear",
+                         "shape", "camera"};      // S3: boost gauge, a plain shape, an always-on camera picture
 const QStringList kShapes{"", "rect", "slant", "slantr", "pod", "podv", "pill", "notch", "notchr", "chevr", "chevl", "cap", "cup",
-                           "diamond", "oval", "halfl", "halfr", "vcutl", "vcutr"};
+                           "diamond", "oval", "halfl", "halfr", "vcutl", "vcutr",
+                           "octagon", "chamfer", "trapup", "trapdown", "triangle", "shield", "tab", "ticket"};   // S3: more shapes
 bool isBuiltinKey(const QString &key);
 const QStringList kStyles{"dial", "bar", "digital", "text", "arc", "segments", "vbar", "spark", "minimal"};
-const QStringList kGaugeTypes{"rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle"};
+const QStringList kGaugeTypes{"rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost"};
 
 struct Builtin { const char *key; const char *json; };
 const Builtin kBuiltins[] = {
@@ -2470,6 +2472,7 @@ QVariantList computeShapes(const QHash<QString, QVariantList> &regions, const QS
             o["z"] = m.value("z").toInt();
             o["clip"] = m.value("clip").toBool(); o["fade"] = m.value("fade").toDouble();
             o["palette"] = m.value("palette").toString(); o["cluster"] = m.value("cluster"); o["cols"] = m.value("cols"); o["lim"] = m.value("lim"); o["txt"] = m.value("txt"); o["demo"] = m.value("demo").toString(); o["align"] = m.value("align").toString(); o["tfit"] = m.contains("tfit") ? m.value("tfit").toBool() : true; o["wrap"] = m.value("wrap").toBool();
+            o["fx"] = m.value("fx").toMap();
             out.append(o);
         }
         return out;
@@ -2787,8 +2790,9 @@ void LayoutManager::parse(const QJsonObject &o)
         m["weight"] = qBound(0.2, w.value("weight").toDouble(1.0), 10.0);
         if (region == "free") {
             // free placement: x, y, w, h are fractions (0..1) of the stage (the screen under the header)
-            m["x"] = qBound(0.0, w.value("x").toDouble(0.0), 1.0);
-            m["y"] = qBound(0.0, w.value("y").toDouble(0.0), 1.0);
+            // S3: an item may hang over the screen edge (only the empty part of its box goes off-screen)
+            m["x"] = qBound(-1.0, w.value("x").toDouble(0.0), 1.0);
+            m["y"] = qBound(-1.0, w.value("y").toDouble(0.0), 1.0);
             m["w"] = qBound(0.04, w.value("w").toDouble(0.2), 1.0);
             m["h"] = qBound(0.04, w.value("h").toDouble(0.3), 1.0);
             m["bare"] = w.value("bare").toBool(true);       // true = no card behind it (OEM look)
@@ -2805,6 +2809,7 @@ void LayoutManager::parse(const QJsonObject &o)
             m["wrap"] = w.value("wrap").toBool(false);                       // info text may wrap onto more lines
             m["clip"] = w.value("clip").toBool(false);                       // content is cut to the shape
             m["fade"] = qBound(0.0, w.value("fade").toDouble(0.0), 1.0);     // soft edge inside the shape
+            m["fx"] = w.value("fx").toObject().toVariantMap();               // S3: rotation, edge distances, card effect
         }
         QVariantList list = m_regions.value(region);
         list.append(m);
@@ -3250,6 +3255,8 @@ QJsonObject LayoutManager::toJson() const
                     j.insert(QStringLiteral("txt"), QJsonObject::fromVariantMap(m.value("txt").toMap()));
                 if (m.value("fade").toDouble() > 0.001)
                     j.insert(QStringLiteral("fade"), qRound(m.value("fade").toDouble() * 100) / 100.0);
+                if (!m.value("fx").toMap().isEmpty())
+                    j.insert(QStringLiteral("fx"), QJsonObject::fromVariantMap(m.value("fx").toMap()));
             }
             arr.append(j);
         }
@@ -3520,7 +3527,7 @@ QString LayoutManager::placeWidget(const QString &type, double x, double y, doub
     convertToFree();
     if (m_snap)
         snapRect(m_regions.value("free"), QString(), x, y, w, h);
-    static const QStringList single{"zcar", "carplay", "roof", "clock", "obc", "volume", "gforce", "laptimer", "gear"};
+    static const QStringList single{"zcar", "carplay", "roof", "clock", "obc", "volume", "gforce", "laptimer", "gear", "camera"};
     QVariantList list = m_regions.value("free");
     int top = 0;
     for (int i = list.size() - 1; i >= 0; --i) {
@@ -3599,7 +3606,8 @@ void LayoutManager::updateWidget(const QString &id, const QVariantMap &p)
     if (pp.contains("x") && pp.contains("y") && pp.contains("w") && pp.contains("h")) {
         double x = pp.value("x").toDouble(), y = pp.value("y").toDouble();
         double w = qBound(0.06, pp.value("w").toDouble(), 1.0), h = qBound(0.06, pp.value("h").toDouble(), 1.0);
-        x = qBound(0.0, x, 1.0 - w); y = qBound(0.0, y, 1.0 - h);
+        // S3: the box may hang over the edge (the Studio keeps what is drawn on the screen); at least 2 % stays on
+        x = qBound(0.02 - w, x, 0.98); y = qBound(0.02 - h, y, 0.98);
         if (m_snap)
             snapRect(m_regions.value("free"), id, x, y, w, h);
         pp["x"] = x; pp["y"] = y; pp["w"] = w; pp["h"] = h;
@@ -3644,12 +3652,14 @@ void LayoutManager::updateWidget(const QString &id, const QVariantMap &p)
             m["fade"] = qBound(0.0, p.value("fade").toDouble(), 1.0);
         if (p.contains("shapeadj"))
             m["shapeadj"] = p.value("shapeadj").toMap();
+        if (p.contains("fx"))
+            m["fx"] = p.value("fx").toMap();
         if (p.contains("x") && p.contains("y") && p.contains("w") && p.contains("h")) {
             const double w = qBound(0.06, p.value("w").toDouble(), 1.0);
             const double h = qBound(0.06, p.value("h").toDouble(), 1.0);
             m["w"] = w; m["h"] = h;
-            m["x"] = qBound(0.0, p.value("x").toDouble(), 1.0 - w);
-            m["y"] = qBound(0.0, p.value("y").toDouble(), 1.0 - h);
+            m["x"] = qBound(0.02 - w, p.value("x").toDouble(), 0.98);
+            m["y"] = qBound(0.02 - h, p.value("y").toDouble(), 0.98);
         }
     });
     if (ok)

@@ -40,16 +40,28 @@ WidgetBase {
     readonly property bool fxKerbs: zfx("kerbs", true)
     readonly property bool fxScan: zfx("scan", false) && !Config.reduceMotion
     readonly property bool fxGlow: zfx("glow", true)
+    // S3: Intensity (zc_intensity, 0..2, standard 1) scales how far the car reacts: how much it turns and slides,
+    // how hard the brakes glow and how far the camera swings. How it works does not change.
+    readonly property real kI: zov.intensity !== undefined ? Number(zov.intensity) : (zcl.zc_intensity !== undefined ? Number(zcl.zc_intensity) : 1)
+    // S3: the Studio's item preview can drive it with test values (cfg.ztest: speed mph, steer degrees, brake)
+    readonly property var zt: (cfg && cfg.ztest) ? cfg.ztest : null
+    function vSpeed() { return zt ? (zt.speed || 0) : (Vehicle.canStale ? 0 : Vehicle.speedMph) }
+    function vSteer() { return zt ? (zt.steer || 0) : Vehicle.steer }
+    function vBrake() { return zt ? zt.brake === true : Vehicle.brake }
     readonly property color line: zc.carLines
     // nose to tail: z, half width, underside, shoulder height (the simple wire car)
     readonly property var body: [[2.08,.30,.30,.42],[2.0,.60,.24,.52],[1.82,.78,.30,.60],[1.62,.86,.68,.77],[1.35,.90,.78,.83],
         [1.08,.89,.68,.81],[.88,.86,.22,.79],[.35,.84,.20,.82],[-.2,.84,.20,.83],[-.7,.87,.22,.86],[-.9,.90,.66,.89],
         [-1.25,.94,.80,.96],[-1.6,.90,.66,.94],[-1.82,.84,.30,.91],[-2.0,.72,.38,.86]]
 
+    // S3: a still preview (cfg.still: the Studio's gallery and tiles) is drawn once, not 30 times a second
+    readonly property bool still: cfg && cfg.still === true
+    Component.onCompleted: if (still) stillPaint.start()
+    Timer { id: stillPaint; interval: 60; onTriggered: cv.requestPaint() }
     Timer {
-        interval: 33; repeat: true; running: zc.visible
+        interval: 33; repeat: true; running: zc.visible && !zc.still
         onTriggered: {
-            var v = Vehicle.canStale ? 0 : Vehicle.speedMph
+            var v = zc.vSpeed()
             var dir = Vehicle.reverse ? -1 : 1
             zc.spin = (zc.spin + dir * v * 0.006) % (2 * Math.PI)
             zc.road = ((zc.road + dir * v * 0.006) % 1 + 1) % 1
@@ -58,18 +70,18 @@ WidgetBase {
             var dec = Math.max(0, (zc.lastV - v) / 0.033); zc.lastV = v
             var sharp = Math.min(1, dec / 18)
             zc.bkSharp += (sharp - zc.bkSharp) * 0.25
-            var want_b = Vehicle.brake ? Math.max(0.3, zc.bkSharp) : 0
+            var want_b = zc.vBrake() ? Math.min(1, Math.max(0.3, zc.bkSharp) * zc.kI) : 0
             zc.bkI += (want_b - zc.bkI) * (want_b > zc.bkI ? 0.35 : 0.12)
             zc.bkHeat = Math.max(0, Math.min(1, zc.bkHeat + zc.bkI * 0.012 - 0.004))
             zc.hb += ((Vehicle.handbrake ? 1 : 0) - zc.hb) * 0.2
             zc.dist = ((zc.dist + dir * v * 0.006) % 1000 + 1000) % 1000
-            var t = Math.max(-1, Math.min(1, zc.steerSign * Vehicle.steer / 360))
+            var t = Math.max(-1, Math.min(1, zc.steerSign * zc.vSteer() / 360 * zc.kI))
             zc.turn += (t - zc.turn) * 0.15
             var pace = Math.min(v / 70, 1.4)
             var want = zc.turn * Math.min(pace, 1) * 0.18
             if (Vehicle.dscActive)
                 want += zc.turn * pace * (0.5 + Vehicle.rpm / 7000) * (0.7 + Vehicle.throttle / 200) * 1.1
-            want = Math.max(-0.95, Math.min(0.95, want))
+            want = Math.max(-0.95, Math.min(0.95, want * zc.kI))
             zc.slideV = zc.slideV * 0.82 + (want - zc.slide) * 0.055   // springy: overshoots, then catches
             zc.slide += zc.slideV
             // roof: about 6 s either way
@@ -82,7 +94,7 @@ WidgetBase {
                 var roofBusy = Vehicle.top >= 2
                 var cy = roofBusy && !moving ? 2.0 : (moving ? Math.PI : 2.5)
                 var d = Math.atan2(Math.sin(cy - zc.yaw), Math.cos(cy - zc.yaw))
-                zc.yaw += d * 0.06
+                zc.yaw += d * 0.06 * Math.max(0.3, Math.min(1.6, zc.kI))
                 zc.pitch += ((moving ? 0.30 : 0.40) - zc.pitch) * 0.06
             }
             // tyre smoke
@@ -106,7 +118,7 @@ WidgetBase {
             var s = Math.min(width / 4.6, height / 3.0)
             var ca = Math.cos(zc.slide), sa = Math.sin(-zc.slide)
             var onCar = false
-            var v = Vehicle.canStale ? 0 : Vehicle.speedMph
+            var v = zc.vSpeed()
             var lastK = 1
             function W(x, y, z) {
                 if (onCar) { var dz = z - 1.35; x += dz * sa; z = 1.35 + dz * ca }
@@ -399,7 +411,7 @@ WidgetBase {
                 var ind = x > 0 ? Vehicle.leftInd : Vehicle.rightInd
                 lamp(x*.60, .57, 1.92, Vehicle.lowBeam || Vehicle.highBeam, "" + zc.carHeadlights)
                 lamp(x*.78, .55, 1.78, ind, "" + zc.carSignal)
-                lamp(x*.64, .74, -2.0, Vehicle.brake || Vehicle.lowBeam, "" + zc.carTaillights)
+                lamp(x*.64, .74, -2.0, zc.vBrake() || Vehicle.lowBeam, "" + zc.carTaillights)
                 lamp(x*.78, .74, -1.93, ind, "" + zc.carSignal)
                 lamp(x*.48, .70, -2.02, Vehicle.reverse, "" + zc.carReverse)
                 if (Vehicle.highBeam) L([[x*.6,.57,1.95],[x*.9,.1,4]], .6, 3, "" + zc.carHighbeam)

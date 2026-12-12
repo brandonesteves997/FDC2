@@ -4,6 +4,7 @@
 // where: the part of the Studio the tool lives in, lit on the StudioMap picture:
 //   top.screen top.car top.mode top.view top.fit top.snap top.zones top.history top.save top.help
 //   left.parts left.file left.help left.edge canvas layers right right.tabs right.tools right.edge
+//   S3: top.testdrive top.preview top.test td.toolbar td.view td.drives td.controls td.checks right.tester
 
 function scr(extra) {                    // the canvas screen, used by most demos
     var it = { s: { kind: "screen", x: 20, y: 22, w: 260, h: 96 } }
@@ -139,14 +140,6 @@ var demos = {
         steps: [ [800, { k1: { lit: false }, k2: { lit: true }, d: { o: 0 }, e: { o: 0 } }],
                  [800, { k2: { lit: false }, k3: { lit: true }, a: { o: 0 }, d: { o: 1, x: 20 } }],
                  [800, { k3: { lit: false }, k1: { lit: true }, a: { o: 1 }, d: { x: 84 }, e: { o: 1 } }] ] } },
-    designs: { where: "left.parts", demo: {
-        items: scr({ g: { kind: "gauge", x: 110, y: 30, w: 80, h: 80, value: 0.55, sel: true },
-                     d1: { kind: "chip", x: 20, y: 136, w: 80, h: 20, text: "Retro 80s" }, d2: { kind: "chip", x: 110, y: 136, w: 80, h: 20, text: "Race" },
-                     d3: { kind: "chip", x: 200, y: 136, w: 80, h: 20, text: "JDM" } }),
-        steps: [ [700, { d1: { lit: true }, g: { col: "#FF2FD0" } }],
-                 [700, { d1: { lit: false }, d2: { lit: true }, g: { col: "#F5B83D", style: "bar" } }],
-                 [700, { d2: { lit: false }, d3: { lit: true }, g: { col: "#34C759", style: "digits" } }],
-                 [700, { d3: { lit: false }, g: { col: "#3D8BFD", style: "dial" } }] ] } },
     tab_layout: { where: "right.tabs", demo: {
         items: { m: { kind: "screen", x: 30, y: 20, w: 240, h: 70 },
                  z1: { kind: "zone", x: 34, y: 24, w: 70, h: 18 }, z2: { kind: "zone", x: 196, y: 24, w: 70, h: 18 }, z3: { kind: "zone", x: 34, y: 46, w: 44, h: 40 },
@@ -168,9 +161,7 @@ var demos = {
                      t1: { kind: "chip", x: 30, y: 132, w: 60, h: 20, text: "Dial", lit: true }, t2: { kind: "chip", x: 100, y: 132, w: 60, h: 20, text: "Bar" },
                      l: { kind: "label", x: 180, y: 132, text: "", o: 0 } }),
         steps: [ [600, { c: { x: 130, y: 142 } }],
-                 [500, { c: { click: true }, t2: { line: "#F5B83D" }, g: { style: "bar" }, l: { text: "preview", o: 1 } }],
-                 [700, { c: { click: false } }],
-                 [500, { c: { click: true }, t2: { lit: true }, t1: { lit: false }, l: { text: "click again: use it" } }],
+                 [500, { c: { click: true }, t2: { lit: true }, t1: { lit: false }, g: { style: "bar" }, l: { text: "one click: used", o: 1 } }],
                  [800, { c: { click: false } }] ] } },
     design: { where: "right.tabs", demo: {
         items: { r1: { kind: "card", x: 20, y: 16, w: 160, h: 22, text: "Needle      Line  >" }, r2: { kind: "card", x: 20, y: 42, w: 160, h: 22, text: "Glow        Off  >" },
@@ -225,6 +216,125 @@ var demos = {
         steps: [ [1000, { i1: { pack: "neon" }, i2: { pack: "neon" }, i3: { pack: "neon" }, l: { text: "Neon" } }],
                  [1000, { i1: { pack: "retro" }, i2: { pack: "retro" }, i3: { pack: "retro" }, l: { text: "Retro pixel" } }],
                  [1000, { i1: { pack: "oem" }, i2: { pack: "oem" }, i3: { pack: "oem" }, l: { text: "FDC2 OEM" } }] ] } },
+    // ---- S3: layout, look and preview tools
+    tester: { where: "right.tester", demo: {
+        items: scr({ g: { kind: "gauge", x: 100, y: 28, w: 64, h: 64, value: 0.2 }, b: { kind: "chip", x: 20, y: 132, w: 90, h: 22, text: "Test it here" },
+                     k: { kind: "card", x: 130, y: 140, w: 150, h: 4, text: "", col: "#3C4757" }, n: { kind: "card", x: 140, y: 136, w: 12, h: 12, text: "", col: "#FFFFFF", o: 0 } }),
+        steps: [ [700, { b: { lit: true }, n: { o: 1 } }], [1200, { n: { x: 260 }, g: { value: 0.95, col: "#FF3B30" } }],
+                 [1000, { n: { x: 140 }, g: { value: 0.2, col: "#3D8BFD" } }], [500, { b: { lit: false }, n: { o: 0 } }] ] } },
+    layout_sliders: { where: "right.tabs", demo: {
+        items: scr({ a: { kind: "card", x: 40, y: 40, w: 60, h: 40, text: "RPM" },
+                     k: { kind: "card", x: 30, y: 140, w: 240, h: 4, text: "", col: "#3C4757" }, n: { kind: "card", x: 50, y: 136, w: 12, h: 12, text: "", col: "#FFFFFF" } }),
+        steps: [ [1200, { n: { x: 200 }, a: { x: 190 } }], [1000, { n: { x: 50 }, a: { x: 40 } }] ] } },
+    rotate: { where: "canvas", demo: {
+        items: scr({ a: { kind: "card", x: 110, y: 50, w: 80, h: 30, text: "BOOST", sel: true }, c: { kind: "cursor", x: 150, y: 30 },
+                     l: { kind: "label", x: 20, y: 132, text: "drag the round arrow", o: 1 } }),
+        steps: [ [900, { c: { x: 190, y: 50 }, a: { x: 125, y: 40, w: 50, h: 50 } }], [900, { c: { x: 150, y: 30 }, a: { x: 110, y: 50, w: 80, h: 30 } }] ] } },
+    boost: { where: "right.tabs", demo: {
+        items: scr({ g: { kind: "gauge", x: 100, y: 28, w: 64, h: 64, value: 0.3 }, l: { kind: "label", x: 100, y: 132, text: "0.8 bar", o: 1 } }),
+        steps: [ [1000, { l: { text: "11.6 psi" } }], [1000, { g: { value: 0.8 }, l: { text: "1.6 bar" } }], [800, { g: { value: 0.3 }, l: { text: "0.8 bar" } }] ] } },
+    warnfx: { where: "right.tabs", demo: {
+        items: scr({ g: { kind: "gauge", x: 100, y: 28, w: 64, h: 64, value: 0.95, col: "#FF3B30" }, l: { kind: "label", x: 100, y: 132, text: "Strobe", o: 1 } }),
+        steps: [ [120, { g: { o: 0.1 } }], [120, { g: { o: 1 } }], [120, { g: { o: 0.1 } }], [120, { g: { o: 1 } }],
+                 [700, { l: { text: "Pulse" }, g: { w: 74, h: 74, x: 95, y: 23 } }], [700, { g: { w: 64, h: 64, x: 100, y: 28 } }] ] } },
+    zc_intensity: { where: "right.tabs", demo: {
+        items: scr({ a: { kind: "card", x: 110, y: 40, w: 80, h: 40, text: "Z4" }, l: { kind: "label", x: 100, y: 132, text: "50 %", o: 1 } }),
+        steps: [ [800, { a: { x: 118 } }], [800, { a: { x: 110 }, l: { text: "200 %" } }], [800, { a: { x: 140 } }], [800, { a: { x: 110 }, l: { text: "50 %" } }] ] } },
+    cardfx: { where: "right.tabs", demo: {
+        items: scr({ a: { kind: "shape", x: 90, y: 34, w: 120, h: 52, shape: "pod" }, l: { kind: "label", x: 100, y: 132, text: "Plain", o: 1 } }),
+        steps: [ [800, { l: { text: "Gradient" } }], [800, { l: { text: "Glass" } }], [800, { l: { text: "Neon edge" } }], [800, { l: { text: "Plain" } }] ] } },
+    edge: { where: "right.tabs", demo: {
+        items: scr({ a: { kind: "card", x: 70, y: 30, w: 160, h: 60, text: "CarPlay", col: "#2E343C" }, l: { kind: "label", x: 70, y: 132, text: "Hard", o: 1 } }),
+        steps: [ [900, { a: { col: "#262A30" }, l: { text: "Soft" } }], [900, { a: { x: 90, w: 120 }, l: { text: "left and right further in" } }],
+                 [900, { a: { x: 70, w: 160, col: "#2E343C" }, l: { text: "Hard" } }] ] } },
+    edgefade: { where: "right.tabs", demo: {
+        items: scr({ b1: { kind: "card", x: 40, y: 20, w: 40, h: 80, col: "#3D8BFD" }, b2: { kind: "card", x: 220, y: 20, w: 40, h: 80, col: "#E0A030" },
+                     a: { kind: "card", x: 70, y: 30, w: 160, h: 60, text: "Gauge", col: "#2E343C" }, l: { kind: "label", x: 70, y: 132, text: "See-through", o: 1 } }),
+        steps: [ [900, { a: { o: 0.55 } }], [900, { a: { o: 1, col: "#5A2E6E" }, l: { text: "Colour" } }],
+                 [900, { a: { col: "#101114" }, l: { text: "Darken" } }], [900, { a: { col: "#2E343C" }, l: { text: "See-through" } }] ] } },
+    glowdir: { where: "right.tabs", demo: {
+        items: scr({ a: { kind: "gauge", x: 110, y: 26, w: 80, h: 80, value: 0.5 }, h: { kind: "card", x: 104, y: 20, w: 92, h: 92, r: 46, col: "#00000000", line: "#3D8BFD", o: 0 },
+                     l: { kind: "label", x: 100, y: 132, text: "Inside", o: 1 } }),
+        steps: [ [900, { h: { o: 1, x: 96, y: 12, w: 108, h: 108, r: 54 }, l: { text: "Outside" } }], [900, { l: { text: "Both" } }],
+                 [900, { h: { o: 0, x: 104, y: 20, w: 92, h: 92, r: 46 }, l: { text: "From the centre" } }], [900, { l: { text: "Inside" } }] ] } },
+    cardlayers: { where: "right.tabs", demo: {
+        items: scr({ a: { kind: "card", x: 80, y: 24, w: 140, h: 80, col: "#2E343C" }, g: { kind: "gauge", x: 120, y: 34, w: 60, h: 60, value: 0.4 },
+                     l: { kind: "label", x: 80, y: 132, text: "Plain card", o: 1 } }),
+        steps: [ [900, { a: { col: "#3A3F48" }, l: { text: "Pattern" } }], [900, { a: { col: "#454B55" }, l: { text: "Finish" } }],
+                 [900, { a: { line: "#3D8BFD" }, l: { text: "Glow" } }], [900, { a: { col: "#2E343C", line: "" }, l: { text: "Copy from the gauge" } }] ] } },
+    shapes: { where: "left.parts", demo: {
+        items: { a: { kind: "card", x: 20, y: 20, w: 120, h: 70, text: "Shapes" }, s1: { kind: "shape", x: 160, y: 20, w: 60, h: 40, shape: "octagon", o: 0 },
+                 s2: { kind: "shape", x: 230, y: 20, w: 60, h: 40, shape: "shield", o: 0 }, s3: { kind: "shape", x: 160, y: 80, w: 60, h: 40, shape: "tab", o: 0 },
+                 c: { kind: "cursor", x: 60, y: 120 } },
+        steps: [ [700, { c: { x: 80, y: 55 } }], [300, { c: { click: true } }], [700, { c: { click: false }, s1: { o: 1 }, s2: { o: 1 }, s3: { o: 1 } }],
+                 [900, { s1: { o: 0 }, s2: { o: 0 }, s3: { o: 0 } }] ] } },
+    fullpreview: { where: "top.preview", demo: {
+        items: { s: { kind: "screen", x: 60, y: 60, w: 180, h: 52 }, m: { kind: "panel", x: 10, y: 10, w: 70, h: 90, col: "#33445566", o: 0 },
+                 l: { kind: "label", x: 100, y: 140, text: "Preview", o: 1 } },
+        steps: [ [900, { s: { x: 0, y: 50, w: 300, h: 86 }, m: { o: 1 }, l: { text: "test menu floats on top" } }],
+                 [900, { m: { x: 200, y: 20 } }], [900, { s: { x: 60, y: 60, w: 180, h: 52 }, m: { o: 0, x: 10, y: 10 }, l: { text: "Esc closes it" } }] ] } },
+    // ---- S3: test drive and checks
+    testdrive: { where: "top.testdrive", demo: {
+        items: { e: { kind: "chip", x: 20, y: 10, w: 50, h: 20, text: "Edit", lit: true }, t: { kind: "chip", x: 74, y: 10, w: 80, h: 20, text: "Test Drive" },
+                 s: { kind: "screen", x: 20, y: 46, w: 190, h: 56 }, g: { kind: "gauge", x: 40, y: 50, w: 48, h: 48, value: 0.15 },
+                 p: { kind: "panel", x: 220, y: 40, w: 70, h: 120, col: "#1A1D22", o: 0 },
+                 c: { kind: "cursor", x: 150, y: 120 }, l: { kind: "label", x: 20, y: 132, text: "the editor", o: 1 } },
+        steps: [ [700, { c: { x: 110, y: 20 } }], [300, { c: { click: true }, t: { lit: true }, e: { lit: false } }],
+                 [500, { c: { click: false }, p: { o: 1 }, l: { text: "the car's own screen, simulator beside it" } }],
+                 [1200, { g: { value: 0.85 } }], [900, { g: { value: 0.2 } }] ] } },
+    test: { where: "top.test", demo: {
+        items: scr({ g: { kind: "gauge", x: 40, y: 28, w: 60, h: 60, value: 0.05 }, b: { kind: "gauge", x: 120, y: 40, w: 100, h: 30, style: "bar", value: 0.1 },
+                     k: { kind: "chip", x: 230, y: 130, w: 50, h: 22, text: "Test" }, c: { kind: "cursor", x: 150, y: 150 },
+                     l: { kind: "label", x: 20, y: 132, text: "", o: 1 } }),
+        steps: [ [600, { c: { x: 250, y: 138 } }], [300, { c: { click: true }, k: { lit: true } }],
+                 [900, { c: { click: false }, l: { text: "every gauge to the top" }, g: { value: 1 }, b: { value: 1 } }],
+                 [900, { g: { value: 0.05 }, b: { value: 0.1 }, l: { text: "lamps, Sport, night, reverse" } }],
+                 [900, { s: { col: "#101830" } }], [600, { s: { col: "#000000" }, k: { lit: false }, l: { text: "" } }] ] } },
+    td_back: { where: "td.toolbar", demo: {
+        items: { b: { kind: "chip", x: 14, y: 12, w: 100, h: 22, text: "Back to edit" }, r: { kind: "card", x: 60, y: 70, w: 200, h: 26, text: "FIX  Coolant gauge: text too small", col: "#3A2326" },
+                 c: { kind: "cursor", x: 200, y: 140 }, l: { kind: "label", x: 60, y: 130, text: "click a FIX line", o: 1 } },
+        steps: [ [700, { c: { x: 160, y: 84 } }], [300, { c: { click: true }, r: { sel: true } }],
+                 [800, { c: { click: false }, l: { text: "back in the editor, item selected" } }], [700, { r: { sel: false } }] ] } },
+    td_view: { where: "td.toolbar", demo: {
+        items: { s: { kind: "screen", x: 60, y: 60, w: 180, h: 52 }, l: { kind: "label", x: 60, y: 132, text: "Fit", o: 1 } },
+        steps: [ [900, { s: { x: 10, y: 52, w: 280, h: 80 }, l: { text: "Real size" } }],
+                 [900, { s: { x: 0, y: 0, w: 300, h: 170, col: "#000000" }, l: { text: "Full screen (Esc to close)" } }],
+                 [900, { s: { x: 60, y: 60, w: 180, h: 52 }, l: { text: "Fit" } }] ] } },
+    td_preview: { where: "td.toolbar", demo: {
+        items: { s: { kind: "screen", x: 30, y: 50, w: 240, h: 69 }, a: { kind: "card", x: 40, y: 60, w: 60, h: 48, text: "RPM" },
+                 b: { kind: "card", x: 200, y: 60, w: 60, h: 48, text: "MPH" }, l: { kind: "label", x: 30, y: 135, text: "14 inch, the theme's own", o: 1 } },
+        steps: [ [1000, { s: { x: 90, y: 30, w: 120, h: 96 }, a: { x: 96, y: 40, w: 30, h: 66 }, b: { x: 174, y: 40, w: 30, h: 66 }, l: { text: "10 inch: preview only" } }],
+                 [1000, { s: { x: 30, y: 50, w: 240, h: 69 }, a: { x: 40, y: 60, w: 60, h: 48 }, b: { x: 200, y: 60, w: 60, h: 48 }, l: { text: "14 inch, the theme's own" } }] ] } },
+    td_touch: { where: "td.view", demo: {
+        items: scr({ a: { kind: "card", x: 40, y: 40, w: 50, h: 50, text: "", col: "#203A2A", line: "#34C759" },
+                     b: { kind: "card", x: 140, y: 60, w: 20, h: 16, text: "7", col: "#3A2326", line: "#F0645A" },
+                     l: { kind: "label", x: 20, y: 132, text: "green: big enough", o: 1 } }),
+        steps: [ [1000, { l: { text: "red: under 12 mm" }, b: { sel: true } }], [800, { b: { sel: false }, l: { text: "green: big enough" } }] ] } },
+    td_quick: { where: "td.toolbar", demo: {
+        items: scr({ g: { kind: "gauge", x: 100, y: 28, w: 64, h: 64, value: 0.4, col: "#3D8BFD" },
+                     n: { kind: "chip", x: 20, y: 132, w: 56, h: 20, text: "Night" }, p: { kind: "chip", x: 84, y: 132, w: 56, h: 20, text: "Sport" } }),
+        steps: [ [800, { n: { lit: true }, s: { col: "#0A0D18" }, g: { col: "#7A5A20" } }],
+                 [800, { n: { lit: false }, s: { col: "#000000" }, g: { col: "#3D8BFD" } }],
+                 [800, { p: { lit: true }, g: { col: "#FF3B30", value: 0.8 } }], [800, { p: { lit: false }, g: { col: "#3D8BFD", value: 0.4 } }] ] } },
+    td_drives: { where: "td.drives", demo: {
+        items: { s: { kind: "screen", x: 20, y: 14, w: 260, h: 70 }, g: { kind: "gauge", x: 40, y: 18, w: 60, h: 60, value: 0.1 },
+                 t: { kind: "card", x: 20, y: 110, w: 260, h: 4, text: "", col: "#323840" }, k: { kind: "card", x: 20, y: 106, w: 12, h: 12, text: "", col: "#FFFFFF" },
+                 l: { kind: "label", x: 20, y: 132, text: "Redline sweep", o: 1 } },
+        steps: [ [1400, { k: { x: 140 }, g: { value: 0.95 }, l: { text: "play" } }], [1200, { k: { x: 268 }, g: { value: 0.1 } }],
+                 [800, { k: { x: 80 }, g: { value: 0.6 }, l: { text: "drag to scrub" } }], [600, { k: { x: 20 }, g: { value: 0.1 }, l: { text: "Redline sweep" } }] ] } },
+    td_controls: { where: "td.controls", demo: {
+        items: { p: { kind: "panel", x: 170, y: 0, w: 130, h: 170, col: "#1A1D22" }, k: { kind: "card", x: 180, y: 40, w: 110, h: 4, text: "", col: "#323840" },
+                 n: { kind: "card", x: 180, y: 36, w: 12, h: 12, text: "", col: "#FFFFFF" }, s: { kind: "screen", x: 10, y: 40, w: 150, h: 60 },
+                 g: { kind: "gauge", x: 20, y: 44, w: 52, h: 52, value: 0.05 }, l: { kind: "label", x: 180, y: 20, text: "Engine speed", o: 1 },
+                 c: { kind: "cursor", x: 186, y: 42 } },
+        steps: [ [1300, { n: { x: 270 }, c: { x: 276 }, g: { value: 0.9 } }], [1000, { n: { x: 180 }, c: { x: 186 }, g: { value: 0.05 } }] ] } },
+    checks: { where: "td.checks", demo: {
+        items: { a: { kind: "card", x: 30, y: 20, w: 240, h: 28, text: "FIX  Coolant: 2.1 mm high, under 2.6 mm", col: "#3A2326" },
+                 b: { kind: "card", x: 30, y: 56, w: 240, h: 28, text: "WARNING  Night glare 18 %", col: "#3A3123" },
+                 c: { kind: "card", x: 30, y: 92, w: 240, h: 28, text: "OK  Warning lamps not covered", col: "#20332A" },
+                 l: { kind: "label", x: 30, y: 134, text: "FIX stops Save and Export", o: 1 } },
+        steps: [ [1000, { a: { sel: true } }], [800, { a: { sel: false }, b: { sel: true }, l: { text: "WARNING is allowed" } }],
+                 [800, { b: { sel: false }, l: { text: "FIX stops Save and Export" } }] ] } },
     newtheme: { where: "left.file", demo: {
         items: { d1: { kind: "card", x: 20, y: 14, w: 120, h: 22, text: "14 inch" }, d2: { kind: "card", x: 20, y: 42, w: 120, h: 22, text: "3840 x 1100" },
                  d3: { kind: "card", x: 20, y: 70, w: 120, h: 22, text: "Ember" }, s: { kind: "screen", x: 160, y: 50, w: 120, h: 34 },

@@ -46,7 +46,10 @@ WidgetBase {
         }
         return { kind: "ring", label: "?" }
     }
+    // S3: lit for a preview (the parts gallery shows every lamp lit; the item preview's test switch)
+    readonly property bool testLit: cfg && cfg.testlit === true
     function isOn(id) {
+        if (testLit) return true
         switch (id) {
         case "left": return Vehicle.leftInd
         case "right": return Vehicle.rightInd

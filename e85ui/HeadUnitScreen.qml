@@ -158,7 +158,7 @@ Item {
     // Free stage: the viewport only appears as the full-screen reverse camera (when enabled)
     Item {
         id: viewport
-        visible: !win.free || (Vehicle.reverse && Config.reverseCameraEnabled && !Layouts.editing)
+        visible: !win.free || (((Vehicle.reverse && Config.reverseCameraEnabled) || Config.cameraManual) && !Layouts.editing)
         z: win.free ? 40 : 0
         x: win.centerX; y: win.bodyY
         width: win.centerW; height: win.bodyH
@@ -175,14 +175,14 @@ Item {
             width: parent.width * 0.7
             height: parent.height * 0.12
             horizontalAlignment: Text.AlignHCenter
-            visible: !win.free && !Layouts.editing && !(Vehicle.reverse && Config.reverseCameraEnabled)
+            visible: !win.free && !Layouts.editing && !(Vehicle.reverse && Config.reverseCameraEnabled) && !Config.cameraManual
             text: "CENTRE VIEWPORT  -  CarPlay / Android Auto (Phase 5)"
             color: Theme.dimText
         }
         // With reverse_camera_enabled the camera replaces the viewport while in reverse
         CameraView {
             anchors.fill: parent
-            visible: !Layouts.editing && Vehicle.reverse && Config.reverseCameraEnabled
+            visible: !Layouts.editing && ((Vehicle.reverse && Config.reverseCameraEnabled) || Config.cameraManual)
         }
         // PDC bars: always shown in reverse (over the camera or the viewport)
         PdcPanel {

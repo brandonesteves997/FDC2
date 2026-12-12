@@ -16,7 +16,7 @@ class LayoutManager;
 class ThemeImporter : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(QVariantList usbThemes READ usbThemes NOTIFY changed)   // { file, name, problem }
+    Q_PROPERTY(QVariantList usbThemes READ usbThemes NOTIFY changed)   // { file, name, problem, key, installed }
     Q_PROPERTY(int usbCount READ usbCount NOTIFY changed)
 
 public:
@@ -31,11 +31,15 @@ public:
     Q_INVOKABLE QString importUsb();
     // Imports one package file. Returns "" when it worked, otherwise the reason.
     Q_INVOKABLE QString importFile(const QString &path);
+    // S3: imports one theme picked from the USB list and refreshes the Library.
+    // Returns { ok, key, name, error } so the menu can show the new theme straight away.
+    Q_INVOKABLE QVariantMap importTheme(const QString &path);
 
 signals:
     void changed();
 
 private:
+    static QString keyFor(const QString &id, const QString &name);
     Config *m_cfg;
     LayoutManager *m_layouts;
     QVariantList m_found;

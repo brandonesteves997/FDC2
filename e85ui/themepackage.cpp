@@ -354,6 +354,92 @@ QStringList clusterMissing(const ThemeDoc &doc)
     return m;
 }
 
+QVariantList standardsIssues(const ThemeDoc &doc)
+{
+    QVariantList out;
+    auto note = [&out](const char *level, const QString &check, const QString &text, const QString &item = QString()) {
+        out << QVariantMap{ { "level", QString::fromLatin1(level) }, { "check", check }, { "text", text }, { "item", item } };
+    };
+    const bool cluster = themeMode(doc) == QLatin1String("cluster");
+
+    // required items (Cluster mode only; optional in Head unit mode)
+    const QString req = QStringLiteral("Required items");
+    if (cluster) {
+        const QStringList miss = clusterMissing(doc);
+        for (const QString &m : miss)
+            note("block", req, QStringLiteral("Cluster mode needs %1").arg(m));
+        if (miss.isEmpty())
+            note("pass", req, QStringLiteral("Speed, fuel and warning lamps are all there"));
+    } else {
+        note("pass", req, QStringLiteral("Head unit mode: speed, fuel and warning lamps are optional"));
+    }
+
+    // items in drawing order: later = in front (higher z, then later in the list)
+    struct It { QString id, type; double x, y, w, h, z; int n; };
+    QList<It> items;
+    int n = 0;
+    for (const QJsonValue &v : doc.layout.value("items").toArray()) {
+        const QJsonObject o = v.toObject();
+        items << It{ o.value("id").toString(), o.value("type").toString(), o.value("x").toDouble(), o.value("y").toDouble(),
+                     o.value("w").toDouble(), o.value("h").toDouble(), o.value("z").toDouble(), n++ };
+    }
+    auto inFront = [](const It &a, const It &b) { return a.z > b.z || (qFuzzyCompare(a.z + 1, b.z + 1) && a.n > b.n); };
+    auto overlap = [](const It &a, const It &b) {
+        const double w = qMin(a.x + a.w, b.x + b.w) - qMax(a.x, b.x), h = qMin(a.y + a.h, b.y + b.h) - qMax(a.y, b.y);
+        return (w > 0 && h > 0) ? (w * h) / qMax(1e-9, a.w * a.h) : 0.0;     // share of a that is covered
+    };
+    auto label = [](const QString &t) {
+        static const QHash<QString, QString> names{ { "speed", "speed gauge" }, { "rpm", "rev counter" }, { "lamps", "warning lamps" },
+                                                    { "carplay", "CarPlay area" }, { "zcar", "Z4 car" }, { "fuel", "fuel gauge" } };
+        return names.value(t, t);
+    };
+
+    // warning lamps: fixed ISO 2575 set, never covered (both modes: spec "Tell-tale rules")
+    const QString lampsCheck = QStringLiteral("Warning lamps");
+    bool anyLamps = false;
+    for (const It &a : std::as_const(items)) {
+        if (a.type != QLatin1String("lamps"))
+            continue;
+        anyLamps = true;
+        bool covered = false;
+        for (const It &b : std::as_const(items))
+            if (b.id != a.id && inFront(b, a) && overlap(a, b) > 0.02) {
+                note("block", lampsCheck, QStringLiteral("Warning lamps are covered by the %1 in front of them").arg(label(b.type)), a.id);
+                covered = true;
+            }
+        if (!covered)
+            note("pass", lampsCheck, QStringLiteral("Warning lamps are not covered; their symbols and colours are the fixed ISO 2575 set"), a.id);
+    }
+    if (!anyLamps)
+        note("pass", lampsCheck, QStringLiteral("No warning lamps in this theme"));
+
+    // speed always visible (block in Cluster mode, warning in Head unit mode)
+    const QString visCheck = QStringLiteral("Always visible");
+    for (const It &a : std::as_const(items)) {
+        if (a.type != QLatin1String("speed"))
+            continue;
+        bool covered = false;
+        for (const It &b : std::as_const(items))
+            if (b.id != a.id && inFront(b, a) && overlap(a, b) > 0.02) {
+                note(cluster ? "block" : "warn", visCheck, QStringLiteral("The speed gauge is partly covered by the %1 in front of it").arg(label(b.type)), a.id);
+                covered = true;
+            }
+        if (!covered)
+            note("pass", visCheck, QStringLiteral("The speed gauge is not covered"), a.id);
+    }
+
+    // a value shown twice: both copies are measured by the size and contrast checks
+    QHash<QString, int> count;
+    for (const It &a : std::as_const(items))
+        if (a.type == QLatin1String("speed") || a.type == QLatin1String("rpm") || a.type == QLatin1String("fuel"))
+            count[a.type]++;
+    for (auto it = count.cbegin(); it != count.cend(); ++it)
+        if (it.value() > 1)
+            note("pass", QStringLiteral("Both copies legible"),
+                 QStringLiteral("The %1 is shown %2 times: every copy is held to the size and contrast checks").arg(label(it.key())).arg(it.value()));
+    return out;
+}
+
 ThemeDoc newBlank(const QString &name, const QVariantMap &profile, const QString &vehicleId, const QJsonObject &dayBlock)
 {
     ThemeDoc d;
@@ -425,7 +511,7 @@ ThemeDoc mergeLegacy(const ThemeDoc &base, const QJsonObject &v1, const LegacySo
 
     // item looks: what the head unit knows comes from the canvas, anything else the package had is kept
     static const QStringList known{ "style", "bare", "shape", "shapeadj", "align", "palette", "cluster", "txt", "lim",
-                                    "cols", "textfit", "wrap", "clip", "fade" };
+                                    "cols", "textfit", "wrap", "clip", "fade", "fx" };
     // (items still in the old grid regions carry only their style in the editor, so their other looks are kept)
     QSet<QString> freeIds;
     for (const QJsonValue &v : tmp.layout.value("items").toArray())

@@ -24,6 +24,7 @@
 #include "themepackage.h"
 
 class E85Core;
+class StudioChecks;
 
 class StudioBackend : public QObject
 {
@@ -34,6 +35,9 @@ class StudioBackend : public QObject
     Q_PROPERTY(QString docPath READ docPath NOTIFY docChanged)
     Q_PROPERTY(QString profileId READ profileId NOTIFY docChanged)
     Q_PROPERTY(QVariantMap profile READ profile NOTIFY docChanged)
+    // S3: clicking a Library theme shows it on the canvas before it is opened (Open then opens it)
+    Q_PROPERTY(QString previewPath READ previewPath NOTIFY previewChanged)
+    Q_PROPERTY(QVariantMap shownProfile READ shownProfile NOTIFY previewChanged)   // the screen the canvas shows now
     Q_PROPERTY(QString vehicleId READ vehicleId NOTIFY docChanged)
     Q_PROPERTY(QString vehicleName READ vehicleName NOTIFY docChanged)
     Q_PROPERTY(bool dirty READ dirty NOTIFY docChanged)
@@ -72,6 +76,10 @@ public:
     bool nightView() const { return m_nightView; }
     QString themeMode() const { return ThemePackage::themeMode(m_doc); }
     QStringList clusterMissing() const { return ThemePackage::clusterMissing(m_doc); }
+    const ThemeDoc &doc() const { return m_doc; }
+    void setChecks(StudioChecks *checks) { m_checks = checks; }  // S3: Export asks it whether the last check run passed
+    // S3: the first standards check that blocks Save ("" = none): Cluster mode's required items, covered lamps or speed
+    QString saveBlocker() const;
 
     // files
     Q_INVOKABLE void refresh();                                 // re-read library, old themes and USB sticks
@@ -112,7 +120,15 @@ public:
     // S2 test (command line): open FILE on the canvas, read it back twice and check nothing drifts
     static int canvasRoundTrip(E85Core &core, const QString &file);
 
+    QString previewPath() const { return m_previewPath; }
+    QVariantMap shownProfile() const;
+    Q_INVOKABLE bool previewFile(const QString &path);
+    // S3: where a picture really has something drawn: [x0, y0, x1, y1] as fractions (the selection box hugs it)
+    Q_INVOKABLE QVariantList inkBounds(const QVariant &image) const;
+    Q_INVOKABLE void endFilePreview();
+
 signals:
+    void previewChanged();
     void docChanged();
     void filesChanged();
     void statusChanged();
@@ -145,4 +161,8 @@ private:
     QJsonObject m_lastCanvas;                       // S2: the canvas theme as last installed or read back
     bool m_applying = false;                        // S2: true while the Studio itself writes the canvas
     bool m_nightView = false;
+    StudioChecks *m_checks = nullptr;
+    QString m_previewPath;
+    QString m_shownId;
+    ThemeDoc m_previewDoc;
 };

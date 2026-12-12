@@ -36,6 +36,8 @@ class Config : public QObject
     Q_PROPERTY(QString sportTransition READ sportTransition NOTIFY sportChanged)       // off | breathe | swell | sweep
     Q_PROPERTY(QString sportTransitionSpeed READ sportTransitionSpeed NOTIFY sportChanged) // quick | smooth | slow
     Q_PROPERTY(bool cameraGuides READ cameraGuides NOTIFY settingsChanged)   // guide lines on the rear camera
+    // S3: the camera button (Controls > Camera): shows the rear camera without reverse. Not saved: off after a restart.
+    Q_PROPERTY(bool cameraManual READ cameraManual WRITE setCameraManual NOTIFY cameraChanged)
     Q_PROPERTY(QString menuCorner READ menuCorner NOTIFY settingsChanged)   // tl | tr | bl | br
     Q_PROPERTY(QString menuSide READ menuSide NOTIFY settingsChanged)       // left | right
     Q_PROPERTY(QString zcarStyle READ zcarStyle NOTIFY settingsChanged)     // Z4 graphic: wire | cartoon
@@ -174,7 +176,12 @@ public:
     // Remembers the user's chosen colour theme (saved to config.json).
     void setTheme(const QString &key);
 
+    bool cameraManual() const { return m_cameraManual; }
+    void setCameraManual(bool on) { if (on != m_cameraManual) { m_cameraManual = on; emit cameraChanged(); } }
+    Q_INVOKABLE void toggleCamera() { setCameraManual(!m_cameraManual); }
+
 signals:
+    void cameraChanged();
     void layoutPresetChanged();
     void themeChanged();
     void settingsChanged();
@@ -183,6 +190,7 @@ signals:
     void displayChanged();
 
 private:
+    bool m_cameraManual = false;
     bool save();
     void writeDisplayFiles();
     QString m_dir;

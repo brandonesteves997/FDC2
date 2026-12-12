@@ -1,4 +1,5 @@
 import QtQuick
+import "FaceFx.js" as FX
 
 // Gauge widget. cfg.type picks the quantity, cfg.style the look:
 //   dial | bar | digital | text | arc | segments | vbar | spark | minimal
@@ -15,12 +16,16 @@ WidgetBase {
         "oil":      { label: "OIL",      unit: "°C",  min: 40, max: 150,  red: 135,  low: -1,   dec: 0, stale: "can" },
         "fuel":     { label: "FUEL",     unit: "%",   min: 0,  max: 100,  red: -1,   low: 15,   dec: 0, stale: "ibus" },
         "volt":     { label: "BATTERY",  unit: "V",   min: 9,  max: 16,   red: -1,   low: 11.5, dec: 1, stale: "ibus" },
-        "throttle": { label: "THROTTLE", unit: "%",   min: 0,  max: 100,  red: -1,   low: -1,   dec: 0, stale: "none" }
+        "throttle": { label: "THROTTLE", unit: "%",   min: 0,  max: 100,  red: -1,   low: -1,   dec: 0, stale: "none" },
+        // S3: boost from an add-on sensor, relative to outside air (below 0 = vacuum). bar, or psi (1 bar = 14.5038 psi)
+        "boost":    { label: "BOOST",    unit: "bar", min: -1, max: 2,    red: -1,   low: -1,   dec: 1, stale: "boost" },
+        "boostpsi": { label: "BOOST",    unit: "psi", min: -15, max: 30,  red: -1,   low: -1,   dec: 0, stale: "boost" }
     })
     // this gauge's own limits (cfg.lim: min, max, red, low, high, divs, mark, markCol) sit over the car's normal ones
     readonly property var lim: cfg.lim || ({})
     readonly property string limKey: JSON.stringify(lim)
-    readonly property var specBase: specs[cfg.type] || specs["speed"]
+    readonly property bool psi: cfg.type === "boost" && lim.unit === "psi"
+    readonly property var specBase: specs[psi ? "boostpsi" : cfg.type] || specs["speed"]
     function lv(k, d) { return (lim[k] !== undefined && lim[k] !== null) ? lim[k] : d }
     readonly property var spec: ({
         label: specBase.label, unit: specBase.unit, dec: specBase.dec, stale: specBase.stale,
@@ -41,8 +46,10 @@ WidgetBase {
     readonly property string pBgFit: cl.bgfit || "inside"       // fill = the whole item, inside / outside = against the shape's own outline
     // which outline the face pattern follows: a round dial / open arc / twin arcs / wing use a circle, the angled path uses its line
     readonly property string bgShape: {
+        if (style === "arc") return "arc"                   // S3: the arc gauge is its band, not a box
         if (style !== "dial") return "box"
-        if (pArt !== "" && dialSrc === "" && artShape !== "") return artShape === "step" ? "step" : "box"
+        if (pArt !== "" && dialSrc === "" && artShape !== "")
+            return artShape === "step" ? "step" : (artShape === "wing" ? "wing" : (["prog", "arcbar", "dots"].indexOf(artShape) >= 0 ? "semi" : "box"))
         if (pArt !== "" && pDial === "round" && dialSrc === "") return "circle"
         if (pDial === "wing") return "wing"
         if (pDial === "arc") return "arc"
@@ -65,6 +72,18 @@ WidgetBase {
             c.lineTo(w, 0); c.lineTo(0, 0)
             c.closePath(); return
         }
+        if (s === "arc") {                                     // S3: only the arc's own band
+            if (outside) { c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, h); c.lineTo(0, h); c.closePath(); FX.arcBand(c, w, h, true) }
+            else FX.arcBand(c, w, h, false)
+            return
+        }
+        if (s === "semi") {                                    // S3: half-round artwork (progressive arc, arc bar, dots)
+            var sf = FX.geom("semi", w, h)
+            if (outside) { c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, h); c.lineTo(0, h); c.closePath()
+                           c.moveTo(sf.cx - sf.r, sf.cy); c.lineTo(sf.cx + sf.r, sf.cy); c.arc(sf.cx, sf.cy, sf.r, 0, Math.PI, true) }
+            else { c.moveTo(sf.cx - sf.r, sf.cy); c.arc(sf.cx, sf.cy, sf.r, Math.PI, 2 * Math.PI, false) }
+            c.closePath(); return
+        }
         if (s === "circle") r = Math.min(w, h) * 0.47
         else if (s === "arc") r = Math.min(w, h) * 0.45
         else if (s === "twin") r = Math.min(w * 0.44, h * 0.46)
@@ -83,41 +102,7 @@ WidgetBase {
         var col = g.patColor
         c.save()
         if (g.pBgFit !== "fill") { regionPath(c, w, h, g.pBgFit === "outside"); c.clip() }
-        c.strokeStyle = Qt.rgba(col.r, col.g, col.b, col.a * 0.9); c.fillStyle = c.strokeStyle        // the SEE-THRU slider is the colour's own alpha; c.lineWidth = Math.max(1, st * 0.05)
-        var x, y, k = g.pBg, r = Math.max(1.6, st * 0.11)
-        if (k === "grid") {
-            for (x = st; x < w; x += st) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke() }
-            for (y = st; y < h; y += st) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke() }
-        } else if (k === "dots") {
-            for (x = st; x < w; x += st) for (y = st; y < h; y += st) { c.beginPath(); c.arc(x, y, r * 1.2, 0, Math.PI * 2); c.fill() }
-        } else if (k === "lines") {
-            for (y = st * 0.5; y < h; y += st * 0.5) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke() }
-        } else if (k === "diag") {
-            for (x = -h; x < w; x += st * 0.7) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + h, 0); c.stroke() }
-        } else if (k === "cross") {
-            var a = st * 0.18
-            for (x = st; x < w; x += st) for (y = st; y < h; y += st) {
-                c.beginPath(); c.moveTo(x - a, y); c.lineTo(x + a, y); c.moveTo(x, y - a); c.lineTo(x, y + a); c.stroke() }
-        } else if (k === "carbon") {                      // carbon-fibre weave: small twill squares
-            var cq = Math.max(3, st * 0.16), cx = 0, cy
-            for (x = 0; x < w; x += cq, ++cx) { cy = 0; for (y = 0; y < h; y += cq, ++cy) {
-                c.globalAlpha = ((cx + cy) % 2 === 0) ? 0.55 : 0.2
-                c.fillRect(x, y, cq, cq * 0.5); c.globalAlpha = ((cx + cy) % 2 === 0) ? 0.2 : 0.55; c.fillRect(x, y + cq * 0.5, cq, cq * 0.5) } }
-            c.globalAlpha = 1
-        } else if (k === "brushed") {                     // brushed metal: many fine horizontal strokes of uneven strength
-            for (y = 0; y < h; y += 2) { c.globalAlpha = 0.25 + 0.75 * (((y * 7919) % 13) / 13); c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke() }
-            c.globalAlpha = 1
-        } else if (k === "hex") {                         // hexagon mesh
-            var hr = st * 0.5, hw = hr * 1.732, hrow = 0
-            for (y = 0; y < h + hr; y += hr * 1.5, ++hrow)
-                for (x = (hrow % 2) * hw * 0.5; x < w + hw; x += hw) {
-                    c.beginPath()
-                    for (var hi = 0; hi < 6; ++hi) { var ha = Math.PI / 6 + hi * Math.PI / 3; c.lineTo(x + hr * Math.cos(ha), y + hr * Math.sin(ha)) }
-                    c.closePath(); c.stroke() }
-        } else if (k === "checker") {
-            var q = st * 0.5, ix = 0, iy
-            for (x = 0; x < w; x += q, ++ix) { iy = 0; for (y = 0; y < h; y += q, ++iy) if ((ix + iy) % 2 === 0) c.fillRect(x, y, q, q) }
-        }
+        FX.pattern(c, g.pBg, w, h, col, st, function (r, gg, b, a) { return Qt.rgba(r, gg, b, a) })   // the SEE-THRU slider is the colour's own alpha
         c.restore()
     }
     // Angled path artwork: a colour run along the path (start colour -> end colour), each end recolourable in "This item's colours"
@@ -140,9 +125,14 @@ WidgetBase {
     readonly property real maxV: Math.max(spec.min + 1, spec.max)
 
     // Stale data is shown as "--" (never a believable-looking old value)
-    readonly property bool stale: spec.stale === "can" ? Vehicle.canStale
-                                  : (spec.stale === "ibus" ? Vehicle.ibusStale : false)
+    // S3: the Studio's item preview can show a test value instead of the car's (cfg.testv, preview only)
+    readonly property bool testing: cfg.testv !== undefined && cfg.testv !== null && cfg.testv !== ""
+    readonly property bool stale: testing ? false
+                                  : (spec.stale === "can" ? Vehicle.canStale
+                                  : (spec.stale === "ibus" ? Vehicle.ibusStale
+                                  : (spec.stale === "boost" ? (!Vehicle.boostFitted || Vehicle.canStale) : false)))
     readonly property real value: {
+        if (testing) return Number(cfg.testv)
         switch (cfg.type) {
         case "rpm": return Vehicle.rpm
         case "speed": return Vehicle.speedMph * (useKmh ? 1.609344 : 1)
@@ -151,6 +141,7 @@ WidgetBase {
         case "fuel": return Vehicle.fuel
         case "volt": return Vehicle.volt
         case "throttle": return Vehicle.throttle
+        case "boost": return Vehicle.boost * (psi ? 14.5038 : 1)
         }
         return 0
     }
@@ -178,7 +169,7 @@ WidgetBase {
     readonly property bool tVal: tx.val !== false
     readonly property bool tLab: tx.lab !== false
     readonly property bool labelIcon: tx.lab === "icon" && iconNm !== ""          // label shown as a small drawn icon instead of its word
-    readonly property string iconNm: ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle"].indexOf(cfg.type) >= 0 ? cfg.type : ""
+    readonly property string iconNm: ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost"].indexOf(cfg.type) >= 0 ? cfg.type : ""
     readonly property string labelOut: labelIcon ? "\u2003" : spec.label
     readonly property real tScale: tx.size > 0 ? tx.size : 1
     readonly property real tDx: tx.dx || 0
@@ -273,7 +264,80 @@ WidgetBase {
     }
     readonly property bool danger: !stale && ((spec.red >= 0 && value > spec.red)
                                               || (cfg.type === "coolant" && Vehicle.overheat))
-    readonly property bool caution: !stale && ((spec.low >= 0 && value < spec.low) || (highV >= 0 && value > highV))
+    readonly property bool cautionLow: !stale && spec.low >= 0 && value < spec.low
+    readonly property bool cautionHigh: !stale && highV >= 0 && value > highV
+    readonly property bool caution: cautionLow || cautionHigh
+
+    // S3: each warning can have its own effect (cfg.lim fxRed / fxLow / fxHigh): "" steady colour (standard),
+    // flash, strobe, pulse, glow, shake. Reduce motion keeps them all steady.
+    readonly property string fxNow: Config.reduceMotion ? ""
+        : (danger ? (lim.fxRed || "") : (cautionLow ? (lim.fxLow || "") : (cautionHigh ? (lim.fxHigh || "") : "")))
+    property real fxO: 1
+    property real fxS: 1
+    property real fxX: 0
+    property real fxGlow: 0
+    opacity: fxO
+    scale: fxS
+    transform: Translate { x: g.fxX }
+    function fxReset() { fxO = 1; fxS = 1; fxX = 0; fxGlow = 0 }
+    onFxNowChanged: fxReset()
+    GlowFx {                                    // warning glow (S3: follows the element's outline, in the chosen direction)
+        z: g.glowDir === "out" ? -1 : 15          // inside glows sit on the face, under the value text
+        visible: g.fxGlow > 0.01
+        faceW: g.width; faceH: g.height
+        faceShape: g.bgShape
+        pathFn: function (c, w, h) { g.regionPath(c, w, h, false) }
+        colour: g.danger ? g.redZone : g.warningZone
+        strength: 0.55
+        dir: g.glowDir
+        opacity: g.fxGlow
+    }
+    GlowFx {                                    // glow part: brighter as the value rises (S3: follows the outline)
+        z: g.glowDir === "out" ? -1 : 15          // inside glows sit on the face, under the value text
+        visible: g.glowOn && (g.style === "dial" || g.style === "arc")
+        transform: Translate { x: g.bodyX; y: g.bodyY }
+        faceW: g.width; faceH: g.height
+        faceShape: g.bgShape
+        pathFn: function (c, w, h) { g.regionPath(c, w, h, false) }
+        colour: g.mainColor
+        strength: g.pGlow === "strong" ? 0.42 : 0.22
+        dir: g.glowDir
+        opacity: 0.45 + 0.55 * g.dfrac
+    }
+    SequentialAnimation {
+        running: g.fxNow === "flash" && g.visible; loops: Animation.Infinite
+        NumberAnimation { target: g; property: "fxO"; to: 0.25; duration: 260; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: g; property: "fxO"; to: 1; duration: 260; easing.type: Easing.InOutQuad }
+        onRunningChanged: if (!running) g.fxReset()
+    }
+    SequentialAnimation {
+        running: g.fxNow === "strobe" && g.visible; loops: Animation.Infinite
+        PropertyAction { target: g; property: "fxO"; value: 0.08 }
+        PauseAnimation { duration: 55 }
+        PropertyAction { target: g; property: "fxO"; value: 1 }
+        PauseAnimation { duration: 75 }
+        onRunningChanged: if (!running) g.fxReset()
+    }
+    SequentialAnimation {
+        running: g.fxNow === "pulse" && g.visible; loops: Animation.Infinite
+        NumberAnimation { target: g; property: "fxS"; to: 1.06; duration: 380; easing.type: Easing.InOutSine }
+        NumberAnimation { target: g; property: "fxS"; to: 1; duration: 380; easing.type: Easing.InOutSine }
+        onRunningChanged: if (!running) g.fxReset()
+    }
+    SequentialAnimation {
+        running: g.fxNow === "glow" && g.visible; loops: Animation.Infinite
+        NumberAnimation { target: g; property: "fxGlow"; to: 0.9; duration: 450; easing.type: Easing.InOutSine }
+        NumberAnimation { target: g; property: "fxGlow"; to: 0.15; duration: 450; easing.type: Easing.InOutSine }
+        onRunningChanged: if (!running) g.fxReset()
+    }
+    SequentialAnimation {
+        running: g.fxNow === "shake" && g.visible; loops: Animation.Infinite
+        NumberAnimation { target: g; property: "fxX"; to: Math.max(2, g.width * 0.012); duration: 35 }
+        NumberAnimation { target: g; property: "fxX"; to: -Math.max(2, g.width * 0.012); duration: 70 }
+        NumberAnimation { target: g; property: "fxX"; to: 0; duration: 35 }
+        PauseAnimation { duration: 120 }
+        onRunningChanged: if (!running) g.fxReset()
+    }
     readonly property color mainColor: danger ? redZone : (caution ? vivid(warningZone) : needle)
     // the scale marks have their own colour (theme role "Scale marks"); warnings still override it
     // dial infill = the lit ticks / the bar as the value rises; the needle and its hub have their own colours
@@ -351,33 +415,18 @@ WidgetBase {
         anchors.fill: parent
         transform: Translate { x: g.bodyX; y: g.bodyY }
         visible: g.dialOverlay
-        Canvas {                          // glow: a soft bloom in the gauge colour that gets brighter as the value rises
-            id: pcv2
-            anchors.fill: parent
-            visible: g.glowOn
-            opacity: 0.45 + 0.55 * g.dfrac
-            onPaint: {
-                var c = getContext("2d"); c.reset()
-                var w = width, h = height, r = Math.min(w, h) * 0.62
-                var gr = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, r)
-                var a = g.pGlow === "strong" ? 0.42 : 0.2
-                gr.addColorStop(0, Qt.rgba(g.mainColor.r, g.mainColor.g, g.mainColor.b, a))
-                gr.addColorStop(1, Qt.rgba(g.mainColor.r, g.mainColor.g, g.mainColor.b, 0))
-                c.fillStyle = gr; c.fillRect(0, 0, w, h)
-            }
-            Component.onCompleted: requestPaint()
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
-            Connections { target: g; function onPGlowChanged() { pcv2.requestPaint() } function onMainColorChanged() { pcv2.requestPaint() } }
-        }
-        Canvas {                          // scan lines
+        Canvas {                          // scan lines (S3: inside the element's own outline)
+            id: scanCv
             anchors.fill: parent
             visible: g.pTexture === "scan"
             onPaint: {
                 var c = getContext("2d"); c.reset()
+                c.save(); g.regionPath(c, width, height, false); c.clip()
                 c.fillStyle = Qt.rgba(0, 0, 0, 0.22)
                 for (var sy = 0; sy < height; sy += 4) c.fillRect(0, sy, width, 2)
+                c.restore()
             }
+            Connections { target: g; function onBgShapeChanged() { scanCv.requestPaint() } }
             Component.onCompleted: requestPaint()
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
@@ -400,14 +449,21 @@ WidgetBase {
         onHeightChanged: requestPaint()
         Connections { target: g; function onPBgChanged() { pcv1.requestPaint() } function onPatColorChanged() { pcv1.requestPaint() } function onPBgFitChanged() { pcv1.requestPaint() } function onBgShapeChanged() { pcv1.requestPaint() } }
     }
-    Rectangle {                       // glass sheen over any shape (depth soft / rich)
+    Canvas {                          // glass sheen (depth soft / rich), S3: inside the element's outline, only on shaped faces
+        id: sheenCv
         anchors.fill: parent
-        visible: g.lit3d && g.style !== "dial"
-        radius: Math.min(width, height) * 0.08
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, g.rich ? 0.16 : 0.07) }
-            GradientStop { position: 0.45; color: Qt.rgba(1, 1, 1, 0.0) }
-            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, g.rich ? 0.12 : 0.04) }
+        visible: g.lit3d && ["bar", "vbar", "segments", "arc"].indexOf(g.style) >= 0
+        readonly property var key: [g.rich, g.bgShape, width, height, visible]
+        onKeyChanged: requestPaint()
+        onPaint: {
+            var c = getContext("2d"); c.reset()
+            if (width < 4 || height < 4) return
+            c.save(); g.regionPath(c, width, height, false); c.clip()
+            var gr = c.createLinearGradient(0, 0, 0, height)
+            gr.addColorStop(0, Qt.rgba(1, 1, 1, g.rich ? 0.16 : 0.07)); gr.addColorStop(0.45, Qt.rgba(1, 1, 1, 0))
+            gr.addColorStop(1, Qt.rgba(0, 0, 0, g.rich ? 0.12 : 0.04))
+            c.fillStyle = gr; c.fillRect(0, 0, width, height)
+            c.restore()
         }
     }
 
@@ -424,6 +480,9 @@ WidgetBase {
     readonly property bool shOuter: (cl.shiftside || "outer") === "outer"
     readonly property string shQty: cl.shiftqty || "many"
     readonly property bool vecArt: pArt.indexOf("vec") === 0 && dialSrc === ""
+    readonly property bool shimClip: pShim !== "off" && !Config.reduceMotion && Config.shaderMask && bgShape !== "box"
+    // S3: glow direction (glow part and warning glow): in (default) | out | both | centre
+    readonly property string glowDir: cl.glowdir || "in"
     readonly property bool roundShape: style === "dial" && (pArt === "" || vecArt) && pDial === "round" && dialSrc === ""
     NumberAnimation { id: fadeIn; target: shapeLoader; property: "opacity"; from: 0; to: 1; duration: 1100; easing.type: Easing.InOutQuad }
     // peak marker: the highest value of the last few seconds, held for 3 s and then falling back
@@ -450,41 +509,46 @@ WidgetBase {
         enabled: false
         clip: true
         visible: g.pGlass !== "off" || g.pVig !== "off" || g.pShim !== "off"
-        Rectangle {                                   // glass reflection
+        Canvas {                                      // glass reflection, S3: inside the element's own outline
+            id: glassCv
             visible: g.pGlass !== "off"
-            anchors.centerIn: parent
-            width: g.roundShape ? Math.min(parent.width, parent.height) : parent.width
-            height: g.roundShape ? width : parent.height
-            radius: g.roundShape ? width / 2 : Math.min(width, height) * 0.08
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, g.pGlass === "strong" ? 0.30 : 0.14) }
-                GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.0) }
-                GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, g.pGlass === "strong" ? 0.08 : 0.03) }
-            }
-        }
-        Canvas {                                      // edge shading: soft / strong vignette, or a curved-screen look (dark left and right edges)
-            id: fxVig
             anchors.fill: parent
-            visible: g.pVig !== "off"
+            readonly property var key: [g.pGlass, g.bgShape, width, height, visible]
+            onKeyChanged: requestPaint()
             onPaint: {
                 var c = getContext("2d"); c.reset()
-                var w = width, h = height
-                if (w < 2 || h < 2) return
-                var gr
-                if (g.pVig === "curved") {
-                    gr = c.createLinearGradient(0, 0, w, 0)
-                    gr.addColorStop(0, Qt.rgba(0, 0, 0, 0.55)); gr.addColorStop(0.2, Qt.rgba(0, 0, 0, 0)); gr.addColorStop(0.8, Qt.rgba(0, 0, 0, 0)); gr.addColorStop(1, Qt.rgba(0, 0, 0, 0.55))
-                } else {
-                    gr = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.72)
-                    gr.addColorStop(0, Qt.rgba(0, 0, 0, 0)); gr.addColorStop(1, Qt.rgba(0, 0, 0, g.pVig === "strong" ? 0.7 : 0.38))
-                }
-                c.fillStyle = gr; c.fillRect(0, 0, w, h)
+                if (width < 4 || height < 4) return
+                var f = FX.geom(g.bgShape, width, height)
+                c.save(); g.regionPath(c, width, height, false); c.clip()
+                var gr = c.createLinearGradient(0, f.y, 0, f.y + f.h)
+                gr.addColorStop(0, Qt.rgba(1, 1, 1, g.pGlass === "strong" ? 0.30 : 0.14)); gr.addColorStop(0.5, Qt.rgba(1, 1, 1, 0))
+                gr.addColorStop(1, Qt.rgba(1, 1, 1, g.pGlass === "strong" ? 0.08 : 0.03))
+                c.fillStyle = gr; c.fillRect(0, 0, width, height)
+                c.restore()
             }
-            Component.onCompleted: requestPaint()
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
-            Connections { target: g; function onPVigChanged() { fxVig.requestPaint() } }
         }
+        EdgeShade {                                   // edge shading: soft / strong vignette, or a curved-screen look
+            id: fxVig
+            anchors.fill: parent
+            // S3: only the face fades (its own outline, nothing outside it). See-through (the default) is done by the
+            // gauge's mask in WidgetHost; here only Darken or a colour. Without the mask shader, see-through falls back
+            // to fading into what is usually behind: the card colour, or the screen background for a gauge with no card.
+            readonly property string tn: g.cl.vig_tone || ""
+            visible: g.pVig !== "off" && (tn !== "" || !Config.shaderMask)
+            style: visible ? g.pVig : "off"
+            cl: g.cl
+            faceShape: g.bgShape
+            pathFn: function (c, w, h) { g.regionPath(c, w, h, false) }
+            readonly property color behind: g.cfg.bare === true ? Theme.bg
+                                          : ((g.cfg.palette || "") !== "" && g.cfg.cols && g.cfg.cols.card !== undefined ? g.cfg.cols.card : Theme.card)
+            tone: tn === "dark" ? "#000000"
+                : (tn === "colour" ? (("" + (g.cl.vig_col || "")).charAt(0) === "#" ? g.cl.vig_col : (Theme[g.cl.vig_col || "bg"] !== undefined ? Theme[g.cl.vig_col || "bg"] : Theme.bg))
+                                   : Qt.rgba(Theme.bg.r * (1 - behind.a) + behind.r * behind.a, Theme.bg.g * (1 - behind.a) + behind.g * behind.a,
+                                             Theme.bg.b * (1 - behind.a) + behind.b * behind.a, 1))      // a see-through card seen over the screen
+        }
+        Item {                                        // S3: holds the sweep so it can be cut to the outline
+            id: shimHost
+            anchors.fill: parent
         Rectangle {                                   // moving light sweep
             id: shimBar
             visible: g.pShim !== "off" && !Config.reduceMotion
@@ -503,6 +567,27 @@ WidgetBase {
                 loops: Animation.Infinite
                 NumberAnimation { target: shimBar; property: "x"; from: -shimBar.width * 1.5; to: fxLayer.width + shimBar.width; duration: g.pShim === "fast" ? 1800 : 4200; easing.type: Easing.InOutSine }
                 PauseAnimation { duration: g.pShim === "fast" ? 900 : 3000 }
+            }
+        }
+        }
+        Canvas {                                      // the outline as a white mask for the sweep
+            id: faceMaskCv
+            anchors.fill: parent
+            visible: g.shimClip
+            readonly property var key: [g.bgShape, width, height, visible]
+            onKeyChanged: requestPaint()
+            onPaint: { var c = getContext("2d"); c.reset(); c.fillStyle = "#FFFFFFFF"; g.regionPath(c, width, height, false); c.fill() }
+        }
+        ShaderEffectSource { id: shimSrc; visible: false; live: true; hideSource: g.shimClip; sourceItem: g.shimClip ? shimHost : null }
+        ShaderEffectSource { id: faceMaskSrc; visible: false; live: true; hideSource: true; sourceItem: g.shimClip ? faceMaskCv : null }
+        Loader {
+            active: g.shimClip
+            anchors.fill: parent
+            sourceComponent: ShaderEffect {
+                property variant source: shimSrc
+                property variant maskTex: faceMaskSrc
+                property variant vigTex: faceMaskSrc
+                fragmentShader: "qrc:/shaders/shapemask.frag.qsb"
             }
         }
     }

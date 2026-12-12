@@ -14,6 +14,8 @@
 //   --install-theme FILE --install-data DIR   unpack FILE exactly as the Head Unit's USB import does
 //   --canvas-test FILE           S2: show FILE on the canvas and read it back (day and night); exit 1 if anything drifts
 //   --new-theme FILE             S2: write an empty new theme to FILE (what Library > New theme makes)
+//   --check-standards FILE       S3: the standards checks that need only the file; exit code 1 if one blocks
+//   --drive-test                 S3: play the Redline sweep through the car-data decoder; exit code 1 if it does not arrive
 #include <QCommandLineParser>
 #include <QDir>
 #include <QFile>
@@ -34,6 +36,10 @@
 #include "screenprofiles.h"
 #include "thememanager.h"
 #include "studiobackend.h"
+#include "studiochecks.h"
+#include "drivesim.h"
+#include "vehiclestate.h"
+#include <QTimer>
 #include "themepackage.h"
 
 Q_IMPORT_QML_PLUGIN(E85Plugin)
@@ -77,6 +83,27 @@ int checkTheme(const QString &path)
     return p.isEmpty() ? 0 : 1;
 }
 
+// S3: the standards checks that need only the theme file (the rendered ones run in the Studio window)
+int checkStandards(const QString &path)
+{
+    QTextStream out(stdout);
+    ThemeDoc d;
+    QString err;
+    if (!ThemePackage::read(path, &d, &err)) {
+        out << "FAIL " << path << ": " << err << Qt::endl;
+        return 1;
+    }
+    int blocks = 0;
+    for (const QVariant &v : ThemePackage::standardsIssues(d)) {
+        const QVariantMap m = v.toMap();
+        const QString level = m.value("level").toString();
+        blocks += level == QLatin1String("block");
+        out << level.toUpper().leftJustified(6) << m.value("check").toString() << ": " << m.value("text").toString() << Qt::endl;
+    }
+    out << (blocks ? "BLOCKED" : "OK") << Qt::endl;
+    return blocks ? 1 : 0;
+}
+
 int installTheme(const QString &path, const QString &dataDir)
 {
     QTextStream out(stdout);
@@ -116,10 +143,16 @@ int main(int argc, char *argv[])
     QCommandLineOption newOpt("new-theme", "Write an empty new theme to this file, then exit.", "file");
     parser.addOption(canvasOpt);
     parser.addOption(newOpt);
+    QCommandLineOption stdOpt("check-standards", "Run the standards checks that need only the file, then exit.", "file");
+    QCommandLineOption driveOpt("drive-test", "Play the Redline sweep through the car-data decoder, then exit.");
+    parser.addOption(stdOpt);
+    parser.addOption(driveOpt);
     E85Options opt = e85ParseOptions(app, &parser);
 
     if (parser.isSet(checkOpt))
         return checkTheme(parser.value(checkOpt));
+    if (parser.isSet(stdOpt))
+        return checkStandards(parser.value(stdOpt));
     if (parser.isSet(instOpt)) {
         if (!parser.isSet(instDataOpt)) {
             QTextStream(stderr) << "--install-theme needs --install-data DIR" << Qt::endl;
@@ -159,12 +192,38 @@ int main(int argc, char *argv[])
         return n > 0 ? 0 : 1;
     }
 
+    if (parser.isSet(driveOpt)) {
+        // the sweep's top (5 s in) must reach the decoded, smoothed car data as about 7000 rpm and 155 mph
+        DriveSim sim(&core.vehicle(), &core.projection());
+        sim.load(QStringLiteral("sweep"));
+        sim.seek(5.0);
+        sim.setActive(true);
+        int code = 1;
+        QTimer::singleShot(1500, &app, [&] {
+            const VehicleState &v = core.vehicle();
+            QTextStream out(stdout);
+            out << "Decoded: " << int(v.rpm()) << " rpm, " << int(v.speedMph()) << " mph, CAN "
+                << (v.canStale() ? "stale" : "live") << ", I-Bus " << (v.ibusStale() ? "stale" : "live") << Qt::endl;
+            const bool ok = qAbs(v.rpm() - 7000) < 60 && qAbs(v.speedMph() - 155) < 2 && !v.canStale() && !v.ibusStale();
+            out << (ok ? "OK" : "FAIL") << Qt::endl;
+            code = ok ? 0 : 1;
+            app.quit();
+        });
+        app.exec();
+        return code;
+    }
+
     StudioBackend studio(core, opt.dataDir, huData);
+    DriveSim drive(&core.vehicle(), &core.projection());       // S3: Test Drive simulator
+    StudioChecks checks(studio);                                // S3: standards checks
+    studio.setChecks(&checks);
     QQmlApplicationEngine engine;
     // the shared module "E85" lives at qrc:/E85 (its qmldir lists HeadUnitScreen etc.); Qt 6.4 does not search qrc:/ by itself
     engine.addImportPath(QStringLiteral("qrc:/"));
     core.publish(engine.rootContext(), true);
     engine.rootContext()->setContextProperty("Studio", &studio);
+    engine.rootContext()->setContextProperty("Drive", &drive);
+    engine.rootContext()->setContextProperty("Checks", &checks);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
                      &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.load(QUrl(QStringLiteral("qrc:/E85Studio/StudioMain.qml")));

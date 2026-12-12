@@ -8,14 +8,16 @@
 // ------------------------------------------------------------------ what can be placed
 var names = { rpm: "RPM", speed: "Speed", coolant: "Coolant", oil: "Oil", fuel: "Fuel", volt: "Battery", throttle: "Throttle",
               clock: "Clock", obc: "Trip info", lamps: "Lamps", roof: "Roof and windows", zcar: "Z4 car", carplay: "CarPlay",
-              volume: "Volume", gforce: "G-force", laptimer: "Lap timer", gear: "Gear", controls: "Controls" }
+              volume: "Volume", gforce: "G-force", laptimer: "Lap timer", gear: "Gear", controls: "Controls",
+              boost: "Boost", shape: "Shape", camera: "Camera" }
 
-var gaugeTypes = ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle"]
+var gaugeTypes = ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost"]
 function isGauge(t) { return gaugeTypes.indexOf(t) >= 0 }
-var singleTypes = ["zcar", "carplay", "roof", "clock", "obc", "volume", "gforce", "laptimer", "gear"]
+var singleTypes = ["zcar", "carplay", "roof", "clock", "obc", "volume", "gforce", "laptimer", "gear", "camera"]
 
+// S3: Designs left the gallery (Layout and Style do that job); Shapes are their own group
 var categories = [ { k: "all", n: "All" }, { k: "gauges", n: "Gauges" }, { k: "lamps", n: "Lamps" }, { k: "car", n: "Car" },
-                   { k: "info", n: "Info" }, { k: "media", n: "Media" }, { k: "controls", n: "Controls" }, { k: "designs", n: "Designs" } ]
+                   { k: "info", n: "Info" }, { k: "media", n: "Media" }, { k: "controls", n: "Controls" }, { k: "shapes", n: "Shapes" } ]
 
 // every card in the parts gallery: what it adds (type + starting settings) and the words search matches
 var parts = [
@@ -26,6 +28,7 @@ var parts = [
     { id: "fuel", type: "fuel", cat: "gauges", n: "Fuel", h: "Fuel level", kw: "petrol tank" },
     { id: "volt", type: "volt", cat: "gauges", n: "Battery", h: "Battery voltage", kw: "volt voltage" },
     { id: "throttle", type: "throttle", cat: "gauges", n: "Throttle", h: "Throttle position", kw: "pedal accelerator" },
+    { id: "boost", type: "boost", cat: "gauges", n: "Boost", h: "Boost or vacuum (add-on sensor), psi or bar", kw: "turbo supercharger boost vacuum psi bar pressure manifold" },
     { id: "lmp_all", type: "lamps", cat: "lamps", n: "All lamps", h: "Every lamp in one row", kw: "warning tell tale telltale", cluster: { group: "all", look: "oem", show: "always" } },
     { id: "lmp_signals", type: "lamps", cat: "lamps", n: "Indicator lamps", h: "Left, hazard, right", kw: "turn signal indicator hazard", cluster: { group: "signals", look: "oem", show: "always" } },
     { id: "lmp_lights", type: "lamps", cat: "lamps", n: "Light lamps", h: "Low beam, high beam, fog", kw: "headlight beam fog", cluster: { group: "lights", look: "oem", show: "always" } },
@@ -33,7 +36,6 @@ var parts = [
     { id: "lmp_status", type: "lamps", cat: "lamps", n: "Status lamps", h: "Sport, cruise, doors, lock, reverse", kw: "sport cruise door lock reverse", cluster: { group: "status", look: "oem", show: "always" } },
     { id: "lmp_one", type: "lamps", cat: "lamps", n: "Single lamp", h: "One lamp of your choice", kw: "one lamp", cluster: { group: "one", lamp: "left", look: "oem", show: "always" } },
     { id: "zcar", type: "zcar", cat: "car", n: "Z4 car", h: "Wireframe Z4 that reacts to the car", kw: "car 3d wireframe hologram e85" },
-    { id: "roof", type: "roof", cat: "car", n: "Roof and windows", h: "Roof and window status and buttons", kw: "soft top roof window" },
     { id: "gforce", type: "gforce", cat: "car", n: "G-force", h: "G-force circle (estimated)", kw: "g meter g-meter cornering" },
     { id: "clock", type: "clock", cat: "info", n: "Clock", h: "Time and date", kw: "time date" },
     { id: "obc", type: "obc", cat: "info", n: "Trip info", h: "Range, average, consumption", kw: "trip computer obc range mpg" },
@@ -41,12 +43,35 @@ var parts = [
     { id: "gear", type: "gear", cat: "info", n: "Gear", h: "Gear number (estimated)", kw: "gear indicator" },
     { id: "carplay", type: "carplay", cat: "media", n: "CarPlay", h: "Phone screen", kw: "carplay android auto phone media" },
     { id: "volume", type: "volume", cat: "media", n: "Volume", h: "Volume bar with mute and source", kw: "sound audio volume" },
+    { id: "camera", type: "camera", cat: "media", n: "Reverse camera", h: "The rear camera picture, always on", kw: "camera reverse rear parking video" },
     { id: "ctl_roof", type: "controls", cat: "controls", n: "Roof controls", h: "Open and close the soft top", kw: "roof button", cluster: { group: "roof", variant: "full", look: "oem" } },
     { id: "ctl_window", type: "controls", cat: "controls", n: "Window controls", h: "Driver and passenger windows", kw: "window button", cluster: { group: "window", variant: "full", look: "oem" } },
     { id: "ctl_volume", type: "controls", cat: "controls", n: "Volume controls", h: "Mute, volume and source", kw: "volume button mute", cluster: { group: "volume", variant: "full", look: "oem" } },
     { id: "ctl_bright", type: "controls", cat: "controls", n: "Brightness controls", h: "Screen brightness", kw: "brightness dim button", cluster: { group: "bright", variant: "full", look: "oem" } },
-    { id: "ctl_climate", type: "controls", cat: "controls", n: "Climate controls", h: "Temperature, fan, A/C (demo)", kw: "climate fan ac heater button", cluster: { group: "climate", variant: "full", look: "oem" } }
+    { id: "ctl_climate", type: "controls", cat: "controls", n: "Climate controls", h: "Temperature, fan, A/C (demo)", kw: "climate fan ac heater button", cluster: { group: "climate", variant: "full", look: "oem" } },
+    { id: "ctl_camera", type: "controls", cat: "controls", n: "Camera button", h: "Shows the rear camera without reverse", kw: "camera reverse rear button", cluster: { group: "camera", variant: "full", look: "oem" } }
 ]
+// S3: plain shapes (a card on its own, no gauge in it), one card each in the Shapes group
+var shapeParts = []
+function buildShapeParts() {
+    for (var i = 0; i < shapeList.length; ++i) {
+        var k = shapeList[i].k === "" ? "rect" : shapeList[i].k
+        if (shapeList[i].k === "") continue
+        shapeParts.push({ id: "shp_" + k, type: "shape", cat: "shapes", n: shapeList[i].n, h: "A plain shape", kw: "shape card panel block background " + shapeList[i].n, shape: k })
+    }
+}
+// the gallery: in All, the shapes are one card that opens the Shapes group
+var shapesGroupCard = { id: "shapes_group", type: "shape", cat: "all", group: true, n: "Shapes", h: "Plain shapes and cards", kw: "shape card panel", shape: "pod" }
+function galleryParts(cat, q) {
+    var out = [], i
+    if (cat === "shapes") { for (i = 0; i < shapeParts.length; ++i) if (partMatches(shapeParts[i], "shapes", q)) out.push(shapeParts[i]); return out }
+    for (i = 0; i < parts.length; ++i) if (partMatches(parts[i], cat, q)) out.push(parts[i])
+    if (cat === "all") {
+        if (q === "") out.push(shapesGroupCard)
+        else for (i = 0; i < shapeParts.length; ++i) if (partMatches(shapeParts[i], "shapes", q)) out.push(shapeParts[i])
+    }
+    return out
+}
 function partMatches(p, cat, q) {
     if (cat !== "all" && cat !== p.cat) return false
     if (q === "") return true
@@ -59,15 +84,18 @@ function partMatches(p, cat, q) {
 // the starting look of a newly placed item (what the in-car editor gave a new item)
 function newItemProps(p) {
     var t = p.type
-    var bare = ["carplay", "obc", "roof", "volume", "controls"].indexOf(t) < 0
-    return { type: t, style: (t === "rpm" || t === "speed") ? "dial" : "bar", bare: bare, shape: bare ? "" : "slant",
-             clip: t === "carplay", fade: t === "carplay" ? 0.15 : 0, cluster: p.cluster ? copy(p.cluster) : ({}) }
+    if (t === "shape") return { type: t, style: "", bare: false, shape: p.shape || "rect", clip: false, fade: 0, cluster: ({}), fx: { card: "gradient" } }
+    var bare = ["carplay", "obc", "roof", "volume", "controls", "camera"].indexOf(t) < 0
+    return { type: t, style: (t === "rpm" || t === "speed") ? "dial" : "bar", bare: bare, shape: bare ? "" : (t === "camera" ? "" : "slant"),
+             clip: t === "carplay" || t === "camera", fade: t === "carplay" ? 0.15 : 0, cluster: p.cluster ? copy(p.cluster) : ({}) }
 }
 // where a new item goes when it is added with a click (fractions of the stage), by the screen's shape
 function defaultRect(t, aspect) {
     var z = zones(aspect), pick
     function zi(g, n) { for (var i = 0; i < z.length; ++i) if (z[i].g === g && z[i].n === n) return z[i]; return z[0] }
     if (t === "zcar" || t === "carplay") pick = zi("Centre", "Centre stage")
+    else if (t === "shape") pick = zi("Inner top", "Middle")
+    else if (t === "camera") pick = zi("Right side", "Top")
     else if (t === "lamps" || t === "volume") pick = zi("Outer bottom", "Middle")
     else if (t === "controls") pick = zi("Right side", "Bottom")
     else if (t === "clock" || t === "obc") pick = zi("Left side", "Bottom")
@@ -123,7 +151,8 @@ var lmpLamps = [ { k: "left", n: "Left indicator" }, { k: "right", n: "Right ind
 var lmpLooks = [ { k: "oem", n: "OEM", h: "Symbols, faint until lit" }, { k: "glow", n: "Glow", h: "A soft halo when lit" },
                  { k: "chip", n: "Tile", h: "A tile that fills when lit" }, { k: "led", n: "LED bar", h: "A small bar under the symbol" } ]
 var lmpShows = [ { k: "always", n: "Always visible", h: "Dim when off" }, { k: "lit", n: "Only when lit", h: "Hidden until on" } ]
-var ctlGroups = [ { k: "roof", n: "Roof" }, { k: "window", n: "Windows" }, { k: "volume", n: "Volume" }, { k: "bright", n: "Brightness" }, { k: "climate", n: "Climate" } ]
+var ctlGroups = [ { k: "roof", n: "Roof" }, { k: "window", n: "Windows" }, { k: "volume", n: "Volume" }, { k: "bright", n: "Brightness" }, { k: "climate", n: "Climate" },
+                  { k: "camera", n: "Camera" } ]
 var ctlVariants = [ { k: "full", n: "Full set", h: "Every button of the set" }, { k: "single", n: "Single button", h: "One button for the main action" },
                     { k: "menu", n: "Sub menu", h: "One button that opens the full set" } ]
 var ctlLooks = [ { k: "oem", n: "OEM iDrive", h: "Notched buttons, slider beside" }, { k: "glass", n: "Round glass", h: "Round buttons grow into a slider" },
@@ -133,7 +162,8 @@ function nameIn(list, k, d) { for (var i = 0; i < list.length; ++i) if (list[i].
 function itemName(o) {
     if (!o) return ""
     var cl = o.cluster || {}
-    if (o.type === "controls") return nameIn(ctlGroups, cl.group || "roof", "Roof") + " controls"
+    if (o.type === "controls") return (cl.group === "camera" ? "Camera button" : nameIn(ctlGroups, cl.group || "roof", "Roof") + " controls")
+    if (o.type === "shape") return nameIn(shapeList, o.shape || "", "Shape") + " shape"
     if (o.type === "lamps") {
         var g = cl.group || "all"
         if (g === "one") return nameIn(lmpLamps, cl.lamp || "left", "Lamp") + " lamp"
@@ -219,7 +249,7 @@ var partDefault = { dialv: "round", barv: "flat", barmarks: "none", bartrack: "f
                     gdesign: "rings", needle: "line", scale: "ticks", glow: "off", startup: "off", bg: "plain",
                     texture: "none", depth: "flat", bezel: "none", bglayer: "std", glass: "off", vignette: "off", shimmer: "off",
                     tilt: "off", trail: "off", peak: "off", shift: "off", shiftside: "outer", shiftqty: "many" }
-function partValue(o, cat) { var cl = o.cluster || {}; return cl[cat] || partDefault[cat] || "" }
+function partValue(o, cat) { var cl = (o && o.cluster) || {}; return cl[cat] || partDefault[cat] || "" }   // S3i: no item selected -> the standard part
 // the design-part groups shown for an item, each with its options in style families (standard first)
 function partGroups(o, catalogue, families) {
     var out = [], i, j
@@ -276,35 +306,44 @@ var limTab = {
     oil:      { min: 40, max: 150,  red: 135,  low: -1,   lo: 0,  hi: 200,   st: 5,   unit: "°C" },
     fuel:     { min: 0,  max: 100,  red: -1,   low: 15,   lo: 0,  hi: 100,   st: 1,   unit: "%" },
     volt:     { min: 9,  max: 16,   red: -1,   low: 11.5, lo: 6,  hi: 20,    st: 0.5, unit: "V" },
-    throttle: { min: 0,  max: 100,  red: -1,   low: -1,   lo: 0,  hi: 100,   st: 1,   unit: "%" } }
+    throttle: { min: 0,  max: 100,  red: -1,   low: -1,   lo: 0,  hi: 100,   st: 1,   unit: "%" },
+    boost:    { min: -1, max: 2,    red: -1,   low: -1,   lo: -1, hi: 3,     st: 0.1, unit: "bar" },
+    boostpsi: { min: -15, max: 30,  red: -1,   low: -1,   lo: -15, hi: 45,   st: 1,   unit: "psi" } }
+// S3: boost is shown in bar or psi (1 bar = 14.5038 psi); the gauge's own lim.unit says which
+var boostUnits = [ { k: "bar", n: "bar" }, { k: "psi", n: "psi" } ]
+// S3: each warning row also picks its effect (fx: the lim key holding it)
 function limRows(t) {
-    var r = [ { k: "min", t: "Scale starts at" }, { k: "max", t: "Scale ends at" }, { k: "red", t: "Danger starts at" },
-              { k: "low", t: "Warning below" }, { k: "high", t: "Warning above" }, { k: "divs", t: "Numbers on scale" },
+    var r = [ { k: "min", t: "Scale starts at" }, { k: "max", t: "Scale ends at" }, { k: "red", t: "Danger starts at", fx: "fxRed" },
+              { k: "low", t: "Warning below", fx: "fxLow" }, { k: "high", t: "Warning above", fx: "fxHigh" }, { k: "divs", t: "Numbers on scale" },
               { k: "mark", t: "Extra marker at" } ]
     if (t === "rpm") r.push({ k: "shift", t: "Shift lights flash at" })
     return r
 }
 var limMarkCols = ["#33c8ff", "#ffd000", "#4cff6a", "#ff3b30", "#ffffff", "#ff7a00"]
-function limInfo(t, speedUnit) {
+// S3: how a warning shows itself (the warning colour always comes on)
+var warnFx = [ { k: "", n: "Steady", h: "Colour only" }, { k: "flash", n: "Flash", h: "Fades in and out" }, { k: "strobe", n: "Strobe", h: "Fast hard blink" },
+               { k: "pulse", n: "Pulse", h: "Grows and shrinks" }, { k: "glow", n: "Glow", h: "A ring glows round it" }, { k: "shake", n: "Shake", h: "Quick shudder" } ]
+function limInfo(t, speedUnit, o) {
     if (t === "speed" && speedUnit === "kmh") return { min: 0, max: 260, red: -1, low: -1, lo: 0, hi: 400, st: 5, unit: "km/h" }
+    if (t === "boost" && o && o.lim && o.lim.unit === "psi") return limTab.boostpsi
     return limTab[t] || limTab.speed
 }
 function limVal(o, k, unit) {
     var lim = o.lim || {}
     if (lim[k] !== undefined && lim[k] !== null) return lim[k]
-    var b = limInfo(o.type, unit)
+    var b = limInfo(o.type, unit, o)
     return b[k] !== undefined ? b[k] : (k === "divs" ? 0 : -1)
 }
 function limText(o, k, unit) {
-    var v = limVal(o, k, unit), b = limInfo(o.type, unit)
+    var v = limVal(o, k, unit), b = limInfo(o.type, unit, o)
     if (k === "divs") return v > 0 ? "" + Math.round(v) : "Automatic"
-    if (v < 0) return "Off"
+    if (v < 0 && !(o.type === "boost" && (k === "min" || k === "max"))) return "Off"
     return (b.st < 1 ? Math.round(v * 10) / 10 : Math.round(v)) + " " + b.unit
 }
 // slider position 0..1 (danger and warning-above count down from the top of the scale; 0 = off)
 function limTop(k) { return k === "red" || k === "high" }
 function limPos(o, k, unit) {
-    var v = limVal(o, k, unit), b = limInfo(o.type, unit)
+    var v = limVal(o, k, unit), b = limInfo(o.type, unit, o)
     if (k === "divs") return v > 0 ? Math.max(0.05, (v - 2) / 10) : 0
     if (k === "min" || k === "max") return Math.max(0, Math.min(1, (v - b.lo) / (b.hi - b.lo)))
     if (v < 0) return 0
@@ -312,7 +351,7 @@ function limPos(o, k, unit) {
     return limTop(k) ? 1 - f : f
 }
 function limFromPos(o, k, p, unit) {
-    var b = limInfo(o.type, unit), v
+    var b = limInfo(o.type, unit, o), v
     if (k === "divs") v = p < 0.03 ? 0 : Math.round(2 + p * 10)
     else if (k === "min" || k === "max") v = Math.round((b.lo + p * (b.hi - b.lo)) / b.st) * b.st
     else if (p < 0.03) v = -1
@@ -337,7 +376,14 @@ var shapeList = [ { k: "", n: "Standard" }, { k: "rect", n: "Square" }, { k: "sl
                   { k: "cap", n: "Dome top" }, { k: "cup", n: "Dome bottom" },
                   { k: "diamond", n: "Diamond" }, { k: "oval", n: "Oval" },
                   { k: "halfl", n: "Half round left" }, { k: "halfr", n: "Half round right" },
-                  { k: "vcutr", n: "V-cut right" }, { k: "vcutl", n: "V-cut left" } ]
+                  { k: "vcutr", n: "V-cut right" }, { k: "vcutl", n: "V-cut left" },
+                  { k: "octagon", n: "Octagon" }, { k: "chamfer", n: "Cut corners" }, { k: "trapup", n: "Wide base" },
+                  { k: "trapdown", n: "Wide top" }, { k: "triangle", n: "Triangle" }, { k: "shield", n: "Shield" },
+                  { k: "tab", n: "Tab" }, { k: "ticket", n: "Ticket" } ]
+// S3: card effects (on any card or plain shape)
+var cardFxList = [ { k: "", n: "Plain" }, { k: "gradient", n: "Gradient" }, { k: "glass", n: "Glass" }, { k: "glow", n: "Glow" },
+                   { k: "neon", n: "Neon edge" }, { k: "carbon", n: "Carbon" }, { k: "scan", n: "Scan lines" }, { k: "bevel", n: "Bevel" },
+                   { k: "inner", n: "Inner shadow" }, { k: "stripes", n: "Race stripes" } ]
 var edgeList = [ { n: "Off", clip: false, fade: 0 }, { n: "Hard", clip: true, fade: 0 }, { n: "Soft", clip: true, fade: 0.15 },
                  { n: "Medium", clip: true, fade: 0.3 }, { n: "Wide", clip: true, fade: 0.5 } ]
 function edgeIndex(o) {
@@ -347,6 +393,11 @@ function edgeIndex(o) {
     if (f > 0.05) return 2
     return o.clip === true ? 1 : 0
 }
+// S3: where a glow goes, for the gauge's Glow part and warning glow, and for a card's glow
+// S3: patterns a card can have (the same set as a gauge face)
+var cardPatterns = [ { k: "", n: "None" }, { k: "grid", n: "Grid" }, { k: "dots", n: "Dot matrix" }, { k: "lines", n: "Lines" }, { k: "diag", n: "Diagonal" },
+                     { k: "cross", n: "Crosses" }, { k: "checker", n: "Checker" }, { k: "carbon", n: "Carbon" }, { k: "brushed", n: "Brushed metal" }, { k: "hex", n: "Hex mesh" } ]
+var glowDirs = [ { k: "", n: "Inside" }, { k: "out", n: "Outside" }, { k: "both", n: "Both" }, { k: "centre", n: "From the centre" } ]
 var alignList = [ { k: "", n: "Auto" }, { k: "left", n: "Left" }, { k: "centre", n: "Centre" }, { k: "right", n: "Right" } ]
 function isInfoType(t) { return t === "clock" || t === "obc" }
 
@@ -369,6 +420,12 @@ function shapePoints(k, W, H) {
     case "vcutr": var kr = Math.min(W * 0.4, H * 0.5); P = [[0, 0], [W, 0], [W - kr, H / 2], [W, H], [0, H]]; break
     case "vcutl": var kq = Math.min(W * 0.4, H * 0.5); P = [[0, 0], [W, 0], [W, H], [0, H], [kq, H / 2]]; break
     case "diamond": P = [[W / 2, 0], [W, H / 2], [W / 2, H], [0, H / 2]]; break
+    case "octagon": var ko = m * 0.29; P = [[ko, 0], [W - ko, 0], [W, ko], [W, H - ko], [W - ko, H], [ko, H], [0, H - ko], [0, ko]]; break
+    case "chamfer": var kh = m * 0.14; P = [[kh, 0], [W - kh, 0], [W, kh], [W, H - kh], [W - kh, H], [kh, H], [0, H - kh], [0, kh]]; break
+    case "trapup": var ku = Math.min(W * 0.22, H * 0.6); P = [[ku, 0], [W - ku, 0], [W, H], [0, H]]; break
+    case "trapdown": var kd = Math.min(W * 0.22, H * 0.6); P = [[0, 0], [W, 0], [W - kd, H], [kd, H]]; break
+    case "triangle": P = [[W / 2, 0], [W, H], [0, H]]; break
+    case "tab": var kt = Math.min(H * 0.28, W * 0.2), tw = W * 0.42; P = [[0, kt], [W * 0.04, 0], [tw, 0], [tw + kt, kt], [W, kt], [W, H], [0, H]]; break
     case "pill": straight = false; var rp = m / 2; P = arcPts(W - rp, H / 2, rp, -Math.PI / 2, Math.PI / 2, 8).concat(arcPts(rp, H / 2, rp, Math.PI / 2, Math.PI * 1.5, 8)); break
     case "oval": straight = false; for (i = 0; i < 24; ++i) P.push([W / 2 + W / 2 * Math.cos(i * Math.PI / 12), H / 2 + H / 2 * Math.sin(i * Math.PI / 12)]); break
     case "cap": straight = false; var rc = Math.min(W * 0.5, H * 0.35); P = [[0, H], [0, rc]].concat(quad([0, rc], [0, 0], [rc, 0], 4), [[W / 2, 0]], [[W - rc, 0]], quad([W - rc, 0], [W, 0], [W, rc], 4), [[W, H]]); break
@@ -489,6 +546,7 @@ function colourRoles(o) {
         case "carplay": keys = ["accent"]; break
         case "zcar": keys = ["carLines", "carRoof", "carWheels", "carGlass", "carPaint", "roadMarks", "carHighlight", "carFault", "carHeadlights", "carHighbeam", "carTaillights", "carSignal", "carReverse"]; break
         case "lamps": keys = cl.show === "lit" ? [] : ["lampOff"]; break
+        case "shape": case "camera": keys = []; break
         }
     }
     if (o.bare !== true) keys = keys.concat(["card", "cardBorder"])
@@ -533,3 +591,5 @@ function bestZone(o, aspect) {
     }
     return ba > 0.5 ? best : null
 }
+
+buildShapeParts()

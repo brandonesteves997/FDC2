@@ -9,15 +9,21 @@ Rectangle {
     implicitWidth: 300; implicitHeight: 150
     readonly property real k: Math.min(width / 300, height / 150)
     // every area as [x, y, w, h, caption] on a 300 x 150 drawing
-    // top bar buttons, left to right: Screen, Car, Head unit, Cluster, Day, Night, Fit, Real size, Snap, Zones, Undo, Redo, Save, ?
-    function bx(i0, i1, cap) { return [149 + i0 * 10.5, 2, (i1 - i0) * 10.5 + 11, 11, cap] }
+    // top bar buttons, left to right: Edit, Test Drive, Screen, Car, Head unit, Cluster, Day, Night, Fit, Real size, Preview,
+    // Snap, Zones, Undo, Redo, Save, Test, ?
+    function bx(i0, i1, cap) { return [149 + i0 * 8.3, 2, (i1 - i0) * 8.3 + 8.5, 11, cap] }
     // every area as [x, y, w, h, caption] on a 300 x 150 drawing
     readonly property var areas: ({
-        "top.screen": bx(0, 0, "Top bar: Screen"), "top.car": bx(1, 1, "Top bar: Car"),
-        "top.mode": bx(2, 3, "Top bar: Head unit / Cluster"), "top.view": bx(4, 5, "Top bar: Day / Night"),
-        "top.fit": bx(6, 7, "Top bar: Fit / Real size"), "top.snap": bx(8, 8, "Top bar: Snap"),
-        "top.zones": bx(9, 9, "Top bar: Zones"), "top.history": bx(10, 11, "Top bar: Undo / Redo"),
-        "top.save": bx(12, 12, "Top bar: Save"), "top.help": bx(13, 13, "Top bar: ? (Help)"),
+        "top.testdrive": bx(0, 1, "Top bar: Edit / Test Drive"),
+        "top.screen": bx(2, 2, "Top bar: Screen"), "top.car": bx(3, 3, "Top bar: Car"),
+        "top.mode": bx(4, 5, "Top bar: Head unit / Cluster"), "top.view": bx(6, 7, "Top bar: Day / Night"),
+        "top.fit": bx(8, 9, "Top bar: Fit / Real size"), "top.preview": bx(10, 10, "Top bar: Preview"), "top.snap": bx(11, 11, "Top bar: Snap"),
+        "top.zones": bx(12, 12, "Top bar: Zones"), "top.history": bx(13, 14, "Top bar: Undo / Redo"),
+        "top.save": bx(15, 15, "Top bar: Save"), "top.test": bx(16, 16, "Top bar: Test"), "top.help": bx(17, 17, "Top bar: ? (Help)"),
+        "right.tester": [230, 30, 68, 26, "Right panel: under the preview"],
+        "td.toolbar": [72, 16, 226, 10, "Test Drive: the bar above the view"], "td.view": [72, 27, 156, 77, "Test Drive: the head-unit view"],
+        "td.drives": [72, 106, 156, 28, "Test Drive: drives, under the view"], "td.controls": [230, 16, 68, 118, "Test Drive: right panel, CONTROLS"],
+        "td.checks": [230, 16, 68, 118, "Test Drive: right panel, CHECKS"],
         "left.parts": [2, 16, 66, 118, "Left panel: PARTS tab"], "left.file": [2, 16, 66, 118, "Left panel: FILE tab"],
         "left.help": [2, 16, 66, 118, "Left panel: HELP tab"], "left.edge": [66, 16, 6, 118, "Panel edges and the fold arrows"],
         "canvas": [72, 16, 156, 88, "The canvas"], "layers": [72, 106, 156, 28, "Layers, under the canvas"],
@@ -28,8 +34,8 @@ Rectangle {
         width: 300; height: 150; anchors.centerIn: parent; scale: sm.k
         Rectangle { x: 0; y: 0; width: 300; height: 14; color: "#1A1D22" }                       // top bar
         Repeater {
-            model: 14
-            Rectangle { required property int index; x: 150 + index * 10.5; y: 3; width: 9; height: 8; radius: 1; color: "#2B3139" }
+            model: 18
+            Rectangle { required property int index; x: 150 + index * 8.3; y: 3; width: 7; height: 8; radius: 1; color: "#2B3139" }
         }
         Rectangle { x: 0; y: 15; width: 70; height: 120; color: "#1A1D22" }                     // left panel
         Repeater {

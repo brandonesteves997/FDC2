@@ -8,17 +8,45 @@ Item {
     property var cfg: ({})
     property var editor: null                  // edit controller from Main.qml
     readonly property bool editing: Layouts.editing && editor !== null
-    readonly property bool isGauge: ["clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "gforce", "controls", "laptimer", "gear"].indexOf(cfg.type) < 0
-    readonly property bool bare: cfg.bare === true            // free widgets: no card behind them (OEM look)
+    readonly property bool isGauge: ["clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "gforce", "controls", "laptimer", "gear", "shape", "camera"].indexOf(cfg.type) < 0
+    // S3: fx = { rot: degrees, edge: { h, v } or { split: true, l, r, t, b } (soft-edge distance, 1 = standard),
+    //            card: card effect (see ShapeCard.fx) }
+    readonly property var fx: cfg.fx || ({})
+    readonly property string cardFx: fx.card || ""
+    // S3: the card's own layers (pattern, screen effect, finish, glow and its direction), inside the card shape
+    readonly property var cardLayers: ({ pat: fx.cpat || "", tex: fx.ctex || "", fin: fx.cfin || "", glow: fx.cglow || "", glowdir: fx.cglowdir || "" })
+    readonly property bool hasCardLayers: !!(fx.cpat || fx.ctex || fx.cfin || fx.cglow)
+    readonly property var edgeK: {
+        var e = fx.edge || ({})
+        function n(v) { return v !== undefined && v !== null ? Number(v) : 1 }
+        if (e.split === true) return [n(e.l), n(e.r), n(e.t), n(e.b)]
+        return [n(e.h), n(e.h), n(e.v), n(e.v)]
+    }
+    rotation: Number(fx.rot || 0)
+    readonly property bool bare: cfg.type === "shape" ? false : cfg.bare === true   // free widgets: no card behind them (OEM look); a plain shape is its card
     readonly property string shape: cfg.shape !== undefined ? cfg.shape : ""
     readonly property bool clipOn: cfg.clip === true                      // content only shows inside the shape
     readonly property real fadeAmt: cfg.fade !== undefined ? cfg.fade : 0 // soft edge
+    // S3: what a soft edge fades into: "" see-through (default) | "dark" | "colour" (fx.edgeCol: a theme
+    // colour name such as bg or accent, or "#rrggbb")
+    function toneColour(tone, col) {
+        if (tone === "dark") return "#000000"
+        if (!col) return Theme.bg
+        if (("" + col).charAt(0) === "#") return col
+        return Theme[col] !== undefined ? Theme[col] : Theme.bg
+    }
+    readonly property string edgeTone: fx.edgeTone || ""
+    readonly property bool edgeTinted: clipOn && fadeAmt > 0.01 && edgeTone !== ""
+    // gauge edge shading: cluster.vignette (soft/strong/curved), cluster.vig_tone ("" see-through | dark | colour)
+    readonly property var gcl: cfg.cluster || ({})
+    readonly property string vigStyle: isGauge ? (gcl.vignette || "off") : "off"
+    readonly property bool vigClear: vigStyle !== "off" && (gcl.vig_tone || "") === "" && Config.shaderMask
     readonly property bool selected: editing && editor.pId === cfg.id
     readonly property real m: Math.min(width, height)
     // drive views (menu: Drive modes > View): Full shows everything, Focus keeps gauges and lamps, Reduced keeps speed and gear. Only on the real stage.
     readonly property bool realStage: editor !== null && !Layouts.editing && !Layouts.styling
     readonly property bool viewShown: !realStage || Config.driveView === "full"
-        || (Config.driveView === "focus" ? ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "gforce", "lamps", "gear", "laptimer"].indexOf(cfg.type) >= 0
+        || (Config.driveView === "focus" ? ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost", "gforce", "lamps", "gear", "laptimer"].indexOf(cfg.type) >= 0
                                          : ["speed", "gear"].indexOf(cfg.type) >= 0)
     opacity: viewShown ? 1 : 0
     visible: opacity > 0.01
@@ -78,21 +106,37 @@ Item {
     Item {
         id: faceLayer
         anchors.fill: parent
+    Item {                                     // S3: the card on its own layer, so a gauge and its card can fade differently
+        id: cardLayer
+        anchors.fill: parent
     ShapeCard {                                // OEM-style card shapes (slant, pod, pill, notch ...)
         adjPts: host.adjPts; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
-        visible: !host.bare && host.shape !== ""
+        visible: !host.bare && (host.shape !== "" || host.cardFx !== "" || host.hasCardLayers)
+        fx: host.cardFx
+        layers: host.cardLayers
         anchors.fill: parent
         shape: host.shape
         fill: host.cardFill
         stroke: Theme.outlines ? host.cardLine : "transparent"
     }
     Rectangle {
-        visible: !host.bare && host.shape === ""
+        visible: !host.bare && host.shape === "" && host.cardFx === "" && !host.hasCardLayers
         anchors.fill: parent
         radius: host.cr
         color: host.cardFill
         border.color: host.cardLine
         border.width: Theme.outlines ? 1 : 0
+    }
+    ShapeCard {                                // S3: gauge card edge fading into a colour: on the card only, under the gauge
+        visible: host.edgeTinted && host.isGauge
+        anchors.fill: parent
+        tint: true
+        shape: host.shape === "" ? "rect" : host.shape
+        adjPts: host.adjPts; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+        fade: host.fadeAmt
+        edgeK: host.edgeK
+        maskColor: host.toneColour(host.edgeTone, host.fx.edgeCol)
+    }
     }
 
     Loader {
@@ -116,6 +160,8 @@ Item {
             case "controls": return controlsC
             case "clock":
             case "obc": return infoC
+            case "shape": return null                     // S3: a plain shape: just the card
+            case "camera": return cameraC                 // S3: the rear camera picture, always on
             default: return gaugeC
             }
         }
@@ -123,47 +169,85 @@ Item {
 
     }
 
-    // True transparency mask (needs the compiled shader, Config.shaderMask): content fades into
-    // whatever is behind the tile. Without it the old opaque cover below is used.
-    readonly property bool trueMask: clipOn && Config.shaderMask
-    Component.onCompleted: console.log("edge fade: shader mask " + (Config.shaderMask ? "available" : "NOT built in (old cover used)"))
+    // ---- S3: see-through edges (need the compiled shader, Config.shaderMask) ----
+    // Most items: the card and what is inside fade together into whatever is behind the tile (card Edge).
+    // Gauges: two layers. The card fades by its own Edge setting; the gauge is only cut to the card's shape
+    // (hard) and fades by its own Edge shading, following the dial's outline, so a gauge can fade inside a
+    // solid card or the card can fade while the gauge stays crisp.
+    readonly property bool wholeMask: !isGauge && clipOn && Config.shaderMask
+    readonly property bool cardMask: isGauge && clipOn && Config.shaderMask
+    readonly property bool gaugeMask: isGauge && (clipOn || vigClear) && Config.shaderMask
+    readonly property bool anyMask: wholeMask || cardMask || gaugeMask
+    readonly property rect tileRect: Qt.rect(0, 0, width, height)
 
-    ShaderEffectSource {
-        id: contentSrc
-        visible: false
-        live: true
-        hideSource: host.trueMask
-        sourceItem: host.trueMask ? faceLayer : null
-        sourceRect: Qt.rect(0, 0, faceLayer.width, faceLayer.height)
-    }
-    ShapeCard {
+    // the mask pictures (drawn hidden, used by the shader)
+    ShapeCard {                                // the card shape with its soft edge
         id: alphaCard
-        visible: host.trueMask
+        visible: host.wholeMask || host.cardMask
         width: host.width; height: host.height
         alphaMask: true
         shape: host.shape === "" ? "rect" : host.shape
         adjPts: host.adjPts; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
-        fade: host.fadeAmt
+        fade: host.edgeTinted ? 0 : host.fadeAmt     // a coloured edge keeps a hard shape; the colour band does the fade
+        edgeK: host.edgeK
     }
-    ShaderEffectSource {
-        id: maskSrc
-        visible: false
-        live: true
-        hideSource: true
-        sourceItem: host.trueMask ? alphaCard : null
-        sourceRect: Qt.rect(0, 0, faceLayer.width, faceLayer.height)
-    }
-    Loader {
-        active: host.trueMask
-        x: 0; y: 0
+    ShaderEffectSource { id: alphaCardSrc; visible: false; live: true; hideSource: true
+                         sourceItem: (host.wholeMask || host.cardMask) ? alphaCard : null; sourceRect: host.tileRect }
+    ShapeCard {                                // the card shape, hard (a gauge is cut to it), or all shown when not cut
+        id: hardCard
+        visible: host.gaugeMask
         width: host.width; height: host.height
-        z: 5
-        sourceComponent: ShaderEffect {
-            property variant source: contentSrc
-            property variant maskTex: maskSrc
+        alphaMask: true
+        fullRect: !host.clipOn
+        shape: host.shape === "" ? "rect" : host.shape
+        adjPts: host.adjPts; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+        fade: 0
+        edgeK: host.edgeK
+    }
+    ShaderEffectSource { id: hardCardSrc; visible: false; live: true; hideSource: true
+                         sourceItem: host.gaugeMask ? hardCard : null; sourceRect: host.tileRect }
+    EdgeShade {                                // the dial's own edge, taken away (see-through Edge shading)
+        id: vigAlpha
+        visible: host.gaugeMask
+        width: host.width; height: host.height
+        alphaOut: true
+        style: host.vigClear ? host.vigStyle : "off"
+        cl: host.gcl
+        offX: contentLoader.x; offY: contentLoader.y
+        faceW: contentLoader.width; faceH: contentLoader.height
+        faceShape: contentLoader.item && contentLoader.item.bgShape !== undefined ? contentLoader.item.bgShape : "box"
+        pathFn: contentLoader.item && contentLoader.item.regionPath !== undefined
+                ? function (c, w, h) { contentLoader.item.regionPath(c, w, h, false) } : null
+    }
+    ShaderEffectSource { id: vigSrc; visible: false; live: true; hideSource: true
+                         sourceItem: host.gaugeMask ? vigAlpha : null; sourceRect: host.tileRect }
+    Rectangle { id: allWhite; visible: host.anyMask; width: host.width; height: host.height; color: "#FFFFFF" }
+    ShaderEffectSource { id: whiteSrc; visible: false; live: true; hideSource: true
+                         sourceItem: host.anyMask ? allWhite : null; sourceRect: host.tileRect }
+
+    // what gets faded
+    ShaderEffectSource { id: wholeSrc; visible: false; live: true; hideSource: host.wholeMask
+                         sourceItem: host.wholeMask ? faceLayer : null; sourceRect: host.tileRect }
+    ShaderEffectSource { id: cardSrc; visible: false; live: true; hideSource: host.cardMask
+                         sourceItem: host.cardMask ? cardLayer : null; sourceRect: host.tileRect }
+    ShaderEffectSource { id: gaugeSrc; visible: false; live: true; hideSource: host.gaugeMask
+                         sourceItem: host.gaugeMask ? contentLoader : null
+                         sourceRect: Qt.rect(-contentLoader.x, -contentLoader.y, host.width, host.height) }   // the whole tile, in the gauge's own place
+    Component {
+        id: maskFx
+        ShaderEffect {
+            property variant source
+            property variant maskTex
+            property variant vigTex
             fragmentShader: "qrc:/shaders/shapemask.frag.qsb"
         }
     }
+    Loader { active: host.wholeMask; width: host.width; height: host.height; z: 5; sourceComponent: maskFx
+             onLoaded: { item.source = wholeSrc; item.maskTex = alphaCardSrc; item.vigTex = whiteSrc } }
+    Loader { active: host.cardMask; width: host.width; height: host.height; z: 4; sourceComponent: maskFx
+             onLoaded: { item.source = cardSrc; item.maskTex = alphaCardSrc; item.vigTex = whiteSrc } }
+    Loader { active: host.gaugeMask; width: host.width; height: host.height; z: 5; sourceComponent: maskFx
+             onLoaded: { item.source = gaugeSrc; item.maskTex = hardCardSrc; item.vigTex = vigSrc } }
 
     ShapeCard {                                // fallback: opaque cover outside the shape
         visible: host.clipOn && !Config.shaderMask
@@ -172,8 +256,20 @@ Item {
         mask: true
         shape: host.shape === "" ? "rect" : host.shape
         adjPts: host.adjPts; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
-        fade: host.fadeAmt
+        fade: host.edgeTinted ? 0 : host.fadeAmt
+        edgeK: host.edgeK
         maskColor: Theme.bg
+    }
+    ShapeCard {                                // S3: edge fade into a colour (or Darken): a band inside the shape edge (gauges: on the card layer)
+        visible: host.edgeTinted && !host.isGauge
+        anchors.fill: parent
+        z: 6
+        tint: true
+        shape: host.shape === "" ? "rect" : host.shape
+        adjPts: host.adjPts; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+        fade: host.fadeAmt
+        edgeK: host.edgeK
+        maskColor: host.toneColour(host.edgeTone, host.fx.edgeCol)
     }
 
     Component { id: gaugeC; Gauge { anchors.fill: parent; cfg: host.cfg } }
@@ -187,6 +283,7 @@ Item {
     Component { id: gearC; GearIndicator { anchors.fill: parent; cfg: host.cfg } }
     Component { id: gforceC; GForce { anchors.fill: parent; cfg: host.cfg } }
     Component { id: infoC; InfoText { anchors.fill: parent; cfg: host.cfg } }
+    Component { id: cameraC; CameraView { anchors.fill: parent } }
 
     // ---------------------------------------------------------------- edit layer
     Item {
@@ -267,7 +364,7 @@ Item {
             ActionButton {
                 visible: host.isGauge
                 width: parent.bh * 3; height: parent.bh
-                label: host.cfg.style
+                label: host.cfg.style || ""
                 onClicked: { var id = host.cfg.id; Qt.callLater(function() { Layouts.cycleStyle(id) }) }
             }
             ActionButton {

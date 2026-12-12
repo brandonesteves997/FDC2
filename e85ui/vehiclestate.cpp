@@ -14,6 +14,12 @@ double approach(double cur, double target)
     cur += (target - cur) * kDecay;
     return (qAbs(cur - target) < 0.3) ? target : cur;
 }
+// S3: for small numbers (boost in bar): the same easing, snapping only when very close
+double approachFine(double cur, double target)
+{
+    cur += (target - cur) * kDecay;
+    return (qAbs(cur - target) < 0.002) ? target : cur;
+}
 }
 
 VehicleState::VehicleState(QObject *parent) : QObject(parent)
@@ -25,8 +31,23 @@ VehicleState::VehicleState(QObject *parent) : QObject(parent)
 
 void VehicleState::handleFrame(quint32 id, const QByteArray &d)
 {
+    if (!m_muted)
+        processFrame(id, d);
+}
+
+void VehicleState::handleTelegram(const QByteArray &p)
+{
+    if (!m_muted)
+        processTelegram(p);
+}
+
+void VehicleState::processFrame(quint32 id, const QByteArray &d)
+{
     if (d.size() < 8)
         return;
+    // S3: only a frame that differs from the last one of its kind can change anything shown
+    QByteArray &last = m_lastCan[id];
+    if (last != d) { last = d; m_dirty = true; }
     auto b = [&d](int i) { return quint8(d[i]); };
     bool known = true;
 
@@ -60,6 +81,12 @@ void VehicleState::handleFrame(quint32 id, const QByteArray &d)
         break;
     case 0x1F0:   // wheel speeds: accepted (keeps watchdog alive), not used yet
         break;
+    case 0x6A0: { // S3: add-on boost sensor (project-defined message): B0-B1 signed, millibar above outside air
+        const qint16 mbar = qint16(quint16(b(0)) | (quint16(b(1)) << 8));
+        m_tBoost = qBound(-1.0, mbar / 1000.0, 3.0);
+        m_boostSeen = true;
+        break;
+    }
     default:
         known = false;
     }
@@ -68,7 +95,7 @@ void VehicleState::handleFrame(quint32 id, const QByteArray &d)
 }
 
 // Telegram layout: [src][len][dst][data...][xor]  (checksum already verified)
-void VehicleState::handleTelegram(const QByteArray &p)
+void VehicleState::processTelegram(const QByteArray &p)
 {
     if (p.size() < 5)
         return;
@@ -78,6 +105,11 @@ void VehicleState::handleTelegram(const QByteArray &p)
         return;
     auto b = [&d](int i) { return i < d.size() ? quint8(d[i]) : quint8(0); };
     m_lastIbus = m_clock.elapsed();
+    {   // S3: a telegram that repeats the last one of its kind changes nothing shown
+        const quint32 key = (quint32(src) << 16) | (quint32(quint8(p[2])) << 8) | quint32(quint8(d[0]));
+        QByteArray &last = m_lastIbusData[key];
+        if (last != d) { last = d; m_dirty = true; }
+    }
 
     auto text = [&d]() { return QString::fromLatin1(d.mid(3)).trimmed(); };
 
@@ -125,11 +157,22 @@ void VehicleState::handleTelegram(const QByteArray &p)
 void VehicleState::tick()
 {
     const qint64 now = m_clock.elapsed();
-    m_stale = (now - m_lastFrame) > kWatchdogMs;
-    m_ibusStale = (now - m_lastIbus) > kIbusStaleMs;
+    const bool stale = (now - m_lastFrame) > kWatchdogMs, ibusStale = (now - m_lastIbus) > kIbusStaleMs;
+    if (stale != m_stale || ibusStale != m_ibusStale)
+        m_dirty = true;
+    m_stale = stale;
+    m_ibusStale = ibusStale;
     // When CAN is stale, the needles smoothly decay to 0 (spec section 2A).
+    const double r0 = m_rpm, s0 = m_speed, t0 = m_throttle, b0 = m_boost;
     m_rpm = approach(m_rpm, m_stale ? 0.0 : m_tRpm);
     m_speed = approach(m_speed, m_stale ? 0.0 : m_tSpeed);
     m_throttle = approach(m_throttle, m_stale ? 0.0 : m_tThrottle);
-    emit changed();
+    m_boost = approachFine(m_boost, m_stale ? 0.0 : m_tBoost);
+    if (r0 != m_rpm || s0 != m_speed || t0 != m_throttle || b0 != m_boost)
+        m_dirty = true;
+    // S3: tell the screen only when something it shows has changed (it used to be 60 times a second regardless)
+    if (m_dirty) {
+        m_dirty = false;
+        emit changed();
+    }
 }

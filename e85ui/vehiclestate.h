@@ -1,6 +1,7 @@
 #pragma once
 #include <QByteArray>
 #include <QElapsedTimer>
+#include <QHash>
 #include <QObject>
 #include <QString>
 #include <QTimer>
@@ -21,6 +22,10 @@ class VehicleState : public QObject
     Q_PROPERTY(double throttle READ throttle NOTIFY changed)
     Q_PROPERTY(double coolant READ coolant NOTIFY changed)
     Q_PROPERTY(double oil READ oil NOTIFY changed)
+    // S3: boost from an add-on pressure sensor (the 2.5i has none). Relative to the air outside, in bar:
+    // below 0 = vacuum, above 0 = boost. boostFitted turns true once the sensor's message has been seen.
+    Q_PROPERTY(double boost READ boost NOTIFY changed)
+    Q_PROPERTY(bool boostFitted READ boostFitted NOTIFY changed)
     Q_PROPERTY(double steer READ steer NOTIFY changed)
     Q_PROPERTY(bool sport READ sport NOTIFY changed)
     Q_PROPERTY(bool mil READ mil NOTIFY changed)
@@ -62,6 +67,8 @@ public:
     explicit VehicleState(QObject *parent = nullptr);
 
     double rpm() const { return m_rpm; }
+    double boost() const { return m_boost; }
+    bool boostFitted() const { return m_boostSeen; }
     double speedMph() const { return m_speed; }
     double throttle() const { return m_throttle; }
     double coolant() const { return m_coolant; }
@@ -103,8 +110,14 @@ public:
     bool ibusStale() const { return m_ibusStale; }
     QString ibusInterface() const { return m_ibusName; }
 
-    void handleFrame(quint32 id, const QByteArray &data);          // one PT-CAN frame
-    void handleTelegram(const QByteArray &pkt);                    // one valid I-Bus telegram
+    void handleFrame(quint32 id, const QByteArray &data);          // one PT-CAN frame from the bus (ignored while muted)
+    void handleTelegram(const QByteArray &pkt);                    // one valid I-Bus telegram from the bus (ignored while muted)
+    // S3 (Theme Studio Test Drive): the built-in simulator feeds frames and telegrams straight in, decoded by the
+    // same code as the bus, while the real buses (vcan0 / e85_sim.py) are muted so the two never mix.
+    void injectFrame(quint32 id, const QByteArray &data) { processFrame(id, data); }
+    void injectTelegram(const QByteArray &pkt) { processTelegram(pkt); }
+    void setExternalMuted(bool on) { m_muted = on; }
+    bool externalMuted() const { return m_muted; }
     void setCanInterface(const QString &name) { m_ifName = name; }
     void setIbusInterface(const QString &name) { m_ibusName = name; }
 
@@ -114,6 +127,11 @@ signals:
 
 private:
     void tick();
+    void processFrame(quint32 id, const QByteArray &data);
+    void processTelegram(const QByteArray &pkt);
+    bool m_muted = false;
+    bool m_dirty = true;
+    QHash<quint32, QByteArray> m_lastCan, m_lastIbusData;
 
     QElapsedTimer m_clock;
     QTimer m_timer;
@@ -121,6 +139,8 @@ private:
     qint64 m_lastIbus = -1000000;
 
     double m_tRpm = 0, m_tSpeed = 0, m_tThrottle = 0;
+    double m_tBoost = 0, m_boost = 0;
+    bool m_boostSeen = false;
     double m_rpm = 0, m_speed = 0, m_throttle = 0;
     double m_coolant = 0, m_oil = 0, m_steer = 0;
     bool m_sport = false, m_mil = false, m_cruise = false, m_overheat = false;

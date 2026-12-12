@@ -55,6 +55,8 @@ public:
     ThemeManager &theme() { return *m_theme; }
     ScreenProfiles &profiles() { return *m_profiles; }
     VehicleProfiles &vehicles() { return *m_vehicles; }
+    VehicleState &vehicle() { return *m_vehicle; }          // S3: the Studio's Test Drive simulator feeds it
+    Projection &projection() { return *m_projection; }
 
 private:
     // declared in construction order, so they are destroyed in reverse

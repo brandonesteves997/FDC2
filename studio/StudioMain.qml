@@ -5,7 +5,7 @@ import "ItemModel.js" as M
 import "UiStyle.js" as S
 import "HelpText.js" as H
 
-// E85 Theme Studio. S1: canvas, screens and files. S2: layout and items.
+// E85 Theme Studio. S1: canvas, screens and files. S2: layout and items. S3: Test Drive tab and standards checks.
 // A desktop design tool (not the car's iDrive menus):
 //   left   PARTS: gallery of everything that can be placed, with live previews, categories, search and the
 //          ready-made gauge designs (PartsPanel.qml). FILE: Library, screen, car, details, save, export.
@@ -46,6 +46,7 @@ Window {
     property bool snapOn: true              // S2: snap to screen edges, centre lines and other items (hold Alt to place freely)
     property bool zonesOn: false            // S2: show the layout zones on the canvas
     property string selId: ""               // S2: item selected on the canvas
+    property bool testDrive: false          // S3: the TEST DRIVE tab is showing instead of the editor
     // (reading Layouts.freeWidgets makes this follow every Layouts change; currentShapes() alone would not)
     readonly property var shapes: Studio.hasDoc && Layouts.activeKey === Studio.canvasKey && Layouts.freeWidgets !== null ? Layouts.currentShapes() : []
     function shapeById(id) { for (var i = 0; i < shapes.length; ++i) if (shapes[i].id === id) return shapes[i]; return null }
@@ -63,6 +64,14 @@ Window {
         case "top.history": t = undoBtn; break
         case "top.save": t = saveBtn; break
         case "top.help": t = helpBtn; break
+        case "top.testdrive": t = editSeg; break
+        case "top.preview": t = previewBtn; break
+        case "right.tester": t = inspector; break
+        case "top.test": t = testBtn; break
+        case "td.toolbar": case "td.view": case "td.drives": case "td.controls": case "td.checks":
+            if (!Studio.hasDoc) { flash.note = "Open a theme first, then press TEST DRIVE"; t = canvasArea; break }
+            win.openTestDrive(false)
+            t = testDriveTab.showMe(where); break
         case "left.parts": case "left.file": case "left.help": case "left.edge":
             leftOpen = true
             if (where === "left.parts" && Studio.hasDoc) tab = "parts"
@@ -78,6 +87,26 @@ Window {
         flash.target = t
         flash.restartFlash()
     }
+    // S3: the TEST DRIVE tab. play = start the Test sweep (the Test button next to Save)
+    function openTestDrive(play) {
+        if (!Studio.hasDoc) return
+        testDrive = true
+        Drive.active = true
+        var start = function () { if (play) { Drive.load("test"); Drive.play() } }
+        // the checks borrow the simulator for two seconds (day, then night), so a drive starts after them
+        if (!Checks.fresh && !checkRunner.busy) checkRunner.run(start)
+        else start()
+    }
+    function closeTestDrive(itemId) {
+        testDrive = false
+        if (itemId !== "") selId = itemId
+    }
+    // S3: export only after the standards checks have run on the theme as it is now
+    function doExport(path) {
+        if (!Studio.hasDoc) return
+        checkRunner.run(function () { Studio.exportTo(path) })
+    }
+
     // select an item (its settings open on the right)
     function editItem(id) {
         if (!Studio.hasDoc || id === "" || id === "viewport") return
@@ -94,6 +123,7 @@ Window {
         Layouts.setSnap(false)
         var id = Layouts.placeWidget(n.type, r.x, r.y, r.w, r.h, n.shape, n.bare, n.style, n.clip, n.fade)
         if (id !== "" && Object.keys(n.cluster).length > 0) Layouts.updateWidget(id, { cluster: n.cluster })
+        if (id !== "" && n.fx) Layouts.updateWidget(id, { fx: n.fx })
         Layouts.setSnap(true)
         if (id !== "") selId = id
     }
@@ -106,7 +136,7 @@ Window {
         addItem({ type: "rpm" }, -1, -1)
         if (selId !== "") Layouts.updateWidget(selId, props)
     }
-    readonly property var prof: Studio.profile
+    readonly property var prof: Studio.shownProfile         // S3: the previewed Library theme's screen while one is shown
     readonly property int pxW: prof.width_px || 3840
     readonly property int pxH: prof.height_px || 1100
 
@@ -136,6 +166,7 @@ Window {
         id: topBar
         x: 0; y: 0; width: parent.width; height: 48
         color: cPanel
+        gradient: Gradient { GradientStop { position: 0; color: S.panelTop } GradientStop { position: 1; color: S.panelBottom } }
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: cLine }
 
         Text {
@@ -145,15 +176,25 @@ Window {
         }
         Text {
             anchors.left: appName.right; anchors.leftMargin: 24; anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(80, Math.min(300, parent.width - 1180 - appName.width)); elide: Text.ElideRight
+            width: Math.max(80, Math.min(300, parent.width - 1440 - appName.width)); elide: Text.ElideRight
             text: Studio.hasDoc ? Studio.docName + (Studio.dirty ? "  (unsaved)" : "") : "No theme open"
             color: Studio.dirty ? cWarn : cDim; font.pixelSize: 16
         }
         Row {
             anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
             spacing: 8
-            // grouped left to right: what the theme is for | how the canvas shows it | canvas tools | history and saving
-            BarButton { id: screenBtn; label: "Screen: " + (prof.name || "-"); maxW: 200; tip: H.tip("screen"); onClicked: panel.go("screen") }
+            // grouped left to right: editor or test drive | what the theme is for | how the canvas shows it | canvas tools | history and saving
+            Segment {
+                id: editSeg
+                options: [{ k: "edit", n: "Edit" }, { k: "test", n: "Test Drive" }]
+                current: win.testDrive ? "test" : "edit"
+                enabled: Studio.hasDoc
+                tip: H.tip("testdrive")
+                onPicked: (k) => { if (k === "test") win.openTestDrive(false); else win.closeTestDrive("") }
+            }
+            Sep {}
+            BarButton { id: screenBtn; label: "Screen: " + (prof.name || "-") + "  ▾"; maxW: 220; active: screenMenu.visible; tip: H.tip("screen")
+                        onClicked: screenMenu.openUnder(screenBtn) }
             BarButton { id: carBtn; label: "Car: " + Studio.vehicleName; maxW: 170; enabled: Studio.hasDoc; tip: H.tip("car"); onClicked: panel.go("car") }
             Segment {
                 id: modeSeg
@@ -169,7 +210,7 @@ Window {
                 id: daySeg
                 options: [{ k: "day", n: "Day" }, { k: "night", n: "Night" }]
                 current: Studio.nightView ? "night" : "day"
-                enabled: Studio.hasDoc
+                enabled: Studio.hasDoc && !win.testDrive
                 tip: H.tip("daynight")
                 onPicked: (k) => Studio.setNightView(k === "night")
             }
@@ -177,16 +218,20 @@ Window {
                 id: fitSeg
                 options: [{ k: "fit", n: "Fit" }, { k: "real", n: "Real size" }]
                 current: win.realSize ? "real" : "fit"
+                enabled: !win.testDrive
                 tip: H.tip("fit")
                 onPicked: (k) => win.realSize = k === "real"
             }
             Sep {}
-            BarButton { id: snapBtn; label: "Snap"; active: win.snapOn; tip: H.tip("snap"); onClicked: win.snapOn = !win.snapOn }
-            BarButton { id: zonesBtn; label: "Zones"; active: win.zonesOn; tip: H.tip("zones"); onClicked: win.zonesOn = !win.zonesOn }
+            BarButton { id: previewBtn; label: "▶ Preview"; enabled: Studio.hasDoc; tip: H.tip("fullpreview"); onClicked: fullPreview.show() }
+            Sep {}
+            BarButton { id: snapBtn; label: "Snap"; enabled: !win.testDrive; active: win.snapOn; tip: H.tip("snap"); onClicked: win.snapOn = !win.snapOn }
+            BarButton { id: zonesBtn; label: "Zones"; enabled: !win.testDrive; active: win.zonesOn; tip: H.tip("zones"); onClicked: win.zonesOn = !win.zonesOn }
             Sep {}
             BarButton { id: undoBtn; label: "Undo"; enabled: Studio.canUndo; tip: H.tip("undo"); onClicked: Studio.undo() }
             BarButton { label: "Redo"; enabled: Studio.canRedo; tip: H.tip("undo"); onClicked: Studio.redo() }
             BarButton { id: saveBtn; label: "Save"; enabled: Studio.hasDoc; active: Studio.dirty; tip: H.tip("save"); onClicked: win.doSave("") }
+            BarButton { id: testBtn; label: "Test"; enabled: Studio.hasDoc; tip: H.tip("test"); onClicked: win.openTestDrive(true) }
             BarButton { id: helpBtn; label: "?"; tip: "Help: every tool explained"; onClicked: win.tab = "help" }
         }
     }
@@ -209,8 +254,8 @@ Window {
             if (p === "saveas") saName.text = Studio.docPath === "" ? "" : Studio.docName
             stack = stack.concat([p])
         }
-        function back() { armed = ""; if (stack.length > 1) stack = stack.slice(0, stack.length - 1) }
-        function home() { armed = ""; stack = ["root"] }
+        function back() { armed = ""; if (page === "libitem") Studio.endFilePreview(); if (stack.length > 1) stack = stack.slice(0, stack.length - 1) }
+        function home() { armed = ""; Studio.endFilePreview(); stack = ["root"] }
         readonly property var titles: ({ root: "THEME", library: "LIBRARY", old: "OLD THEMES", screen: "SCREEN",
                                          newprofile: "NEW SCREEN PROFILE", car: "CAR", details: "THEME DETAILS",
                                          saveas: "SAVE", usb: "EXPORT TO USB", libitem: "THEME FILE", newtheme: "NEW THEME" })
@@ -315,7 +360,7 @@ Window {
                             marked: modelData.file === Studio.docPath
                             warn: modelData.problem !== ""
                             arrow: modelData.file !== Studio.docPath
-                            onClicked: { panel.libSel = modelData; panel.go("libitem") }
+                            onClicked: { panel.libSel = modelData; if (modelData.file !== Studio.docPath) Studio.previewFile(modelData.file); panel.go("libitem") }
                         }
                     }
                     InfoText { visible: Studio.library.length === 0; text: "No saved themes yet. Start one with New theme (one step back)." }
@@ -331,7 +376,7 @@ Window {
                     MenuRow {
                         visible: !parent.isOpen
                         label: panel.armed === "open" ? "Tap again to open anyway" : "Open"
-                        hint: panel.armed === "open" ? "Your unsaved changes to " + Studio.docName + " are lost" : "Show it on the canvas"
+                        hint: panel.armed === "open" ? "Your unsaved changes to " + Studio.docName + " are lost" : "Work on it (it is only being shown now)"
                         warn: panel.armed === "open"; accent: true
                         onClicked: { var f = parent.t.file; panel.guarded("open", function() { if (Studio.openFile(f)) panel.home() }) }
                     }
@@ -352,7 +397,7 @@ Window {
                     id: nt
                     x: 14; width: parent.width - 28; spacing: 12
                     visible: panel.page === "newtheme"
-                    property string size: "14"
+                    property string size: "14"                 // S3: or "custom" (then the box below)
                     property string res: "3840x1100"
                     property string colours: "ember"
                     readonly property var sizes: ["5", "5.5", "6", "7", "8", "9", "10.1", "10.25", "11.6", "12.3", "13.3", "14", "15.6", "17.3",
@@ -362,14 +407,16 @@ Window {
                                                     "2560x1440", "3440x1440", "3840x1080", "3840x1100", "3840x2160"]
                     readonly property int w: res === "custom" ? (parseInt(ntW.text) || 0) : parseInt(res.split("x")[0])
                     readonly property int h: res === "custom" ? (parseInt(ntH.text) || 0) : parseInt(res.split("x")[1])
-                    readonly property var pv: Profiles.preview(Number(size), w, h, 0, 0)
+                    readonly property real diag: size === "custom" ? (Number(ntD.text) || 0) : Number(size)
+                    readonly property var pv: Profiles.preview(diag, w, h, 0, 0)
                     Item { width: 1; height: 4 }
                     UiDropdown {
                         label: "Screen size"
-                        options: nt.sizes.map(function (z) { return { k: z, n: z + " inch" } })
+                        options: nt.sizes.map(function (z) { return { k: z, n: z + " inch" } }).concat([{ k: "custom", n: "Custom size ..." }])
                         current: nt.size
                         onPicked: (k) => nt.size = k
                     }
+                    UiField { id: ntD; visible: nt.size === "custom"; width: parent.width; label: "Diagonal"; suffix: "inch"; numeric: true; placeholder: "10.1" }
                     UiDropdown {
                         label: "Resolution"
                         options: nt.resList.map(function (r) { return { k: r, n: r.replace("x", " x ") } }).concat([{ k: "custom", n: "Custom resolution ..." }])
@@ -399,8 +446,8 @@ Window {
                         label: panel.armed === "new" ? "Tap again to start anyway" : "Create"
                         hint: panel.armed === "new" ? "Your unsaved changes to " + Studio.docName + " are lost" : "You name it when you save it"
                         warn: panel.armed === "new"; accent: true
-                        enabled: nt.w >= 320 && nt.h >= 200
-                        onClicked: panel.guarded("new", function() { Studio.newTheme(Number(nt.size), nt.w, nt.h, nt.colours); panel.home(); win.tab = "parts" })
+                        enabled: nt.w >= 320 && nt.h >= 200 && nt.diag >= 3
+                        onClicked: panel.guarded("new", function() { Studio.newTheme(nt.diag, nt.w, nt.h, nt.colours); panel.home(); win.tab = "parts" })
                     }
                 }
 
@@ -427,17 +474,12 @@ Window {
                     id: np
                     width: parent.width; spacing: 10
                     visible: panel.page === "newprofile"
-                    readonly property var pv: Profiles.preview(Number(npDiag.text), (parseInt(npW.text) || 0), (parseInt(npH.text) || 0),
-                                                               Number(npWmm.text || 0), Number(npHmm.text || 0))
+                    readonly property var pv: Profiles.preview(Number(npDiag.text), (parseInt(npW.text) || 0), (parseInt(npH.text) || 0), 0, 0)
                     Item { width: 1; height: 6 }
                     Field { id: npName; label: "Name"; placeholder: "e.g. Mate's 10in" }
                     Field { id: npDiag; label: "Diagonal (inches)"; placeholder: "10.1"; numeric: true }
                     Field { id: npW; label: "Width (pixels)"; placeholder: "1280"; numeric: true }
                     Field { id: npH; label: "Height (pixels)"; placeholder: "800"; numeric: true }
-                    SectionHead { text: "OPTIONAL, FROM THE SCREEN'S DATASHEET" }
-                    Field { id: npWmm; label: "Active width (mm)"; placeholder: "worked out"; numeric: true }
-                    Field { id: npHmm; label: "Active height (mm)"; placeholder: "worked out"; numeric: true }
-                    Field { id: npIns; label: "Bezel inset (mm)"; placeholder: "0"; numeric: true }
                     InfoText {
                         text: np.pv.width_px > 0 && np.pv.width_mm > 0
                               ? "Shape " + np.pv.shape + "  ·  " + np.pv.width_mm + " x " + np.pv.height_mm + " mm  ·  "
@@ -448,8 +490,7 @@ Window {
                     MenuRow {
                         label: "Add profile"; accent: true
                         onClicked: {
-                            var id = Profiles.addCustom(npName.text, Number(npDiag.text), (parseInt(npW.text) || 0), (parseInt(npH.text) || 0),
-                                                        Number(npWmm.text || 0), Number(npHmm.text || 0), Number(npIns.text || 0))
+                            var id = Profiles.addCustom(npName.text, Number(npDiag.text), (parseInt(npW.text) || 0), (parseInt(npH.text) || 0), 0, 0, 0)
                             if (id !== "") { Studio.setProfile(id); panel.back() }
                         }
                     }
@@ -499,11 +540,14 @@ Window {
                     InfoText { visible: Studio.dirty || Studio.docPath === ""; text: "Save the theme first."; color: win.cWarn }
                     Repeater {
                         model: panel.page === "usb" ? Studio.usbTargets : []
-                        MenuRow { label: modelData.label; hint: "Writes E85/themes/ here"; onClicked: Studio.exportTo(modelData.path) }
+                        MenuRow { label: modelData.label; hint: "Checks the theme, then writes E85/themes/ here"; onClicked: win.doExport(modelData.path) }
                     }
                     SectionHead { text: "OR ANOTHER FOLDER" }
                     Field { id: usbPath; label: "Folder"; placeholder: "/mnt/e" }
-                    MenuRow { label: "Export to this folder"; accent: true; onClicked: Studio.exportTo(usbPath.text) }
+                    MenuRow { label: checkRunner.busy ? "Checking the theme ..." : "Export to this folder"; accent: true; onClicked: win.doExport(usbPath.text) }
+                    InfoText { text: Studio.themeMode === "cluster"
+                                        ? "Before it is written, the theme goes through the standards checks (day and night). A Cluster mode theme with anything to fix is refused; the list is in TEST DRIVE > Checks."
+                                        : "The standards checks run first (day and night) as advice. Head unit themes export however you like; anything flagged is listed in TEST DRIVE > Checks." }
                     InfoText { text: "In the car: Themes > Library > Import from USB." }
                 }
             }
@@ -543,7 +587,7 @@ Window {
         id: inspector
         x: parent.width - width; y: topBar.height
         width: win.rightOpen ? win.rightW : 0; height: parent.height - topBar.height - statusBar.height
-        visible: Studio.hasDoc && win.rightOpen
+        visible: Studio.hasDoc && win.rightOpen && !win.testDrive
         onCollapse: win.rightOpen = false
         item: win.shapeById(win.selId)
         screenAspect: win.pxW / win.pxH
@@ -551,7 +595,6 @@ Window {
         stageMmW: (prof.width_mm || 344) * canvasScreen.innerW / win.pxW
         stageMmH: (prof.height_mm || 98) * overlay.sh / Math.max(1, win.pxH * canvasArea.k)
         nightView: Studio.nightView
-        onBrowseDesigns: { win.tab = "parts"; partsPanel.cat = "designs" }
         onRemoved: win.selId = ""
         onClosed: win.selId = ""
         Rectangle { width: 1; height: parent.height; color: cLine }
@@ -608,7 +651,7 @@ Window {
         onOpen: win.leftOpen = true
     }
     SideStrip {                                     // right panel folded
-        visible: Studio.hasDoc && !win.rightOpen
+        visible: Studio.hasDoc && !win.rightOpen && !win.testDrive
         x: parent.width - width; y: topBar.height; height: parent.height - topBar.height - statusBar.height
         arrow: "\u00AB"; tip: "Open the settings panel"
         onOpen: win.rightOpen = true
@@ -619,9 +662,9 @@ Window {
         onDragTo: (gx) => win.leftW = Math.max(240, Math.min(620, gx))
     }
     Splitter {                                      // drag to resize the settings panel
-        visible: Studio.hasDoc && win.rightOpen
+        visible: Studio.hasDoc && win.rightOpen && !win.testDrive
         x: win.width - win.rightW - 3; y: topBar.height; height: parent.height - topBar.height - statusBar.height
-        onDragTo: (gx) => win.rightW = Math.max(280, Math.min(640, win.width - gx))
+        onDragTo: (gx) => win.rightW = Math.max(280, Math.min(win.width - win.leftEdge - 320, win.width - gx))   // S3: no fixed limit
     }
 
     // ================================================================= canvas
@@ -630,9 +673,10 @@ Window {
         x: win.leftEdge; y: topBar.height
         width: parent.width - win.leftEdge - win.rightEdge; height: parent.height - topBar.height - statusBar.height
         color: "#06080B"
+        gradient: Gradient { GradientStop { position: 0; color: S.canvasTop } GradientStop { position: 1; color: S.canvasBottom } }
 
         readonly property real availW: width - 48
-        readonly property real layersH: Studio.hasDoc ? 150 : 0         // S2: layers list under the canvas
+        readonly property real layersH: !Studio.hasDoc ? 0 : (layers.folded ? 44 : 176)   // S2: layers list under the canvas (S3: foldable)
         readonly property real availH: height - 90 - layersH
         readonly property real fitScale: Math.min(availW / win.pxW, availH / win.pxH)
         // Real size: the monitor's pixels per mm times the screen's physical width
@@ -653,8 +697,17 @@ Window {
                 x: Math.max(0, (canvasFlick.width - width) / 2)
                 y: Math.max(0, (canvasFlick.height - height) / 2)
                 color: "#000000"
-                border.color: cLine
-                visible: Studio.hasDoc
+                border.color: Studio.previewPath !== "" ? S.warn : "#5A6B85"
+                border.width: 2
+                // S3b: the editor's screen stops drawing while Test Drive or Preview is showing (the checks still use it)
+                visible: (Studio.hasDoc || Studio.previewPath !== "") && ((!win.testDrive && !fullPreview.visible) || checkRunner.busy)
+                // S3: the screen stands out from the backdrop: a soft lit ring and its size on two sides
+                Rectangle { anchors.fill: parent; anchors.margins: -7; z: -1; radius: 6; color: "transparent"
+                            border.color: Qt.rgba(0.30, 0.60, 1.0, 0.22); border.width: 5 }
+                Text { anchors.bottom: parent.top; anchors.bottomMargin: 6; anchors.horizontalCenter: parent.horizontalCenter
+                       text: "←  " + win.pxW + " px  ·  " + (prof.width_mm || 0) + " mm  →"; color: S.dim; font.pixelSize: 12 }
+                Text { anchors.right: parent.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
+                       text: win.pxH + " px"; color: S.dim; font.pixelSize: 12 }
 
                 // the real head-unit screen at the profile's own resolution, scaled down (or up)
                 HeadUnitScreen {
@@ -668,11 +721,14 @@ Window {
                     enabled: false              // taps go to the editing overlay below, not to the car screen
                 }
 
-                // ---- S2: select, move and resize items, with snap and guides ----
+                // ---- S2/S3: select, move, resize and rotate items, with snap and guides ----
+                // S3: the blue box hugs what the item really draws (found on an off-screen copy), so a gauge whose box
+                // has empty space can still go right up to the screen edge; moving keeps the drawn part on the screen.
                 Item {
                     id: overlay
                     anchors.fill: parent
                     focus: true
+                    enabled: Studio.previewPath === ""
                     // the stage (where items live) in canvas pixels: the same area the head unit lays items out in
                     readonly property real k: canvasArea.k
                     readonly property real sx: canvasScreen.pad * k
@@ -680,41 +736,68 @@ Window {
                     readonly property real sw: canvasScreen.innerW * k
                     readonly property real sh: (win.pxH - canvasScreen.pad - canvasScreen.topInset - canvasScreen.pad) * k
                     readonly property real minF: 0.06                    // smallest item size the head unit allows (fraction)
-                    property var drag: null                              // { id, mode, x0, y0, r0 }
-                    property var live: null                              // rectangle while dragging (fractions)
+                    property var drag: null                              // { id, mode, x0, y0, r0, b0, ink, rot0, cx, cy, l0 }
+                    property var live: null                              // { x, y, w, h, rot } while dragging (fractions)
                     property var guidesX: []
                     property var guidesY: []
                     property string hoverId: ""
+                    property var inks: ({})                              // id -> [x0, y0, x1, y1]: where it draws, as fractions of its box
 
+                    function inkOf(id) { var i = inks[id]; return i ? i : [0, 0, 1, 1] }
+                    function rotOf(id) {
+                        if (live !== null && drag !== null && drag.id === id && live.rot !== undefined) return live.rot
+                        var o = win.shapeById(id)
+                        return o && o.fx && o.fx.rot ? Number(o.fx.rot) : 0
+                    }
                     function rectOf(id) {
                         if (live !== null && drag !== null && drag.id === id) return live
                         var o = win.shapeById(id)
                         return o ? { x: o.x, y: o.y, w: o.w, h: o.h } : null
                     }
-                    function hit(px, py) {                               // topmost item under the pointer
+                    function boxOf(id) {                                 // the drawn part, in stage fractions
+                        var r = rectOf(id)
+                        if (r === null) return null
+                        var i = inkOf(id)
+                        return { x: r.x + i[0] * r.w, y: r.y + i[1] * r.h, w: (i[2] - i[0]) * r.w, h: (i[3] - i[1]) * r.h }
+                    }
+                    function rectFromBox(b, i) {                         // the item box that draws exactly into b
+                        var w = b.w / Math.max(0.05, i[2] - i[0]), h = b.h / Math.max(0.05, i[3] - i[1])
+                        return { x: b.x - i[0] * w, y: b.y - i[1] * h, w: w, h: h }
+                    }
+                    function hit(px, py) {                               // topmost item drawn under the pointer
                         var best = null, bz = -1e9
                         for (var i = 0; i < win.shapes.length; ++i) {
                             var o = win.shapes[i]
                             if (o.id === "viewport") continue
-                            var x = sx + o.x * sw, y = sy + o.y * sh
-                            if (px >= x && px <= x + o.w * sw && py >= y && py <= y + o.h * sh && (o.z || 0) >= bz) { best = o; bz = o.z || 0 }
+                            var b = boxOf(o.id)
+                            var x = sx + b.x * sw, y = sy + b.y * sh
+                            if (px >= x - 3 && px <= x + b.w * sw + 3 && py >= y - 3 && py <= y + b.h * sh + 3 && (o.z || 0) >= bz) { best = o; bz = o.z || 0 }
                         }
                         return best
                     }
+                    function centreOf(id) { var b = boxOf(id); return { x: sx + (b.x + b.w / 2) * sw, y: sy + (b.y + b.h / 2) * sh } }
+                    function turn(px, py, c, deg) {                      // a point turned by deg round c
+                        var a = deg * Math.PI / 180, dx = px - c.x, dy = py - c.y
+                        return { x: c.x + dx * Math.cos(a) - dy * Math.sin(a), y: c.y + dx * Math.sin(a) + dy * Math.cos(a) }
+                    }
+                    function rotBelow(b) { return b.y * sh < 44 }        // no room above: the rotate handle goes under the box
                     function handleAt(px, py) {
-                        var r = rectOf(win.selId)
-                        if (r === null) return ""
-                        var x0 = sx + r.x * sw, y0 = sy + r.y * sh, x1 = x0 + r.w * sw, y1 = y0 + r.h * sh, t = 9
+                        var b = boxOf(win.selId)
+                        if (b === null) return ""
+                        var p = turn(px, py, centreOf(win.selId), -rotOf(win.selId))
+                        var x0 = sx + b.x * sw, y0 = sy + b.y * sh, x1 = x0 + b.w * sw, y1 = y0 + b.h * sh, t = 10
+                        var ry = rotBelow(b) ? y1 + 28 : y0 - 28
+                        if (Math.abs(p.x - (x0 + x1) / 2) <= t + 2 && Math.abs(p.y - ry) <= t + 2) return "rot"
                         var hs = [["tl", x0, y0], ["t", (x0 + x1) / 2, y0], ["tr", x1, y0], ["r", x1, (y0 + y1) / 2],
                                   ["br", x1, y1], ["b", (x0 + x1) / 2, y1], ["bl", x0, y1], ["l", x0, (y0 + y1) / 2]]
                         for (var i = 0; i < hs.length; ++i)
-                            if (Math.abs(px - hs[i][1]) <= t && Math.abs(py - hs[i][2]) <= t) return hs[i][0]
+                            if (Math.abs(p.x - hs[i][1]) <= t && Math.abs(p.y - hs[i][2]) <= t) return hs[i][0]
                         return ""
                     }
-                    // snap one moving edge set to the screen edges, the centre lines and the other items
+                    // snap one moving edge set to the screen edges, the centre lines, the zones and the other items' drawn edges
                     function targets(axis, selfId) {
                         var t = [0, 0.5, 1], zs = M.zones(win.pxW / win.pxH)
-                        for (var z = 0; z < zs.length; ++z) {           // the zones' edges and centres
+                        for (var z = 0; z < zs.length; ++z) {
                             if (zs[z].n === "Whole screen") continue
                             var za = axis === "x" ? zs[z].x : zs[z].y, zl = axis === "x" ? zs[z].w : zs[z].h
                             t.push(za, za + zl / 2, za + zl)
@@ -722,7 +805,7 @@ Window {
                         for (var i = 0; i < win.shapes.length; ++i) {
                             var o = win.shapes[i]
                             if (o.id === selfId || o.id === "viewport") continue
-                            var a = axis === "x" ? o.x : o.y, l = axis === "x" ? o.w : o.h
+                            var b = boxOf(o.id), a = axis === "x" ? b.x : b.y, l = axis === "x" ? b.w : b.h
                             t.push(a, a + l / 2, a + l)
                         }
                         return t
@@ -737,45 +820,118 @@ Window {
                             }
                         return best
                     }
-                    function clampRect(r) {
+                    // keeps the drawn part on the screen and the item at least the smallest size (used by the arrow keys too)
+                    function clampRect(r, id) {
+                        var i = inkOf(id || win.selId)
                         r.w = Math.max(minF, Math.min(1, r.w)); r.h = Math.max(minF, Math.min(1, r.h))
-                        r.x = Math.max(0, Math.min(1 - r.w, r.x)); r.y = Math.max(0, Math.min(1 - r.h, r.y))
+                        var bx0 = i[0] * r.w, bx1 = i[2] * r.w, by0 = i[1] * r.h, by1 = i[3] * r.h
+                        r.x = Math.max(-bx0, Math.min(1 - bx1, r.x)); r.y = Math.max(-by0, Math.min(1 - by1, r.y))
                         return r
                     }
                     function dragTo(px, py, free) {
-                        var d = drag, r0 = d.r0, dx = (px - d.x0) / sw, dy = (py - d.y0) / sh
-                        var r = { x: r0.x, y: r0.y, w: r0.w, h: r0.h }, m = d.mode
-                        if (m === "move") { r.x += dx; r.y += dy }
+                        var d = drag, m = d.mode
+                        if (m === "rot") {                               // turn round the drawn part's centre; 15° steps unless Alt
+                            var a = Math.atan2(py - d.cy, px - d.cx) * 180 / Math.PI + (d.below ? -90 : 90)
+                            if (!free) a = Math.round(a / 15) * 15
+                            a = Math.round(((a + 540) % 360) - 180)
+                            live = { x: d.r0.x, y: d.r0.y, w: d.r0.w, h: d.r0.h, rot: a }
+                            if (!pushTimer.running) pushTimer.start()
+                            return
+                        }
+                        var p0 = { x: d.x0, y: d.y0 }, p1 = { x: px, y: py }
+                        if (m !== "move" && d.rot0 !== 0) { p0 = d.l0; p1 = turn(px, py, { x: d.cx, y: d.cy }, -d.rot0) }   // resize in the item's own frame
+                        var dx = (p1.x - p0.x) / sw, dy = (p1.y - p0.y) / sh
+                        var b0 = d.b0, b = { x: b0.x, y: b0.y, w: b0.w, h: b0.h }, mb = 0.015
+                        if (m === "move") { b.x += dx; b.y += dy }
                         else {
-                            if (m.indexOf("l") >= 0) { r.x = Math.min(r0.x + r0.w - minF, r0.x + dx); r.w = r0.x + r0.w - r.x }
-                            if (m.indexOf("r") >= 0) r.w = Math.max(minF, r0.w + dx)
-                            if (m.indexOf("t") >= 0) { r.y = Math.min(r0.y + r0.h - minF, r0.y + dy); r.h = r0.y + r0.h - r.y }
-                            if (m === "b" || m === "bl" || m === "br") r.h = Math.max(minF, r0.h + dy)
+                            if (m.indexOf("l") >= 0) { b.x = Math.min(b0.x + b0.w - mb, b0.x + dx); b.w = b0.x + b0.w - b.x }
+                            if (m.indexOf("r") >= 0) b.w = Math.max(mb, b0.w + dx)
+                            if (m.indexOf("t") >= 0) { b.y = Math.min(b0.y + b0.h - mb, b0.y + dy); b.h = b0.y + b0.h - b.y }
+                            if (m === "b" || m === "bl" || m === "br") b.h = Math.max(mb, b0.h + dy)
                         }
                         var gx = [], gy = []
                         if (win.snapOn && !free) {
                             var tx = 7 / Math.max(1, sw), ty = 7 / Math.max(1, sh)
                             if (m === "move") {
-                                var bx = bestSnap([r.x, r.x + r.w / 2, r.x + r.w], targets("x", d.id), tx)
-                                var by = bestSnap([r.y, r.y + r.h / 2, r.y + r.h], targets("y", d.id), ty)
-                                r.x += bx.d; r.y += by.d; gx = bx.at; gy = by.at
+                                var bx = bestSnap([b.x, b.x + b.w / 2, b.x + b.w], targets("x", d.id), tx)
+                                var by = bestSnap([b.y, b.y + b.h / 2, b.y + b.h], targets("y", d.id), ty)
+                                b.x += bx.d; b.y += by.d; gx = bx.at; gy = by.at
                             } else {
-                                if (m.indexOf("l") >= 0) { var sl = bestSnap([r.x], targets("x", d.id), tx); r.x += sl.d; r.w -= sl.d; gx = sl.at }
-                                if (m.indexOf("r") >= 0) { var sr = bestSnap([r.x + r.w], targets("x", d.id), tx); r.w += sr.d; gx = sr.at }
-                                if (m.indexOf("t") >= 0) { var st = bestSnap([r.y], targets("y", d.id), ty); r.y += st.d; r.h -= st.d; gy = st.at }
-                                if (m === "b" || m === "bl" || m === "br") { var sb = bestSnap([r.y + r.h], targets("y", d.id), ty); r.h += sb.d; gy = sb.at }
+                                if (m.indexOf("l") >= 0) { var sl = bestSnap([b.x], targets("x", d.id), tx); b.x += sl.d; b.w -= sl.d; gx = sl.at }
+                                if (m.indexOf("r") >= 0) { var sr = bestSnap([b.x + b.w], targets("x", d.id), tx); b.w += sr.d; gx = sr.at }
+                                if (m.indexOf("t") >= 0) { var st = bestSnap([b.y], targets("y", d.id), ty); b.y += st.d; b.h -= st.d; gy = st.at }
+                                if (m === "b" || m === "bl" || m === "br") { var sb = bestSnap([b.y + b.h], targets("y", d.id), ty); b.h += sb.d; gy = sb.at }
                             }
                         }
-                        live = clampRect(r); guidesX = gx; guidesY = gy
+                        // the drawn part stays on the screen
+                        b.w = Math.min(1, b.w); b.h = Math.min(1, b.h)
+                        b.x = Math.max(0, Math.min(1 - b.w, b.x)); b.y = Math.max(0, Math.min(1 - b.h, b.y))
+                        var r = rectFromBox(b, d.ink)
+                        if (r.w < minF || r.h < minF) { var cr = clampRect({ x: r.x, y: r.y, w: r.w, h: r.h }, d.id); r = cr }
+                        r.rot = d.rot0
+                        live = r; guidesX = gx; guidesY = gy
                         if (!pushTimer.running) pushTimer.start()        // the real item follows about 12 times a second
                     }
                     function commit(id, r) {
                         if (r === null) return
                         Layouts.setSnap(false)              // the Studio did the snapping (with guides); place exactly here
-                        Layouts.updateWidget(id, { x: r.x, y: r.y, w: r.w, h: r.h })
+                        var o = win.shapeById(id), p = { x: r.x, y: r.y, w: r.w, h: r.h }
+                        if (r.rot !== undefined && o !== null && Number((o.fx || ({})).rot || 0) !== r.rot)
+                            p.fx = M.with1(o.fx || ({}), "rot", r.rot === 0 ? "" : r.rot)
+                        Layouts.updateWidget(id, p)
                         Layouts.setSnap(true)
                     }
                     Timer { id: pushTimer; interval: 80; onTriggered: if (overlay.drag !== null && overlay.live !== null) overlay.commit(overlay.drag.id, overlay.live) }
+
+                    // S3: an off-screen copy of the selected item (no card, no rotation) shows where it really draws
+                    Item {
+                        id: inkStage
+                        x: -30000; y: 0
+                        readonly property var src: win.selId !== "" ? win.shapeById(win.selId) : null
+                        readonly property bool wanted: src !== null && src.bare === true && ["zcar", "carplay", "camera", "shape"].indexOf(src.type) < 0
+                        // only the look and the size matter: moving the item changes nothing here
+                        readonly property string key: src ? JSON.stringify([src.id, Math.round(src.w * 1000), Math.round(src.h * 1000), src.type, src.style,
+                                                                            src.cluster, src.txt, src.lim, src.shape, src.bare]) : ""
+                        property var probeCfg: ({})
+                        property bool grabbing: false
+                        onKeyChanged: {
+                            if (src !== null) {
+                                probeCfg = Object.assign({}, src, { id: "ink_probe", fx: ({}), x: 0, y: 0, w: 1, h: 1 })
+                                width = Math.max(8, src.w * overlay.sw / Math.max(0.01, overlay.k))
+                                height = Math.max(8, src.h * overlay.sh / Math.max(0.01, overlay.k))
+                            }
+                            inkTimer.restart()
+                        }
+                        width: 8; height: 8
+                        Loader {
+                            id: inkLoader
+                            anchors.fill: parent
+                            active: true                // kept alive (destroying it while a picture is being taken could crash)
+                            sourceComponent: WidgetHost { enabled: false; visible: inkStage.wanted; cfg: inkStage.wanted ? inkStage.probeCfg : ({ type: "shape", bare: true }) }
+                        }
+                    }
+                    Timer {
+                        id: inkTimer
+                        interval: 500
+                        onTriggered: {
+                            var id = win.selId
+                            if (id === "" || inkStage.grabbing) return
+                            if (!inkStage.wanted || inkLoader.item === null) {
+                                if (overlay.inks[id] === undefined) return
+                                var m0 = M.copy(overlay.inks); delete m0[id]; overlay.inks = m0
+                                return
+                            }
+                            inkStage.grabbing = true
+                            var ok = inkLoader.item.grabToImage(function (res) {
+                                inkStage.grabbing = false
+                                if (win.selId !== id) return
+                                var b = Studio.inkBounds(res.image), old = overlay.inks[id]
+                                if (old && Math.abs(old[0] - b[0]) + Math.abs(old[1] - b[1]) + Math.abs(old[2] - b[2]) + Math.abs(old[3] - b[3]) < 0.004) return
+                                var m = M.copy(overlay.inks); m[id] = b; overlay.inks = m
+                            })
+                            if (!ok) inkStage.grabbing = false
+                        }
+                    }
 
                     // zones (spec: inner / outer top and bottom, middle, left and right) - the editor's own placement zones
                     Repeater {
@@ -792,11 +948,12 @@ Window {
                     }
                     // hover outline
                     Rectangle {
-                        readonly property var r: overlay.hoverId !== "" && overlay.hoverId !== win.selId ? overlay.rectOf(overlay.hoverId) : null
-                        visible: r !== null
-                        x: r ? overlay.sx + r.x * overlay.sw : 0; y: r ? overlay.sy + r.y * overlay.sh : 0
-                        width: r ? r.w * overlay.sw : 0; height: r ? r.h * overlay.sh : 0
-                        color: "transparent"; border.color: "#80FFFFFF"; border.width: 1
+                        readonly property var b: overlay.hoverId !== "" && overlay.hoverId !== win.selId ? overlay.boxOf(overlay.hoverId) : null
+                        visible: b !== null
+                        x: b ? overlay.sx + b.x * overlay.sw : 0; y: b ? overlay.sy + b.y * overlay.sh : 0
+                        width: b ? b.w * overlay.sw : 0; height: b ? b.h * overlay.sh : 0
+                        rotation: overlay.hoverId !== "" ? overlay.rotOf(overlay.hoverId) : 0
+                        color: "#14FFFFFF"; border.color: "#B0FFFFFF"; border.width: 1; radius: 2
                     }
                     // guides
                     Repeater {
@@ -807,36 +964,51 @@ Window {
                         model: overlay.drag !== null ? overlay.guidesY : []
                         Rectangle { required property var modelData; x: 0; y: overlay.sy + modelData * overlay.sh; width: overlay.width; height: 1; color: "#FF2FD0" }
                     }
-                    // selection box and handles
+                    // selection box, handles and the rotate handle
                     Item {
                         id: selBox
-                        readonly property var r: overlay.rectOf(win.selId)
-                        visible: r !== null
-                        x: r ? overlay.sx + r.x * overlay.sw : 0; y: r ? overlay.sy + r.y * overlay.sh : 0
-                        width: r ? r.w * overlay.sw : 0; height: r ? r.h * overlay.sh : 0
-                        Rectangle { anchors.fill: parent; color: "transparent"; border.color: win.cAccent; border.width: 2 }
+                        readonly property var b: overlay.boxOf(win.selId)
+                        readonly property bool below: b !== null && overlay.rotBelow(b)
+                        visible: b !== null
+                        x: b ? overlay.sx + b.x * overlay.sw : 0; y: b ? overlay.sy + b.y * overlay.sh : 0
+                        width: b ? b.w * overlay.sw : 0; height: b ? b.h * overlay.sh : 0
+                        rotation: overlay.rotOf(win.selId)
+                        Rectangle { anchors.fill: parent; anchors.margins: -1; color: "#1A4C9AFF"; border.color: win.cAccent; border.width: 2 }
                         Repeater {
                             model: [[0, 0], [0.5, 0], [1, 0], [1, 0.5], [1, 1], [0.5, 1], [0, 1], [0, 0.5]]
                             Rectangle {
                                 required property var modelData
-                                width: 11; height: 11; color: "#FFFFFF"; border.color: win.cAccent; border.width: 2
-                                x: modelData[0] * selBox.width - 5.5; y: modelData[1] * selBox.height - 5.5
+                                width: 13; height: 13; radius: 2; color: "#FFFFFF"; border.color: win.cAccent; border.width: 2
+                                x: modelData[0] * selBox.width - 6.5; y: modelData[1] * selBox.height - 6.5
                             }
                         }
+                        Rectangle {                     // stem of the rotate handle
+                            x: selBox.width / 2 - 1; y: selBox.below ? selBox.height : -22
+                            width: 2; height: 22; color: win.cAccent
+                        }
+                        Rectangle {                     // rotate handle: drag to turn the item
+                            id: rotKnob
+                            x: selBox.width / 2 - 11; y: selBox.below ? selBox.height + 17 : -39
+                            width: 22; height: 22; radius: 11; color: "#FFFFFF"; border.color: win.cAccent; border.width: 2
+                            Text { anchors.centerIn: parent; text: "↻"; color: win.cAccent; font.pixelSize: 14; font.bold: true }
+                        }
                         Rectangle {                     // name tag
-                            visible: selBox.r !== null
-                            y: selBox.y > 26 ? -24 : selBox.height + 4
-                            height: 20; width: tagText.implicitWidth + 12; radius: 3; color: win.cAccent
-                            Text { id: tagText; anchors.centerIn: parent; color: "#FFFFFF"; font.pixelSize: 12
-                                   text: { var o = win.shapeById(win.selId); return o ? M.itemName(o) + "  " + Math.round(selBox.r.w * 100) + " x " + Math.round(selBox.r.h * 100) + " %" : "" } }
+                            visible: selBox.b !== null
+                            rotation: -selBox.rotation
+                            y: selBox.below ? -24 : selBox.height + 6
+                            height: 22; width: tagText.implicitWidth + 14; radius: 4; color: win.cAccent
+                            Text { id: tagText; anchors.centerIn: parent; color: "#FFFFFF"; font.pixelSize: 12; font.bold: true
+                                   text: { var o = win.shapeById(win.selId), r = overlay.rectOf(win.selId), a = overlay.rotOf(win.selId)
+                                           return o && r ? M.itemName(o) + "  " + Math.round(r.w * 100) + " x " + Math.round(r.h * 100) + " %" + (a !== 0 ? "  " + a + "°" : "") : "" } }
                         }
                     }
 
                     MouseArea {
                         anchors.fill: parent
                         hoverEnabled: true
-                        enabled: Studio.hasDoc
-                        cursorShape: overlay.drag !== null ? Qt.ClosedHandCursor : Qt.ArrowCursor
+                        enabled: Studio.hasDoc && Studio.previewPath === ""
+                        cursorShape: overlay.drag !== null ? (overlay.drag.mode === "rot" ? Qt.CrossCursor : Qt.ClosedHandCursor)
+                                     : (overlay.handleAt(mouseX, mouseY) === "rot" ? Qt.PointingHandCursor : Qt.ArrowCursor)
                         onPositionChanged: (mouse) => {
                             if (overlay.drag !== null) { overlay.dragTo(mouse.x, mouse.y, (mouse.modifiers & Qt.AltModifier) !== 0); return }
                             var o = overlay.hit(mouse.x, mouse.y)
@@ -852,8 +1024,10 @@ Window {
                                 win.selId = id
                             }
                             if (id === "") return
-                            var r = overlay.rectOf(id)
-                            overlay.drag = { id: id, mode: h === "" ? "move" : h, x0: mouse.x, y0: mouse.y, r0: r }
+                            var c = overlay.centreOf(id), rot = overlay.rotOf(id)
+                            overlay.drag = { id: id, mode: h === "" ? "move" : h, x0: mouse.x, y0: mouse.y, r0: overlay.rectOf(id),
+                                             b0: overlay.boxOf(id), ink: overlay.inkOf(id), rot0: rot, cx: c.x, cy: c.y,
+                                             below: overlay.rotBelow(overlay.boxOf(id)), l0: overlay.turn(mouse.x, mouse.y, c, -rot) }
                             overlay.live = null
                         }
                         onReleased: {
@@ -863,7 +1037,6 @@ Window {
                             if (d !== null && r !== null) overlay.commit(d.id, r)
                             overlay.live = null; overlay.guidesX = []; overlay.guidesY = []
                         }
-                        onDoubleClicked: (mouse) => { var o = overlay.hit(mouse.x, mouse.y); if (o) win.editItem(o.id) }
                     }
                     // arrow keys nudge the selected item by one screen pixel (Shift: ten)
                     Keys.onPressed: (event) => {
@@ -884,8 +1057,13 @@ Window {
             }
         }
 
+        Rectangle {                             // S3: a Library theme is only being shown
+            visible: Studio.previewPath !== ""
+            x: canvasFlick.x; y: 2; height: 20; width: pvText.implicitWidth + 20; radius: 10; color: S.warn
+            Text { id: pvText; anchors.centerIn: parent; text: "Preview only: press Open in the Library to work on it"; color: "#1A1200"; font.pixelSize: 12; font.bold: true }
+        }
         Text {
-            visible: !Studio.hasDoc
+            visible: !Studio.hasDoc && Studio.previewPath === ""
             anchors.centerIn: canvasFlick
             width: canvasFlick.width * 0.6
             horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
@@ -893,10 +1071,12 @@ Window {
             color: cDim; font.pixelSize: 20
         }
 
-        // ---- S2: layers (front first). Click selects, double-click edits, the arrows move it in front or behind ----
+        // ---- S2: layers (front first). Click selects; Back / Front move it behind or in front ----
+        // S3: each card shows where the item is on the screen, its layer number in large, and the strip folds away
         Item {
             id: layers
             visible: Studio.hasDoc
+            property bool folded: false
             x: 24; y: canvasFlick.y + canvasFlick.height + 12
             width: canvasArea.availW; height: canvasArea.layersH - 12
             readonly property var order: {
@@ -905,49 +1085,71 @@ Window {
                 arr.sort(function (a, b) { return ((b.o.z || 0) - (a.o.z || 0)) || (a.n - b.n) })
                 return arr.map(function (e) { return e.o })
             }
-            function zoneOf(o) {                        // the zone the item sits in most
-                var zs = M.zones(win.pxW / win.pxH), best = "", ba = 0
-                for (var i = 0; i < zs.length; ++i) {
-                    var z = zs[i]
-                    if (z.n === "Whole screen" || z.n === "Full height" || z.n === "Centre stage") continue
-                    var w = Math.min(o.x + o.w, z.x + z.w) - Math.max(o.x, z.x), h = Math.min(o.y + o.h, z.y + z.h) - Math.max(o.y, z.y)
-                    if (w > 0 && h > 0 && w * h > ba) { ba = w * h; best = z.g + " " + z.n.toLowerCase() }
+            Row {
+                id: layHeadRow
+                spacing: 10; height: 26
+                Rectangle {
+                    width: 26; height: 26; radius: 13; color: lfold.containsMouse ? S.hover : S.row; border.color: S.line
+                    Text { anchors.centerIn: parent; text: layers.folded ? "▸" : "▾"; color: S.text; font.pixelSize: 13 }
+                    MouseArea { id: lfold; anchors.fill: parent; hoverEnabled: true; onClicked: layers.folded = !layers.folded }
+                    UiTip { text: layers.folded ? "Show the layers" : "Fold the layers away"; hovered: lfold.containsMouse }
                 }
-                return best === "" ? "Middle" : best
+                Text { id: layHead; anchors.verticalCenter: parent.verticalCenter; text: "LAYERS  ·  " + layers.order.length + " item" + (layers.order.length === 1 ? "" : "s") + "  ·  front first"
+                       color: S.text; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.8 }
+                UiInfo { anchors.verticalCenter: parent.verticalCenter; tip: H.tip("layers") }
             }
-            Text { id: layHead; text: "LAYERS  (front first)"; color: cDim; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.8 }
-            UiInfo { x: layHead.implicitWidth + 8; y: -1; tip: H.tip("layers") }
-            Text { visible: layers.order.length === 0; y: 30; text: "Nothing placed yet: click or drag a part from PARTS."; color: cDim; font.pixelSize: 14 }
+            Text { visible: !layers.folded && layers.order.length === 0; y: 34; text: "Nothing placed yet: click or drag a part from PARTS."; color: cDim; font.pixelSize: 14 }
             ListView {
                 id: layList
-                y: 22; width: parent.width; height: parent.height - 22
+                visible: !layers.folded
+                y: 32; width: parent.width; height: parent.height - 32
                 orientation: ListView.Horizontal
-                spacing: 6; clip: true
+                spacing: 8; clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: layers.order
                 delegate: Rectangle {
+                    id: lcard
                     required property var modelData
                     required property int index
-                    width: 200; height: layList.height
-                    radius: 4
-                    color: win.selId === modelData.id ? cRowHi : cRow
-                    border.color: win.selId === modelData.id ? cAccent : cLine
-                    Column {
-                        x: 10; y: 8; width: parent.width - 20; spacing: 3
-                        Text { width: parent.width; elide: Text.ElideRight; text: M.itemName(modelData); color: cText; font.pixelSize: 15 }
-                        Text { width: parent.width; elide: Text.ElideRight; text: "Layer " + (layers.order.length - index) + " of " + layers.order.length; color: cDim; font.pixelSize: 12 }
-                        Text { width: parent.width; elide: Text.ElideRight; text: layers.zoneOf(modelData); color: cDim; font.pixelSize: 12 }
+                    readonly property bool sel: win.selId === modelData.id
+                    readonly property int num: layers.order.length - index
+                    width: 250; height: layList.height
+                    radius: 6
+                    color: sel ? S.accentDim : (lcm.containsMouse ? S.hover : S.row)
+                    border.color: sel ? cAccent : cLine; border.width: sel ? 2 : 1
+                    MouseArea { id: lcm; anchors.fill: parent; hoverEnabled: true; onClicked: win.selId = lcard.modelData.id }
+                    // layer number, big
+                    Rectangle {
+                        x: 8; y: 8; width: 34; height: 34; radius: 17
+                        color: lcard.sel ? cAccent : S.panel2; border.color: S.line
+                        Text { anchors.centerIn: parent; text: lcard.num; color: S.text; font.pixelSize: 16; font.bold: true }
                     }
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: win.selId = modelData.id
-                        onDoubleClicked: win.editItem(modelData.id)
+                    Column {
+                        x: 50; y: 8; width: parent.width - 50 - 84; spacing: 2
+                        Text { width: parent.width; elide: Text.ElideRight; text: M.itemName(lcard.modelData); color: cText; font.pixelSize: 14; font.bold: true }
+                        Text { width: parent.width; elide: Text.ElideRight; color: cDim; font.pixelSize: 12
+                               text: lcard.index === 0 ? "Front (layer " + lcard.num + " of " + layers.order.length + ")"
+                                     : (lcard.num === 1 ? "Back (layer 1 of " + layers.order.length + ")" : "Layer " + lcard.num + " of " + layers.order.length) }
+                        Text { width: parent.width; elide: Text.ElideRight; text: M.zoneOf(lcard.modelData, win.pxW / win.pxH); color: cDim; font.pixelSize: 12 }
+                    }
+                    // where it is on the screen
+                    Rectangle {
+                        id: mini
+                        anchors.right: parent.right; anchors.rightMargin: 8; y: 10
+                        width: 74; height: Math.max(18, Math.min(50, width * win.pxH / win.pxW)); color: "#000000"; border.color: S.line
+                        Rectangle {
+                            x: Math.max(0, lcard.modelData.x) * mini.width; y: Math.max(0, lcard.modelData.y) * mini.height
+                            width: Math.max(3, Math.min(1, lcard.modelData.w) * mini.width); height: Math.max(3, Math.min(1, lcard.modelData.h) * mini.height)
+                            color: lcard.sel ? cAccent : "#8FA3BF"; opacity: 0.9
+                        }
                     }
                     Row {
-                        anchors.right: parent.right; anchors.rightMargin: 6; anchors.bottom: parent.bottom; anchors.bottomMargin: 6
+                        anchors.right: parent.right; anchors.rightMargin: 8; anchors.bottom: parent.bottom; anchors.bottomMargin: 8
                         spacing: 6
-                        BarButton { label: "Behind"; height: 30; enabled: index < layers.order.length - 1; onClicked: { win.selId = modelData.id; Layouts.moveLayer(modelData.id, -1) } }
-                        BarButton { label: "In front"; height: 30; enabled: index > 0; onClicked: { win.selId = modelData.id; Layouts.moveLayer(modelData.id, 1) } }
+                        BarButton { label: "▼ Back"; height: 30; enabled: lcard.index < layers.order.length - 1; tip: "One layer further back"
+                                    onClicked: { win.selId = lcard.modelData.id; Layouts.moveLayer(lcard.modelData.id, -1) } }
+                        BarButton { label: "▲ Front"; height: 30; enabled: lcard.index > 0; tip: "One layer further forward"
+                                    onClicked: { win.selId = lcard.modelData.id; Layouts.moveLayer(lcard.modelData.id, 1) } }
                     }
                 }
             }
@@ -964,16 +1166,164 @@ Window {
         }
     }
 
+    // ================================================================= S3: TEST DRIVE tab (over the canvas and the settings panel)
+    TestDrive {
+        id: testDriveTab
+        visible: win.testDrive && Studio.hasDoc
+        z: 30
+        x: win.leftEdge; y: topBar.height
+        width: parent.width - win.leftEdge; height: parent.height - topBar.height - statusBar.height
+        prof: win.prof
+        pxW: win.pxW; pxH: win.pxH
+        selId: win.selId
+        onBackToEdit: (itemId) => win.closeTestDrive(itemId)
+        onFullScreen: fullPreview.show()
+        paused: fullPreview.visible
+        onRunChecks: checkRunner.run(null)
+    }
+    Connections {
+        target: Studio
+        function onDocChanged() { if (!Studio.hasDoc) win.testDrive = false }
+    }
+
+    // S3: one run of the standards checks on the canvas screen: a day picture, then a night picture (the simulator
+    // switches the car's lights on, so the Head Unit's own night look is what gets measured), then the results.
+    // The canvas is used (not the Test Drive view) so a preview screen or an open menu never changes the result.
+    Item {
+        id: checkRunner
+        property bool busy: false
+        property var after: null
+        property var saved: null
+        property bool nightPass: false
+        readonly property real ppm: win.pxW / Math.max(1, prof.width_mm || 344)
+        function run(cb) {
+            if (busy || !Studio.hasDoc) return
+            busy = true
+            after = cb || null
+            saved = { night: Studio.nightView, active: Drive.active, dimmer: Drive.values.dimmer || 0, lowbeam: Drive.values.lowbeam === true }
+            if (Studio.nightView) Studio.setNightView(false)       // day colours in their own place
+            Drive.active = true
+            Drive.set("dimmer", 0); Drive.set("lowbeam", false)
+            Checks.begin()
+            nightPass = false
+            settle.restart()                                        // colours fade over 400 ms: let them finish
+        }
+        Timer { id: settle; interval: 900; onTriggered: checkRunner.grab() }
+        function grab() {
+            var night = nightPass
+            var ok = canvasScreen.grabToImage(function (r) { checkRunner.measured(night, r.image) }, Qt.size(win.pxW, win.pxH))
+            if (!ok) measured(night, null)                          // no picture: sizes are still measured
+        }
+        function measured(night, img) {
+            Checks.measure(canvasScreen, img, night, ppm, prof.viewing_mm || 750)
+            if (!night) {
+                Drive.set("dimmer", 160); Drive.set("lowbeam", true)   // lights on: the Head Unit's night look
+                nightPass = true
+                settle.restart()
+                return
+            }
+            Drive.set("dimmer", saved.dimmer); Drive.set("lowbeam", saved.lowbeam)
+            Drive.active = saved.active
+            if (saved.night) Studio.setNightView(true)
+            Checks.finish()
+            busy = false
+            var cb = after
+            after = null
+            if (cb) cb()
+        }
+    }
+
+    // ================================================================= S3: Screen drop-down (top bar)
+    MouseArea {                                 // a click anywhere else closes it
+        anchors.fill: parent; z: 59
+        visible: screenMenu.visible
+        onClicked: { screenMenu.visible = false; screenMenu.customOpen = false }
+    }
+    Rectangle {
+        id: screenMenu
+        visible: false
+        z: 60
+        property bool customOpen: false
+        // drops down from the button: measured on every click (the top bar is laid out after start-up)
+        function openUnder(btn) {
+            if (visible) { visible = false; return }
+            var p = btn.mapToItem(win.contentItem, 0, btn.height)
+            x = Math.max(4, Math.min(p.x, win.width - width - 8))
+            y = p.y + 4
+            visible = true
+        }
+        x: 4; y: topBar.height - 2
+        width: 340; height: Math.min(9, smList.count) * 40 + 8
+        radius: S.radius; color: S.panel2; border.color: S.line
+        onVisibleChanged: if (!visible) customOpen = false
+        ListView {
+            id: smList
+            anchors.fill: parent; anchors.margins: 4; clip: true; boundsBehavior: Flickable.StopAtBounds
+            model: screenMenu.visible ? Profiles.list.concat([{ id: "__custom", name: "Custom resolution ...", custom_row: true }]) : []
+            delegate: Rectangle {
+                required property var modelData
+                width: ListView.view.width; height: 40; radius: 4
+                readonly property bool cur: modelData.id === Studio.profileId
+                color: cur ? S.accentDim : (smm.containsMouse ? S.hover : "transparent")
+                Text { x: 10; y: 4; width: parent.width - 20; elide: Text.ElideRight; text: parent.modelData.name; color: parent.modelData.custom_row ? S.accentHi : S.text; font.pixelSize: S.fs; font.bold: parent.cur }
+                Text { x: 10; y: 22; visible: !parent.modelData.custom_row; width: parent.width - 20; elide: Text.ElideRight; color: S.faint; font.pixelSize: S.fsSmall
+                       text: parent.modelData.custom_row ? "" : parent.modelData.width_px + " x " + parent.modelData.height_px + "  ·  " + parent.modelData.diagonal_in + " in" + (parent.modelData.custom ? "  ·  yours" : "") }
+                MouseArea {
+                    id: smm; anchors.fill: parent; hoverEnabled: true
+                    onClicked: {
+                        if (parent.modelData.custom_row) { screenMenu.customOpen = !screenMenu.customOpen; return }
+                        if (Studio.hasDoc) Studio.setProfile(parent.modelData.id)
+                        screenMenu.visible = false
+                    }
+                }
+            }
+        }
+        // the custom screen pops out sideways
+        Rectangle {
+            visible: screenMenu.customOpen
+            x: screenMenu.x + parent.width + 6 + width < win.width ? parent.width + 6 : -width - 6
+            y: parent.height - height
+            width: 500; height: 92; radius: S.radius; color: S.panel2; border.color: S.accent
+            Text { x: 12; y: 8; text: "Custom screen"; color: S.text; font.pixelSize: S.fs; font.bold: true }
+            Row {
+                x: 12; y: 34; spacing: 8
+                UiField { id: cW; width: 120; label: "W"; labelW: 18; suffix: "px"; numeric: true; placeholder: "1280" }
+                UiField { id: cH; width: 120; label: "H"; labelW: 18; suffix: "px"; numeric: true; placeholder: "720" }
+                UiField { id: cD; width: 120; label: "⌀"; labelW: 18; suffix: "in"; numeric: true; placeholder: "10.1" }
+                UiButton {
+                    label: "Use"; primary: true
+                    enabled: (parseInt(cW.text) || 0) >= 320 && (parseInt(cH.text) || 0) >= 200 && (Number(cD.text) || 0) >= 3
+                    onClicked: {
+                        var w = parseInt(cW.text), h = parseInt(cH.text), d = Number(cD.text)
+                        var id = Profiles.addCustom(w + " x " + h + "  " + d + " in", d, w, h, 0, 0, 0)
+                        if (id !== "" && Studio.hasDoc) Studio.setProfile(id)
+                        screenMenu.visible = false
+                    }
+                }
+            }
+            Text { x: 12; y: 72; text: Profiles.lastError; visible: Profiles.lastError !== ""; color: S.warn; font.pixelSize: S.fsSmall }
+        }
+    }
+
+    // ================================================================= S3: full-screen preview with the floating test menu
+    FullPreview {
+        id: fullPreview
+        prof: win.prof
+        pxW: win.pxW; pxH: win.pxH
+    }
+
     // ================================================================= status bar
     Rectangle {
         id: statusBar
         x: 0; y: parent.height - height; width: parent.width; height: 36
         color: cPanel
+        gradient: Gradient { GradientStop { position: 0; color: S.panelBottom } GradientStop { position: 1; color: S.panelTop } }
         Rectangle { width: parent.width; height: 1; color: cLine }
         Text {
             x: 20; anchors.verticalCenter: parent.verticalCenter
             width: parent.width - 40; elide: Text.ElideRight
-            text: Studio.status; color: cDim; font.pixelSize: 14
+            text: checkRunner.busy ? "Checking the theme on the real screen, by day and at night ..." : Studio.status
+            color: cDim; font.pixelSize: 14
         }
     }
 

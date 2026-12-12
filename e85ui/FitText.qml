@@ -21,7 +21,7 @@ Text {
         visible: ft.showIcon
         name: ft.showIcon ? ft.upProp("iconNm") : ""
         color: ft.color
-        lineW: 2.2
+        lineW: 1.6                              // S3: thinner, clearer gauge icons
         height: ft.height * 0.85
         width: height
         y: (ft.height - height) / 2

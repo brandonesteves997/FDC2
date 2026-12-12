@@ -56,6 +56,8 @@ int ThemeImporter::scanUsb()
             m["file"] = path;
             if (ThemePackage::read(path, &doc, &err)) {
                 m["name"] = doc.name();
+                m["key"] = keyFor(doc.id(), doc.name());
+                m["installed"] = QFileInfo::exists(m_layouts->layoutsDir() + "/" + m["key"].toString() + ".json");
                 const QStringList p = ThemePackage::problems(doc);
                 m["problem"] = p.isEmpty() ? QString() : p.first();
             } else {
@@ -75,7 +77,7 @@ QString ThemeImporter::importFile(const QString &path)
     QString err;
     if (!ThemePackage::read(path, &doc, &err))
         return err;
-    const QString key = "pkg_" + ThemePackage::slug(doc.id().isEmpty() ? doc.name() : doc.id());
+    const QString key = keyFor(doc.id(), doc.name());
     // keep a copy of the package itself in <data>/themes (spec: import copies them to /data/themes/)
     const QString store = m_cfg->dataDir() + "/themes";
     QDir().mkpath(store);
@@ -94,8 +96,41 @@ QString ThemeImporter::importFile(const QString &path)
             ++shown;
     if (shown == 0)
         return QStringLiteral("none of its items can be shown by this Head Unit");
+    // a theme removed from the Library earlier stays hidden unless it is brought back here
+    QStringList hidden = m_cfg->hiddenLayouts();
+    if (hidden.removeAll(key) > 0)
+        m_cfg->setHiddenLayouts(hidden);
     qInfo("Import: %s -> %s", qPrintable(path), qPrintable(key));
     return QString();
+}
+
+QString ThemeImporter::keyFor(const QString &id, const QString &name)
+{
+    return "pkg_" + ThemePackage::slug(id.isEmpty() ? name : id);
+}
+
+QVariantMap ThemeImporter::importTheme(const QString &path)
+{
+    QVariantMap r;
+    ThemeDoc doc;
+    QString err;
+    if (!ThemePackage::read(path, &doc, &err)) {
+        r["ok"] = false;
+        r["error"] = err;
+        return r;
+    }
+    r["name"] = doc.name();
+    r["key"] = keyFor(doc.id(), doc.name());
+    const QString why = importFile(path);
+    r["ok"] = why.isEmpty();
+    r["error"] = why;
+    if (why.isEmpty()) {
+        m_layouts->rescan();
+        scanUsb();                                   // the list now shows it as in the car
+    } else {
+        qWarning("Import: %s: %s", qPrintable(path), qPrintable(why));
+    }
+    return r;
 }
 
 QString ThemeImporter::importUsb()

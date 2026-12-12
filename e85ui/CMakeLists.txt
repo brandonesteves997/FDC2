@@ -28,7 +28,7 @@ qt_add_qml_module(e85ui
     QML_FILES Main.qml HeadUnitScreen.qml FitText.qml WidgetBase.qml WidgetHost.qml WidgetRegion.qml Gauge.qml
               TellTales.qml TelltaleArt.js RoofPanel.qml InfoText.qml PresetBar.qml PdcPanel.qml
               ActionButton.qml EditPanel.qml WidgetPicker.qml ThemePicker.qml SettingsPanel.qml ThemeEditor.qml TouchSlider.qml ClusterWindow.qml ZCar.qml
-              MenuIcon.qml ShapeCard.qml CarPlayPanel.qml MiniScreen.qml SideMenu.qml OSK.qml StyleGlyph.qml Controls.qml ItemColours.qml
+              MenuIcon.qml ShapeCard.qml EdgeShade.qml GlowFx.qml FaceFx.js CarPlayPanel.qml MiniScreen.qml SideMenu.qml OSK.qml StyleGlyph.qml Controls.qml ItemColours.qml
               VolumeBar.qml VolumeWidget.qml VolumeStrip.qml CameraView.qml GForce.qml LapTimer.qml GearIndicator.qml
 )
 

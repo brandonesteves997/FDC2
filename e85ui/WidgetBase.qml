@@ -18,19 +18,19 @@ Item {
         return b
     }
     readonly property bool ownColours: palKey !== ""
-    property color accent: ownColours ? pal.accent : Theme.accent
-    property color needle: ownColours ? pal.needle : Theme.needle
-    property color dialText: ownColours ? pal.dialText : Theme.dialText          // the numbers on gauges
-    property color textColor: Theme.night ? Qt.darker(ownColours ? pal.text : Theme.text, 1.5) : (ownColours ? pal.text : Theme.text)
-    readonly property color dimText: Theme.night ? Qt.darker(ownColours ? pal.dimText : Theme.dimText, 1.5) : (ownColours ? pal.dimText : Theme.dimText)
-    readonly property color dimColor: ownColours ? pal.track : Theme.track
+    property color accent: pc("accent", Theme.accent)
+    property color needle: pc("needle", Theme.needle)
+    property color dialText: pc("dialText", Theme.dialText)          // the numbers on gauges
+    property color textColor: Theme.night ? Qt.darker(pc("text", Theme.text), 1.5) : (pc("text", Theme.text))
+    readonly property color dimText: Theme.night ? Qt.darker(pc("dimText", Theme.dimText), 1.5) : (pc("dimText", Theme.dimText))
+    readonly property color dimColor: pc("track", Theme.track)
     // step 18 roles
-    property color redZone: ownColours ? pal.redZone : Theme.redZone
-    property color warningZone: ownColours ? pal.warningZone : Theme.warningZone
-    property color scaleMarks: ownColours ? pal.scaleMarks : Theme.scaleMarks
-    property color infill: ownColours ? pal.infill : Theme.infill
-    property color needleHub: ownColours ? pal.needleHub : Theme.needleHub
-    property color gaugeLabels: ownColours ? pal.gaugeLabels : Theme.gaugeLabels
+    property color redZone: pc("redZone", Theme.redZone)
+    property color warningZone: pc("warningZone", Theme.warningZone)
+    property color scaleMarks: pc("scaleMarks", Theme.scaleMarks)
+    property color infill: pc("infill", Theme.infill)
+    property color needleHub: pc("needleHub", Theme.needleHub)
+    property color gaugeLabels: pc("gaugeLabels", Theme.gaugeLabels)
 
     // Z4 car and warning-lamp colours: the item's own set when it has one, otherwise the theme's
     function pc(k, fallback) { return (ownColours && pal[k] !== undefined) ? pal[k] : fallback }

@@ -16,8 +16,9 @@ Column {
     Rectangle {
         width: parent.width; height: 34
         color: hm.containsMouse ? S.hover : "transparent"
+        Rectangle { x: 0; y: 8; width: 3; height: parent.height - 16; radius: 1.5; color: sec.open ? S.accent : S.line }
         Text { id: titleText; x: 12; anchors.verticalCenter: parent.verticalCenter; text: (sec.open ? "▾  " : "▸  ") + sec.title.toUpperCase()
-               color: S.dim; font.pixelSize: S.fsHead; font.bold: true; font.letterSpacing: 0.8 }
+               color: sec.open ? S.text : S.dim; font.pixelSize: S.fsHead; font.bold: true; font.letterSpacing: 0.8 }
         Text { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
                text: sec.note; color: S.faint; font.pixelSize: S.fsSmall }
         MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; onClicked: sec.open = !sec.open }

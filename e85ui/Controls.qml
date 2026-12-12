@@ -1,7 +1,7 @@
 import QtQuick
 
 // Control sets: roof, windows, volume, brightness, climate.
-// cfg.cluster = { group: roof | window | volume | bright | climate,
+// cfg.cluster = { group: roof | window | volume | bright | climate | camera,
 //                 variant: full (every button) | single (one button) | menu (one button that opens the full set),
 //                 look: oem | glass | pill | retro }
 // Buttons that carry a value (volume, brightness, temperature, fan) open a slider when pressed.
@@ -25,10 +25,11 @@ WidgetBase {
         window: ["wdu", "wdd", "wpu", "wpd"],
         volume: ["vmute", "vvol", "vsrc"],
         bright: ["bday", "bri", "bnight"],
-        climate: ["ctemp", "cfan", "cac", "crecirc", "cdef"] })
-    readonly property var mainKey: ({ roof: "rtoggle", window: "wtoggle", volume: "vvol", bright: "bri", climate: "ctemp" })
-    readonly property var groupIcon: ({ roof: "roof", window: "window", volume: "speaker", bright: "sun", climate: "fan" })
-    readonly property var groupName: ({ roof: "ROOF", window: "WINDOWS", volume: "VOLUME", bright: "BRIGHTNESS", climate: "CLIMATE" })
+        climate: ["ctemp", "cfan", "cac", "crecirc", "cdef"],
+        camera: ["cam"] })                  // S3: show the rear camera without reverse
+    readonly property var mainKey: ({ roof: "rtoggle", window: "wtoggle", volume: "vvol", bright: "bri", climate: "ctemp", camera: "cam" })
+    readonly property var groupIcon: ({ roof: "roof", window: "window", volume: "speaker", bright: "sun", climate: "fan", camera: "camera" })
+    readonly property var groupName: ({ roof: "ROOF", window: "WINDOWS", volume: "VOLUME", bright: "BRIGHTNESS", climate: "CLIMATE", camera: "CAMERA" })
     readonly property bool topOpen: Vehicle.top === 1 || Vehicle.top === 2
 
     readonly property var keys: {
@@ -55,6 +56,7 @@ WidgetBase {
         case "cac": return "snow"
         case "crecirc": return "recirc"
         case "cdef": return "defrost"
+        case "cam": return "camera"
         case "menu": return groupIcon[group]
         case "close": return "close"
         }
@@ -81,6 +83,7 @@ WidgetBase {
         case "cac": return "A/C"
         case "crecirc": return "RECIRC"
         case "cdef": return "DEFROST"
+        case "cam": return Config.cameraManual ? "CAMERA OFF" : "CAMERA"
         case "menu": return groupName[group]
         case "close": return "CLOSE"
         }
@@ -94,6 +97,7 @@ WidgetBase {
         case "cac": return Config.climateAc
         case "crecirc": return Config.climateRecirc
         case "cdef": return Config.climateDefrost
+        case "cam": return Config.cameraManual
         }
         return false
     }
@@ -141,6 +145,7 @@ WidgetBase {
         case "cac": Config.setClimate("ac", !Config.climateAc); Commands.climate("ac", Config.climateAc); break
         case "crecirc": Config.setClimate("recirc", !Config.climateRecirc); Commands.climate("recirc", Config.climateRecirc); break
         case "cdef": Config.setClimate("defrost", !Config.climateDefrost); Commands.climate("defrost", Config.climateDefrost); break
+        case "cam": Config.toggleCamera(); break
         case "menu": menuOpen = true; break
         case "close": menuOpen = false; slider = ""; break
         }

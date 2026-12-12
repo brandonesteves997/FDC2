@@ -4,9 +4,11 @@
 #include "e85core.h"
 #include "layoutmanager.h"
 #include "screenprofiles.h"
+#include "studiochecks.h"
 #include "thememanager.h"
 
 #include <QDateTime>
+#include <QImage>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -37,6 +39,11 @@ StudioBackend::StudioBackend(E85Core &core, const QString &studioDataDir, const 
     QDir().mkpath(libraryDir());
     QDir().mkpath(m_studioDir + "/autosave");
     connect(&m_autosaveTimer, &QTimer::timeout, this, &StudioBackend::autosave);
+    // S3: shownProfile follows the open theme, but only says so when the screen really changes (not on every edit)
+    connect(this, &StudioBackend::docChanged, this, [this] {
+        const QString id = shownProfile().value("id").toString();
+        if (id != m_shownId) { m_shownId = id; emit previewChanged(); }
+    });
     m_autosaveTimer.start(20000);                   // autosave every 20 s while there are changes
     // S2: the shared editor changes the canvas theme; read it back shortly after it stops changing
     m_syncTimer.setSingleShot(true);
@@ -189,7 +196,7 @@ void StudioBackend::refresh()
         if (!keys.contains(k))
             keys << k;
     for (const QString &k : std::as_const(keys)) {
-        if (k == canvasKey() || k.startsWith("pkg_"))
+        if (k == canvasKey() || k == QLatin1String("studio_preview") || k.startsWith("pkg_"))
             continue;                               // the Studio's own canvas copy and imported v2 themes
         bool ok = false;
         QJsonObject o = readJson(lay + "/" + k + ".json", &ok);
@@ -237,8 +244,89 @@ void StudioBackend::openDoc(const ThemeDoc &doc, const QString &path, const Them
     setStatus(msg);
 }
 
+// ------------------------------------------------------------------ S3: Library preview
+QVariantMap StudioBackend::shownProfile() const
+{
+    if (!m_previewPath.isEmpty()) {
+        const QString id = m_previewDoc.manifest.value("designed_for").toString();
+        return m_core.profiles().get(m_core.profiles().has(id) ? id : ScreenProfiles::defaultId());
+    }
+    return profile();
+}
+
+bool StudioBackend::previewFile(const QString &path)
+{
+    ThemeDoc d;
+    QString err;
+    if (!ThemePackage::read(path, &d, &err)) {
+        setStatus(QStringLiteral("Cannot show: ") + err);
+        return false;
+    }
+    syncFromCanvas();                               // the open theme keeps every change made so far
+    LayoutManager &lm = m_core.layouts();
+    m_applying = true;
+    if (lm.styling())
+        lm.cancelStyle();                           // nothing can be edited while another theme is only being looked at
+    if (!ThemePackage::install(ThemePackage::viewFor(d, false), QStringLiteral("studio_preview"), lm.layoutsDir(),
+                               m_core.config().themesDir(), &err, true)) {
+        m_applying = false;
+        setStatus(QStringLiteral("Cannot show: ") + err);
+        if (hasDoc())
+            showOnCanvas();
+        return false;
+    }
+    lm.reloadAndSelect(QStringLiteral("studio_preview"));
+    m_applying = false;
+    m_previewDoc = d;
+    m_previewPath = path;
+    m_shownId = shownProfile().value("id").toString();
+    emit previewChanged();
+    setStatus(QStringLiteral("Showing ") + d.name() + QStringLiteral(" (press Open to work on it)"));
+    return true;
+}
+
+QVariantList StudioBackend::inkBounds(const QVariant &image) const
+{
+    const QImage img = image.value<QImage>().convertToFormat(QImage::Format_ARGB32);
+    if (img.isNull() || img.width() < 2 || img.height() < 2)
+        return { 0.0, 0.0, 1.0, 1.0 };
+    int x0 = img.width(), y0 = img.height(), x1 = -1, y1 = -1;
+    for (int y = 0; y < img.height(); ++y) {
+        const QRgb *line = reinterpret_cast<const QRgb *>(img.constScanLine(y));
+        for (int x = 0; x < img.width(); ++x)
+            if (qAlpha(line[x]) > 24) {
+                if (x < x0) x0 = x;
+                if (x > x1) x1 = x;
+                if (y < y0) y0 = y;
+                if (y > y1) y1 = y;
+            }
+    }
+    if (x1 < 0)
+        return { 0.0, 0.0, 1.0, 1.0 };              // nothing drawn (yet): the whole box
+    const double W = img.width(), H = img.height();
+    return { x0 / W, y0 / H, (x1 + 1) / W, (y1 + 1) / H };
+}
+
+void StudioBackend::endFilePreview()
+{
+    if (m_previewPath.isEmpty())
+        return;
+    m_previewPath.clear();
+    m_previewDoc = ThemeDoc();
+    m_shownId = shownProfile().value("id").toString();
+    emit previewChanged();
+    if (hasDoc())
+        showOnCanvas();
+}
+
 bool StudioBackend::openFile(const QString &path)
 {
+    if (!m_previewPath.isEmpty()) {
+        m_previewPath.clear();
+        m_previewDoc = ThemeDoc();
+        m_shownId.clear();
+        emit previewChanged();
+    }
     ThemeDoc d;
     QString err;
     if (!ThemePackage::read(path, &d, &err)) {
@@ -371,14 +459,36 @@ QString StudioBackend::convertAll()
 
 // ------------------------------------------------------------------ save / export
 
+QString StudioBackend::saveBlocker() const
+{
+    // S3g: only Cluster mode is strict. In Head unit mode the checks are advice: the theme saves and
+    // exports however the user likes, and what the checks found stays listed in TEST DRIVE > Checks.
+    if (!hasDoc() || themeMode() != QLatin1String("cluster"))
+        return QString();
+    QStringList blocks;
+    for (const QVariant &v : ThemePackage::standardsIssues(m_doc)) {
+        const QVariantMap m = v.toMap();
+        if (m.value("level") == QLatin1String("block"))
+            blocks << m.value("text").toString();
+    }
+    if (blocks.isEmpty())
+        return QString();
+    QString s = blocks.first();
+    if (themeMode() == QLatin1String("cluster") && s.startsWith(QStringLiteral("Cluster mode needs")))
+        s += QStringLiteral(" (or switch the theme to Head unit mode)");
+    if (blocks.size() > 1)
+        s += QStringLiteral(" (and %1 more: see TEST DRIVE > Checks)").arg(blocks.size() - 1);
+    return s;
+}
+
 bool StudioBackend::save(const QString &previewFile)
 {
     if (!hasDoc())
         return false;
     syncFromCanvas();                               // S2: the very last editor change is saved too
-    if (themeMode() == QLatin1String("cluster") && !clusterMissing().isEmpty()) {
-        setStatus(QStringLiteral("Not saved: Cluster mode needs ") + clusterMissing().join(", ")
-                  + QStringLiteral(" (or switch the theme to Head unit mode)"));
+    const QString blocker = saveBlocker();          // S3: standards checks that stop a save
+    if (!blocker.isEmpty()) {
+        setStatus(QStringLiteral("Not saved: ") + blocker);
         return false;
     }
     if (m_path.isEmpty())
@@ -407,8 +517,9 @@ bool StudioBackend::saveAs(const QString &name, const QString &previewFile)
 {
     if (!hasDoc())
         return false;
-    if (themeMode() == QLatin1String("cluster") && !clusterMissing().isEmpty())
-        return save(previewFile);                   // reports what is missing
+    syncFromCanvas();
+    if (!saveBlocker().isEmpty())
+        return save(previewFile);                   // reports what stops it
     const QString n = name.trimmed().isEmpty() ? QStringLiteral("My theme") : name.trimmed();
     if (n != docName()) {
         ThemeDoc next = m_doc;
@@ -429,6 +540,19 @@ QString StudioBackend::exportTo(const QString &stickRoot)
         setStatus(QStringLiteral("Export: open a theme first"));
         return status();
     }
+    syncFromCanvas();
+    // S3: the standards checks come first, so a theme that may not go to the car says why
+    const QString blocker = saveBlocker();
+    if (!blocker.isEmpty()) {
+        setStatus(QStringLiteral("Export refused: ") + blocker);
+        return status();
+    }
+    const bool strict = themeMode() == QLatin1String("cluster");
+    QString why;
+    if (strict && m_checks && !m_checks->passedFor(m_doc, &why)) {
+        setStatus(QStringLiteral("Export refused: ") + why + QStringLiteral(" (Cluster mode must pass every check: see TEST DRIVE > Checks)"));
+        return status();
+    }
     if (dirty() || m_path.isEmpty()) {
         setStatus(QStringLiteral("Export: save the theme first (Save, top right)"));
         return status();
@@ -446,7 +570,11 @@ QString StudioBackend::exportTo(const QString &stickRoot)
         setStatus(QStringLiteral("Export failed: cannot write ") + dir);
         return status();
     }
-    setStatus(QStringLiteral("Exported ") + docName() + QStringLiteral(" to ") + dir);
+    QString note;
+    if (!strict && m_checks && m_checks->hasRun() && m_checks->blocks() > 0)
+        note = QStringLiteral(" (the checks flagged %1 thing%2: see TEST DRIVE > Checks)")
+                   .arg(m_checks->blocks()).arg(m_checks->blocks() == 1 ? QString() : QStringLiteral("s"));
+    setStatus(QStringLiteral("Exported ") + docName() + QStringLiteral(" to ") + dir + note);
     return status();
 }
 

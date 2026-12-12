@@ -6,9 +6,10 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
 };
 layout(binding = 1) uniform sampler2D source;
-layout(binding = 2) uniform sampler2D maskTex;
+layout(binding = 2) uniform sampler2D maskTex;   // the card shape (soft edge)
+layout(binding = 3) uniform sampler2D vigTex;    // S3: gauge edge shading set to see-through
 void main() {
     vec4 c = texture(source, qt_TexCoord0);
-    float m = texture(maskTex, qt_TexCoord0).a;
+    float m = texture(maskTex, qt_TexCoord0).a * texture(vigTex, qt_TexCoord0).a;
     fragColor = c * m * qt_Opacity;
 }

@@ -77,14 +77,33 @@ Canvas {
         case "close":    line([5, 5, 19, 19]); line([19, 5, 5, 19]); break
         case "check":    line([4, 12, 10, 18, 20, 6]); break
         case "menu":     line([4, 7, 20, 7]); line([4, 12, 20, 12]); line([4, 17, 20, 17]); break
-        case "speed":    arc(12, 15, 9, 3.14159, 6.2832); line([12, 15, 17, 9]); dot(12, 15, 1.4); break
-        case "rpm":      arc(12, 15, 9, 3.14159, 6.2832); line([12, 15, 8, 8]); dot(12, 15, 1.4);
-                         line([4, 12, 6, 13]); line([20, 12, 18, 13]); line([12, 6, 12, 8]); break
-        case "coolant":  box(10, 3, 4, 12, 2); ring(12, 18, 3); line([12, 8, 12, 17]); line([16, 6, 19, 6]); line([16, 10, 19, 10]); break
-        case "oil":      line([4, 11, 15, 11, 15, 18, 5, 18, 4, 11]); line([15, 12, 21, 8]); line([8, 11, 8, 8, 12, 8]); dot(20, 16, 1.5); break
-        case "fuel":     box(5, 4, 8, 16, 1.5); line([5, 10, 13, 10]); line([13, 8, 17, 8, 17, 16, 19, 16, 19, 9, 17, 6]); break
-        case "volt":     box(3, 7, 18, 12, 2); line([7, 5, 7, 7]); line([17, 5, 17, 7]); line([8, 13, 12, 13]); line([10, 11, 10, 15]); line([15, 13, 18, 13]); break
-        case "throttle": poly([8, 3, 16, 3, 17, 20, 7, 20]); line([9, 9, 15, 9]); line([9, 14, 15, 14]); break
+        // S3: gauge and label icons redrawn after the ISO 2575 symbols: thin even lines, room inside each shape
+        case "speed":    arc(12, 15, 8.5, 3.40, 6.03)
+                         for (i = 0; i < 5; ++i) { a = 3.40 + i * 0.6575; line([12 + Math.cos(a) * 8.5, 15 + Math.sin(a) * 8.5, 12 + Math.cos(a) * 6.8, 15 + Math.sin(a) * 6.8]) }
+                         line([12, 15, 16.6, 10.2]); dot(12, 15, 1.5); line([7, 19.5, 17, 19.5]); break
+        case "rpm":      arc(12, 15, 8.5, 3.40, 6.03)
+                         for (i = 0; i < 5; ++i) { a = 3.40 + i * 0.6575; line([12 + Math.cos(a) * 8.5, 15 + Math.sin(a) * 8.5, 12 + Math.cos(a) * 6.8, 15 + Math.sin(a) * 6.8]) }
+                         c.save(); c.lineWidth = lw0 * 2.2; arc(12, 15, 8.5, 5.45, 6.03); c.restore()
+                         line([12, 15, 8.2, 9.6]); dot(12, 15, 1.5); line([7, 19.5, 17, 19.5]); break
+        case "coolant":  box(10.6, 2.5, 2.8, 10.8, 1.4); ring(12, 15.4, 2.3); line([12, 6.5, 12, 13.4])
+                         line([14.6, 4.6, 17.2, 4.6]); line([14.6, 7.6, 17.2, 7.6]); line([14.6, 10.6, 17.2, 10.6])
+                         for (var wv = 0; wv < 2; ++wv) {
+                             var wy = 19.6 + wv * 2.6
+                             c.beginPath(); c.moveTo(3, wy)
+                             for (i = 0; i < 6; ++i) c.quadraticCurveTo(3 + i * 3 + 1.5, wy + (i % 2 ? 1.5 : -1.5), 6 + i * 3, wy)
+                             paintStroke()
+                         } break
+        case "oil":      poly([5, 11, 14, 11, 16, 13, 16, 17.5, 5, 17.5]); line([15.4, 12.4, 20.6, 9.4, 21.2, 10.3, 16, 14.6])
+                         line([5, 12.6, 2.8, 10.6, 2.8, 14, 5, 15.8]); line([8.2, 11, 8.2, 9, 11.2, 9, 11.2, 11])
+                         c.beginPath(); c.moveTo(20.6, 13); c.quadraticCurveTo(22.2, 15.6, 20.6, 16.8); c.quadraticCurveTo(19, 15.6, 20.6, 13); c.closePath(); paintFill(); paintStroke(); break
+        case "fuel":     box(4.5, 4, 8.5, 16, 1.2); box(6.4, 6.4, 4.7, 4, 0.6); line([3, 20.2, 14.5, 20.2])
+                         line([13, 9, 15.8, 9, 17.4, 10.6, 17.4, 16.6, 18.8, 18, 20.4, 16.6, 20.4, 8.2, 18.4, 5.6]); break
+        case "volt":     box(3, 8, 18, 11, 1.2); box(5.6, 5.8, 3, 2.2, 0.4); box(15.4, 5.8, 3, 2.2, 0.4)
+                         line([6, 13.5, 9.6, 13.5]); line([7.8, 11.7, 7.8, 15.3]); line([14.4, 13.5, 18, 13.5]); break
+        case "throttle": poly([8.4, 3.5, 15.6, 3.5, 17.2, 18.4, 6.8, 18.4]); line([9.6, 8, 14.4, 8]); line([9.4, 11.4, 14.6, 11.4]); line([9.2, 14.8, 14.8, 14.8])
+                         line([5.5, 21, 18.5, 21]); break
+        case "boost":    ring(11, 13, 6.8); ring(11, 13, 2.4); line([11, 6.2, 20.5, 6.2, 20.5, 10.2, 17.2, 10.2])
+                         arc(11, 13, 4.6, 2.2, 5.6); line([11, 13, 14.2, 9.8]); break
         case "clock":    ring(12, 12, 9); line([12, 6, 12, 12, 16, 14]); break
         case "obc":      line([5, 7, 19, 7]); line([5, 12, 19, 12]); line([5, 17, 14, 17]); dot(3, 7, 0.1); break
         case "lamps":    poly([12, 3, 22, 20, 2, 20]); line([12, 9, 12, 14]); dot(12, 17, 1); break

@@ -8,12 +8,16 @@ import "HelpText.js" as H
 // With an item selected: a toolbar, a live preview, then tabs (Layout, Style, Shape, Text, Colours, Data) showing
 // only what that item really has, each a short page. Design parts open one part at a time.
 // Lists of looks (gauge type, design parts, artwork, card shape) follow the spec's rule: click previews it here,
-// click the same one again uses it. Switches and sliders change the item straight away.
+// S3l: one click uses it (Undo takes it back). Switches and sliders change the item straight away.
 // Nothing selected: the theme's own settings (colour set, colours, look, icons and buttons).
 // Every change goes to the canvas theme through the shared library, so the Studio's Undo, Save and autosave cover it.
+// S3: the preview has a tester (move the value, light the lamps, drive the Z4) that only acts in the preview;
+// Layout has position, size and rotation sliders; Style and Shape show their choices as pictures; edges get
+// distance sliders; cards get effects; warnings get their own effect; boost picks bar or psi; the Z4 an intensity.
 Rectangle {
     id: ins
     color: S.panel
+    gradient: Gradient { GradientStop { position: 0; color: S.panelTop } GradientStop { position: 1; color: S.panelBottom } }
     property var item: null                    // the selected item (LayoutManager.currentShapes() entry) or null
     property real screenAspect: 3.5            // the canvas screen's width / height
     property real stageMmW: 300                // the item area in mm (for the size boxes)
@@ -55,7 +59,7 @@ Rectangle {
     function isTab(k) { return item !== null && curTab === k }
     function isThemeTab(k) { return item === null && Studio.hasDoc && themeTab === k }
 
-    // ---- click previews, click again uses ----
+    // ---- S3l: one click uses a look straight away (Undo, top bar, takes it back); tryProps stays for live drags ----
     property string tryTag: ""
     property var tryProps: null
     onItemIdChanged: { tryTag = ""; tryProps = null; openRole = ""; themeRole = ""; openPart = "" }
@@ -66,10 +70,7 @@ Rectangle {
         Layouts.updateWidget(itemId, p)
         Layouts.setSnap(true)
     }
-    function tryOrUse(tag, p) {
-        if (tryTag === tag) { put(p); clearTry() }
-        else { tryTag = tag; tryProps = p }
-    }
+    function tryOrUse(tag, p) { clearTry(); put(p) }
     // the item as the preview shows it (with an option being previewed on top)
     readonly property var shownItem: {
         if (!item) return null
@@ -81,13 +82,58 @@ Rectangle {
         bare: shownItem.bare === true, shape: shownItem.shape || "", shapeadj: shownItem.shapeadj || ({}), clip: shownItem.clip === true,
         fade: shownItem.fade || 0, align: shownItem.align || "", tfit: shownItem.tfit !== false, wrap: shownItem.wrap === true,
         palette: shownItem.palette || "", cols: shownItem.cols || ({}), lim: shownItem.lim || ({}), cluster: shownItem.cluster || ({}),
-        txt: shownItem.txt || ({}), demo: "", x: 0, y: 0, w: 1, h: 1, z: 0 }) : ({})
+        txt: shownItem.txt || ({}), fx: M.with1(shownItem.fx || ({}), "rot", ""),
+        testv: testOn && gauge ? testV : "", testlit: shownItem.type === "lamps" && (!testOn || testLit),
+        ztest: testOn && shownItem.type === "zcar" ? ({ speed: testSpeed, steer: testSteer, brake: testBrake }) : null,
+        demo: "", x: 0, y: 0, w: 1, h: 1, z: 0 }) : ({})
     readonly property real itemAspect: item ? Math.max(0.3, Math.min(6, item.w * screenAspect / Math.max(0.01, item.h))) : 1
 
-    function cl() { return (item && item.cluster) ? item.cluster : ({}) }
-    function txt() { return (item && item.txt) ? item.txt : ({}) }
-    function setCl(k, v) { put({ cluster: M.with1(cl(), k, v) }) }
-    function setTxt(k, v) { put({ txt: M.with1(txt(), k, v) }) }
+    // ---- S3: the preview tester (only the preview changes; the canvas and the theme do not) ----
+    property bool testOn: false
+    property real testV: 0                      // gauge: the value shown (in the gauge's own unit)
+    property bool testLit: true                 // lamps: lit
+    property real testSpeed: 30                 // Z4: road speed (mph), steering (degrees), brake
+    property real testSteer: 0
+    property bool testBrake: false
+    onTypeChanged: testOn = false
+    function testRange() {
+        if (!item || !gauge) return [0, 1]
+        return [M.limVal(item, "min", unit), M.limVal(item, "max", unit)]
+    }
+    function fxOf(o) { return (o && o.fx) ? o.fx : ({}) }
+    function setFx(k, v) { put({ fx: M.with1(fxOf(item), k, v) }) }
+    // ---- picture tiles: built from the item's LOOK only (not its place, a preview or a test value), so they are
+    // made again only when the look really changes - never on a drag step or a tester tick
+    readonly property string lookKey: item ? JSON.stringify([item.id, item.type, item.style || "", item.cluster || ({}), item.txt || ({}),
+        item.lim || ({}), item.cols || ({}), item.palette || "", item.shape || "", item.shapeadj || ({}), item.bare === true,
+        item.clip === true, item.fade || 0, (item.fx || {}).card || "", (item.fx || {}).edge || ({}), item.align || ""]) : ""
+    property var baseCfg: ({})
+    onLookKeyChanged: {
+        if (!item) { baseCfg = ({}); return }
+        var o = item
+        baseCfg = { id: "tile", type: o.type, style: o.style || "", region: "free", bare: o.bare === true, shape: o.shape || "",
+                    shapeadj: o.shapeadj || ({}), clip: o.clip === true, fade: o.fade || 0, align: o.align || "", tfit: o.tfit !== false,
+                    wrap: o.wrap === true, palette: o.palette || "", cols: o.cols || ({}), lim: o.lim || ({}), cluster: o.cluster || ({}),
+                    txt: o.txt || ({}), fx: { card: (o.fx || {}).card || "", edge: (o.fx || {}).edge || ({}) },
+                    testlit: o.type === "lamps", demo: "", x: 0, y: 0, w: 1, h: 1, z: 0 }
+        // tiles hold still (a fixed value, the Z4 parked) so a page of them stays quick
+        if (M.isGauge(o.type)) baseCfg.testv = M.limVal(o, "min", unit) + (M.limVal(o, "max", unit) - M.limVal(o, "min", unit)) * 0.62
+        if (o.type === "zcar") baseCfg.still = true
+    }
+    function bcl() { return baseCfg.cluster || ({}) }
+    function cfgWith(patch, extra) {           // a tile: the item's look with one choice on top
+        var c = M.copy(baseCfg)
+        for (var k in patch) c[k] = patch[k]
+        for (var e in (extra || {})) c[e] = extra[e]
+        return c
+    }
+
+    // the look as shown (with a slider being dragged on top), so values beside sliders follow the drag
+    function cl() { return (shownItem && shownItem.cluster) ? shownItem.cluster : ({}) }
+    function txt() { return (shownItem && shownItem.txt) ? shownItem.txt : ({}) }
+    // writes always start from the saved look (a preview being shown is dropped first)
+    function setCl(k, v) { clearTry(); put({ cluster: M.with1((item && item.cluster) || ({}), k, v) }) }
+    function setTxt(k, v) { clearTry(); put({ txt: M.with1((item && item.txt) || ({}), k, v) }) }
     function r3(v) { return Math.round(v * 1000) / 1000 }
 
 
@@ -132,9 +178,149 @@ Rectangle {
     function endSetPreview() { if (trySet !== "") { Layouts.endPreview(); trySet = "" } }
     onItemChanged: if (item) endSetPreview()
 
+    // S3b: the title, tools, preview, tester and tabs stay put at the top; only the settings under them scroll
+    Column {
+        id: pinned
+        x: 0; y: 0; width: parent.width
+        z: 2
+        bottomPadding: 2
+        // ================================================================ header + preview
+        Item {
+            width: parent.width; height: 46
+            Text { id: insTitle; x: 12; y: 8; width: Math.min(implicitWidth, parent.width - 110); elide: Text.ElideRight
+                   text: ins.item ? M.itemName(ins.item) : "Theme"; color: S.text; font.pixelSize: 16; font.bold: true }
+            Rectangle {                         // fold the panel away
+                x: parent.width - 36; y: 6; width: 28; height: 28; radius: 14
+                color: fm.containsMouse ? S.hover : "transparent"
+                Text { anchors.centerIn: parent; text: "\u00BB"; color: S.dim; font.pixelSize: 16 }
+                MouseArea { id: fm; anchors.fill: parent; hoverEnabled: true; onClicked: ins.collapse() }
+                UiTip { text: "Fold this panel away (drag its edge to resize it)"; hovered: fm.containsMouse }
+            }
+            Rectangle {                         // X: close the item, back to the theme settings
+                visible: ins.item !== null
+                x: parent.width - 68; y: 6; width: 28; height: 28; radius: 14
+                color: xm.containsMouse ? S.hover : "transparent"; border.color: xm.containsMouse ? S.line : "transparent"
+                Text { anchors.centerIn: parent; text: "\u2715"; color: S.text; font.pixelSize: 14 }
+                MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; onClicked: ins.closed() }
+                UiTip { text: "Close this item and go back to the theme's settings (Esc)"; hovered: xm.containsMouse }
+            }
+            UiInfo { x: insTitle.x + insTitle.width + 8; y: 11; tip: ins.item ? H.tip("itemtools") + " Pick a tab below for the item's settings." : "Nothing is selected, so these settings change the whole theme. Click an item on the canvas for its own settings." }
+            Text { x: 12; y: 28; width: parent.width - 24; elide: Text.ElideRight; color: S.faint; font.pixelSize: S.fsSmall
+                   text: ins.item ? M.zoneOf(ins.item, ins.screenAspect) + "  ·  layer " + ((ins.item.z || 0) + 1)
+                                  : (ins.nightView ? "Night colours are showing: colour changes go to the night palette" : "Nothing selected: these settings are for the whole theme") }
+        }
+        // item tools
+        Flow {
+            visible: ins.item !== null
+            x: 12; width: parent.width - 24; spacing: 4; bottomPadding: 8
+            UiButton { visible: ins.item !== null && M.invertRelevant(ins.item); label: "\u21C4  Flip"; active: ins.item !== null && ins.item.lim !== undefined && ins.item.lim.inv === true
+                       tip: ins.item && M.invertRelevant(ins.item) ? "Now: " + M.flipLabel(ins.item).toLowerCase() + ". Click to flip it (the numbers stay readable)." : ""
+                       onClicked: ins.put({ lim: M.with1(ins.item.lim || ({}), "inv", ins.item.lim && ins.item.lim.inv === true ? "" : true) }) }
+            UiButton { label: "Duplicate"; visible: M.singleTypes.indexOf(ins.type) < 0; tip: "Add a copy of this item next to it"
+                       onClicked: {
+                           var o = ins.item
+                           Layouts.setSnap(false)
+                           var nid = Layouts.placeWidget(o.type, Math.min(1 - o.w, o.x + 0.03), Math.min(1 - o.h, o.y + 0.03), o.w, o.h, o.shape || "", o.bare === true, o.style || "", o.clip === true, o.fade || 0)
+                           if (nid !== "") Layouts.updateWidget(nid, { palette: o.palette || "", cols: o.cols || ({}), cluster: o.cluster || ({}), txt: o.txt || ({}), lim: o.lim || ({}), shapeadj: o.shapeadj || ({}), align: o.align || "", tfit: o.tfit !== false, wrap: o.wrap === true })
+                           Layouts.setSnap(true)
+                       } }
+            UiButton { visible: ins.gauge || ins.type === "gforce"; label: "Copy look"; tip: "Remember this gauge's design, text and colours"
+                       onClicked: ins.lookClip = { cluster: ins.item.cluster || ({}), txt: ins.item.txt || ({}), palette: ins.item.palette || "", cols: ins.item.cols || ({}) } }
+            UiButton { visible: ins.gauge || ins.type === "gforce"; enabled: ins.lookClip !== null; label: "Paste look"; tip: "Put the copied look on this gauge"
+                       onClicked: ins.put(ins.lookClip) }
+            UiButton { visible: ins.gauge; label: "To all gauges"; tip: "Give every gauge this gauge's look"
+                       onClicked: {
+                           var all = Layouts.currentShapes(), lk = { cluster: ins.item.cluster || ({}), txt: ins.item.txt || ({}), palette: ins.item.palette || "", cols: ins.item.cols || ({}) }
+                           Layouts.beginBatch()
+                           for (var i = 0; i < all.length; ++i) if (all[i].id !== ins.itemId && M.isGauge(all[i].type)) Layouts.updateWidget(all[i].id, lk)
+                           Layouts.endBatch()
+                       } }
+            UiButton { label: "Reset"; tip: "Back to how the item looked when it was added"
+                       onClicked: { var n = M.newItemProps({ type: ins.type, cluster: null })
+                                    var keep = (ins.type === "lamps" || ins.type === "controls") ? ins.cl() : ({})
+                                    ins.put({ style: n.style, bare: n.bare, shape: n.shape, shapeadj: ({}), clip: n.clip, fade: n.fade, palette: "", cols: ({}), lim: ({}), txt: ({}), cluster: keep }) } }
+            UiButton { label: "Remove"; danger: true; tip: "Take this item off the theme (Undo brings it back)"
+                       onClicked: { var id = ins.itemId; ins.removed(); Layouts.removePlaced(id) } }
+        }
+        Rectangle {
+            visible: ins.item !== null
+            x: 12; width: parent.width - 24; height: Math.min(Math.max(150, parent.width * 0.42), width / Math.max(1, ins.itemAspect) + 16); radius: S.radius
+            color: Theme.bg; border.color: ins.tryTag !== "" ? S.warn : (ins.testOn ? S.accent : S.line); border.width: ins.testOn ? 2 : 1; clip: true
+            WidgetHost {
+                anchors.centerIn: parent
+                width: Math.min(parent.width - 16, (parent.height - 16) * ins.itemAspect)
+                height: width / ins.itemAspect
+                cfg: ins.previewCfg
+                enabled: false
+            }
+        }
+        // ---- S3: tester for the preview above ----
+        Column {
+            visible: ins.item !== null && (ins.gauge || ins.type === "lamps" || ins.type === "zcar")
+            x: 12; width: parent.width - 24; spacing: 6; topPadding: 6
+            Row {
+                spacing: 8
+                UiButton { label: ins.testOn ? "Testing: preview only" : "Test it here"; active: ins.testOn; tip: H.tip("tester")
+                           onClicked: { ins.testOn = !ins.testOn; if (ins.testOn && ins.gauge) ins.testV = ins.testRange()[0] + (ins.testRange()[1] - ins.testRange()[0]) * 0.6 } }
+                UiInfo { anchors.verticalCenter: parent.verticalCenter; tip: H.tip("tester") }
+            }
+            UiSlider {
+                visible: ins.testOn && ins.gauge
+                readonly property var rg: ins.testRange()
+                label: "Value"; value: (ins.testV - rg[0]) / Math.max(0.001, rg[1] - rg[0])
+                valueText: ins.testV.toFixed(ins.type === "volt" || ins.type === "boost" ? 1 : 0) + " " + M.limInfo(ins.type, ins.unit, ins.item).unit
+                onMoved: (v) => ins.testV = rg[0] + v * (rg[1] - rg[0])
+            }
+            Flow {
+                visible: ins.testOn && ins.gauge
+                width: parent.width; spacing: 4
+                UiButton { label: "Bottom"; onClicked: ins.testV = ins.testRange()[0] }
+                UiButton { label: "Top"; onClicked: ins.testV = ins.testRange()[1] }
+                UiButton { visible: ins.item !== null && M.limVal(ins.item, "red", ins.unit) >= 0; label: "Danger"
+                           onClicked: ins.testV = Math.min(ins.testRange()[1], M.limVal(ins.item, "red", ins.unit) + (ins.testRange()[1] - ins.testRange()[0]) * 0.03) }
+                UiButton { visible: ins.item !== null && M.limVal(ins.item, "low", ins.unit) >= 0; label: "Low warning"
+                           onClicked: ins.testV = Math.max(ins.testRange()[0], M.limVal(ins.item, "low", ins.unit) - (ins.testRange()[1] - ins.testRange()[0]) * 0.03) }
+                UiButton { visible: ins.item !== null && M.limVal(ins.item, "high", ins.unit) >= 0; label: "High warning"
+                           onClicked: ins.testV = Math.min(ins.testRange()[1], M.limVal(ins.item, "high", ins.unit) + (ins.testRange()[1] - ins.testRange()[0]) * 0.03) }
+                UiButton { label: sweepAnim.running ? "Stop sweep" : "Sweep"; onClicked: sweepAnim.running ? sweepAnim.stop() : sweepAnim.start() }
+            }
+            SequentialAnimation {
+                id: sweepAnim
+                loops: Animation.Infinite
+                NumberAnimation { target: ins; property: "testV"; to: ins.testRange()[1]; duration: 1600; easing.type: Easing.InOutQuad }
+                NumberAnimation { target: ins; property: "testV"; to: ins.testRange()[0]; duration: 1600; easing.type: Easing.InOutQuad }
+            }
+            UiSwitch { visible: ins.testOn && ins.type === "lamps"; label: "Lamps lit"; checked: ins.testLit; onToggled: (on) => ins.testLit = on }
+            UiSlider { visible: ins.testOn && ins.type === "zcar"; label: "Road speed"; value: ins.testSpeed / 120; valueText: Math.round(ins.testSpeed) + " mph"
+                       onMoved: (v) => ins.testSpeed = v * 120 }
+            UiSlider { visible: ins.testOn && ins.type === "zcar"; label: "Steering"; value: (ins.testSteer + 360) / 720; valueText: Math.round(ins.testSteer) + "°"
+                       onMoved: (v) => ins.testSteer = v * 720 - 360 }
+            UiSwitch { visible: ins.testOn && ins.type === "zcar"; label: "Brake"; checked: ins.testBrake; onToggled: (on) => ins.testBrake = on }
+        }
+        Rectangle {
+            visible: ins.tryTag !== ""
+            x: 12; width: parent.width - 24; height: 32; color: "transparent"
+            Text { anchors.verticalCenter: parent.verticalCenter; text: "Previewing - click it again to use it"; color: S.warn; font.pixelSize: S.fs }
+            UiButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; label: "Cancel"; onClicked: ins.clearTry() }
+        }
+        Item { width: 1; height: 8 }
+        UiTabs {
+            visible: ins.item !== null
+            tabs: ins.itemTabs; current: ins.curTab
+            onPicked: (k) => { ins.tab = k; ins.openPart = ""; fl.contentY = 0 }
+        }
+        UiTabs {
+            visible: ins.item === null && Studio.hasDoc
+            tabs: ins.themeTabs; current: ins.themeTab
+            onPicked: (k) => { ins.themeTab = k; fl.contentY = 0 }
+        }
+    }
+    Rectangle { x: 0; y: pinned.height; width: parent.width; height: 1; color: S.line; z: 2 }
+
     Flickable {
         id: fl
-        anchors.fill: parent
+        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+        anchors.top: pinned.bottom
         contentHeight: col.height + 24
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -144,93 +330,6 @@ Rectangle {
             width: fl.width
             spacing: 0
 
-            // ================================================================ header + preview
-            Item {
-                width: parent.width; height: 46
-                Text { id: insTitle; x: 12; y: 8; width: Math.min(implicitWidth, parent.width - 110); elide: Text.ElideRight
-                       text: ins.item ? M.itemName(ins.item) : "Theme"; color: S.text; font.pixelSize: 16; font.bold: true }
-                Rectangle {                         // fold the panel away
-                    x: parent.width - 36; y: 6; width: 28; height: 28; radius: 14
-                    color: fm.containsMouse ? S.hover : "transparent"
-                    Text { anchors.centerIn: parent; text: "\u00BB"; color: S.dim; font.pixelSize: 16 }
-                    MouseArea { id: fm; anchors.fill: parent; hoverEnabled: true; onClicked: ins.collapse() }
-                    UiTip { text: "Fold this panel away (drag its edge to resize it)"; hovered: fm.containsMouse }
-                }
-                Rectangle {                         // X: close the item, back to the theme settings
-                    visible: ins.item !== null
-                    x: parent.width - 68; y: 6; width: 28; height: 28; radius: 14
-                    color: xm.containsMouse ? S.hover : "transparent"; border.color: xm.containsMouse ? S.line : "transparent"
-                    Text { anchors.centerIn: parent; text: "\u2715"; color: S.text; font.pixelSize: 14 }
-                    MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; onClicked: ins.closed() }
-                    UiTip { text: "Close this item and go back to the theme's settings (Esc)"; hovered: xm.containsMouse }
-                }
-                UiInfo { x: insTitle.x + insTitle.width + 8; y: 11; tip: ins.item ? H.tip("itemtools") + " Pick a tab below for the item's settings." : "Nothing is selected, so these settings change the whole theme. Click an item on the canvas for its own settings." }
-                Text { x: 12; y: 28; width: parent.width - 24; elide: Text.ElideRight; color: S.faint; font.pixelSize: S.fsSmall
-                       text: ins.item ? M.zoneOf(ins.item, ins.screenAspect) + "  ·  layer " + ((ins.item.z || 0) + 1)
-                                      : (ins.nightView ? "Night colours are showing: colour changes go to the night palette" : "Nothing selected: these settings are for the whole theme") }
-            }
-            // item tools
-            Flow {
-                visible: ins.item !== null
-                x: 12; width: parent.width - 24; spacing: 4; bottomPadding: 8
-                UiButton { visible: ins.item !== null && M.invertRelevant(ins.item); label: "\u21C4  Flip"; active: ins.item !== null && ins.item.lim !== undefined && ins.item.lim.inv === true
-                           tip: ins.item && M.invertRelevant(ins.item) ? "Now: " + M.flipLabel(ins.item).toLowerCase() + ". Click to flip it (the numbers stay readable)." : ""
-                           onClicked: ins.put({ lim: M.with1(ins.item.lim || ({}), "inv", ins.item.lim && ins.item.lim.inv === true ? "" : true) }) }
-                UiButton { label: "Duplicate"; visible: M.singleTypes.indexOf(ins.type) < 0; tip: "Add a copy of this item next to it"
-                           onClicked: {
-                               var o = ins.item
-                               Layouts.setSnap(false)
-                               var nid = Layouts.placeWidget(o.type, Math.min(1 - o.w, o.x + 0.03), Math.min(1 - o.h, o.y + 0.03), o.w, o.h, o.shape || "", o.bare === true, o.style || "", o.clip === true, o.fade || 0)
-                               if (nid !== "") Layouts.updateWidget(nid, { palette: o.palette || "", cols: o.cols || ({}), cluster: o.cluster || ({}), txt: o.txt || ({}), lim: o.lim || ({}), shapeadj: o.shapeadj || ({}), align: o.align || "", tfit: o.tfit !== false, wrap: o.wrap === true })
-                               Layouts.setSnap(true)
-                           } }
-                UiButton { visible: ins.gauge || ins.type === "gforce"; label: "Copy look"; tip: "Remember this gauge's design, text and colours"
-                           onClicked: ins.lookClip = { cluster: ins.item.cluster || ({}), txt: ins.item.txt || ({}), palette: ins.item.palette || "", cols: ins.item.cols || ({}) } }
-                UiButton { visible: ins.gauge || ins.type === "gforce"; enabled: ins.lookClip !== null; label: "Paste look"; tip: "Put the copied look on this gauge"
-                           onClicked: ins.put(ins.lookClip) }
-                UiButton { visible: ins.gauge; label: "To all gauges"; tip: "Give every gauge this gauge's look"
-                           onClicked: {
-                               var all = Layouts.currentShapes(), lk = { cluster: ins.item.cluster || ({}), txt: ins.item.txt || ({}), palette: ins.item.palette || "", cols: ins.item.cols || ({}) }
-                               Layouts.beginBatch()
-                               for (var i = 0; i < all.length; ++i) if (all[i].id !== ins.itemId && M.isGauge(all[i].type)) Layouts.updateWidget(all[i].id, lk)
-                               Layouts.endBatch()
-                           } }
-                UiButton { label: "Reset"; tip: "Back to how the item looked when it was added"
-                           onClicked: { var n = M.newItemProps({ type: ins.type, cluster: null })
-                                        var keep = (ins.type === "lamps" || ins.type === "controls") ? ins.cl() : ({})
-                                        ins.put({ style: n.style, bare: n.bare, shape: n.shape, shapeadj: ({}), clip: n.clip, fade: n.fade, palette: "", cols: ({}), lim: ({}), txt: ({}), cluster: keep }) } }
-                UiButton { label: "Remove"; danger: true; tip: "Take this item off the theme (Undo brings it back)"
-                           onClicked: { var id = ins.itemId; ins.removed(); Layouts.removePlaced(id) } }
-            }
-            Rectangle {
-                visible: ins.item !== null
-                x: 12; width: parent.width - 24; height: Math.min(150, width / Math.max(1, ins.itemAspect) + 16); radius: S.radius
-                color: Theme.bg; border.color: ins.tryTag !== "" ? S.warn : S.line; clip: true
-                WidgetHost {
-                    anchors.centerIn: parent
-                    width: Math.min(parent.width - 16, (parent.height - 16) * ins.itemAspect)
-                    height: width / ins.itemAspect
-                    cfg: ins.previewCfg
-                    enabled: false
-                }
-            }
-            Rectangle {
-                visible: ins.tryTag !== ""
-                x: 12; width: parent.width - 24; height: 32; color: "transparent"
-                Text { anchors.verticalCenter: parent.verticalCenter; text: "Previewing - click it again to use it"; color: S.warn; font.pixelSize: S.fs }
-                UiButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; label: "Cancel"; onClicked: ins.clearTry() }
-            }
-            Item { width: 1; height: 8 }
-            UiTabs {
-                visible: ins.item !== null
-                tabs: ins.itemTabs; current: ins.curTab
-                onPicked: (k) => { ins.tab = k; ins.openPart = ""; fl.contentY = 0 }
-            }
-            UiTabs {
-                visible: ins.item === null && Studio.hasDoc
-                tabs: ins.themeTabs; current: ins.themeTab
-                onPicked: (k) => { ins.themeTab = k; fl.contentY = 0 }
-            }
 
             // ================================================================ ITEM: position and size
             UiSection {
@@ -255,6 +354,55 @@ Rectangle {
                 }
             }
             UiSection {
+                id: moveSec
+                title: "Move and size"
+                tip: H.tip("layout_sliders")
+                shown: ins.isTab("layout")
+                note: ins.item ? Math.round(ins.item.x * ins.stageMmW) + ", " + Math.round(ins.item.y * ins.stageMmH) + " mm" : ""
+                // slider moves are gathered and sent about 12 times a second (each send redraws the whole screen)
+                property var pending: null
+                function geo(k, v) {
+                    if (!ins.item) return
+                    var base = pending !== null ? pending : { x: ins.item.x, y: ins.item.y, w: ins.item.w, h: ins.item.h }
+                    var r = { x: base.x, y: base.y, w: base.w, h: base.h }
+                    r[k] = ins.r3(v)
+                    pending = r
+                    if (!geoTimer.running) geoTimer.start()
+                }
+                property var pendingRot: undefined
+                function rot(a) { pendingRot = a; if (!geoTimer.running) geoTimer.start() }
+                function flush() {
+                    if (pending !== null) { var r = pending; pending = null; ins.put(r) }
+                    if (pendingRot !== undefined) { var a = pendingRot; pendingRot = undefined; ins.setFx("rot", a) }
+                }
+                Timer { id: geoTimer; interval: 80; onTriggered: moveSec.flush() }
+                UiSlider { label: "Left / right"; value: ins.item ? ins.item.x / Math.max(0.001, 1 - ins.item.w) : 0
+                           valueText: ins.item ? (ins.item.x * ins.stageMmW).toFixed(1) + " mm" : ""
+                           onMoved: (v) => moveSec.geo("x", v * (1 - ins.item.w)); onReleased: moveSec.flush() }
+                UiSlider { label: "Up / down"; value: ins.item ? ins.item.y / Math.max(0.001, 1 - ins.item.h) : 0
+                           valueText: ins.item ? (ins.item.y * ins.stageMmH).toFixed(1) + " mm" : ""
+                           onMoved: (v) => moveSec.geo("y", v * (1 - ins.item.h)); onReleased: moveSec.flush() }
+                UiSlider { label: "Width"; value: ins.item ? (ins.item.w - 0.06) / 0.94 : 0
+                           valueText: ins.item ? (ins.item.w * ins.stageMmW).toFixed(1) + " mm" : ""
+                           onMoved: (v) => moveSec.geo("w", 0.06 + v * 0.94); onReleased: moveSec.flush() }
+                UiSlider { label: "Height"; value: ins.item ? (ins.item.h - 0.06) / 0.94 : 0
+                           valueText: ins.item ? (ins.item.h * ins.stageMmH).toFixed(1) + " mm" : ""
+                           onMoved: (v) => moveSec.geo("h", 0.06 + v * 0.94); onReleased: moveSec.flush() }
+                UiSlider { label: "Rotation"; tip: H.tip("rotate")
+                           value: ins.item ? (Number(ins.fxOf(ins.item).rot || 0) + 180) / 360 : 0.5
+                           valueText: ins.item ? Math.round(Number(ins.fxOf(ins.item).rot || 0)) + "°" : ""
+                           onMoved: (v) => { var a = Math.round(v * 360 - 180); if (Math.abs(a % 45) < 3) a = Math.round(a / 45) * 45; moveSec.rot(a === 0 ? "" : a) }
+                           onReleased: moveSec.flush() }
+                Flow {
+                    width: parent.width; spacing: 4
+                    UiButton { label: "◀"; tip: "One pixel left (Shift+arrow on the canvas moves ten)"; onClicked: moveSec.geo("x", ins.item.x - 1 / Math.max(1, ins.stageMmW * 11)) }
+                    UiButton { label: "▶"; tip: "One pixel right"; onClicked: moveSec.geo("x", ins.item.x + 1 / Math.max(1, ins.stageMmW * 11)) }
+                    UiButton { label: "▲"; tip: "One pixel up"; onClicked: moveSec.geo("y", ins.item.y - 1 / Math.max(1, ins.stageMmH * 11)) }
+                    UiButton { label: "▼"; tip: "One pixel down"; onClicked: moveSec.geo("y", ins.item.y + 1 / Math.max(1, ins.stageMmH * 11)) }
+                    UiButton { label: "Straight"; tip: "Rotation back to 0°"; onClicked: ins.setFx("rot", "") }
+                }
+            }
+            UiSection {
                 title: "Put it in a zone"
                 tip: H.tip("zonepicker")
                 shown: ins.isTab("layout")
@@ -273,7 +421,7 @@ Rectangle {
                 title: "Layer"
                 tip: H.tip("layers")
                 shown: ins.isTab("layout")
-                note: ins.item ? "layer " + ((ins.item.z || 0) + 1) : ""
+                note: ins.item ? "layer " + ((ins.item.z || 0) + 1) + " of " + Layouts.currentShapes().length : ""
                 Row {
                     spacing: 6
                     UiButton { label: "Bring forward"; tip: "In front of the item above it"; onClicked: Layouts.moveLayer(ins.itemId, 1) }
@@ -284,13 +432,14 @@ Rectangle {
             // ================================================================ ITEM: gauge type
             UiSection {
                 title: "Gauge type"
+                open: false                              // S3: starts folded; click the title to pick a type
                 tip: H.tip("type")
                 shown: ins.isTab("style") && ins.gauge
                 note: ins.item && ins.gauge ? M.typeList[M.typeIndex(ins.item)].n : ""
                 Grid {
                     columns: 3; spacing: 6; width: parent.width
                     Repeater {
-                        model: ins.gauge ? M.typeList : []
+                        model: ins.gauge && ins.curTab === "style" ? M.typeList : []
                         Rectangle {
                             id: tcell
                             required property var modelData
@@ -304,10 +453,10 @@ Rectangle {
                                 x: 4; y: 4; width: parent.width - 8; height: parent.height - 24; radius: 3; color: Theme.bg; clip: true
                                 WidgetHost {
                                     anchors.fill: parent; anchors.margins: 3; enabled: false
-                                    cfg: { var w = M.withType(ins.item || ({ type: "rpm" }), tcell.index)
+                                    cfg: { var b = ins.baseCfg, w = M.withType(b.type !== undefined ? b : ({ type: "rpm" }), tcell.index)
                                            return { id: "type_pv_" + tcell.index, type: ins.type, style: w.style, region: "free", bare: true, shape: "",
-                                                    cluster: w.cluster, palette: ins.item ? (ins.item.palette || "") : "", cols: ins.item ? (ins.item.cols || ({})) : ({}),
-                                                    lim: ins.item ? (ins.item.lim || ({})) : ({}), txt: ({}), x: 0, y: 0, w: 1, h: 1, z: 0 } }
+                                                    cluster: w.cluster, palette: b.palette || "", cols: b.cols || ({}),
+                                                    lim: b.lim || ({}), txt: ({}), testv: b.testv !== undefined ? b.testv : "", x: 0, y: 0, w: 1, h: 1, z: 0 } }
                                 }
                             }
                             Text { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 17; text: parent.modelData.n; color: S.text; font.pixelSize: S.fsSmall }
@@ -325,8 +474,8 @@ Rectangle {
                 tip: H.tip("design")
                 shown: ins.isTab("style") && (ins.gauge || ins.type === "gforce")
                 readonly property var catalogue: Theme.clusterParts()
-                readonly property var groups: ins.item && shown ? M.partGroups(ins.item, catalogue, Theme.clusterGroups()) : []
-                readonly property var art: ins.item && ins.gauge ? M.artFor(ins.item, catalogue) : []
+                readonly property var groups: ins.baseCfg.type !== undefined && ins.curTab === "style" && (ins.gauge || ins.type === "gforce") ? M.partGroups(ins.baseCfg, catalogue, Theme.clusterGroups()) : []
+                readonly property var art: ins.baseCfg.type !== undefined && ins.curTab === "style" && ins.gauge ? M.artFor(ins.baseCfg, catalogue) : []
                 readonly property var artOptions: art.length > 0 ? [{ key: "", label: "Plain (drawn)", family: "" }].concat(art.map(function (a) { return { key: a.key, label: a.label, family: "" } })) : []
                 // the parts list: artwork first (when this type has any), then every part this gauge shape uses
                 readonly property var rows: (art.length > 0 ? [{ key: "art", label: "Artwork", options: artOptions }] : []).concat(groups)
@@ -342,8 +491,7 @@ Rectangle {
                 Column {
                     visible: ins.openPart === ""
                     width: parent.width; spacing: 2
-                    UiButton { visible: ins.gauge; label: "Browse ready-made designs"; tip: H.tip("designs"); onClicked: ins.browseDesigns() }
-                    Item { width: 1; height: 4 }
+
                     Repeater {
                         model: ins.openPart === "" ? designSec.rows : []
                         Rectangle {
@@ -377,33 +525,65 @@ Rectangle {
                     width: parent.width; spacing: 6
                     UiButton { label: "‹  All design parts"; onClicked: { ins.clearTry(); ins.openPart = "" } }
                     Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
-                           text: "Click a style to preview it above, click it again to use it." }
-                    Flow {
+                           text: "Click a style to use it. Undo (top bar) takes it back." }
+                    // S3: every style as a picture in one grid (the family shows when you point at a tile)
+                    UiTiles {
+                        id: partTiles
+                        readonly property string part: designSec.openRow ? designSec.openRow.key : ""
+                        function clFor(k) {
+                            var c
+                            if (part === "art") c = M.with1(ins.bcl(), "art", k)
+                            else { var def = M.partDefault[part] || ""; c = M.with1(ins.bcl(), part, k === def ? "" : k); if (part === "dialv") delete c.art }
+                            return c
+                        }
+                        columns: 3
+                        options: ins.openPart === "" || !designSec.openRow ? [] : designSec.openRow.options.map(function (op) {
+                            return { k: op.key, n: op.label, h: op.family !== "" ? op.family : "Standard", cfg: ins.cfgWith({ cluster: partTiles.clFor(op.key) }) } })
+                        current: part === "art" ? (ins.cl().art || "") : M.partValue(ins.item, part)
+                        trying: { var t = ins.tryTag; return t.indexOf("part:" + part + "|") === 0 ? t.split("|")[1] : "" }
+                        onPicked: (k) => { if (k === current) return; ins.tryOrUse("part:" + part + "|" + k, { cluster: clFor(k) }) }
+                    }
+                    // S3b: edge shading gets sliders: how dark, how far in (or each side on its own)
+                    Column {
+                        id: vigCol
+                        visible: partTiles.part === "vignette" && ins.item !== null && (ins.cl().vignette || "off") !== "off"
                         width: parent.width; spacing: 4
+                        function v(k) { var c = ins.cl(); return c[k] !== undefined && c[k] !== null ? Number(c[k]) : 1 }
+                        function setV(k, x) { ins.setCl(k, Math.abs(x - 1) < 0.01 ? "" : Math.round(x * 100) / 100) }
+                        // S3: what the edges fade into (see-through by default)
+                        FadeTone {
+                            tone: ins.cl().vig_tone || ""; col: ins.cl().vig_col || ""
+                            function withTone(base, t, c) { return M.with1(M.with1(base, "vig_tone", t), "vig_col", c) }
+                            onChosen: (t, c) => { ins.clearTry(); ins.put({ cluster: withTone((ins.item && ins.item.cluster) || ({}), t, c) }) }
+                            onPicking: (t, c) => ins.tryProps = { cluster: withTone((ins.item && ins.item.cluster) || ({}), t, c) }
+                        }
+                        UiSlider { label: "Strength"; value: vigCol.v("vig_amt") / 2; valueText: Math.round(vigCol.v("vig_amt") * 100) + " %"
+                                   onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "vig_amt", Math.round(x * 200) / 100) }
+                                   onReleased: (x) => { ins.tryProps = null; vigCol.setV("vig_amt", x * 2) } }
+                        UiSwitch { label: "Each side on its own"; checked: ins.cl().vig_split === true
+                                   onToggled: (on) => ins.setCl("vig_split", on ? true : "") }
                         Repeater {
-                            model: designSec.openRow ? designSec.openRow.options : []
-                            OptionChip {
+                            model: ins.cl().vig_split === true
+                                   ? [{ k: "vig_l", t: "Left reach" }, { k: "vig_r", t: "Right reach" }, { k: "vig_t", t: "Top reach" }, { k: "vig_b", t: "Bottom reach" }]
+                                   : ((ins.cl().vignette || "") === "curved" ? [{ k: "vig_h", t: "Left and right reach" }]
+                                                                            : [{ k: "vig_h", t: "Left and right reach" }, { k: "vig_v", t: "Top and bottom reach" }])
+                            UiSlider {
                                 required property var modelData
-                                required property int index
-                                readonly property string part: designSec.openRow ? designSec.openRow.key : ""
-                                label: modelData.label
-                                family: modelData.family
-                                newFamily: index === 0 || designSec.openRow.options[index - 1].family !== modelData.family
-                                now: part === "art" ? (ins.cl().art || "") === modelData.key : M.partValue(ins.item, part) === modelData.key
-                                trying: ins.tryTag === "part:" + part + "|" + modelData.key
-                                onPicked: {
-                                    if (now) return
-                                    var c
-                                    if (part === "art") c = M.with1(ins.cl(), "art", modelData.key)
-                                    else {
-                                        var def = M.partDefault[part] || ""
-                                        c = M.with1(ins.cl(), part, modelData.key === def ? "" : modelData.key)
-                                        if (part === "dialv") delete c.art
-                                    }
-                                    ins.tryOrUse("part:" + part + "|" + modelData.key, { cluster: c })
-                                }
+                                label: modelData.t
+                                value: vigCol.v(modelData.k) / 3; valueText: Math.round(vigCol.v(modelData.k) * 100) + " %"
+                                onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), modelData.k, Math.round(x * 300) / 100) }
+                                onReleased: (x) => { ins.tryProps = null; vigCol.setV(modelData.k, x * 3) }
                             }
                         }
+                        UiButton { label: "Standard shading"; onClicked: { var c = M.copy(ins.cl()); ["vig_amt", "vig_h", "vig_v", "vig_split", "vig_l", "vig_r", "vig_t", "vig_b", "vig_tone", "vig_col"].forEach(function (k) { delete c[k] }); ins.put({ cluster: c }) } }
+                    }
+                    // S3: glow direction (the Glow part and the warning glow)
+                    UiChoice {
+                        visible: partTiles.part === "glow" && ins.item !== null && (ins.cl().glow || "off") !== "off"
+                        label: "Glow direction"; tip: H.tip("glowdir")
+                        options: M.glowDirs
+                        current: ins.cl().glowdir || ""
+                        onPicked: (k) => ins.setCl("glowdir", k)
                     }
                     UiChoice {
                         visible: designSec.openRow !== null && designSec.openRow.key === "bg" && ins.item !== null && !!ins.cl().bg && ins.cl().bg !== "plain"
@@ -421,15 +601,55 @@ Rectangle {
                 tip: H.tip("tab_data")
                 shown: ins.isTab("data")
                 note: ins.item && ins.item.lim && Object.keys(ins.item.lim).length > 0 ? "Customised" : "Normal for this gauge"
+                UiChoice {
+                    visible: ins.type === "boost"
+                    label: "Boost shown in"; tip: H.tip("boost")
+                    options: M.boostUnits
+                    current: ins.item && ins.item.lim && ins.item.lim.unit === "psi" ? "psi" : "bar"
+                    // the scale numbers belong to one unit, so a unit change starts the limits again
+                    onPicked: (k) => ins.put({ lim: ins.item.lim && ins.item.lim.inv === true ? ({ unit: k === "psi" ? "psi" : "", inv: true }) : (k === "psi" ? ({ unit: "psi" }) : ({})) })
+                }
                 Repeater {
                     model: ins.gauge ? M.limRows(ins.type) : []
-                    UiSlider {
+                    Column {
+                        id: limRow
                         required property var modelData
-                        label: modelData.t
-                        value: ins.shownItem ? M.limPos(ins.shownItem, modelData.k, ins.unit) : 0
-                        valueText: ins.shownItem ? M.limText(ins.shownItem, modelData.k, ins.unit) : ""
-                        onMoved: (v) => ins.tryProps = { lim: M.with1(ins.item.lim || ({}), modelData.k, M.limFromPos(ins.item, modelData.k, v, ins.unit)) }
-                        onReleased: (v) => { var l = M.with1(ins.item.lim || ({}), modelData.k, M.limFromPos(ins.item, modelData.k, v, ins.unit)); ins.tryProps = null; ins.put({ lim: l }) }
+                        width: parent.width; spacing: 4
+                        property bool fxOpen: false
+                        readonly property bool fxShown: modelData.fx !== undefined && ins.item !== null && M.limVal(ins.item, modelData.k, ins.unit) >= 0
+                        Item {
+                            width: parent.width; height: limSl.height
+                            UiSlider {
+                                id: limSl
+                                width: parent.width - (limRow.fxShown ? 92 : 0)
+                                label: limRow.modelData.t
+                                value: ins.shownItem ? M.limPos(ins.shownItem, limRow.modelData.k, ins.unit) : 0
+                                valueText: ins.shownItem ? M.limText(ins.shownItem, limRow.modelData.k, ins.unit) : ""
+                                onMoved: (v) => ins.tryProps = { lim: M.with1(ins.item.lim || ({}), limRow.modelData.k, M.limFromPos(ins.item, limRow.modelData.k, v, ins.unit)) }
+                                onReleased: (v) => { var l = M.with1(ins.item.lim || ({}), limRow.modelData.k, M.limFromPos(ins.item, limRow.modelData.k, v, ins.unit)); ins.tryProps = null; ins.put({ lim: l }) }
+                            }
+                            UiButton {
+                                visible: limRow.fxShown
+                                anchors.right: parent.right; y: 14; width: 84
+                                label: (limRow.fxOpen ? "▴ " : "▾ ") + M.nameIn(M.warnFx, (ins.item && ins.item.lim ? ins.item.lim[limRow.modelData.fx] : "") || "", "Steady")
+                                tip: H.tip("warnfx")
+                                onClicked: limRow.fxOpen = !limRow.fxOpen
+                            }
+                        }
+                        UiTiles {
+                            visible: limRow.fxShown && limRow.fxOpen
+                            columns: 3; tileAspect: 0.45
+                            options: M.warnFx.map(function (f) { return { k: f.k, n: f.n, h: f.h, anim: f.k } })
+                            current: (ins.item && ins.item.lim ? ins.item.lim[limRow.modelData.fx] : "") || ""
+                            onPicked: (k) => ins.put({ lim: M.with1(ins.item.lim || ({}), limRow.modelData.fx, k) })
+                        }
+                        UiChoice {                        // S3: where the warning glow goes (same setting as the Glow part)
+                            visible: limRow.fxShown && limRow.fxOpen && ins.item !== null && ins.item.lim && ins.item.lim[limRow.modelData.fx] === "glow"
+                            label: "Glow direction"; tip: H.tip("glowdir")
+                            options: M.glowDirs
+                            current: ins.cl().glowdir || ""
+                            onPicked: (k) => ins.setCl("glowdir", k)
+                        }
                     }
                 }
                 Row {
@@ -494,10 +714,18 @@ Rectangle {
                 tip: "Which lamps this item shows and the look around them. The symbols and their colours are the fixed warning-lamp set."
                 shown: ins.isTab("style") && ins.type === "lamps"
                 note: "Colours are fixed (ISO 2575)"
-                UiChoice { label: "Which lamps"; options: M.lmpGroups; current: ins.cl().group || "all"; onPicked: (k) => ins.setCl("group", k) }
-                UiChoice { visible: (ins.cl().group || "all") === "one"; label: "Lamp"; options: M.lmpLamps; current: ins.cl().lamp || "left"; onPicked: (k) => ins.setCl("lamp", k) }
-                UiChoice { label: "Style"; options: M.lmpLooks; current: ins.cl().look || "oem"; onPicked: (k) => ins.setCl("look", k) }
-                UiChoice { label: "When to show"; options: M.lmpShows; current: ins.cl().show || "always"; onPicked: (k) => ins.setCl("show", k) }
+                UiTiles { label: "Which lamps"; columns: 2; tileAspect: 0.4
+                          options: !(ins.curTab === "style" && ins.type === "lamps") ? [] : M.lmpGroups.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "group", g.k), bare: true, shape: "" }, { testlit: true }) } })
+                          current: ins.cl().group || "all"; onPicked: (k) => ins.setCl("group", k) }
+                UiTiles { visible: (ins.bcl().group || "all") === "one"; label: "Lamp"; columns: 4; tileAspect: 0.8
+                          options: !(ins.curTab === "style" && ins.type === "lamps") ? [] : M.lmpLamps.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(M.with1(ins.bcl(), "group", "one"), "lamp", g.k), bare: true, shape: "" }, { testlit: true }) } })
+                          current: ins.cl().lamp || "left"; onPicked: (k) => ins.setCl("lamp", k) }
+                UiTiles { label: "Style"; columns: 2; tileAspect: 0.4
+                          options: !(ins.curTab === "style" && ins.type === "lamps") ? [] : M.lmpLooks.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "look", g.k), bare: true, shape: "" }, { testlit: true }) } })
+                          current: ins.cl().look || "oem"; onPicked: (k) => ins.setCl("look", k) }
+                UiTiles { label: "When to show"; columns: 2; tileAspect: 0.4
+                          options: !(ins.curTab === "style" && ins.type === "lamps") ? [] : M.lmpShows.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "show", g.k), bare: true, shape: "" }, { testlit: false }) } })
+                          current: ins.cl().show || "always"; onPicked: (k) => ins.setCl("show", k) }
             }
 
             // ================================================================ ITEM: controls
@@ -505,9 +733,15 @@ Rectangle {
                 title: "Controls"
                 tip: "Which buttons this item holds and their style."
                 shown: ins.isTab("style") && ins.type === "controls"
-                UiChoice { label: "Control group"; options: M.ctlGroups; current: ins.cl().group || "roof"; onPicked: (k) => ins.setCl("group", k) }
-                UiChoice { label: "Buttons"; options: M.ctlVariants; current: ins.cl().variant || "full"; onPicked: (k) => ins.setCl("variant", k) }
-                UiChoice { label: "Style"; options: M.ctlLooks; current: ins.cl().look || "oem"; onPicked: (k) => ins.setCl("look", k) }
+                UiTiles { label: "Control group"; columns: 3
+                          options: !(ins.curTab === "style" && ins.type === "controls") ? [] : M.ctlGroups.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "group", g.k) }) } })
+                          current: ins.cl().group || "roof"; onPicked: (k) => ins.setCl("group", k) }
+                UiTiles { label: "Buttons"; columns: 3
+                          options: !(ins.curTab === "style" && ins.type === "controls") ? [] : M.ctlVariants.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "variant", g.k) }) } })
+                          current: ins.cl().variant || "full"; onPicked: (k) => ins.setCl("variant", k) }
+                UiTiles { label: "Style"; columns: 2
+                          options: !(ins.curTab === "style" && ins.type === "controls") ? [] : M.ctlLooks.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "look", g.k) }) } })
+                          current: ins.cl().look || "oem"; onPicked: (k) => ins.setCl("look", k) }
             }
 
             // ================================================================ ITEM: info text
@@ -515,7 +749,9 @@ Rectangle {
                 title: "Text layout"
                 tip: "How the clock or trip text sits in its box."
                 shown: ins.isTab("style") && M.isInfoType(ins.type)
-                UiChoice { label: "Align"; options: M.alignList; current: ins.item ? (ins.item.align || "") : ""; onPicked: (k) => ins.put({ align: k }) }
+                UiTiles { label: "Align"; columns: 4; tileAspect: 0.7
+                          options: !(ins.curTab === "style" && (ins.type === "clock" || ins.type === "obc")) ? [] : M.alignList.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ align: g.k }) } })
+                          current: ins.item ? (ins.item.align || "") : ""; onPicked: (k) => ins.put({ align: k }) }
                 UiSwitch { label: "Keep text inside the shape"; checked: ins.item !== null && ins.item.tfit !== false; onToggled: (on) => ins.put({ tfit: on }) }
                 UiSwitch { label: "Wrap text onto more lines"; checked: ins.item !== null && ins.item.wrap === true; onToggled: (on) => ins.put({ wrap: on }) }
             }
@@ -526,6 +762,11 @@ Rectangle {
                 tip: "What is drawn round the wireframe car. In the car the Widgets menu can change trees, lamp posts, speed lines and glow."
                 shown: ins.isTab("style") && ins.type === "zcar"
                 note: "The car's Widgets menu can change these"
+                UiSlider { label: "Intensity"; tip: H.tip("zc_intensity")
+                           value: (ins.cl().zc_intensity !== undefined ? Number(ins.cl().zc_intensity) : 1) / 2
+                           valueText: Math.round((ins.cl().zc_intensity !== undefined ? Number(ins.cl().zc_intensity) : 1) * 100) + " %"
+                           onMoved: (v) => ins.tryProps = { cluster: M.with1(ins.cl(), "zc_intensity", Math.round(v * 40) / 20) }
+                           onReleased: (v) => { var x = Math.round(v * 40) / 20; ins.tryProps = null; ins.setCl("zc_intensity", Math.abs(x - 1) < 0.01 ? "" : x) } }
                 Repeater {
                     model: ins.type === "zcar" ? M.zcSettings : []
                     UiSwitch {
@@ -543,13 +784,16 @@ Rectangle {
                 title: "Card and edge"
                 tip: H.tip("tab_shape")
                 shown: ins.isTab("shape")
-                UiSwitch { label: "Card behind"; hint: "A panel behind the item"; tip: "Draws a panel behind the item in the card colour"; checked: ins.item !== null && ins.item.bare !== true
+                UiSwitch { visible: ins.type !== "shape"; label: "Card behind"; hint: "A panel behind the item"; tip: "Draws a panel behind the item in the card colour"; checked: ins.item !== null && ins.item.bare !== true
                            onToggled: (on) => ins.put({ bare: !on }) }
-                Text { text: "Shape"; color: S.text; font.pixelSize: S.fs }
+                UiFold {                                 // S3: drop-downs keep the Shape tab short
+                    id: shapeFold
+                    label: "Shape"
+                    value: ins.item ? M.nameIn(M.shapeList, ins.item.shape || "", "Rectangle") : ""
                 Grid {
                     columns: 4; spacing: 6; width: parent.width
                     Repeater {
-                        model: ins.item ? M.shapeList : []
+                        model: ins.item && shapeFold.open ? M.shapeList : []
                         Rectangle {
                             id: shc
                             required property var modelData
@@ -567,9 +811,97 @@ Rectangle {
                         }
                     }
                 }
-                UiChoice { label: "Edge"; tip: "Cuts what is inside to the shape, with a hard or soft edge (used to blend CarPlay into a shape)"; options: M.edgeList.map(function (e, i) { return { k: "" + i, n: e.n } })
-                           current: ins.item ? "" + M.edgeIndex(ins.item) : "0"
-                           onPicked: (k) => { var e = M.edgeList[parseInt(k)]; ins.put({ clip: e.clip, fade: e.fade }) } }
+                }
+                UiFold {
+                    id: fxFold
+                    visible: ins.item !== null && ins.item.bare !== true
+                    label: "Card effect"; tip: H.tip("cardfx")
+                    value: ins.item ? M.nameIn(M.cardFxList, ins.fxOf(ins.item).card || "", "Plain") : ""
+                UiTiles { columns: 5; tileAspect: 0.7
+                          options: !(ins.curTab === "shape" && fxFold.open) ? [] : M.cardFxList.map(function (f) { return { k: f.k, n: f.n, card: { shape: ins.baseCfg.shape || "rect", fx: f.k, fill: (ins.baseCfg.cols || {}).card || Theme.card } } })
+                          current: ins.item ? (ins.fxOf(ins.item).card || "") : ""
+                          onPicked: (k) => ins.setFx("card", k) }
+                }
+                // S3: the card's own layers, inside the card shape, separate from the gauge's
+                UiFold {
+                    visible: ins.item !== null && ins.item.bare !== true
+                    label: "Card layers"; tip: H.tip("cardlayers")
+                    value: { var f = ins.fxOf(ins.item), n = []
+                             if (f.cpat) n.push(M.nameIn(M.cardPatterns, f.cpat, "")); if (f.ctex) n.push("scan lines")
+                             if (f.cfin) n.push(f.cfin + " sheen"); if (f.cglow) n.push(f.cglow + " glow")
+                             return n.length ? n.join(", ") : "None" }
+                Column {
+                    id: cardLay
+                    width: parent.width; spacing: 6
+                    readonly property var f: ins.fxOf(ins.shownItem)
+                    function set1(k, v) { ins.setFx(k, v) }
+                    UiChoice { label: "Pattern"; tip: H.tip("cardlayers"); options: M.cardPatterns; current: cardLay.f.cpat || ""; onPicked: (k) => cardLay.set1("cpat", k) }
+                    UiChoice { label: "Screen effect"; options: [ { k: "", n: "None" }, { k: "scan", n: "Scan lines" } ]; current: cardLay.f.ctex || ""; onPicked: (k) => cardLay.set1("ctex", k) }
+                    UiChoice { label: "Finish"; options: [ { k: "", n: "Flat" }, { k: "soft", n: "Soft sheen" }, { k: "rich", n: "Rich sheen" } ]; current: cardLay.f.cfin || ""; onPicked: (k) => cardLay.set1("cfin", k) }
+                    UiChoice { label: "Glow"; options: [ { k: "", n: "Off" }, { k: "soft", n: "Soft" }, { k: "strong", n: "Strong" } ]; current: cardLay.f.cglow || ""; onPicked: (k) => cardLay.set1("cglow", k) }
+                    UiChoice { visible: !!cardLay.f.cglow; label: "Glow direction"; tip: H.tip("glowdir"); options: M.glowDirs; current: cardLay.f.cglowdir || ""; onPicked: (k) => cardLay.set1("cglowdir", k) }
+                    UiButton {
+                        visible: ins.gauge
+                        label: "Copy from the gauge"
+                        tip: "Gives the card the same pattern, screen effect, finish and glow as the gauge's own design"
+                        onClicked: {
+                            var c = ins.cl(), f = M.copy(ins.fxOf(ins.item))
+                            function setK(k, v) { if (v) f[k] = v; else delete f[k] }
+                            setK("cpat", c.bg && c.bg !== "plain" ? c.bg : "")
+                            setK("ctex", c.texture && c.texture !== "none" ? c.texture : "")
+                            setK("cfin", c.depth && c.depth !== "flat" ? c.depth : "")
+                            setK("cglow", c.glow && c.glow !== "off" ? c.glow : "")
+                            setK("cglowdir", c.glowdir || "")
+                            ins.put({ fx: f })
+                        }
+                    }
+                }
+                }
+                UiFold {
+                    id: edgeFold
+                    label: "Edge"; tip: H.tip("edge")
+                    value: ins.item ? M.edgeList[M.edgeIndex(ins.item)].n + ((ins.fxOf(ins.item).edgeTone || "") === "" ? "" : (ins.fxOf(ins.item).edgeTone === "dark" ? ", darken" : ", colour")) : ""
+                UiTiles { columns: 5; tileAspect: 0.7
+                          options: !(ins.curTab === "shape" && edgeFold.open) ? [] : M.edgeList.map(function (e, i) { return { k: "" + i, n: e.n, cfg: ins.cfgWith({ clip: e.clip, fade: e.fade }) } })
+                          current: ins.item ? "" + M.edgeIndex(ins.item) : "0"
+                          onPicked: (k) => { var e = M.edgeList[parseInt(k)]; ins.put({ clip: e.clip, fade: e.fade }) } }
+                // S3: how far the soft edge reaches in (the buttons set its strength)
+                Column {
+                    id: edgeCol
+                    visible: ins.item !== null && M.edgeIndex(ins.item) >= 2
+                    width: parent.width; spacing: 4
+                    readonly property var ed: ins.shownItem ? (ins.fxOf(ins.shownItem).edge || ({})) : ({})
+                    function ev(k) { return ed[k] !== undefined ? Number(ed[k]) : 1 }
+                    function setE(k, v) {
+                        var e = M.copy(ed); e[k] = Math.round(v * 100) / 100
+                        ins.setFx("edge", e)
+                    }
+                    // S3: what the soft edge fades into (see-through by default)
+                    FadeTone {
+                        tone: ins.fxOf(ins.shownItem).edgeTone || ""; col: ins.fxOf(ins.shownItem).edgeCol || ""
+                        function withTone(t, c) { return M.with1(M.with1(ins.fxOf(ins.item), "edgeTone", t), "edgeCol", c) }
+                        onChosen: (t, c) => { ins.clearTry(); ins.put({ fx: withTone(t, c) }) }
+                        onPicking: (t, c) => ins.tryProps = { fx: withTone(t, c) }
+                    }
+                    UiSwitch { label: "Each side on its own"; hint: "Off: left and right together, top and bottom together"
+                               checked: edgeCol.ed.split === true
+                               onToggled: (on) => { var e = M.copy(edgeCol.ed); if (on) { e.split = true; e.l = edgeCol.ev("h"); e.r = edgeCol.ev("h"); e.t = edgeCol.ev("v"); e.b = edgeCol.ev("v") } else delete e.split; ins.setFx("edge", e) } }
+                    Repeater {
+                        model: edgeCol.ed.split === true
+                               ? [{ k: "l", t: "Left edge distance" }, { k: "r", t: "Right edge distance" }, { k: "t", t: "Top edge distance" }, { k: "b", t: "Bottom edge distance" }]
+                               : [{ k: "h", t: "Left and right distance" }, { k: "v", t: "Top and bottom distance" }]
+                        UiSlider {
+                            required property var modelData
+                            label: modelData.t
+                            value: edgeCol.ev(modelData.k) / 3
+                            valueText: Math.round(edgeCol.ev(modelData.k) * 100) + " %"
+                            onMoved: (v) => { var e = M.copy(edgeCol.ed); e[modelData.k] = Math.round(v * 300) / 100; ins.tryProps = { fx: M.with1(ins.fxOf(ins.item), "edge", e) } }
+                            onReleased: (v) => { var e = M.copy(edgeCol.ed); ins.tryProps = null; e[modelData.k] = Math.round(v * 300) / 100; ins.setFx("edge", e) }
+                        }
+                    }
+                    UiButton { label: "Standard distances"; onClicked: ins.setFx("edge", "") }
+                }
+                }
                 // shape points: drag a dot to reshape the card
                 Column {
                     visible: ins.item !== null && (ins.item.shape || "") !== "" && ins.item.bare !== true
@@ -659,9 +991,9 @@ Rectangle {
             // ================================================================ THEME: colour set
             UiSection {
                 title: "Colour set"
-                tip: "Click a set to preview it on the canvas, click it again to use it."
+                tip: "Click a set to use it. Undo (top bar) takes it back."
                 shown: ins.isThemeTab("colours")
-                note: ins.trySet !== "" ? "Previewing - click again to use" : ""
+                note: ""
                 Grid {
                     columns: 3; spacing: 6; width: parent.width
                     Repeater {
@@ -678,8 +1010,7 @@ Rectangle {
                             Text { x: 6; y: 26; width: parent.width - 12; elide: Text.ElideRight; text: setc.modelData.name; color: S.text; font.pixelSize: S.fsSmall }
                             MouseArea { id: stm; anchors.fill: parent; hoverEnabled: true
                                         onClicked: {
-                                            if (ins.trySet === setc.modelData.key) { Layouts.endPreview(); ins.trySet = ""; Theme.select(setc.modelData.key) }
-                                            else { ins.trySet = setc.modelData.key; Layouts.previewPreset(setc.modelData.key) }
+                                            ins.endSetPreview(); Theme.select(setc.modelData.key)
                                         } }
                         }
                     }
@@ -754,7 +1085,7 @@ Rectangle {
                         width: parent.width; height: 44; radius: S.radius
                         color: pkm.containsMouse ? S.hover : S.row
                         border.color: trying ? S.warn : (now ? S.accent : S.line); border.width: now || trying ? 2 : 1
-                        Text { x: 10; anchors.verticalCenter: parent.verticalCenter; text: pk.modelData.n + (pk.trying ? "  (click again to use)" : ""); color: S.text; font.pixelSize: S.fs }
+                        Text { x: 10; anchors.verticalCenter: parent.verticalCenter; text: pk.modelData.n; color: S.text; font.pixelSize: S.fs }
                         Row {
                             anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; spacing: 6
                             ShapeCard { width: 30; height: 30; shape: "notch"; packOverride: pk.modelData.k; fill: Theme.button; stroke: Theme.accent }
@@ -765,8 +1096,7 @@ Rectangle {
                         }
                         MouseArea { id: pkm; anchors.fill: parent; hoverEnabled: true
                                     onClicked: { if (pk.now) return
-                                                 if (packSec.tryPack === pk.modelData.k) { packSec.tryPack = ""; Theme.setLookValue("icon_pack", pk.modelData.k) }
-                                                 else packSec.tryPack = pk.modelData.k } }
+                                                 packSec.tryPack = ""; Theme.setLookValue("icon_pack", pk.modelData.k) } }
                     }
                 }
             }

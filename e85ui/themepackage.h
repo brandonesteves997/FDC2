@@ -61,6 +61,12 @@ QString themeMode(const ThemeDoc &doc);
 // the value: speed and fuel gauges, and a lamps item that includes the warning lamps.
 QStringList clusterMissing(const ThemeDoc &doc);
 
+// S3: the standards checks that only need the theme file (spec "Standards checks"): required items, warning lamps
+// and speed never covered by another item. Each entry: { level: block | warn | pass, check: group name,
+// text: one line for the owner, item: item id or "" }. "block" stops Save and Export.
+// The checks that need the rendered screen (text size, contrast, night glare, touch size) are in the Theme Studio.
+QVariantList standardsIssues(const ThemeDoc &doc);
+
 // --- converting the step 18/19 layout files (<data>/layouts/<key>.json) ---
 struct LegacySources {
     QString themesDir;                                          // folder of the colour preset / graphics folders

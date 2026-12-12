@@ -1,4 +1,5 @@
 import QtQuick
+import "FaceFx.js" as FX
 
 // A card background in one of several OEM-style shapes (angular pods like the newer BMW / Audi
 // clusters). Two modes:
@@ -8,6 +9,42 @@ import QtQuick
 Canvas {
     id: sc
     property string shape: "rect"
+    // S3: the card's own layers, kept inside its shape: { pat (face pattern name), tex ("scan"), fin ("soft" | "rich"),
+    // glow ("soft" | "strong"), glowdir ("" in | out | both | centre) }
+    property var layers: ({})
+    onLayersChanged: requestPaint()
+    property color patColour: Theme.light ? Qt.darker(Theme.track, 1.5) : Qt.lighter(Theme.track, 2.0)
+    property color glowColour: Theme.accent
+    function glowFor(c, pad, w, h, dirs) {
+        var L = layers || ({})
+        if (!L.glow) return
+        var d = L.glowdir || "in"
+        if (dirs.indexOf(d) < 0) return
+        var part = d === "both" ? (dirs.indexOf("out") >= 0 ? "out" : "in") : d
+        FX.glow(c, { dir: part, col: glowColour, a: L.glow === "strong" ? 0.42 : 0.22, M: Math.max(3, pad),
+                     g: { round: false, cx: pad + w / 2, cy: pad + h / 2, r: 0, x: pad, y: pad, w: w, h: h },
+                     rgba: function (r, g, b, a) { return Qt.rgba(r, g, b, a) },
+                     path: function (cc) { trace(cc, pad, pad, w, h) } })
+    }
+    function paintLayers(c, pad, w, h) {
+        var L = layers || ({})
+        if (L.pat || L.tex || L.fin) {
+            c.save(); trace(c, pad, pad, w, h); c.clip()
+            if (L.pat) { c.save(); c.translate(pad, pad)
+                         FX.pattern(c, L.pat, w, h, patColour, Math.max(8, Math.min(w, h) / 12), function (r, g, b, a) { return Qt.rgba(r, g, b, a) })
+                         c.restore() }
+            if (L.tex === "scan") { c.fillStyle = Qt.rgba(0, 0, 0, 0.22); for (var y = pad; y < pad + h; y += 4) c.fillRect(pad, y, w, 2) }
+            if (L.fin) {
+                var gr = c.createLinearGradient(0, pad, 0, pad + h)
+                gr.addColorStop(0, Qt.rgba(1, 1, 1, L.fin === "rich" ? 0.16 : 0.07)); gr.addColorStop(0.45, Qt.rgba(1, 1, 1, 0))
+                gr.addColorStop(1, Qt.rgba(0, 0, 0, L.fin === "rich" ? 0.12 : 0.04))
+                c.fillStyle = gr; c.fillRect(pad, pad, w, h)
+            }
+            c.restore()
+        }
+        glowFor(c, pad, w, h, ["in", "both", "centre"])        // inside glows sit on the card
+        trace(c, pad, pad, w, h)                                // the outline is stroked next
+    }
     property color fill: Theme.card
     property color stroke: Theme.cardBorder
     property real strokeW: 1
@@ -27,8 +64,18 @@ Canvas {
     readonly property string pk: (shape === "notch" && !mask && !alphaMask) ? (packOverride !== "" ? packOverride : Theme.iconPack) : "oem"       // only the OEM button / badge shape is re-skinned by the icon pack
     onPkChanged: requestPaint()
     property bool alphaMask: false               // white shape with a soft alpha edge (feeds the shader mask)
+    property bool fullRect: false                // S3 (alpha mask): no shape clip, the whole tile stays shown
+    onFullRectChanged: requestPaint()
+    property bool tint: false                    // S3: a colour band inside the shape edge, fading inwards (edge fade: Colour or Darken)
+    onTintChanged: requestPaint()
     property real fade: 0                       // 0..1 (mask mode)
     property color maskColor: Theme.bg
+    // S3: how far the soft edge reaches in from each side (left, right, top, bottom), 1 = standard
+    property var edgeK: [1, 1, 1, 1]
+    onEdgeKChanged: requestPaint()
+    // S3: card effect: "" plain | gradient | glass | glow | neon | carbon | scan | bevel | inner | stripes
+    property string fx: ""
+    onFxChanged: requestPaint()
     onShapeChanged: requestPaint()
     onFillChanged: requestPaint()
     onStrokeChanged: requestPaint()
@@ -98,6 +145,29 @@ Canvas {
         } else if (shape === "vcutl") {                  // V cut into the left side
             var kq = Math.min(Math.min(w * 0.4, h * 0.5) * ps, w * 0.8)
             M(0, 0); L(w, 0); L(w, h); L(0, h); L(0, te); L(kq, tp); L(0, ts)
+        } else if (shape === "octagon") {                // S3: more shapes
+            var ko = Math.min(w, h) * 0.29 * ps
+            M(ko, 0); L(w - ko, 0); L(w, ko); L(w, h - ko); L(w - ko, h); L(ko, h); L(0, h - ko); L(0, ko)
+        } else if (shape === "chamfer") {                // small cut corners
+            var kh = Math.min(w, h) * 0.14 * ps
+            M(kh, 0); L(w - kh, 0); L(w, kh); L(w, h - kh); L(w - kh, h); L(kh, h); L(0, h - kh); L(0, kh)
+        } else if (shape === "trapup") {                 // wider at the bottom
+            var ku = Math.min(w * 0.22, h * 0.6) * ps
+            M(ku, 0); L(w - ku, 0); L(w, h); L(0, h)
+        } else if (shape === "trapdown") {               // wider at the top
+            var kd = Math.min(w * 0.22, h * 0.6) * ps
+            M(0, 0); L(w, 0); L(w - kd, h); L(kd, h)
+        } else if (shape === "triangle") {
+            M(w / 2, 0); L(w, h); L(0, h)
+        } else if (shape === "shield") {
+            var ks = Math.min(w, h) * 0.12
+            M(ks, 0); L(w - ks, 0); L(w, ks); L(w, h * 0.55); Q(w, h * 0.85, w / 2, h); Q(0, h * 0.85, 0, h * 0.55); L(0, ks)
+        } else if (shape === "tab") {                    // a folder tab on the top edge
+            var kt = Math.min(h * 0.28, w * 0.2) * ps, tw = w * 0.42
+            M(0, kt); L(w * 0.04, 0); L(tw, 0); L(tw + kt, kt); L(w, kt); L(w, h); L(0, h)
+        } else if (shape === "ticket") {                 // round notches in both sides
+            var rt = Math.min(h * 0.22, w * 0.12) * ps
+            M(0, 0); L(w, 0); L(w, h / 2 - rt); Q(w - rt * 1.4, h / 2, w, h / 2 + rt); L(w, h); L(0, h); L(0, h / 2 + rt); Q(rt * 1.4, h / 2, 0, h / 2 - rt)
         } else if (shape === "pod") {
             M(k, 0); L(w - k, 0); L(w - k, ts); L(w, tp); L(w - k, te); L(w - k, h); L(k, h); L(k, te); L(0, tp); L(k, ts)
         } else if (shape === "notch") {
@@ -116,17 +186,44 @@ Canvas {
         c.closePath()
     }
 
+    // one ring of the soft edge: t = 0 (outside) .. 1 (innermost); each side moves in by its own distance
+    function edgeRect(w, h, span, t) {
+        var k = edgeK && edgeK.length === 4 ? edgeK : [1, 1, 1, 1]
+        var l = w * span * t * 0.5 * k[0], r = w * span * t * 0.5 * k[1], tp = h * span * t * 0.5 * k[2], b = h * span * t * 0.5 * k[3]
+        var ww = Math.max(2, w - l - r), hh = Math.max(2, h - tp - b)
+        return [Math.min(l, w - 2), Math.min(tp, h - 2), ww, hh]
+    }
+
+    function paintTint(c) {
+        var w = width, h = height
+        if (w < 4 || h < 4 || fade <= 0.01) return
+        c.globalCompositeOperation = "source-over"
+        var r0 = edgeRect(w, h, 0, 0)
+        c.fillStyle = "" + maskColor
+        trace(c, r0[0], r0[1], r0[2], r0[3])
+        c.fill()
+        c.globalCompositeOperation = "destination-out"        // clear the middle, softly towards the edge
+        var n = 14, span = Math.min(0.48, fade * 0.5)
+        for (var j = 0; j < n; ++j) {
+            var r = edgeRect(w, h, span, j / (n - 1))
+            c.fillStyle = "rgba(0,0,0," + (1 / (n - j)) + ")"
+            trace(c, r[0], r[1], r[2], r[3])
+            c.fill()
+        }
+        c.globalCompositeOperation = "source-over"
+    }
+
     function paintAlpha(c) {
         var w = width, h = height
         if (w < 4 || h < 4) return
+        if (fullRect) { c.fillStyle = "#FFFFFFFF"; c.fillRect(0, 0, w, h); return }
         c.globalCompositeOperation = "source-over"
         var n = fade > 0.01 ? 14 : 1
         var span = Math.min(0.48, fade * 0.5)
         for (var j = 0; j < n; ++j) {
-            var s = n === 1 ? 1 : 1 - span * (j / (n - 1))
-            var ww = w * s, hh = h * s
+            var r = edgeRect(w, h, span, n === 1 ? 0 : j / (n - 1))
             c.fillStyle = "rgba(255,255,255," + (1 / (n - j)) + ")"
-            trace(c, (w - ww) / 2, (h - hh) / 2, ww, hh)
+            trace(c, r[0], r[1], r[2], r[3])
             c.fill()
         }
     }
@@ -141,22 +238,109 @@ Canvas {
         var n = fade > 0.01 ? 14 : 1
         var span = Math.min(0.48, fade * 0.5)                // how far inwards the soft edge reaches
         for (var j = 0; j < n; ++j) {
-            var s = n === 1 ? 1 : 1 - span * (j / (n - 1))
-            var ww = w * s, hh = h * s
+            var r = edgeRect(w, h, span, n === 1 ? 0 : j / (n - 1))
             c.fillStyle = "rgba(0,0,0," + (1 / (n - j)) + ")"
-            trace(c, (w - ww) / 2, (h - hh) / 2, ww, hh)
+            trace(c, r[0], r[1], r[2], r[3])
             c.fill()
         }
         c.globalCompositeOperation = "source-over"
     }
 
+    // S3: card effects. The path is set; this fills it (and may add a pattern or light over it).
+    function paintFx(c, pad, w, h) {
+        var f = fill, line = stroke, m = Math.min(w, h)
+        function clipped(fn) { c.save(); trace(c, pad, pad, w, h); c.clip(); fn(); c.restore(); trace(c, pad, pad, w, h) }
+        switch (fx) {
+        case "gradient": {
+            var g1 = c.createLinearGradient(0, pad, 0, pad + h)
+            g1.addColorStop(0, "" + Qt.lighter(f, 1.8)); g1.addColorStop(0.55, "" + f); g1.addColorStop(1, "" + Qt.darker(f, 1.8))
+            c.fillStyle = g1; c.fill(); break
+        }
+        case "glass": {
+            c.fillStyle = "" + Qt.rgba(f.r, f.g, f.b, 0.35); c.fill()
+            clipped(function () {
+                var g2 = c.createLinearGradient(0, pad, 0, pad + h * 0.55)
+                g2.addColorStop(0, "rgba(255,255,255,0.32)"); g2.addColorStop(1, "rgba(255,255,255,0.02)")
+                c.fillStyle = g2; c.fillRect(pad, pad, w, h * 0.5)
+            })
+            break
+        }
+        case "glow": {
+            c.shadowColor = "" + line; c.shadowBlur = m * 0.12; c.fillStyle = "" + f; c.fill(); c.fill()
+            c.shadowBlur = 0; break
+        }
+        case "neon": {
+            c.fillStyle = "" + Qt.rgba(f.r, f.g, f.b, 0.18); c.fill()
+            c.shadowColor = "" + line; c.shadowBlur = m * 0.1; c.lineWidth = Math.max(1.5, m * 0.025); c.strokeStyle = "" + Qt.lighter(line, 1.4)
+            c.stroke(); c.stroke(); c.shadowBlur = 0; break
+        }
+        case "carbon": {
+            c.fillStyle = "" + f; c.fill()
+            clipped(function () {
+                var cell = Math.max(4, m * 0.06)
+                for (var yy = pad; yy < pad + h; yy += cell)
+                    for (var xx = pad; xx < pad + w; xx += cell) {
+                        var odd = (Math.round((xx - pad) / cell) + Math.round((yy - pad) / cell)) % 2 === 0
+                        var gc = odd ? c.createLinearGradient(xx, yy, xx + cell, yy) : c.createLinearGradient(xx, yy, xx, yy + cell)
+                        gc.addColorStop(0, "rgba(255,255,255,0.10)"); gc.addColorStop(0.5, "rgba(0,0,0,0.25)"); gc.addColorStop(1, "rgba(255,255,255,0.06)")
+                        c.fillStyle = gc; c.fillRect(xx, yy, cell, cell)
+                    }
+            })
+            break
+        }
+        case "scan": {
+            c.fillStyle = "" + f; c.fill()
+            clipped(function () {
+                var gap = Math.max(3, m * 0.035)
+                c.fillStyle = "rgba(0,0,0,0.28)"
+                for (var ys = pad; ys < pad + h; ys += gap) c.fillRect(pad, ys, w, gap * 0.45)
+            })
+            break
+        }
+        case "bevel": {
+            c.fillStyle = "" + f; c.fill()
+            clipped(function () {
+                var bw = Math.max(2, m * 0.05)
+                c.lineWidth = bw * 2
+                c.strokeStyle = "rgba(255,255,255,0.22)"; c.beginPath(); c.moveTo(pad, pad + h); c.lineTo(pad, pad); c.lineTo(pad + w, pad); c.stroke()
+                c.strokeStyle = "rgba(0,0,0,0.45)"; c.beginPath(); c.moveTo(pad + w, pad); c.lineTo(pad + w, pad + h); c.lineTo(pad, pad + h); c.stroke()
+            })
+            break
+        }
+        case "inner": {
+            c.fillStyle = "" + f; c.fill()
+            clipped(function () {
+                c.shadowColor = "rgba(0,0,0,0.85)"; c.shadowBlur = m * 0.12
+                c.lineWidth = m * 0.12; c.strokeStyle = "rgba(0,0,0,0.6)"
+                trace(c, pad, pad, w, h); c.stroke(); c.shadowBlur = 0
+            })
+            break
+        }
+        case "stripes": {
+            c.fillStyle = "" + f; c.fill()
+            clipped(function () {
+                var sw = Math.max(4, m * 0.12)
+                c.strokeStyle = "" + Qt.rgba(line.r, line.g, line.b, 0.35); c.lineWidth = sw * 0.45
+                for (var xs = pad - h; xs < pad + w + h; xs += sw) { c.beginPath(); c.moveTo(xs, pad + h); c.lineTo(xs + h, pad); c.stroke() }
+            })
+            break
+        }
+        default: c.fill()
+        }
+    }
+
     onPaint: {
         var c = getContext("2d"); c.reset()
         if (alphaMask) { paintAlpha(c); return }
+        if (tint) { paintTint(c); return }
         if (mask) { paintMask(c); return }
         var pad = (pk === "cartoon" || pk === "retro") ? 4 : (pk === "realistic" || pk === "neon" ? 3 : 1)
+        if (fx === "glow" || fx === "neon") pad = Math.max(pad, Math.min(width, height) * 0.07)     // room for the glow
+        var lg = layers || ({})
+        if (lg.glow && ["out", "both"].indexOf(lg.glowdir || "in") >= 0) pad = Math.max(pad, Math.min(width, height) * 0.08)  // room for an outward card glow
         var w = width - 2 * pad, h = height - 2 * pad
         if (w < 4 || h < 4) return
+        glowFor(c, pad, w, h, ["out", "both"])                 // S3: an outward card glow goes behind the card
         if (pk === "cartoon" || pk === "retro") {                    // hard offset shadow behind the button
             trace(c, pad + 2, pad + 2, w, h)
             c.fillStyle = pk === "cartoon" ? "#101018" : "rgba(0,0,0,0.75)"
@@ -172,8 +356,10 @@ Canvas {
         else if (pk === "cartoon" || pk === "retro") { g.addColorStop(0, "" + fill); g.addColorStop(1, "" + fill) }
         else { g.addColorStop(0, "" + Qt.lighter(fill, 1.25)); g.addColorStop(1, "" + fill) }
         c.fillStyle = g
-        c.fill()
+        if (fx !== "") paintFx(c, pad, w, h)                  // S3: card effects (the fill is part of the effect)
+        else c.fill()
         c.shadowBlur = 0; c.shadowOffsetY = 0
+        paintLayers(c, pad, w, h)                              // S3: the card's own pattern, screen effect, finish, glow
         if (pk === "realistic") {                                    // top bevel highlight
             c.save(); trace(c, pad, pad, w, h); c.clip()
             c.fillStyle = "rgba(255,255,255,0.10)"; c.fillRect(pad, pad, w, h * 0.45); c.restore()
