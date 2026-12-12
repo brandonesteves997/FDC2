@@ -48,6 +48,11 @@ Item {
     readonly property real topH: hasTop ? height * 0.13 : 0
     readonly property real bottomH: hasBottom ? height * 0.14 : 0
     readonly property real innerW: width - 2 * pad
+    // the free-layout item area: the whole screen (below the edit bar while editing in the car)
+    readonly property real freeX: 0
+    readonly property real freeY: topInset
+    readonly property real freeW: width
+    readonly property real freeH: height - topInset
     readonly property real leftW: hasLeft ? innerW * Layouts.wingFraction : 0
     readonly property real rightW: hasRight ? innerW * Layouts.wingFraction : 0
     readonly property real bodyY: pad + topInset + (hasTop ? topH + pad : 0)
@@ -196,8 +201,9 @@ Item {
     Item {
         id: stage
         visible: win.free
-        x: win.pad; y: win.pad + win.topInset
-        width: win.innerW; height: win.height - y - win.pad
+        // S3e: free-layout items can reach the very edge of the screen (the area used to stop at a 2% margin)
+        x: win.freeX; y: win.freeY
+        width: win.freeW; height: win.freeH
         // tap the empty stage in Edit Layout mode to add a widget in free space
         MouseArea {
             anchors.fill: parent

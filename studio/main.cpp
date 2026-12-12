@@ -21,6 +21,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include "appfont.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -127,6 +128,7 @@ int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
     app.setApplicationName("e85-studio");
+    e85InstallAppFont(app);                       // plugin trial: same typeface as the car
 
     QCommandLineParser parser;
     QCommandLineOption huOpt("hu-data", "Head Unit data folder to read old themes from (default /data or ~/e85os/dev-data).", "dir");

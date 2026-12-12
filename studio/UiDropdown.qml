@@ -13,22 +13,22 @@ Column {
     property string tip: ""
     signal picked(string k)
     width: parent ? parent.width : 280
-    spacing: 4
+    spacing: S.sp1
     function nameOf(k) { for (var i = 0; i < options.length; ++i) if (options[i].k === k) return options[i]; return null }
 
     Text { visible: dd.label !== ""; text: dd.label; color: S.text; font.pixelSize: S.fs }
     Rectangle {
-        width: parent.width; height: 32; radius: S.radius
+        width: parent.width; height: S.ctrlH; radius: S.radius
         color: bm.containsMouse ? S.hover : S.bg; border.color: dd.open ? S.accent : S.line
         Row {
-            x: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 6
+            x: 10; anchors.verticalCenter: parent.verticalCenter; spacing: S.sp2
             Rectangle { visible: dd.nameOf(dd.current) !== null && (dd.nameOf(dd.current).c1 || "") !== ""; width: 14; height: 14; radius: 3
                         anchors.verticalCenter: parent.verticalCenter; color: dd.nameOf(dd.current) ? (dd.nameOf(dd.current).c1 || "transparent") : "transparent" }
             Rectangle { visible: dd.nameOf(dd.current) !== null && (dd.nameOf(dd.current).c2 || "") !== ""; width: 14; height: 14; radius: 3
                         anchors.verticalCenter: parent.verticalCenter; color: dd.nameOf(dd.current) ? (dd.nameOf(dd.current).c2 || "transparent") : "transparent" }
             Text { text: dd.nameOf(dd.current) ? dd.nameOf(dd.current).n : "Choose ..."; color: S.text; font.pixelSize: S.fs }
         }
-        Text { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+        Text { anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
                text: dd.open ? "▴" : "▾"; color: S.dim; font.pixelSize: S.fs }
         MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; onClicked: dd.open = !dd.open }
         UiTip { text: dd.tip; hovered: bm.containsMouse && !dd.open }
@@ -38,6 +38,8 @@ Column {
         width: parent.width; height: Math.min(dd.options.length, dd.maxRows) * 28 + 4; radius: S.radius
         color: S.panel2; border.color: S.line
         ListView {
+            interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
+            UiScrollBar { target: lv }
             id: lv
             anchors.fill: parent; anchors.margins: 2
             clip: true; boundsBehavior: Flickable.StopAtBounds
@@ -47,7 +49,7 @@ Column {
                 width: lv.width; height: 28; radius: 4
                 color: modelData.k === dd.current ? S.accentDim : (rm.containsMouse ? S.hover : "transparent")
                 Row {
-                    x: 8; anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    x: 8; anchors.verticalCenter: parent.verticalCenter; spacing: S.sp2
                     Rectangle { visible: (parent.parent.modelData.c1 || "") !== ""; width: 14; height: 14; radius: 3; anchors.verticalCenter: parent.verticalCenter
                                 color: parent.parent.modelData.c1 || "transparent" }
                     Rectangle { visible: (parent.parent.modelData.c2 || "") !== ""; width: 14; height: 14; radius: 3; anchors.verticalCenter: parent.verticalCenter

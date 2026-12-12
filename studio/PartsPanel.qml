@@ -37,38 +37,34 @@ Rectangle {
     Column {
         id: head
         x: 12; y: 12; width: parent.width - 24
-        spacing: 10
+        spacing: S.sp3
         Row {
-            spacing: 8
-            Text { text: "PARTS"; color: S.dim; font.pixelSize: S.fsHead; font.bold: true; font.letterSpacing: 0.8 }
+            spacing: S.sp2
+            Text { text: "Parts"; color: S.dim; font.pixelSize: S.fsHead; font.bold: true }
             UiInfo { tip: H.tip("parts") }
         }
-        Rectangle {
-            width: parent.width; height: 30; radius: S.radius; color: S.bg; border.color: q.activeFocus ? S.accent : S.line
-            TextInput {
-                id: q
-                anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 28
-                verticalAlignment: TextInput.AlignVCenter; color: S.text; font.pixelSize: S.fs; selectByMouse: true; clip: true
-                onTextChanged: pp.query = text.trim()
-            }
-            MouseArea { id: qh; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
-            UiTip { text: H.tip("search"); hovered: qh.containsMouse && q.text === "" && !q.activeFocus }
-            Text { visible: q.text === ""; x: 10; anchors.verticalCenter: parent.verticalCenter; text: "Search: rpm, arc, retro, lamps ..."
-                   color: S.faint; font.pixelSize: S.fs }
-            Text { visible: q.text !== ""; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+        // plugin trial: the kit's UiField (same box, height and tip as every other text box), with a clear button
+        UiField {
+            id: qf
+            width: parent.width
+            suffix: "   "                    // room for the clear button
+            placeholder: "Search: rpm, arc, retro, lamps ..."
+            tip: H.tip("search")
+            onEdited: pp.query = text.trim()
+            Text { visible: qf.text !== ""; anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
                    text: "✕"; color: S.dim; font.pixelSize: S.fs
-                   MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: q.text = "" } }
+                   MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: { qf.text = ""; pp.query = "" } } }
         }
         Flow {
-            width: parent.width; spacing: 4
+            width: parent.width; spacing: S.sp1
             Repeater {
                 model: M.categories
                 Rectangle {
                     required property var modelData
                     readonly property bool on: pp.cat === modelData.k
-                    height: 24; width: ct.implicitWidth + 16; radius: 12
-                    color: on ? S.accent : (cm.containsMouse ? S.hover : S.row)
-                    Text { id: ct; anchors.centerIn: parent; text: parent.modelData.n; color: S.text; font.pixelSize: S.fsSmall + 1 }
+                    height: S.ctrlH; width: ct.implicitWidth + S.sp4; radius: S.radius
+                    color: on ? S.accent : (cm.pressed ? S.btnPress : (cm.containsMouse ? S.btnHover : S.btn))   // S3e: the button look
+                    Text { id: ct; anchors.centerIn: parent; text: parent.modelData.n; color: parent.on ? S.bg : S.text; font.pixelSize: S.fsSmall; font.bold: parent.on }
                     MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; onClicked: pp.cat = parent.modelData.k }
                     UiTip { text: parent.modelData.k === "shapes" ? H.tip("shapes") : H.tip("categories"); hovered: cm.containsMouse }
                 }
@@ -77,13 +73,15 @@ Rectangle {
         Text {
             visible: pp.cat === "shapes"
             width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
-            text: "Plain shapes: a card on its own, for panels and backgrounds. Its colour and effect are in its Shape tab."
+            text: "Plain shapes: a card on its own, for panels and backgrounds. Its colour and effect are in its Card tab."
         }
     }
 
     GridView {
+        interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
+        UiScrollBar { target: grid }
         id: grid
-        x: 8; anchors.top: head.bottom; anchors.topMargin: 10; anchors.bottom: parent.bottom
+        x: 8; anchors.top: head.bottom; anchors.topMargin: S.sp3; anchors.bottom: parent.bottom
         width: parent.width - 16
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -95,7 +93,7 @@ Rectangle {
             required property var modelData
             width: grid.cellWidth; height: grid.cellHeight
             Rectangle {
-                anchors.fill: parent; anchors.margins: 4; radius: S.radius
+                anchors.fill: parent; anchors.margins: S.sp1; radius: S.radius
                 color: cma.containsMouse ? S.hover : S.row
                 border.color: cma.containsMouse ? S.accent : S.line
                 Rectangle {

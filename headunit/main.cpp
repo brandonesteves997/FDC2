@@ -1,6 +1,7 @@
 // E85 head unit: the in-car app. Theme editing is switched off here (EditorEnabled = false);
 // themes are designed in the Theme Studio and copied in by USB.
 #include <QGuiApplication>
+#include "appfont.h"
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QUrl>
@@ -14,6 +15,7 @@ int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
     app.setApplicationName("e85-headunit");
+    e85InstallAppFont(app);                       // plugin trial: same typeface as the car
 
     E85Core core(e85ParseOptions(app));
 

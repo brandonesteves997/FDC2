@@ -1,27 +1,36 @@
 import QtQuick
 import "UiStyle.js" as S
 
+// S3e: the Studio's one button. No outline: a soft fill that brightens on hover and press; accent when it is the
+// main action (primary) or on (active); red-tinted for removing (danger). icon: a glyph before the label, or alone
+// (a square button, e.g. the nudge arrows).
 Rectangle {
     id: b
     property string label: ""
+    property string icon: ""
     property bool primary: false
     property bool danger: false
     property bool active: false
     property string tip: ""
     signal clicked()
-    height: 32
-    width: Math.max(56, t.implicitWidth + 24)
+    readonly property bool iconOnly: label === "" && icon !== ""
+    height: S.ctrlH
+    width: iconOnly ? S.ctrlH + S.sp2 : Math.max(56, row.implicitWidth + S.sp6)
     radius: S.radius
-    color: !enabled ? "transparent" : (primary || active ? (ma.pressed ? S.accentDim : S.accent) : (ma.containsMouse ? S.hover : S.row))
-    // S3: a light gradient on every button (follows the state above)
-    gradient: Gradient {
-        GradientStop { position: 0; color: !b.enabled ? "transparent" : Qt.lighter(b.color, 1.18) }
-        GradientStop { position: 1; color: !b.enabled ? "transparent" : b.color }
-    }
-    border.color: danger ? S.danger : S.line
-    border.width: primary || active ? 0 : 1
+    color: !enabled ? S.btn
+         : (primary || active) ? (ma.pressed ? S.accentDim : (ma.containsMouse ? S.accentHi : S.accent))
+         : danger ? (ma.pressed || ma.containsMouse ? S.btnDangerHover : S.btnDanger)
+         : (ma.pressed ? S.btnPress : (ma.containsMouse ? S.btnHover : S.btn))
     opacity: enabled ? 1 : 0.4
-    Text { id: t; anchors.centerIn: parent; text: b.label; color: b.danger ? S.danger : S.text; font.pixelSize: S.fs }
+    Row {
+        id: row
+        anchors.centerIn: parent
+        spacing: S.sp2
+        Text { visible: b.icon !== ""; anchors.verticalCenter: parent.verticalCenter; text: b.icon
+               color: b.danger ? S.danger : ((b.primary || b.active) ? S.bg : S.text); font.pixelSize: S.fs }
+        Text { visible: b.label !== ""; anchors.verticalCenter: parent.verticalCenter; text: b.label
+               color: b.danger ? S.danger : ((b.primary || b.active) ? S.bg : S.text); font.pixelSize: S.fs; font.bold: b.primary || b.active }
+    }
     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; onClicked: b.clicked() }
     UiTip { text: b.tip; hovered: ma.containsMouse }
 }

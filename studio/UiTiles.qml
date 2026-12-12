@@ -25,7 +25,7 @@ Item {
         id: grid
         y: tl.label !== "" ? 22 : 0
         width: parent.width
-        columns: tl.columns; spacing: 6
+        columns: tl.columns; spacing: S.sp2
         Repeater {
             model: tl.options
             Rectangle {
@@ -33,7 +33,7 @@ Item {
                 required property var modelData
                 readonly property bool now: modelData.k === tl.current
                 readonly property bool tryNow: modelData.k === tl.trying
-                width: (grid.width - (tl.columns - 1) * 6) / tl.columns
+                width: (grid.width - (tl.columns - 1) * S.sp2) / tl.columns
                 height: width * tl.tileAspect + 22
                 radius: S.radius
                 color: now ? S.accentDim : (tm.containsMouse ? S.hover : S.row)
@@ -42,13 +42,13 @@ Item {
                     x: 4; y: 4; width: parent.width - 8; height: parent.height - 26; radius: 3
                     color: Theme.bg; clip: true
                     Loader {
-                        anchors.fill: parent; anchors.margins: 3
+                        anchors.fill: parent; anchors.margins: S.sp1
                         active: tile.modelData.cfg !== undefined
                         sourceComponent: WidgetHost { cfg: tile.modelData.cfg; enabled: false }
                     }
                     ShapeCard {
                         visible: tile.modelData.card !== undefined
-                        anchors.fill: parent; anchors.margins: 6
+                        anchors.fill: parent; anchors.margins: S.sp2
                         shape: tile.modelData.card ? (tile.modelData.card.shape || "rect") : "rect"
                         fx: tile.modelData.card ? (tile.modelData.card.fx || "") : ""
                         fill: tile.modelData.card && tile.modelData.card.fill ? tile.modelData.card.fill : Theme.card
@@ -66,12 +66,12 @@ Item {
                         property real gl: 0
                         Rectangle {
                             anchors.centerIn: parent; width: parent.width * 0.62 + 8; height: parent.height * 0.42 + 8; radius: 6
-                            color: "transparent"; border.color: "#FF3B30"; border.width: 3; opacity: fxDemo.gl
+                            color: "transparent"; border.color: S.danger; border.width: 3; opacity: fxDemo.gl
                         }
                         Rectangle {
                             anchors.centerIn: parent; anchors.horizontalCenterOffset: fxDemo.dx
                             width: parent.width * 0.62; height: parent.height * 0.42; radius: 4
-                            color: "#FF3B30"; opacity: fxDemo.o; scale: fxDemo.sc
+                            color: S.danger; opacity: fxDemo.o; scale: fxDemo.sc
                         }
                         SequentialAnimation { running: fxDemo.visible && fxDemo.a === "flash"; loops: Animation.Infinite
                             NumberAnimation { target: fxDemo; property: "o"; to: 0.2; duration: 260 } NumberAnimation { target: fxDemo; property: "o"; to: 1; duration: 260 } }
@@ -90,7 +90,7 @@ Item {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 19
                     width: parent.width - 6; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter
-                    text: tile.modelData.n; color: S.text; font.pixelSize: S.fsSmall + 1; font.bold: tile.now
+                    text: tile.modelData.n; color: S.text; font.pixelSize: S.fsSmall; font.bold: tile.now
                 }
                 MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: tl.picked(tile.modelData.k) }
                 UiTip { text: tile.modelData.h || ""; hovered: tm.containsMouse }

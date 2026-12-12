@@ -1,5 +1,6 @@
 import QtQuick
 import "UiStyle.js" as S
+import "HelpText.js" as H
 
 // Colour picker: saturation / brightness square, hue strip, see-through strip and a hex box.
 // changing(c) while dragging (show it live), picked(c) when let go or typed (store it).
@@ -9,7 +10,7 @@ Column {
     property bool alphaOn: true
     signal changing(color c)
     signal picked(color c)
-    spacing: 8
+    spacing: S.sp2
     width: parent ? parent.width : 260
 
     property real h: 0
@@ -83,16 +84,20 @@ Column {
         }
     }
     Row {
-        spacing: 8
-        Rectangle { width: 28; height: 28; radius: 4; color: cp.now(); border.color: S.line }
-        Rectangle {
-            width: 120; height: 28; radius: S.radius; color: S.bg; border.color: hex.activeFocus ? S.accent : S.line
-            TextInput {
-                id: hex
-                anchors.fill: parent; anchors.leftMargin: 8; verticalAlignment: TextInput.AlignVCenter
-                color: S.text; font.pixelSize: S.fs; font.family: "monospace"; selectByMouse: true
-                validator: RegularExpressionValidator { regularExpression: /^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/ }
-                onAccepted: { cp.typed = text.charAt(0) === "#" ? text : "#" + text; var c = cp.typed; cp.h = Math.max(0, c.hsvHue); cp.s = c.hsvSaturation; cp.v = c.hsvValue; cp.a = c.a; cp.picked(c) }
+        spacing: S.sp2
+        Rectangle { width: S.ctrlH; height: S.ctrlH; radius: S.radius; color: cp.now(); border.color: S.line }
+        // plugin trial: the kit's UiField, in monospace with the hex-code check
+        UiField {
+            id: hex
+            width: 120; mono: true
+            tip: H.tip("hexcode")
+            validator: RegularExpressionValidator { regularExpression: /^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/ }
+            property bool touched: false
+            onEdited: touched = true
+            onDone: {
+                if (!touched || !hex.inputItem.acceptableInput) return
+                touched = false
+                cp.typed = text.charAt(0) === "#" ? text : "#" + text; var c = cp.typed; cp.h = Math.max(0, c.hsvHue); cp.s = c.hsvSaturation; cp.v = c.hsvValue; cp.a = c.a; cp.picked(c)
             }
         }
         Text { anchors.verticalCenter: parent.verticalCenter; visible: cp.alphaOn; text: Math.round(cp.a * 100) + " %"; color: S.dim; font.pixelSize: S.fs }

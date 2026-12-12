@@ -997,7 +997,6 @@ Item {
             }
         } else {
             var cat = page === "cl_shifttype" ? "shift" : page.substring(3), items = [], def = clDefKey[cat] || "", curKey = wCl[cat] || ""
-            if (cat === "bg") add("cycle", "Pattern edge", "rpm", "bgfit", bgFitText())
             for (i = 0; i < parts.length; ++i) if (parts[i].key === cat)
                 for (j = 0; j < parts[i].items.length; ++j) items.push({ cat: cat, key: parts[i].items[j].key, label: parts[i].items[j].label, family: parts[i].items[j].family })
             if (cat === "dialv") {                                // the Artwork page: only artwork that exists for this gauge type

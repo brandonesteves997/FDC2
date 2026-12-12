@@ -8,7 +8,9 @@
 //   inset_mm {top,right,bottom,left}, viewing_mm, touch, shape ("ultrawide" | "8:3" | "16:9" | "portrait"),
 //   custom (true for user-added), px_per_mm
 //
-// Car profiles: vehicles/*.json (built in) plus <dataDir>/vehicles/*.json. Only the Z4 E85 2.5i for now.
+// Car profiles: vehicles/*.json (built in) plus <dataDir>/vehicles/*.json. S3e: cars can be added, edited and
+// deleted from the Studio (File > Car); those live in <dataDir>/vehicles and carry custom: true.
+// `current` is the car the open theme is built for; `ranges` is its gauge ranges, which the gauges start from.
 
 #include <QObject>
 #include <QString>
@@ -55,15 +57,33 @@ private:
 class VehicleProfiles : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(QVariantList list READ list CONSTANT)
+    Q_PROPERTY(QVariantList list READ list NOTIFY changed)
+    Q_PROPERTY(QString lastError READ lastError NOTIFY changed)
+    Q_PROPERTY(QString current READ current WRITE setCurrent NOTIFY changed)
+    Q_PROPERTY(QVariantMap ranges READ ranges NOTIFY changed)
 
 public:
     explicit VehicleProfiles(const QString &dataDir, QObject *parent = nullptr);
     static QString defaultId() { return QStringLiteral("e85-25i"); }
     QVariantList list() const { return m_list; }          // maps: id, name, plus the whole file
+    QString lastError() const { return m_error; }
+    QString current() const { return m_current; }
+    void setCurrent(const QString &id);
+    QVariantMap ranges() const;                           // the current car's "gauges" block
     Q_INVOKABLE QVariantMap get(const QString &id) const;
     Q_INVOKABLE bool has(const QString &id) const { return !get(id).isEmpty(); }
+    // Saves a car the user made or changed: car = { id (empty for a new one), name, engine, redline_rpm, gauges {...} }.
+    // A built-in car is never changed; saving one makes a new car. Returns the id, or "" with lastError set.
+    Q_INVOKABLE QString saveCustom(const QVariantMap &car);
+    Q_INVOKABLE bool removeCustom(const QString &id);
+    Q_INVOKABLE void reload();
+
+signals:
+    void changed();
 
 private:
+    QString m_dir;
+    QString m_error;
+    QString m_current;
     QVariantList m_list;
 };

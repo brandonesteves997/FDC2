@@ -207,22 +207,114 @@ QString ScreenProfiles::addCustom(const QString &name, double diagonalIn, int wi
 
 // ---------------------------------------------------------------- car profiles
 
-VehicleProfiles::VehicleProfiles(const QString &dataDir, QObject *parent) : QObject(parent)
+VehicleProfiles::VehicleProfiles(const QString &dataDir, QObject *parent)
+    : QObject(parent), m_dir(dataDir + QStringLiteral("/vehicles")), m_current(defaultId())
 {
+    reload();
+}
+
+void VehicleProfiles::reload()
+{
+    m_error.clear();
     QMap<QString, QVariantMap> byId;
-    const QStringList dirs{ QStringLiteral(":/e85data/vehicles"), QString(dataDir + QStringLiteral("/vehicles")) };
-    for (const QString &dir : dirs) {
-        const QStringList files = QDir(dir).entryList(QStringList() << "*.json", QDir::Files, QDir::Name);
+    const QStringList dirs{ QStringLiteral(":/e85data/vehicles"), m_dir };
+    for (int d = 0; d < dirs.size(); ++d) {
+        const QStringList files = QDir(dirs[d]).entryList(QStringList() << "*.json", QDir::Files, QDir::Name);
         for (const QString &fn : files) {
-            const QVariantMap m = readMap(dir + "/" + fn);
-            if (!m.value("id").toString().isEmpty())
-                byId.insert(m.value("id").toString(), m);
+            QVariantMap m = readMap(dirs[d] + "/" + fn);
+            if (m.value("id").toString().isEmpty())
+                continue;
+            if (d == 1 && byId.contains(m.value("id").toString()) && !byId.value(m.value("id").toString()).value("custom").toBool())
+                continue;                                  // a user file never replaces a built-in car
+            m.insert("custom", d == 1);
+            byId.insert(m.value("id").toString(), m);
         }
     }
+    m_list.clear();
     if (byId.contains(defaultId()))
         m_list << byId.take(defaultId());
     for (const QVariantMap &m : std::as_const(byId))
         m_list << m;
+    emit changed();
+}
+
+void VehicleProfiles::setCurrent(const QString &id)
+{
+    const QString n = id.isEmpty() ? defaultId() : id;
+    if (n == m_current)
+        return;
+    m_current = n;
+    emit changed();
+}
+
+QVariantMap VehicleProfiles::ranges() const
+{
+    QVariantMap v = get(m_current);
+    if (v.isEmpty())
+        v = get(defaultId());
+    return v.value("gauges").toMap();
+}
+
+QString VehicleProfiles::saveCustom(const QVariantMap &car)
+{
+    m_error.clear();
+    const QString name = car.value("name").toString().trimmed();
+    const int redline = car.value("redline_rpm").toInt();
+    if (name.isEmpty())
+        m_error = QStringLiteral("Give the car a name");
+    else if (redline < 1000 || redline > 20000)
+        m_error = QStringLiteral("Redline must be between 1000 and 20000 rpm");
+    const QVariantMap gauges = car.value("gauges").toMap();
+    for (auto it = gauges.constBegin(); m_error.isEmpty() && it != gauges.constEnd(); ++it) {
+        const QVariantMap g = it.value().toMap();
+        if (g.value("max").toDouble() <= g.value("min").toDouble())
+            m_error = QStringLiteral("Each scale must end above where it starts (") + it.key() + QStringLiteral(")");
+    }
+    if (!m_error.isEmpty()) {
+        emit changed();
+        return QString();
+    }
+    QString id = car.value("id").toString();
+    const QVariantMap old = get(id);
+    if (id.isEmpty() || old.isEmpty() || !old.value("custom").toBool()) {     // new car (or a copy of a built-in one)
+        const QString base = slug(name).isEmpty() ? QStringLiteral("car") : slug(name);
+        id = base;
+        for (int n = 2; has(id); ++n)
+            id = base + "-" + QString::number(n);
+    }
+    QJsonObject o = QJsonObject::fromVariantMap(old.isEmpty() ? get(defaultId()) : old);   // keeps the signal map
+    o.remove("custom");
+    o["id"] = id;
+    o["name"] = name;
+    o["engine"] = car.value("engine").toString().trimmed();
+    o["redline_rpm"] = redline;
+    o["note"] = QStringLiteral("Made in the Theme Studio");
+    o["gauges"] = QJsonObject::fromVariantMap(gauges);
+    QDir().mkpath(m_dir);
+    QSaveFile f(m_dir + "/" + id + ".json");
+    bool ok = f.open(QIODevice::WriteOnly);
+    if (ok) { f.write(QJsonDocument(o).toJson()); ok = f.commit(); }
+    if (!ok) {
+        m_error = QStringLiteral("Cannot save the car in ") + m_dir;
+        emit changed();
+        return QString();
+    }
+    qInfo("Vehicles: saved %s", qPrintable(id));
+    reload();
+    return id;
+}
+
+bool VehicleProfiles::removeCustom(const QString &id)
+{
+    const QVariantMap v = get(id);
+    if (v.isEmpty() || !v.value("custom").toBool())
+        return false;
+    if (!QFile::remove(m_dir + "/" + id + ".json"))
+        return false;
+    if (m_current == id)
+        m_current = defaultId();
+    reload();
+    return true;
 }
 
 QVariantMap VehicleProfiles::get(const QString &id) const

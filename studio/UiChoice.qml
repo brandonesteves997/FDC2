@@ -18,16 +18,15 @@ Item {
         id: flow
         y: ch.label !== "" ? 22 : 0
         width: parent.width
-        spacing: 4
+        spacing: S.sp1
         Repeater {
             model: ch.options
             Rectangle {
                 required property var modelData
                 readonly property bool on: modelData.k === ch.current
-                height: 30; width: lt.implicitWidth + 22; radius: S.radius
-                color: on ? S.accent : (cm.containsMouse ? S.hover : S.row)
-                border.color: on ? S.accent : S.line
-                Text { id: lt; anchors.centerIn: parent; text: parent.modelData.n; color: S.text; font.pixelSize: S.fs }
+                height: S.ctrlH; width: lt.implicitWidth + 22; radius: S.radius
+                color: on ? S.accent : (cm.pressed ? S.btnPress : (cm.containsMouse ? S.btnHover : S.btn))     // S3e: the button look
+                Text { id: lt; anchors.centerIn: parent; text: parent.modelData.n; color: parent.on ? S.bg : S.text; font.pixelSize: S.fs; font.bold: parent.on }
                 MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; onClicked: ch.picked(parent.modelData.k) }
             }
         }

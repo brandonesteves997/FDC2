@@ -1,7 +1,7 @@
 import QtQuick
 import "UiStyle.js" as S
 
-// "Where it is" picture for the HELP tab (S2): the Studio window in miniature with the tool's place lit.
+// "Where it is" picture for the Help tab (S2): the Studio window in miniature with the tool's place lit.
 Rectangle {
     id: sm
     property string area: ""
@@ -22,10 +22,10 @@ Rectangle {
         "top.save": bx(15, 15, "Top bar: Save"), "top.test": bx(16, 16, "Top bar: Test"), "top.help": bx(17, 17, "Top bar: ? (Help)"),
         "right.tester": [230, 30, 68, 26, "Right panel: under the preview"],
         "td.toolbar": [72, 16, 226, 10, "Test Drive: the bar above the view"], "td.view": [72, 27, 156, 77, "Test Drive: the head-unit view"],
-        "td.drives": [72, 106, 156, 28, "Test Drive: drives, under the view"], "td.controls": [230, 16, 68, 118, "Test Drive: right panel, CONTROLS"],
-        "td.checks": [230, 16, 68, 118, "Test Drive: right panel, CHECKS"],
-        "left.parts": [2, 16, 66, 118, "Left panel: PARTS tab"], "left.file": [2, 16, 66, 118, "Left panel: FILE tab"],
-        "left.help": [2, 16, 66, 118, "Left panel: HELP tab"], "left.edge": [66, 16, 6, 118, "Panel edges and the fold arrows"],
+        "td.drives": [72, 106, 156, 28, "Test Drive: drives, under the view"], "td.controls": [230, 16, 68, 118, "Test Drive: right panel, Controls"],
+        "td.checks": [230, 16, 68, 118, "Test Drive: right panel, Checks"],
+        "left.parts": [2, 16, 66, 118, "Left panel: Parts tab"], "left.file": [2, 16, 66, 118, "Left panel: File tab"],
+        "left.help": [2, 16, 66, 118, "Left panel: Help tab"], "left.edge": [66, 16, 6, 118, "Panel edges and the fold arrows"],
         "canvas": [72, 16, 156, 88, "The canvas"], "layers": [72, 106, 156, 28, "Layers, under the canvas"],
         "right": [230, 16, 68, 118, "Right panel: theme settings (nothing selected)"], "right.tabs": [230, 40, 68, 94, "Right panel: the item's tabs"],
         "right.tools": [230, 16, 68, 22, "Right panel: tools at the top"], "right.edge": [228, 16, 6, 118, "Panel edge"] })

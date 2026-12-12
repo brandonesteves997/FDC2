@@ -55,7 +55,12 @@ Item {
     transformOrigin: Item.Center
     scale: (realStage && Config.shrinkDials && Projection.connected && isGauge) ? 0.72 : 1
     Behavior on scale { NumberAnimation { duration: 400; easing.type: Easing.InOutQuad } }
-    readonly property real cr: Math.min(m * 0.5, m * 0.06 * Theme.radius)
+    // S3e: corner rounding per item (fx.radius, 0..3); not set = the theme's
+    readonly property real rad: fx.radius !== undefined && fx.radius !== null && fx.radius !== "" ? Number(fx.radius) : Theme.radius
+    // S3e: content size (fx.cscale, 0.5..2): the drawing grows or shrinks inside its card; the card stays the same,
+    // and a hard card edge still cuts off whatever reaches past it
+    readonly property real cscale: fx.cscale !== undefined && fx.cscale !== null && fx.cscale !== "" ? Math.max(0.3, Math.min(3, Number(fx.cscale))) : 1
+    readonly property real cr: Math.min(m * 0.5, m * 0.06 * rad)
 
     Rectangle {                                // soft shadow (light themes)
         visible: !host.bare && host.shape === "" && Theme.shadow.a > 0
@@ -70,6 +75,7 @@ Item {
     readonly property var sadj: cfg.shapeadj || ({})
     readonly property var adjPts: sadj.pts || []
     readonly property real adjSize: sadj.size > 0 ? sadj.size : 1
+    readonly property bool adjSmooth: sadj.smooth === true
     readonly property real adjTs: sadj.ts !== undefined ? sadj.ts : 0
     readonly property real adjTip: sadj.tip !== undefined ? sadj.tip : 0.5
     readonly property real adjTe: sadj.te !== undefined ? sadj.te : 1
@@ -110,7 +116,8 @@ Item {
         id: cardLayer
         anchors.fill: parent
     ShapeCard {                                // OEM-style card shapes (slant, pod, pill, notch ...)
-        adjPts: host.adjPts; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+        cornerScale: host.rad
+        adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
         visible: !host.bare && (host.shape !== "" || host.cardFx !== "" || host.hasCardLayers)
         fx: host.cardFx
         layers: host.cardLayers
@@ -128,11 +135,12 @@ Item {
         border.width: Theme.outlines ? 1 : 0
     }
     ShapeCard {                                // S3: gauge card edge fading into a colour: on the card only, under the gauge
+        cornerScale: host.rad
         visible: host.edgeTinted && host.isGauge
         anchors.fill: parent
         tint: true
         shape: host.shape === "" ? "rect" : host.shape
-        adjPts: host.adjPts; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+        adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
         fade: host.fadeAmt
         edgeK: host.edgeK
         maskColor: host.toneColour(host.edgeTone, host.fx.edgeCol)
@@ -141,12 +149,13 @@ Item {
 
     Loader {
         id: contentLoader
-        readonly property real pad: host.bare ? host.m * 0.01 : host.m * (0.04 + 0.012 * Theme.radius)
+        readonly property real pad: host.bare ? host.m * 0.01 : host.m * (0.04 + 0.012 * host.rad)
         anchors.fill: parent
         anchors.leftMargin: pad + host.inset[0]
         anchors.rightMargin: pad + host.inset[1]
         anchors.topMargin: pad + host.inset[2]
         anchors.bottomMargin: pad + host.inset[3]
+        transform: Scale { origin.x: contentLoader.width / 2; origin.y: contentLoader.height / 2; xScale: host.cscale; yScale: host.cscale }
         sourceComponent: {
             switch (host.cfg.type) {
             case "lamps": return lampsC
@@ -182,25 +191,27 @@ Item {
 
     // the mask pictures (drawn hidden, used by the shader)
     ShapeCard {                                // the card shape with its soft edge
+        cornerScale: host.rad
         id: alphaCard
         visible: host.wholeMask || host.cardMask
         width: host.width; height: host.height
         alphaMask: true
         shape: host.shape === "" ? "rect" : host.shape
-        adjPts: host.adjPts; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+        adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
         fade: host.edgeTinted ? 0 : host.fadeAmt     // a coloured edge keeps a hard shape; the colour band does the fade
         edgeK: host.edgeK
     }
     ShaderEffectSource { id: alphaCardSrc; visible: false; live: true; hideSource: true
                          sourceItem: (host.wholeMask || host.cardMask) ? alphaCard : null; sourceRect: host.tileRect }
     ShapeCard {                                // the card shape, hard (a gauge is cut to it), or all shown when not cut
+        cornerScale: host.rad
         id: hardCard
         visible: host.gaugeMask
         width: host.width; height: host.height
         alphaMask: true
         fullRect: !host.clipOn
         shape: host.shape === "" ? "rect" : host.shape
-        adjPts: host.adjPts; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+        adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
         fade: 0
         edgeK: host.edgeK
     }
@@ -250,23 +261,25 @@ Item {
              onLoaded: { item.source = gaugeSrc; item.maskTex = hardCardSrc; item.vigTex = vigSrc } }
 
     ShapeCard {                                // fallback: opaque cover outside the shape
+        cornerScale: host.rad
         visible: host.clipOn && !Config.shaderMask
         anchors.fill: parent
         z: 5
         mask: true
         shape: host.shape === "" ? "rect" : host.shape
-        adjPts: host.adjPts; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+        adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
         fade: host.edgeTinted ? 0 : host.fadeAmt
         edgeK: host.edgeK
         maskColor: Theme.bg
     }
     ShapeCard {                                // S3: edge fade into a colour (or Darken): a band inside the shape edge (gauges: on the card layer)
+        cornerScale: host.rad
         visible: host.edgeTinted && !host.isGauge
         anchors.fill: parent
         z: 6
         tint: true
         shape: host.shape === "" ? "rect" : host.shape
-        adjPts: host.adjPts; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+        adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
         fade: host.fadeAmt
         edgeK: host.edgeK
         maskColor: host.toneColour(host.edgeTone, host.fx.edgeCol)

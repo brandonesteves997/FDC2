@@ -25,12 +25,25 @@ WidgetBase {
     readonly property var lim: cfg.lim || ({})
     readonly property string limKey: JSON.stringify(lim)
     readonly property bool psi: cfg.type === "boost" && lim.unit === "psi"
-    readonly property var specBase: specs[psi ? "boostpsi" : cfg.type] || specs["speed"]
+    // S3e: the chosen car's gauge ranges (File > Car) replace these built-in ones where it gives them
+    readonly property var carRange: {
+        var R = (typeof Vehicles !== "undefined" && Vehicles) ? Vehicles.ranges : null
+        if (!R || psi) return null
+        var k = cfg.type === "speed" ? (Config.speedUnit === "kmh" ? "speed_kmh" : "speed_mph") : cfg.type
+        return R[k] || null
+    }
+    readonly property var specBase: {
+        var b = specs[psi ? "boostpsi" : cfg.type] || specs["speed"], c = carRange
+        if (!c) return b
+        function n(v, d) { return v !== undefined && v !== null && v !== "" ? Number(v) : d }
+        return { label: b.label, unit: b.unit, dec: b.dec, stale: b.stale,
+                 min: n(c.min, b.min), max: n(c.max, b.max), red: n(c.danger, b.red), low: n(c.low, b.low) }
+    }
     function lv(k, d) { return (lim[k] !== undefined && lim[k] !== null) ? lim[k] : d }
     readonly property var spec: ({
         label: specBase.label, unit: specBase.unit, dec: specBase.dec, stale: specBase.stale,
         min: lv("min", specBase.min),
-        max: lv("max", (cfg.type === "speed" && Config.speedUnit === "kmh") ? 260 : specBase.max),
+        max: lv("max", (cfg.type === "speed" && Config.speedUnit === "kmh" && !carRange) ? 260 : specBase.max),
         red: lv("red", specBase.red),
         low: lv("low", specBase.low),
         shift: lv("shift", -1)
@@ -43,13 +56,18 @@ WidgetBase {
     // face pattern: its own colour (role "pattern"); the default is a light touch of the track colour
     readonly property color patDefault: Theme.light ? Qt.darker(Theme.track, 1.5) : Qt.lighter(Theme.track, 2.0)
     readonly property color patColor: pc("pattern", patDefault)
-    readonly property string pBgFit: cl.bgfit || "inside"       // fill = the whole item, inside / outside = against the shape's own outline
+    // the face pattern always stays inside the face's own outline: outside it is the card's job (Card behind / card layers).
+    // Older themes that chose "outside the rim" or "whole item" now show it inside too.
+    readonly property string pBgFit: "inside"
+    // how strong the pattern is, 0..1 (cluster.bg_amt; not set = full strength)
+    readonly property real pBgAmt: cl.bg_amt !== undefined && cl.bg_amt !== null && cl.bg_amt !== "" ? Math.max(0, Math.min(1, Number(cl.bg_amt))) : 1
     // which outline the face pattern follows: a round dial / open arc / twin arcs / wing use a circle, the angled path uses its line
     readonly property string bgShape: {
         if (style === "arc") return "arc"                   // S3: the arc gauge is its band, not a box
         if (style !== "dial") return "box"
         if (pArt !== "" && dialSrc === "" && artShape !== "")
-            return artShape === "step" ? "step" : (artShape === "wing" ? "wing" : (["prog", "arcbar", "dots"].indexOf(artShape) >= 0 ? "semi" : "box"))
+            return artShape === "step" ? "step" : (artShape === "wing" ? "wing" : (["prog", "arcbar", "dots"].indexOf(artShape) >= 0 ? "semi"
+                 : (artShape === "hex" ? "hex" : (artShape === "vbar" ? "vbarart" : "box"))))
         if (pArt !== "" && pDial === "round" && dialSrc === "") return "circle"
         if (pDial === "wing") return "wing"
         if (pDial === "arc") return "arc"
@@ -57,7 +75,17 @@ WidgetBase {
         if (pDial === "step") return "step"
         return "circle"
     }
+    // the face outline every face effect is cut to (pattern, scan lines, glass, sweep, glow, edge shading).
+    // It follows Flip, like the gauge drawing itself: built in a mirrored space, then the space is put back
+    // (the path keeps its mirrored points; a canvas's path is not part of save/restore).
     function regionPath(c, w, h, outside) {
+        c.save()
+        if (g.mirrorX < 0) { c.translate(w, 0); c.scale(-1, 1) }
+        if (g.mirrorY < 0) { c.translate(0, h); c.scale(1, -1) }
+        regionPathPlain(c, w, h, outside)
+        c.restore()
+    }
+    function regionPathPlain(c, w, h, outside) {
         var s = g.bgShape, cx = w / 2, cy = h / 2, r = 0, TP = Math.PI * 2
         c.beginPath()
         if (s === "step") {
@@ -76,6 +104,20 @@ WidgetBase {
             if (outside) { c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, h); c.lineTo(0, h); c.closePath(); FX.arcBand(c, w, h, true) }
             else FX.arcBand(c, w, h, false)
             return
+        }
+        if (s === "hex" || s === "vbarart") {                  // the hexagon and vertical-bar artwork: their own outline,
+            // measured from the artwork pictures (art/hex_*_face_*.png, art/vbar_*_face_*.png) as fractions of the picture,
+            // which is drawn centred and fitted like artShapeC does
+            var sh = g.artShapes[s === "hex" ? "hex" : "vbar"], sc = Math.min(w / sh.iw, h / sh.ih)
+            var iw = sh.iw * sc, ih = sh.ih * sc, ox = (w - iw) / 2, oy = (h - ih) / 2
+            var P = s === "hex" ? [[0.236, 0.09], [0.762, 0.09], [0.942, 0.5], [0.762, 0.908], [0.236, 0.908], [0.056, 0.5]]
+                                : [[0.362, 0.065], [0.734, 0.065], [0.734, 0.928], [0.362, 0.928]]
+            if (outside) { c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, h); c.lineTo(0, h); c.closePath()
+                           c.moveTo(ox + P[0][0] * iw, oy + P[0][1] * ih)
+                           for (var pi = P.length - 1; pi > 0; --pi) c.lineTo(ox + P[pi][0] * iw, oy + P[pi][1] * ih) }
+            else { c.moveTo(ox + P[0][0] * iw, oy + P[0][1] * ih)
+                   for (var pj = 1; pj < P.length; ++pj) c.lineTo(ox + P[pj][0] * iw, oy + P[pj][1] * ih) }
+            c.closePath(); return
         }
         if (s === "semi") {                                    // S3: half-round artwork (progressive arc, arc bar, dots)
             var sf = FX.geom("semi", w, h)
@@ -99,9 +141,9 @@ WidgetBase {
         } else c.rect(mg, mg, w - 2 * mg, h - 2 * mg)
     }
     function paintBg(c, w, h, st) {
-        var col = g.patColor
+        var pc0 = g.patColor, col = Qt.rgba(pc0.r, pc0.g, pc0.b, pc0.a * g.pBgAmt)      // the strength slider on top of the colour's own see-through
         c.save()
-        if (g.pBgFit !== "fill") { regionPath(c, w, h, g.pBgFit === "outside"); c.clip() }
+        regionPath(c, w, h, false); c.clip()
         FX.pattern(c, g.pBg, w, h, col, st, function (r, gg, b, a) { return Qt.rgba(r, gg, b, a) })   // the SEE-THRU slider is the colour's own alpha
         c.restore()
     }
@@ -112,6 +154,33 @@ WidgetBase {
         step_fire: ["#FFC000", "#FF2400"], step_neon: ["#00F0FF", "#B04DFF"] })
     readonly property color artFrom: pc("artFrom", stepArt && stepPresets[pArt] ? stepPresets[pArt][0] : needle)
     readonly property color artTo: pc("artTo", stepArt && stepPresets[pArt] ? stepPresets[pArt][1] : redZone)
+    // ---- S3e: angled path bar ----
+    // how the bar is built (its Artwork): solid, slits, slanted slits, blocks, dots, tapered
+    readonly property string pStepBar: cl.stepbar || "solid"
+    // how the lit part is coloured: "" = one colour (the theme's, or an old colour-run artwork), "shift" = colour shift
+    readonly property string pStepFill: cl.stepfill || ""
+    readonly property string pShiftMode: cl.cshiftmode || "whole"        // whole: the bar takes the colour for the value now; along: painted along its length
+    // up to 5 colour points [{ v, c }] in the gauge's own unit (rpm, mph ...), sorted by value
+    readonly property var cShift: {
+        var a = cl.cshift && cl.cshift.length ? cl.cshift.slice() : []
+        a = a.filter(function (p) { return p && p.c !== undefined && p.v !== undefined })
+        a.sort(function (x, y) { return Number(x.v) - Number(y.v) })
+        return a
+    }
+    function shiftColourAt(v) {                       // blends smoothly from one colour point to the next
+        function col(x) { return Qt.lighter("" + x, 1.0) }   // a colour from its #RRGGBB text
+        var a = cShift
+        if (a.length === 0) return mainColor
+        if (v <= Number(a[0].v)) return col(a[0].c)
+        for (var i = 1; i < a.length; ++i) {
+            var v0 = Number(a[i - 1].v), v1 = Number(a[i].v)
+            if (v <= v1) {
+                var t = v1 > v0 ? (v - v0) / (v1 - v0) : 1, c0 = col(a[i - 1].c), c1 = col(a[i].c)
+                return Qt.rgba(c0.r + (c1.r - c0.r) * t, c0.g + (c1.g - c0.g) * t, c0.b + (c1.b - c0.b) * t, c0.a + (c1.a - c0.a) * t)
+            }
+        }
+        return col(a[a.length - 1].c)
+    }
     readonly property real highV: lv("high", -1)
     readonly property real markV: lv("mark", -1)
     readonly property color markColor: lim.markCol ? lim.markCol : "#33c8ff"
@@ -286,6 +355,7 @@ WidgetBase {
         visible: g.fxGlow > 0.01
         faceW: g.width; faceH: g.height
         faceShape: g.bgShape
+        redrawKey: [g.mirrorX, g.mirrorY]
         pathFn: function (c, w, h) { g.regionPath(c, w, h, false) }
         colour: g.danger ? g.redZone : g.warningZone
         strength: 0.55
@@ -298,6 +368,7 @@ WidgetBase {
         transform: Translate { x: g.bodyX; y: g.bodyY }
         faceW: g.width; faceH: g.height
         faceShape: g.bgShape
+        redrawKey: [g.mirrorX, g.mirrorY]
         pathFn: function (c, w, h) { g.regionPath(c, w, h, false) }
         colour: g.mainColor
         strength: g.pGlow === "strong" ? 0.42 : 0.22
@@ -426,7 +497,7 @@ WidgetBase {
                 for (var sy = 0; sy < height; sy += 4) c.fillRect(0, sy, width, 2)
                 c.restore()
             }
-            Connections { target: g; function onBgShapeChanged() { scanCv.requestPaint() } }
+            Connections { target: g; function onBgShapeChanged() { scanCv.requestPaint() } function onMirrorXChanged() { scanCv.requestPaint() } function onMirrorYChanged() { scanCv.requestPaint() } }
             Component.onCompleted: requestPaint()
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
@@ -447,13 +518,13 @@ WidgetBase {
         Component.onCompleted: requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
-        Connections { target: g; function onPBgChanged() { pcv1.requestPaint() } function onPatColorChanged() { pcv1.requestPaint() } function onPBgFitChanged() { pcv1.requestPaint() } function onBgShapeChanged() { pcv1.requestPaint() } }
+        Connections { target: g; function onPBgChanged() { pcv1.requestPaint() } function onPatColorChanged() { pcv1.requestPaint() } function onPBgFitChanged() { pcv1.requestPaint() } function onPBgAmtChanged() { pcv1.requestPaint() } function onMirrorXChanged() { pcv1.requestPaint() } function onMirrorYChanged() { pcv1.requestPaint() } function onBgShapeChanged() { pcv1.requestPaint() } }
     }
     Canvas {                          // glass sheen (depth soft / rich), S3: inside the element's outline, only on shaped faces
         id: sheenCv
         anchors.fill: parent
         visible: g.lit3d && ["bar", "vbar", "segments", "arc"].indexOf(g.style) >= 0
-        readonly property var key: [g.rich, g.bgShape, width, height, visible]
+        readonly property var key: [g.rich, g.bgShape, g.mirrorX, g.mirrorY, width, height, visible]
         onKeyChanged: requestPaint()
         onPaint: {
             var c = getContext("2d"); c.reset()
@@ -513,7 +584,7 @@ WidgetBase {
             id: glassCv
             visible: g.pGlass !== "off"
             anchors.fill: parent
-            readonly property var key: [g.pGlass, g.bgShape, width, height, visible]
+            readonly property var key: [g.pGlass, g.bgShape, g.mirrorX, g.mirrorY, width, height, visible]
             onKeyChanged: requestPaint()
             onPaint: {
                 var c = getContext("2d"); c.reset()
@@ -538,6 +609,7 @@ WidgetBase {
             style: visible ? g.pVig : "off"
             cl: g.cl
             faceShape: g.bgShape
+            redrawKey: [g.mirrorX, g.mirrorY]
             pathFn: function (c, w, h) { g.regionPath(c, w, h, false) }
             readonly property color behind: g.cfg.bare === true ? Theme.bg
                                           : ((g.cfg.palette || "") !== "" && g.cfg.cols && g.cfg.cols.card !== undefined ? g.cfg.cols.card : Theme.card)
@@ -574,7 +646,7 @@ WidgetBase {
             id: faceMaskCv
             anchors.fill: parent
             visible: g.shimClip
-            readonly property var key: [g.bgShape, width, height, visible]
+            readonly property var key: [g.bgShape, g.mirrorX, g.mirrorY, width, height, visible]
             onKeyChanged: requestPaint()
             onPaint: { var c = getContext("2d"); c.reset(); c.fillStyle = "#FFFFFFFF"; g.regionPath(c, width, height, false); c.fill() }
         }
@@ -911,6 +983,8 @@ WidgetBase {
                             function onPBgChanged() { pcv4.requestPaint() }
                             function onPatColorChanged() { pcv4.requestPaint() }
                             function onPBgFitChanged() { pcv4.requestPaint() }
+                            function onPBgAmtChanged() { pcv4.requestPaint() }
+                            function onMirrorXChanged() { pcv4.requestPaint() }
                             function onBgShapeChanged() { pcv4.requestPaint() }
                         }
                     }
@@ -1613,10 +1687,61 @@ WidgetBase {
                         else { var q = at(t1); c.lineTo(q[0], q[1]) }
                         c.stroke()
                     }
-                    var lw = Math.max(3, h * 0.07)
-                    if (g.lit3d) stroke(1, Qt.rgba(1, 1, 1, g.rich ? 0.22 : 0.12), lw * 1.3)      // chrome rim under the track
-                    stroke(1, "" + g.dimColor, lw)
-                    if (g.spec.red >= 0 && !g.stepArt) {
+                    var lw = Math.max(3, h * 0.07), bar = g.pStepBar
+                    function dirAt(t) {                    // the path's direction at t (unit vector)
+                        if (t * L <= l1) return [(P[1][0] - P[0][0]) / l1, (P[1][1] - P[0][1]) / l1]
+                        return [1, 0]
+                    }
+                    // S3e: the bar as its Artwork builds it, from the start up to t1
+                    function drawBar(t1, style, lwB) {
+                        if (t1 <= 0) return
+                        if (bar === "dots") {
+                            var nd = 26
+                            c.fillStyle = style
+                            for (var di = 0; di <= nd; ++di) {
+                                var td = di / nd
+                                if (td > t1 + 1e-6) break
+                                var qd = at(td)
+                                c.beginPath(); c.arc(qd[0], qd[1], lwB * 0.42, 0, Math.PI * 2); c.fill()
+                            }
+                        } else if (bar === "taper") {
+                            var nt = 48
+                            c.strokeStyle = style; c.lineCap = "butt"
+                            for (var ti = 0; ti < nt; ++ti) {
+                                var a0 = ti / nt, a1 = Math.min(t1, (ti + 1) / nt)
+                                if (a0 >= t1) break
+                                var qa = at(a0), qb = at(a1)
+                                c.lineWidth = lwB * (0.3 + 0.7 * a1)
+                                c.beginPath(); c.moveTo(qa[0], qa[1])
+                                if (a0 * L < l1 && a1 * L > l1) c.lineTo(P[1][0], P[1][1])
+                                c.lineTo(qb[0], qb[1]); c.stroke()
+                            }
+                        } else stroke(t1, style, lwB)
+                    }
+                    // S3e: the lit part's colour: one colour, or the colour shift (whole bar, or painted along its length)
+                    function litStyle() {
+                        if (g.pStepFill === "shift" && g.cShift.length > 0) {
+                            if (g.pShiftMode === "along") {
+                                var gr2 = c.createLinearGradient(P[0][0], 0, P[2][0], 0), span = g.maxV - g.spec.min
+                                for (var si = 0; si < g.cShift.length; ++si) {
+                                    var ts = Math.max(0, Math.min(1, (Number(g.cShift[si].v) - g.spec.min) / span))
+                                    var qs = at(ts)
+                                    gr2.addColorStop(Math.max(0, Math.min(1, (qs[0] - P[0][0]) / (P[2][0] - P[0][0]))), "" + g.cShift[si].c)
+                                }
+                                return gr2
+                            }
+                            return "" + g.shiftColourAt(g.spec.min + g.dfrac * (g.maxV - g.spec.min))
+                        }
+                        if (g.stepArt) {
+                            var gr = c.createLinearGradient(P[0][0], P[0][1], P[2][0], P[2][1])
+                            gr.addColorStop(0, "" + g.artFrom); gr.addColorStop(1, "" + g.artTo)
+                            return gr
+                        }
+                        return "" + g.mainColor
+                    }
+                    if (g.lit3d && bar !== "dots") stroke(1, Qt.rgba(1, 1, 1, g.rich ? 0.22 : 0.12), lw * 1.3)      // chrome rim under the track
+                    drawBar(1, "" + g.dimColor, lw)
+                    if (g.spec.red >= 0 && !g.stepArt && g.pStepFill !== "shift" && bar !== "dots" && bar !== "taper") {
                         var rs = (g.spec.red - g.spec.min) / (g.maxV - g.spec.min)
                         c.strokeStyle = Qt.rgba(g.redZone.r, g.redZone.g, g.redZone.b, 0.5); c.lineWidth = lw; c.lineCap = "butt"
                         var q0 = at(rs)
@@ -1628,19 +1753,25 @@ WidgetBase {
                         c.beginPath(); c.arc(qm[0], qm[1], lw * 0.75, 0, Math.PI * 2); c.fill()
                     }
                     if (g.dfrac > 0.004) {
-                        if (g.glowOn) stroke(g.dfrac, Qt.rgba(g.mainColor.r, g.mainColor.g, g.mainColor.b, 0.2), lw * 2)
-                        var fillStyle = "" + g.mainColor
-                        if (g.stepArt) {
-                            var gr = c.createLinearGradient(P[0][0], P[0][1], P[2][0], P[2][1])
-                            gr.addColorStop(0, "" + g.artFrom); gr.addColorStop(1, "" + g.artTo)
-                            fillStyle = gr
-                        }
-                        stroke(g.dfrac, fillStyle, lw)
-                        if (g.lit3d) {                                                       // glass highlight along the lit part
+                        if (g.glowOn && bar !== "dots") stroke(g.dfrac, Qt.rgba(g.mainColor.r, g.mainColor.g, g.mainColor.b, 0.2), lw * 2)
+                        drawBar(g.dfrac, litStyle(), lw)
+                        if (g.lit3d && bar === "solid") {                                     // glass highlight along the lit part
                             c.save(); c.translate(0, -lw * 0.2)
                             stroke(g.dfrac, Qt.rgba(1, 1, 1, g.rich ? 0.42 : 0.24), lw * 0.28)
                             c.restore()
                         }
+                    }
+                    // S3e: slits, slanted slits and blocks: gaps cut across the bar (track and lit part alike)
+                    if (bar === "slits" || bar === "slant" || bar === "blocks") {
+                        var nc = bar === "blocks" ? 10 : 36, gap = bar === "blocks" ? lw * 0.55 : lw * 0.24
+                        c.save(); c.globalCompositeOperation = "destination-out"
+                        c.strokeStyle = "#000000"; c.lineWidth = gap; c.lineCap = "butt"
+                        for (var ci = 1; ci < nc; ++ci) {
+                            var tc = ci / nc, qc = at(tc), dv = dirAt(tc), nx = -dv[1], ny = dv[0]
+                            if (bar === "slant") { var ang = 0.55, cx2 = nx * Math.cos(ang) - ny * Math.sin(ang); ny = nx * Math.sin(ang) + ny * Math.cos(ang); nx = cx2 }
+                            c.beginPath(); c.moveTo(qc[0] - nx * lw * 1.4, qc[1] - ny * lw * 1.4); c.lineTo(qc[0] + nx * lw * 1.4, qc[1] + ny * lw * 1.4); c.stroke()
+                        }
+                        c.restore()
                     }
                     c.fillStyle = "" + g.labelColor
                     c.font = Math.max(7, Math.round(h * 0.08)) + "px sans-serif"
@@ -1663,6 +1794,7 @@ WidgetBase {
                     function onPDepthChanged() { stcv.requestPaint() } function onPArtChanged() { stcv.requestPaint() }
                     function onStaleChanged() { stcv.requestPaint() }
                     function onPGlowChanged() { stcv.requestPaint() }
+                    function onClChanged() { stcv.requestPaint() }              // S3e: bar artwork, colour shift
                 }
             }
             FitText {

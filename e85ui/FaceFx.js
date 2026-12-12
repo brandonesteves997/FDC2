@@ -87,9 +87,17 @@ function glow(c, o) {
     function cc(x) { return o.rgba(col.r, col.g, col.b, Math.max(0, Math.min(1, x))) }
     var dir = o.dir || "in"
     if (dir === "out" || dir === "both") {             // out from the edge into what is behind
-        c.save()
-        c.shadowColor = cc(a * 1.6); c.shadowBlur = M * 0.9
-        c.lineWidth = Math.max(2, M * 0.22); c.strokeStyle = cc(a * 1.6)
+        // S3e: built from a few soft strokes, widest and faintest first. The old version used the canvas's blurred
+        // shadow, which on a PC drawing without a graphics card took so long the Studio froze.
+        c.save(); c.lineJoin = "round"
+        var passes = 6
+        for (var pi = passes; pi >= 1; --pi) {
+            var t = pi / passes
+            c.lineWidth = Math.max(2, M * 1.7 * t)
+            c.strokeStyle = cc(a * 0.55 * (1.15 - t))
+            o.path(c); c.stroke()
+        }
+        c.lineWidth = Math.max(2, M * 0.16); c.strokeStyle = cc(a * 1.4)
         o.path(c); c.stroke()
         c.restore()
         c.save(); c.globalCompositeOperation = "destination-out"; c.fillStyle = "#000000"; o.path(c); c.fill(); c.restore()   // nothing inside

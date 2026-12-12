@@ -4,13 +4,13 @@ import E85
 import "UiStyle.js" as S
 import "HelpText.js" as H
 
-// S3: the TEST DRIVE tab (spec "Test Drive tab"). The theme exactly as the Head Unit shows it: the real head-unit
+// S3: the Test Drive tab (spec "Test Drive tab"). The theme exactly as the Head Unit shows it: the real head-unit
 // screen code at the screen profile, with its own side menu and touch, and no editor boxes or guides. Beside it the
 // built-in simulator (Drive) and the standards checks (Checks).
 //   top      Back to edit, Fit / Real size / Full screen (the Studio's Preview), another screen (preview only), touch sizes, quick switches
 //   middle   the head-unit view (touch overlay on top when switched on)
 //   bottom   drives: pick one, play / pause, speed, scrub bar, what it is doing now; the checks summary
-//   right    CONTROLS (every simulator value) and CHECKS (the standards checks, Run checks)
+//   right    Controls (every simulator value) and Checks (the standards checks, Run checks)
 Item {
     id: td
     property var prof: ({})                 // the theme's screen profile
@@ -46,29 +46,29 @@ Item {
         return t
     }
 
-    Rectangle { anchors.fill: parent; color: "#06080B" }
+    Rectangle { anchors.fill: parent; color: S.canvas }
 
     // ================================================================= toolbar
     Rectangle {
         id: toolbar
-        x: 0; y: 0; width: parent.width - td.rightW; height: 46
+        x: 0; y: 0; width: parent.width - td.rightW; height: 48
         color: S.panel
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: S.line }
         Row {
             x: 12; anchors.verticalCenter: parent.verticalCenter
-            spacing: 8
+            spacing: S.sp2
             UiButton { label: "‹  Back to edit"; tip: H.tip("td_back"); onClicked: td.backToEdit("") }
-            Rectangle { width: 1; height: 24; color: S.line }
-            Seg {
+            Rectangle { width: 1; height: S.sp6; color: S.line }
+            UiSegment {
                 options: [{ k: "fit", n: "Fit" }, { k: "real", n: "Real size" }]
                 current: td.viewMode; tip: H.tip("td_view")
                 onPicked: (k) => td.viewMode = k
             }
-            UiButton { label: "Full screen"; tip: H.tip("fullpreview"); onClicked: td.fullScreen() }
-            Rectangle { width: 1; height: 24; color: S.line }
+            UiButton { label: "▶ Preview"; tip: H.tip("fullpreview"); onClicked: td.fullScreen() }
+            Rectangle { width: 1; height: S.sp6; color: S.line }
             UiButton { label: "Touch sizes"; active: td.touchOn; tip: H.tip("td_touch"); onClicked: td.touchOn = !td.touchOn }
-            Rectangle { width: 1; height: 24; color: S.line }
-            Seg {
+            Rectangle { width: 1; height: S.sp6; color: S.line }
+            UiSegment {
                 options: [{ k: "day", n: "Day" }, { k: "night", n: "Night" }]
                 current: (td.v.dimmer || 0) > 0 ? "night" : "day"; tip: H.tip("td_quick")
                 onPicked: (k) => { Drive.active = true; Drive.set("lowbeam", k === "night"); Drive.set("dimmer", k === "night" ? 160 : 0) }
@@ -78,15 +78,15 @@ Item {
         }
         // another screen: preview only
         Item {
-            anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
-            width: 260; height: 32
+            anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
+            width: 260; height: S.ctrlH
             Rectangle {
                 anchors.fill: parent; radius: S.radius
                 color: pvm.containsMouse ? S.hover : S.bg; border.color: td.previewId !== "" ? S.warn : S.line
                 Text { x: 10; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 30; elide: Text.ElideRight
                        text: "Screen: " + (td.vprof.name || "-") + (td.previewId !== "" ? "  (preview)" : "")
                        color: td.previewId !== "" ? S.warn : S.text; font.pixelSize: S.fs }
-                Text { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                Text { anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
                        text: pvList.visible ? "▴" : "▾"; color: S.dim; font.pixelSize: S.fs }
                 MouseArea { id: pvm; anchors.fill: parent; hoverEnabled: true; onClicked: pvList.visible = !pvList.visible }
                 UiTip { text: H.tip("td_preview"); hovered: pvm.containsMouse && !pvList.visible }
@@ -99,15 +99,17 @@ Item {
         visible: false
         z: 50
         x: toolbar.width - 272; y: toolbar.height - 4
-        width: 260; height: Math.min(8, pvRep.count + 1) * 30 + 6; radius: S.radius
+        width: 260; height: Math.min(8, pvRep.count + 1) * S.ctrlH + 6; radius: S.radius
         color: S.panel2; border.color: S.line
         ListView {
-            anchors.fill: parent; anchors.margins: 3; clip: true
+            interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
+            UiScrollBar { target: pvRep }
+            anchors.fill: parent; anchors.margins: S.sp1; clip: true
             model: [{ id: "", name: "This theme's screen: " + (td.prof.name || "") }].concat(Profiles.list.filter(function (p) { return p.id !== Studio.profileId }))
             id: pvRep
             delegate: Rectangle {
                 required property var modelData
-                width: ListView.view.width; height: 30; radius: 4
+                width: ListView.view.width; height: S.ctrlH; radius: S.radius
                 color: pm.containsMouse ? S.hover : "transparent"
                 Text { x: 8; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 16; elide: Text.ElideRight
                        text: parent.modelData.name + (parent.modelData.width_px ? "  ·  " + parent.modelData.width_px + " x " + parent.modelData.height_px : "")
@@ -141,7 +143,7 @@ Item {
                 id: viewFrame
                 width: td.vW * viewArea.k; height: td.vH * viewArea.k
                 x: Math.max(0, (viewFlick.width - width) / 2); y: Math.max(0, (viewFlick.height - height) / 2)
-                color: "#000000"; border.color: S.line
+                color: S.black; border.color: S.line
                 // S3b: drawn at the size it is seen (not at 3840 x 1100 then shrunk): the same picture, a fraction of the work
                 Loader {
                     id: huLoader
@@ -170,14 +172,16 @@ Item {
                             required property var modelData
                             x: modelData.x; y: modelData.y
                             width: modelData.w; height: modelData.h
-                            color: modelData.ok ? "#2034C759" : "#40F0645A"
-                            border.color: modelData.ok ? "#34C759" : "#F0645A"; border.width: 1
+                            color: Qt.rgba(modelData.ok ? okC.r : badC.r, modelData.ok ? okC.g : badC.g, modelData.ok ? okC.b : badC.b, modelData.ok ? 0.13 : 0.25)
+                            border.color: modelData.ok ? S.ok : S.danger; border.width: 1
+                            readonly property color okC: S.ok
+                            readonly property color badC: S.danger
                             Text {
                                 visible: !parent.modelData.ok
                                 anchors.centerIn: parent
                                 text: parent.modelData.mm.toFixed(0) + " mm"
-                                color: "#FFFFFF"; font.pixelSize: 11; font.bold: true
-                                style: Text.Outline; styleColor: "#000000"
+                                color: S.white; font.pixelSize: S.fsSmall; font.bold: true
+                                style: Text.Outline; styleColor: S.black
                             }
                         }
                     }
@@ -193,29 +197,28 @@ Item {
         color: S.panel
         Rectangle { width: parent.width; height: 1; color: S.line }
         Row {
-            x: 16; y: 12; spacing: 10
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "DRIVE"; color: S.dim; font.pixelSize: S.fsHead; font.bold: true; font.letterSpacing: 0.8 }
+            x: 16; y: 12; spacing: S.sp3
+            Text { anchors.verticalCenter: parent.verticalCenter; text: "Drive"; color: S.dim; font.pixelSize: S.fsHead; font.bold: true }
             UiInfo { anchors.verticalCenter: parent.verticalCenter; tip: H.tip("td_drives") }
             Repeater {
                 model: Drive.scenarios
                 Rectangle {
                     required property var modelData
-                    height: 30; width: dn.implicitWidth + 18; radius: S.radius
-                    color: Drive.scenario === modelData.key ? S.accent : (dm.containsMouse ? S.hover : S.row)
-                    border.color: S.line
-                    Text { id: dn; anchors.centerIn: parent; text: parent.modelData.name; color: S.text; font.pixelSize: S.fs }
+                    height: S.ctrlH; width: dn.implicitWidth + S.sp6; radius: S.radius
+                    color: Drive.scenario === modelData.key ? S.accent : (dm.pressed ? S.btnPress : (dm.containsMouse ? S.btnHover : S.btn))   // S3e: the button look
+                    Text { id: dn; anchors.centerIn: parent; text: parent.modelData.name; color: Drive.scenario === parent.modelData.key ? S.bg : S.text; font.pixelSize: S.fs; font.bold: Drive.scenario === parent.modelData.key }
                     MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; onClicked: { Drive.load(parent.modelData.key); Drive.play() } }
                     UiTip { text: parent.modelData.hint + " (" + Math.round(parent.modelData.length) + " s)"; hovered: dm.containsMouse }
                 }
             }
         }
         Row {
-            x: 16; y: 54; spacing: 10
+            x: 16; y: 54; spacing: S.sp3
             UiButton { width: 74; label: Drive.playing ? "Pause" : "Play"; primary: !Drive.playing; enabled: Drive.scenario !== ""
-                       tip: "Play or pause the drive (Space)"; onClicked: Drive.playing ? Drive.pause() : Drive.play() }
-            Seg {
+                       tip: H.tip("td_play"); onClicked: Drive.playing ? Drive.pause() : Drive.play() }
+            UiSegment {
                 options: [{ k: "0.5", n: "0.5x" }, { k: "1", n: "1x" }, { k: "2", n: "2x" }, { k: "4", n: "4x" }]
-                current: "" + Drive.rate; tip: "Playback speed"
+                current: "" + Drive.rate; tip: H.tip("td_rate")
                 onPicked: (k) => Drive.rate = Number(k)
             }
             Text { anchors.verticalCenter: parent.verticalCenter; width: 70; horizontalAlignment: Text.AlignRight
@@ -226,7 +229,7 @@ Item {
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 4; radius: 2; color: S.line }
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width * (Drive.length > 0 ? Drive.position / Drive.length : 0); height: 4; radius: 2; color: S.accent }
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; x: parent.width * (Drive.length > 0 ? Drive.position / Drive.length : 0) - 7
-                            width: 14; height: 14; radius: 7; color: "#FFFFFF"; border.color: S.accent; border.width: 2; visible: Drive.scenario !== "" }
+                            width: 14; height: 14; radius: 7; color: S.white; border.color: S.accent; border.width: 2; visible: Drive.scenario !== "" }
                 MouseArea {
                     anchors.fill: parent; enabled: Drive.scenario !== ""
                     function at(mx) { return Math.max(0, Math.min(1, mx / scrub.width)) * Drive.length }
@@ -239,7 +242,7 @@ Item {
         Text {
             x: 16; y: 90; width: parent.width - 32; elide: Text.ElideRight
             color: S.dim; font.pixelSize: S.fs
-            text: (Drive.scenario !== "" ? "Now: " + (Drive.step || "-") + "    " : "Pick a drive above, or set the values by hand (CONTROLS)    ")
+            text: (Drive.scenario !== "" ? "Now: " + (Drive.step || "-") + "    " : "Pick a drive above, or set the values by hand (Controls)    ")
                   + (Drive.active ? "" : "Simulator off: the Studio is listening to e85_sim.py    ")
                   + (Checks.hasRun ? "Checks: " + Checks.blocks + " to fix, " + Checks.warns + " warning" + (Checks.warns === 1 ? "" : "s")
                                      + (Checks.fresh ? " (" + Checks.checkedAt + ")" : " (theme changed since, run again)")
@@ -257,14 +260,17 @@ Item {
         UiTabs {
             id: rtabs
             x: 1; width: parent.width - 1
-            tabs: [{ k: "controls", n: "CONTROLS", tip: H.tip("td_controls") },
-                   { k: "checks", n: "CHECKS" + (Checks.hasRun && Checks.blocks > 0 ? "  (" + Checks.blocks + ")" : ""), tip: H.tip("checks") }]
+            tabs: [{ k: "controls", n: "Controls", tip: H.tip("td_controls") },
+                   { k: "checks", n: "Checks" + (Checks.hasRun && Checks.blocks > 0 ? "  (" + Checks.blocks + ")" : ""), tip: H.tip("checks") }]
             current: td.rightTab
             onPicked: (k) => td.rightTab = k
         }
 
         // ---------------- CONTROLS
         Flickable {
+            id: ctlFl
+            interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
+            UiScrollBar { target: ctlFl }
             visible: td.rightTab === "controls"
             x: 1; y: rtabs.height; width: parent.width - 1; height: parent.height - rtabs.height
             contentHeight: ctl.height + 20; clip: true; boundsBehavior: Flickable.StopAtBounds
@@ -274,8 +280,8 @@ Item {
                 UiSection {
                     title: "Simulator"; tip: H.tip("td_controls")
                     UiSwitch { label: "Built-in simulator"; hint: Drive.active ? "The Studio drives the car data" : "Off: listening to e85_sim.py instead"
-                               checked: Drive.active; onToggled: (on) => Drive.active = on }
-                    UiButton { label: "Reset (engine running, parked)"; onClicked: { Drive.reset(); Drive.active = true } }
+                               tip: H.tip("td_sim"); checked: Drive.active; onToggled: (on) => Drive.active = on }
+                    UiButton { label: "Reset (engine running, parked)"; tip: H.tip("td_reset"); onClicked: { Drive.reset(); Drive.active = true } }
                 }
                 UiSection {
                     title: "Engine and road"
@@ -283,10 +289,10 @@ Item {
                     Val { label: "Road speed"; key: "speed"; lo: 0; hi: 160; unit: "mph"; dec: 0 }
                     Val { label: "Throttle"; key: "throttle"; lo: 0; hi: 100; unit: "%"; dec: 0 }
                     Text { text: "Gear" + (td.v.gear === "auto" ? "  (rpm set by hand)" : "  (rpm follows road speed)"); color: S.text; font.pixelSize: S.fs }
-                    Seg {
+                    UiSegment {
                         options: [{ k: "N", n: "N" }, { k: "1", n: "1" }, { k: "2", n: "2" }, { k: "3", n: "3" }, { k: "4", n: "4" },
                                   { k: "5", n: "5" }, { k: "6", n: "6" }, { k: "R", n: "R" }]
-                        current: td.v.gear || ""; tip: "The car does not report its gear: the head unit works it out from rpm and speed"
+                        current: td.v.gear || ""; tip: H.tip("td_gear")
                         onPicked: (k) => { Drive.active = true; Drive.setGear(k) }
                     }
                 }
@@ -301,9 +307,9 @@ Item {
                 }
                 UiSection {
                     title: "Ignition and car"
-                    Seg {
+                    UiSegment {
                         options: [{ k: "0", n: "Off" }, { k: "1", n: "Accessory" }, { k: "2", n: "Running" }, { k: "3", n: "Starting" }]
-                        current: "" + (td.v.ign !== undefined ? td.v.ign : 2); tip: "Ignition off dims the screen and starts the shut-down countdown, as in the car"
+                        current: "" + (td.v.ign !== undefined ? td.v.ign : 2); tip: H.tip("td_ign")
                         onPicked: (k) => { Drive.active = true; Drive.set("ign", Number(k)) }
                     }
                     Flag { label: "Sport"; key: "sport" }
@@ -317,9 +323,9 @@ Item {
                     Flag { label: "Passenger door open"; key: "doorP" }
                     Flag { label: "Locked"; key: "locked" }
                     Text { text: "Soft top"; color: S.text; font.pixelSize: S.fs }
-                    Seg {
+                    UiSegment {
                         options: [{ k: "0", n: "Closed" }, { k: "2", n: "Opening" }, { k: "1", n: "Open" }, { k: "3", n: "Closing" }]
-                        current: "" + (td.v.top || 0)
+                        current: "" + (td.v.top || 0); tip: H.tip("td_top")
                         onPicked: (k) => { Drive.active = true; Drive.set("top", Number(k)) }
                     }
                     Val { label: "Screen dimmer (night above 0)"; key: "dimmer"; lo: 0; hi: 255; unit: ""; dec: 0 }
@@ -345,16 +351,16 @@ Item {
                 UiSection {
                     title: "Steering wheel"
                     Flow {
-                        width: parent.width; spacing: 6
+                        width: parent.width; spacing: S.sp2
                         Repeater {
                             model: Drive.wheelButtons()
-                            UiButton { required property var modelData; label: modelData; onClicked: Drive.wheelButton(modelData) }
+                            UiButton { required property var modelData; label: modelData; tip: H.tipWith("td_wheel", modelData); onClicked: Drive.wheelButton(modelData) }
                         }
                     }
                 }
                 UiSection {
                     title: "Phone"
-                    UiSwitch { label: "Mock CarPlay picture"; hint: "The CarPlay item shows a connected phone"
+                    UiSwitch { label: "Mock CarPlay picture"; hint: "The CarPlay item shows a connected phone"; tip: H.tip("td_carplay")
                                checked: Projection.state !== "idle"; onToggled: (on) => Drive.mockCarPlay(on) }
                 }
             }
@@ -366,10 +372,10 @@ Item {
             x: 1; y: rtabs.height; width: parent.width - 1; height: parent.height - rtabs.height
             Column {
                 id: chHead
-                x: 12; y: 12; width: parent.width - 24; spacing: 8
+                x: 12; y: 12; width: parent.width - 24; spacing: S.sp2
                 Text {
                     width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: S.fs
-                    color: !Checks.hasRun ? S.dim : (Checks.blocks > 0 ? S.danger : (Checks.warns > 0 ? S.warn : "#34C759"))
+                    color: !Checks.hasRun ? S.dim : (Checks.blocks > 0 ? S.danger : (Checks.warns > 0 ? S.warn : S.ok))
                     text: !Checks.hasRun ? "Not checked yet."
                           : (Checks.blocks > 0 ? Checks.blocks + " thing" + (Checks.blocks === 1 ? "" : "s") + (Studio.themeMode === "cluster" ? " to fix before the theme can go to the car" : " below the standards (advice: Head unit themes can still be exported)")
                                                : (Checks.warns > 0 ? "Ready for the car, with " + Checks.warns + " warning" + (Checks.warns === 1 ? "" : "s")
@@ -379,6 +385,9 @@ Item {
                 UiButton { label: "Run checks"; primary: !Checks.fresh; tip: H.tip("checks"); onClicked: td.runChecks() }
             }
             ListView {
+                id: chkList
+                interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
+                UiScrollBar { target: chkList }
                 x: 0; y: chHead.y + chHead.height + 12; width: parent.width; height: parent.height - y
                 clip: true; spacing: 2; boundsBehavior: Flickable.StopAtBounds
                 model: Checks.results
@@ -387,13 +396,13 @@ Item {
                     width: ListView.view.width; height: ct.implicitHeight + 34
                     color: cm.containsMouse && modelData.item !== "" ? S.hover : S.row
                     Rectangle { width: 4; height: parent.height
-                                color: parent.modelData.level === "block" ? S.danger : (parent.modelData.level === "warn" ? S.warn : "#34C759") }
-                    Text { x: 14; y: 6; text: (parent.modelData.level === "block" ? "FIX  " : (parent.modelData.level === "warn" ? "WARNING  " : "OK  ")) + parent.modelData.check.toUpperCase()
+                                color: parent.modelData.level === "block" ? S.danger : (parent.modelData.level === "warn" ? S.warn : S.ok) }
+                    Text { x: 14; y: 6; text: (parent.modelData.level === "block" ? "Fix:  " : (parent.modelData.level === "warn" ? "Warning:  " : "OK:  ")) + parent.modelData.check
                            color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
                     Text { id: ct; x: 14; y: 24; width: parent.width - 28; wrapMode: Text.WordWrap; text: parent.modelData.text; color: S.text; font.pixelSize: S.fs }
                     MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; enabled: parent.modelData.item !== ""
                                 onClicked: td.backToEdit(parent.modelData.item) }
-                    UiTip { text: "Click to edit this item"; hovered: cm.containsMouse }
+                    UiTip { text: H.tip("td_result"); hovered: cm.containsMouse }
                 }
             }
         }
@@ -405,6 +414,7 @@ Item {
     // a value with a slider (lo .. hi)
     component Val: UiSlider {
         property string key: ""
+        tip: H.tipWith("td_value", label)
         property real lo: 0
         property real hi: 100
         property string unit: ""
@@ -417,28 +427,8 @@ Item {
     // an on / off value
     component Flag: UiSwitch {
         property string key: ""
+        tip: H.tipWith("td_flag", label)
         checked: td.v[key] === true
         onToggled: (on) => { Drive.active = true; Drive.set(key, on) }
-    }
-    // a few options side by side
-    component Seg: Row {
-        id: sg
-        property var options: []
-        property string current: ""
-        property string tip: ""
-        signal picked(string k)
-        Repeater {
-            model: sg.options
-            Rectangle {
-                required property var modelData
-                height: 30; width: Math.max(30, st.implicitWidth + 16)
-                radius: 4
-                color: sg.current === modelData.k ? S.accent : (sm2.containsMouse ? S.hover : S.row)
-                border.color: S.line
-                Text { id: st; anchors.centerIn: parent; text: parent.modelData.n; color: S.text; font.pixelSize: S.fs }
-                MouseArea { id: sm2; anchors.fill: parent; hoverEnabled: true; onClicked: sg.picked(parent.modelData.k) }
-                UiTip { text: sg.tip; hovered: sm2.containsMouse }
-            }
-        }
     }
 }

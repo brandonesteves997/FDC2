@@ -11,16 +11,16 @@ Column {
     property bool open: false
     default property alias content: body.data
     width: parent ? parent.width : 280
-    spacing: 6
+    spacing: S.sp2
     Rectangle {
-        width: parent.width; height: 34; radius: S.radius
+        width: parent.width; height: S.rowH; radius: S.radius
         color: fm.containsMouse ? S.hover : S.row
         border.color: fd.open ? S.accent : S.line; border.width: fd.open ? 2 : 1
         Text { id: fl; x: 10; anchors.verticalCenter: parent.verticalCenter; text: fd.label; color: S.text; font.pixelSize: S.fs; font.bold: true }
-        Text { anchors.right: chev.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
+        Text { anchors.right: chev.left; anchors.rightMargin: S.sp2; anchors.verticalCenter: parent.verticalCenter
                width: parent.width - fl.implicitWidth - 50; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
                text: fd.value; color: S.dim; font.pixelSize: S.fs }
-        Text { id: chev; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+        Text { id: chev; anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
                text: fd.open ? "▴" : "▾"; color: S.text; font.pixelSize: S.fs }
         MouseArea { id: fm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: fd.open = !fd.open }
         UiTip { text: fd.tip; hovered: fm.containsMouse }
@@ -29,6 +29,6 @@ Column {
         id: body
         visible: fd.open
         width: parent.width
-        spacing: 6
+        spacing: S.sp2
     }
 }

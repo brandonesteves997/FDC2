@@ -23,7 +23,8 @@ Canvas {
     property real offY: 0
     property real faceW: 0
     property real faceH: 0
-    readonly property var key: [style, alphaOut, "" + tone, faceShape, offX, offY, faceW, faceH, pathFn !== null,
+    property var redrawKey: null                // anything else that changes the outline (e.g. the gauge's Flip)
+    readonly property var key: [redrawKey, style, alphaOut, "" + tone, faceShape, offX, offY, faceW, faceH, pathFn !== null,
                                 cl.vig_amt, cl.vig_h, cl.vig_v, cl.vig_split, cl.vig_l, cl.vig_r, cl.vig_t, cl.vig_b]
     onKeyChanged: requestPaint()
     onWidthChanged: requestPaint()

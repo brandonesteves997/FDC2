@@ -1,5 +1,6 @@
 #include "studiochecks.h"
 
+#include <QColor>
 #include <QDateTime>
 #include <QFontMetricsF>
 #include <QHash>
@@ -284,6 +285,51 @@ void StudioChecks::measure(QQuickItem *screen, const QVariant &image, bool night
                         QStringLiteral("Warning lamp symbols are %1 mm, under the recommended %2 mm: make the lamps item bigger")
                             .arg(mm, 0, 'f', 1).arg(recMm, 0, 'f', 1), o.id)
                 : issue("pass", QStringLiteral("Lamp size"), QStringLiteral("Warning lamp symbols are %1 mm, large enough").arg(mm, 0, 'f', 1), o.id));
+        }
+    }
+
+    // ---- plugin trial: warning lamps against what is behind them (ISO 2575 4.6: symbols shall contrast well
+    //      with their background). The lamp colours are fixed, so this checks the theme around them. 3:1 is the
+    //      project's working level for symbols (the usual non-text minimum); ISO 2575 gives no number.
+    if (haveImg) {
+        for (const auto &pr : std::as_const(w.symbols)) {
+            QQuickItem *t = pr.first;
+            const Owner o = ownerOf(t, screen);
+            QColor back;
+            if (t->property("plated").toBool()) {
+                back = t->property("plateColour").value<QColor>();
+            } else {
+                const QRectF mr = t->mapRectToItem(screen, QRectF(0, 0, t->width(), t->height()))
+                                      .intersected(QRectF(0, 0, screen->width(), screen->height()));
+                const QRect pr2 = QRect(int(mr.x() * kx), int(mr.y() * ky), qMax(1, int(mr.width() * kx)), qMax(1, int(mr.height() * ky)))
+                                      .intersected(img.rect());
+                if (pr2.isEmpty())
+                    continue;
+                QList<QRgb> px;
+                const int step = qMax(1, int(qSqrt(double(pr2.width()) * pr2.height() / 3000.0)));
+                for (int y = pr2.top(); y <= pr2.bottom(); y += step) {
+                    const QRgb *line = reinterpret_cast<const QRgb *>(img.constScanLine(y));
+                    for (int x = pr2.left(); x <= pr2.right(); x += step)
+                        px << line[x];
+                }
+                std::sort(px.begin(), px.end(), [](QRgb a, QRgb b) { return lum(a) < lum(b); });
+                back = QColor::fromRgb(px.at(px.size() / 2));                  // mostly what the lamps sit on
+            }
+            const QVariant cv0 = t->property("lampColours");
+            const QVariantList cols = cv0.userType() == qMetaTypeId<QJSValue>() ? cv0.value<QJSValue>().toVariant().toList() : cv0.toList();
+            double worst = 1e9; QString worstName;
+            for (const QVariant &cv : cols) {
+                const QColor c = cv.value<QColor>().isValid() ? cv.value<QColor>() : QColor(cv.toString());
+                const double r = ratio(lum(c.rgb()), lum(back.rgb()));
+                if (r < worst) { worst = r; worstName = c.name(QColor::HexRgb).toUpper(); }
+            }
+            if (worst > 1e8)
+                continue;
+            const QString what = night ? QStringLiteral("Lamp contrast at night") : QStringLiteral("Lamp contrast by day");
+            m_rendered << (worst < 3.0
+                ? issue("block", what, QStringLiteral("A lit lamp (%1) has a contrast of %2:1 against what is behind it, under 3:1: use a darker background behind the lamps item")
+                                           .arg(worstName).arg(worst, 0, 'f', 1), o.id)
+                : issue("pass", what, QStringLiteral("Lowest lamp contrast %1:1, fine").arg(worst, 0, 'f', 1), o.id));
         }
     }
 

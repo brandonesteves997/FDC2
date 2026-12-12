@@ -38,6 +38,7 @@ StudioBackend::StudioBackend(E85Core &core, const QString &studioDataDir, const 
 {
     QDir().mkpath(libraryDir());
     QDir().mkpath(m_studioDir + "/autosave");
+    loadCustomShapes();                                   // S3e
     connect(&m_autosaveTimer, &QTimer::timeout, this, &StudioBackend::autosave);
     // S3: shownProfile follows the open theme, but only says so when the screen really changes (not on every edit)
     connect(this, &StudioBackend::docChanged, this, [this] {
@@ -967,4 +968,54 @@ int StudioBackend::canvasRoundTrip(E85Core &core, const QString &file)
     }
     out << "OK   " << d.name() << " (" << ids(d).size() << " items, day and night read back unchanged)" << Qt::endl;
     return 0;
+}
+
+
+// ---- S3e: custom card shapes (Shape tab > shape points > Save as custom shape) ----
+void StudioBackend::loadCustomShapes()
+{
+    QFile f(m_studioDir + QStringLiteral("/custom-shapes.json"));
+    if (!f.open(QIODevice::ReadOnly))
+        return;
+    const QJsonDocument d = QJsonDocument::fromJson(f.readAll());
+    if (d.isArray())
+        m_customShapes = d.array().toVariantList();
+}
+
+void StudioBackend::writeCustomShapes()
+{
+    QSaveFile f(m_studioDir + QStringLiteral("/custom-shapes.json"));
+    if (!f.open(QIODevice::WriteOnly))
+        return;
+    f.write(QJsonDocument(QJsonArray::fromVariantList(m_customShapes)).toJson(QJsonDocument::Indented));
+    f.commit();
+}
+
+QString StudioBackend::saveCustomShape(const QVariantList &pts, bool smooth)
+{
+    if (pts.size() < 6)
+        return QString();
+    int n = 1;                                            // the next free number
+    for (const QVariant &v : std::as_const(m_customShapes)) {
+        const QString nm = v.toMap().value(QStringLiteral("name")).toString();
+        if (nm.startsWith(QStringLiteral("Custom shape ")))
+            n = qMax(n, nm.mid(13).toInt() + 1);
+    }
+    QVariantMap m;
+    m.insert(QStringLiteral("name"), QStringLiteral("Custom shape %1").arg(n));
+    m.insert(QStringLiteral("pts"), pts);
+    m.insert(QStringLiteral("smooth"), smooth);
+    m_customShapes.append(m);
+    writeCustomShapes();
+    emit customShapesChanged();
+    return m.value(QStringLiteral("name")).toString();
+}
+
+void StudioBackend::deleteCustomShape(int index)
+{
+    if (index < 0 || index >= m_customShapes.size())
+        return;
+    m_customShapes.removeAt(index);
+    writeCustomShapes();
+    emit customShapesChanged();
 }

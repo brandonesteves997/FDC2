@@ -13,7 +13,7 @@ Column {
     signal chosen(string tone, string col)   // store it
     signal picking(string tone, string col)  // show it live (dragging on the wheel)
     width: parent ? parent.width : 280
-    spacing: 6
+    spacing: S.sp2
     property bool wheelOpen: false
     readonly property var roles: [ { k: "bg", n: "Background" }, { k: "card", n: "Card" }, { k: "accent", n: "Accent" },
                                    { k: "text", n: "Text" }, { k: "panel", n: "Panel" } ]
@@ -32,25 +32,26 @@ Column {
     }
     Flow {
         visible: ft.tone === "colour"
-        width: parent.width; spacing: 4
+        width: parent.width; spacing: S.sp1
         Repeater {
             model: ft.roles
             Rectangle {
                 required property var modelData
                 readonly property bool on: !ft.custom && (ft.col || "bg") === modelData.k
-                height: 30; width: rn.implicitWidth + 40; radius: S.radius
-                color: rma.containsMouse ? S.hover : S.row
+                height: S.ctrlH; width: rn.implicitWidth + 40; radius: S.radius
+                color: rma.containsMouse ? S.btnHover : S.btn
                 border.color: on ? S.accent : S.line; border.width: on ? 2 : 1
                 Rectangle { x: 6; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; radius: 4
-                            color: Theme[parent.modelData.k] !== undefined ? Theme[parent.modelData.k] : "#000000"; border.color: S.line }
+                            color: Theme[parent.modelData.k] !== undefined ? Theme[parent.modelData.k] : S.black; border.color: S.line }
                 Text { id: rn; x: 32; anchors.verticalCenter: parent.verticalCenter; text: parent.modelData.n; color: S.text; font.pixelSize: S.fs }
                 MouseArea { id: rma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: { ft.wheelOpen = false; ft.chosen("colour", parent.modelData.k) } }
+                UiTip { text: H.tipWith("fadecolour", parent.modelData.n); hovered: rma.containsMouse }
             }
         }
         Rectangle {                           // any colour: opens the colour wheel
-            height: 30; width: an.implicitWidth + 40; radius: S.radius
-            color: ama.containsMouse ? S.hover : S.row
+            height: S.ctrlH; width: an.implicitWidth + 40; radius: S.radius
+            color: ama.containsMouse ? S.btnHover : S.btn
             border.color: ft.custom || ft.wheelOpen ? S.accent : S.line; border.width: ft.custom ? 2 : 1
             Rectangle { x: 6; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; radius: 10; border.color: S.line
                         visible: !ft.custom
@@ -61,6 +62,7 @@ Column {
                         visible: ft.custom; color: ft.custom ? ft.col : "transparent" }
             Text { id: an; x: 32; anchors.verticalCenter: parent.verticalCenter; text: "Any colour"; color: S.text; font.pixelSize: S.fs }
             MouseArea { id: ama; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ft.wheelOpen = !ft.wheelOpen }
+            UiTip { text: H.tip("fadeany"); hovered: ama.containsMouse }
         }
     }
     Text {

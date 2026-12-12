@@ -8,7 +8,7 @@ Rectangle {
     property string current: ""
     signal picked(string k)
     width: parent ? parent.width : 300
-    height: 36
+    height: S.rowH
     color: S.panel
     Row {
         anchors.fill: parent

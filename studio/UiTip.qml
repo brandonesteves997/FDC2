@@ -21,7 +21,7 @@ Item {
         width: Math.min(300, tm.width + 2) + 20
         height: tt.implicitHeight + 14
         radius: 5
-        color: "#2B3139"; border.color: S.line
+        color: S.tipBg; border.color: S.line
         function place() {
             if (!tp.target || !parent) return
             var p = tp.target.mapToItem(parent, 0, 0), W = parent.width, H = parent.height

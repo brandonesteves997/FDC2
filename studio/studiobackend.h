@@ -52,6 +52,8 @@ class StudioBackend : public QObject
     Q_PROPERTY(bool nightView READ nightView NOTIFY docChanged)                 // S2: the canvas shows the night palette
     Q_PROPERTY(QString themeMode READ themeMode NOTIFY docChanged)              // S2: head_unit | cluster
     Q_PROPERTY(QStringList clusterMissing READ clusterMissing NOTIFY docChanged) // S2: what Cluster mode still needs
+    // S3e: card outlines saved from the shape points editor ("Custom shape 1", "2" ...), shared by every theme
+    Q_PROPERTY(QVariantList customShapes READ customShapes NOTIFY customShapesChanged)
 
 public:
     StudioBackend(E85Core &core, const QString &studioDataDir, const QString &headUnitDataDir, QObject *parent = nullptr);
@@ -126,8 +128,13 @@ public:
     // S3: where a picture really has something drawn: [x0, y0, x1, y1] as fractions (the selection box hugs it)
     Q_INVOKABLE QVariantList inkBounds(const QVariant &image) const;
     Q_INVOKABLE void endFilePreview();
+    // S3e: custom card shapes: [{ name, pts: [x0, y0, x1, y1 ...] (fractions), smooth }], kept in the Studio's data folder
+    QVariantList customShapes() const { return m_customShapes; }
+    Q_INVOKABLE QString saveCustomShape(const QVariantList &pts, bool smooth);   // returns the new name
+    Q_INVOKABLE void deleteCustomShape(int index);
 
 signals:
+    void customShapesChanged();
     void previewChanged();
     void docChanged();
     void filesChanged();
@@ -135,6 +142,9 @@ signals:
     void canvasReloaded(bool opened);               // S2: another theme opened (true) or undo / redo (false): the Edit panel resets
 
 private:
+    QVariantList m_customShapes;
+    void loadCustomShapes();
+    void writeCustomShapes();
     void setStatus(const QString &s);
     int importOldThemes();                          // S2: old themes go straight into the Library (once each)
     void edit(const ThemeDoc &next);                // records an undo step, then shows the change

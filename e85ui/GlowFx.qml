@@ -17,7 +17,8 @@ Canvas {
     readonly property real mg: Math.max(4, Math.min(faceW, faceH) * 0.16)
     x: -mg; y: -mg
     width: faceW + 2 * mg; height: faceH + 2 * mg
-    readonly property var key: [faceShape, "" + colour, strength, dir, faceW, faceH, pathFn !== null]
+    property var redrawKey: null                // anything else that changes the outline (e.g. the gauge's Flip)
+    readonly property var key: [redrawKey, faceShape, "" + colour, strength, dir, faceW, faceH, pathFn !== null]
     onKeyChanged: requestPaint()
     Component.onCompleted: requestPaint()
     onPaint: {

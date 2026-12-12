@@ -23,15 +23,15 @@ Item {
     UiTip { text: sl.tip; hovered: slh.containsMouse }
     Text { x: 0; y: 0; text: sl.label; color: S.text; font.pixelSize: S.fs; width: parent.width * 0.6; elide: Text.ElideRight }
     Rectangle { anchors.right: parent.right; y: -1; visible: sl.valueText !== ""; height: 20; width: vt.implicitWidth + 12; radius: 10; color: S.row
-                Text { id: vt; anchors.centerIn: parent; text: sl.valueText; color: S.text; font.pixelSize: S.fsSmall + 1 } }
+                Text { id: vt; anchors.centerIn: parent; text: sl.valueText; color: S.text; font.pixelSize: S.fsSmall } }
     Item {
         id: track
         x: 10; y: 22; width: parent.width - 20; height: 26
         Rectangle { anchors.verticalCenter: parent.verticalCenter; x: -10; width: parent.width + 20; height: 10; radius: 5; color: S.bg; border.color: S.line }
         Rectangle { anchors.verticalCenter: parent.verticalCenter; x: -10; width: sl.shown * parent.width + 10; height: 10; radius: 5
-                    gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: S.accentDim } GradientStop { position: 1; color: S.accent } } }
+                    color: S.accent }
         Rectangle { anchors.verticalCenter: parent.verticalCenter; x: sl.shown * (parent.width) - 11
-                    width: dragMa.pressed ? 26 : 22; height: width; radius: width / 2; color: "#FFFFFF"; border.color: S.accent; border.width: 3 }
+                    width: dragMa.pressed ? 26 : 22; height: width; radius: width / 2; color: S.white; border.color: S.accent; border.width: 3 }
         MouseArea {
             id: dragMa
             anchors.fill: parent; anchors.topMargin: -8; anchors.bottomMargin: -8; anchors.leftMargin: -12; anchors.rightMargin: -12

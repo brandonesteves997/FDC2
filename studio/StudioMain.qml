@@ -32,6 +32,13 @@ Window {
     readonly property color cDim: S.dim
     readonly property color cAccent: S.accent
     readonly property color cWarn: S.warn
+    // S3e: the car the open theme is made for gives the gauges their normal ranges (File > Car)
+    Binding { target: Vehicles; property: "current"; value: Studio.vehicleId }
+    Connections { target: Vehicles; function onChanged() { M.setCar(Vehicles.ranges) } }
+    Component.onCompleted: M.setCar(Vehicles.ranges)
+    readonly property string carName: { var l = Vehicles.list
+                                        for (var i = 0; i < l.length; ++i) if (l[i].id === Studio.vehicleId) return l[i].name
+                                        return Studio.vehicleName }
 
     property bool realSize: false
     // S2: side panels can be dragged wider or narrower at their inner edge, and folded to a thin strip
@@ -42,11 +49,11 @@ Window {
     readonly property real stripW: 22
     readonly property real leftEdge: leftOpen ? leftW : stripW
     readonly property real rightEdge: !Studio.hasDoc ? 0 : (rightOpen ? rightW : stripW)     // hidden until a theme is open
-    property string tab: "file"             // parts | file | help (starts on FILE; PARTS appears once a theme is open)
+    property string tab: "file"             // parts | file | help (starts on FILE; Parts appears once a theme is open)
     property bool snapOn: true              // S2: snap to screen edges, centre lines and other items (hold Alt to place freely)
     property bool zonesOn: false            // S2: show the layout zones on the canvas
     property string selId: ""               // S2: item selected on the canvas
-    property bool testDrive: false          // S3: the TEST DRIVE tab is showing instead of the editor
+    property bool testDrive: false          // S3: the Test Drive tab is showing instead of the editor
     // (reading Layouts.freeWidgets makes this follow every Layouts change; currentShapes() alone would not)
     readonly property var shapes: Studio.hasDoc && Layouts.activeKey === Studio.canvasKey && Layouts.freeWidgets !== null ? Layouts.currentShapes() : []
     function shapeById(id) { for (var i = 0; i < shapes.length; ++i) if (shapes[i].id === id) return shapes[i]; return null }
@@ -69,7 +76,7 @@ Window {
         case "right.tester": t = inspector; break
         case "top.test": t = testBtn; break
         case "td.toolbar": case "td.view": case "td.drives": case "td.controls": case "td.checks":
-            if (!Studio.hasDoc) { flash.note = "Open a theme first, then press TEST DRIVE"; t = canvasArea; break }
+            if (!Studio.hasDoc) { flash.note = "Open a theme first, then press Test Drive"; t = canvasArea; break }
             win.openTestDrive(false)
             t = testDriveTab.showMe(where); break
         case "left.parts": case "left.file": case "left.help": case "left.edge":
@@ -87,7 +94,7 @@ Window {
         flash.target = t
         flash.restartFlash()
     }
-    // S3: the TEST DRIVE tab. play = start the Test sweep (the Test button next to Save)
+    // S3: the Test Drive tab. play = start the Test sweep (the Test button next to Save)
     function openTestDrive(play) {
         if (!Studio.hasDoc) return
         testDrive = true
@@ -141,11 +148,21 @@ Window {
     readonly property int pxH: prof.height_px || 1100
 
     // ---- keyboard ----
-    Shortcut { sequence: StandardKey.Undo; onActivated: Studio.undo() }
-    Shortcut { sequence: StandardKey.Redo; onActivated: Studio.redo() }
+    Shortcut { sequences: [StandardKey.Undo]; onActivated: Studio.undo() }
+    Shortcut { sequences: [StandardKey.Redo]; onActivated: Studio.redo() }
     Shortcut { sequence: "Ctrl+Y"; onActivated: Studio.redo() }
-    Shortcut { sequence: "Esc"; onActivated: win.selId = "" }          // close the selected item
-    Shortcut { sequence: StandardKey.Save; onActivated: win.doSave("") }
+    // S3e: Esc first cancels an R rotation, otherwise closes the selected item
+    Shortcut { sequence: "Esc"; onActivated: { if (overlay.rotKeyOn()) overlay.cancelRotKey(); else if (inspector.ptsOnScreen) inspector.ptsOnScreen = false; else win.selId = "" } }
+    // S3e: item keys (Help > Keyboard). They stay off while a text box has the cursor, so typing is never taken.
+    readonly property bool typing: activeFocusItem !== null && activeFocusItem !== undefined && ("cursorPosition" in activeFocusItem)
+    readonly property bool itemKeys: Studio.hasDoc && Studio.previewPath === "" && !win.testDrive && !win.typing
+    Shortcut { sequences: ["Delete", "Backspace"]; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.removeItem() }
+    Shortcut { sequences: [StandardKey.Copy]; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.copyItem() }
+    Shortcut { sequences: [StandardKey.Paste]; enabled: win.itemKeys && inspector.itemClip !== null; onActivated: { var nid = inspector.pasteItem(); if (nid !== "") win.selId = nid } }
+    Shortcut { sequences: ["Ctrl+D"]; enabled: win.itemKeys && win.selId !== ""; onActivated: { var nid = inspector.duplicateItem(); if (nid !== "") win.selId = nid } }
+    Shortcut { sequence: "F"; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.flipItem() }
+    Shortcut { sequence: "R"; enabled: win.itemKeys && win.selId !== "" && overlay.drag === null && !inspector.ptsOnScreen; onActivated: overlay.startRotKey() }
+    Shortcut { sequences: [StandardKey.Save]; onActivated: win.doSave("") }
 
     // Save at once, then add a Library preview grabbed from the canvas (if the grab works on this PC).
     // asName = "" saves in place (a new theme uses its own name).
@@ -166,25 +183,28 @@ Window {
         id: topBar
         x: 0; y: 0; width: parent.width; height: 48
         color: cPanel
-        gradient: Gradient { GradientStop { position: 0; color: S.panelTop } GradientStop { position: 1; color: S.panelBottom } }
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: cLine }
 
+        // plugin trial: the name and the theme name only use the room the buttons leave, so they never sit under them
         Text {
             id: appName
             x: 20; anchors.verticalCenter: parent.verticalCenter
-            text: "E85 Theme Studio"; color: cText; font.pixelSize: 15; font.bold: true
+            visible: barRow.x > x + implicitWidth + S.sp4
+            text: "E85 Theme Studio"; color: cText; font.pixelSize: S.fs; font.bold: true
         }
         Text {
-            anchors.left: appName.right; anchors.leftMargin: 24; anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(80, Math.min(300, parent.width - 1440 - appName.width)); elide: Text.ElideRight
+            x: appName.visible ? appName.x + appName.implicitWidth + S.sp6 : 20
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(300, barRow.x - x - S.sp4); visible: width > 60; elide: Text.ElideRight
             text: Studio.hasDoc ? Studio.docName + (Studio.dirty ? "  (unsaved)" : "") : "No theme open"
-            color: Studio.dirty ? cWarn : cDim; font.pixelSize: 16
+            color: Studio.dirty ? cWarn : cDim; font.pixelSize: S.fs
         }
         Row {
-            anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
-            spacing: 8
+            id: barRow
+            anchors.right: parent.right; anchors.rightMargin: S.sp4; anchors.verticalCenter: parent.verticalCenter
+            spacing: S.sp2
             // grouped left to right: editor or test drive | what the theme is for | how the canvas shows it | canvas tools | history and saving
-            Segment {
+            UiSegment {
                 id: editSeg
                 options: [{ k: "edit", n: "Edit" }, { k: "test", n: "Test Drive" }]
                 current: win.testDrive ? "test" : "edit"
@@ -195,8 +215,8 @@ Window {
             Sep {}
             BarButton { id: screenBtn; label: "Screen: " + (prof.name || "-") + "  ▾"; maxW: 220; active: screenMenu.visible; tip: H.tip("screen")
                         onClicked: screenMenu.openUnder(screenBtn) }
-            BarButton { id: carBtn; label: "Car: " + Studio.vehicleName; maxW: 170; enabled: Studio.hasDoc; tip: H.tip("car"); onClicked: panel.go("car") }
-            Segment {
+            BarButton { id: carBtn; label: "Car: " + win.carName; maxW: 170; enabled: Studio.hasDoc; tip: H.tip("car"); onClicked: panel.go("car") }
+            UiSegment {
                 id: modeSeg
                 options: [{ k: "head_unit", n: "Head unit" }, { k: "cluster", n: "Cluster" }]
                 current: Studio.hasDoc ? Studio.themeMode : ""
@@ -206,7 +226,7 @@ Window {
                 onPicked: (k) => Studio.setThemeMode(k)
             }
             Sep {}
-            Segment {
+            UiSegment {
                 id: daySeg
                 options: [{ k: "day", n: "Day" }, { k: "night", n: "Night" }]
                 current: Studio.nightView ? "night" : "day"
@@ -214,7 +234,7 @@ Window {
                 tip: H.tip("daynight")
                 onPicked: (k) => Studio.setNightView(k === "night")
             }
-            Segment {
+            UiSegment {
                 id: fitSeg
                 options: [{ k: "fit", n: "Fit" }, { k: "real", n: "Real size" }]
                 current: win.realSize ? "real" : "fit"
@@ -232,7 +252,7 @@ Window {
             BarButton { label: "Redo"; enabled: Studio.canRedo; tip: H.tip("undo"); onClicked: Studio.redo() }
             BarButton { id: saveBtn; label: "Save"; enabled: Studio.hasDoc; active: Studio.dirty; tip: H.tip("save"); onClicked: win.doSave("") }
             BarButton { id: testBtn; label: "Test"; enabled: Studio.hasDoc; tip: H.tip("test"); onClicked: win.openTestDrive(true) }
-            BarButton { id: helpBtn; label: "?"; tip: "Help: every tool explained"; onClicked: win.tab = "help" }
+            BarButton { id: helpBtn; label: "?"; tip: H.tip("help"); onClicked: win.tab = "help" }
         }
     }
 
@@ -254,42 +274,61 @@ Window {
             if (p === "saveas") saName.text = Studio.docPath === "" ? "" : Studio.docName
             stack = stack.concat([p])
         }
-        function back() { armed = ""; if (page === "libitem") Studio.endFilePreview(); if (stack.length > 1) stack = stack.slice(0, stack.length - 1) }
+        function back() { armed = ""; if (page === "libitem" || page === "library") Studio.endFilePreview(); if (stack.length > 1) stack = stack.slice(0, stack.length - 1) }
         function home() { armed = ""; Studio.endFilePreview(); stack = ["root"] }
-        readonly property var titles: ({ root: "THEME", library: "LIBRARY", old: "OLD THEMES", screen: "SCREEN",
-                                         newprofile: "NEW SCREEN PROFILE", car: "CAR", details: "THEME DETAILS",
-                                         saveas: "SAVE", usb: "EXPORT TO USB", libitem: "THEME FILE", newtheme: "NEW THEME" })
+        // S3e: a car being made or changed (File > Car > Add a car / Change)
+        property var carDraft: null
+        readonly property var carRows: [
+            { k: "rpm", n: "RPM", u: "rpm", f: ["min", "max", "danger"] },
+            { k: "speed_mph", n: "Speed in mph", u: "mph", f: ["min", "max"] },
+            { k: "speed_kmh", n: "Speed in km/h", u: "km/h", f: ["min", "max"] },
+            { k: "coolant", n: "Coolant", u: "°C", f: ["min", "max", "danger"] },
+            { k: "oil", n: "Oil", u: "°C", f: ["min", "max", "danger"] },
+            { k: "fuel", n: "Fuel", u: "%", f: ["min", "max", "low"] },
+            { k: "volt", n: "Battery", u: "V", f: ["min", "max", "low"] },
+            { k: "throttle", n: "Throttle", u: "%", f: ["min", "max"] } ]
+        readonly property var carFieldNames: ({ min: "Starts at", max: "Ends at", danger: "Danger from", low: "Warning below" })
+        function editCar(v, asNew) {             // v: a car from Vehicles.list; asNew: start a new car from it
+            var d = JSON.parse(JSON.stringify(v))
+            panel.carDraft = { id: asNew ? "" : d.id, name: asNew ? "" : d.name, engine: asNew ? "" : (d.engine || ""),
+                               redline_rpm: d.redline_rpm || 6500, gauges: d.gauges || {} }
+            Vehicles.reload()
+            go("editcar")
+        }
+        function setCarG(k, f, txt) {
+            var d = JSON.parse(JSON.stringify(panel.carDraft))
+            if (!d.gauges[k]) d.gauges[k] = {}
+            if (txt === "") { if (f === "danger" || f === "low") d.gauges[k][f] = -1; else delete d.gauges[k][f] }   // empty danger / warning = none
+            else d.gauges[k][f] = Number(txt)
+            panel.carDraft = d
+        }
+        function setCar1(k, v) { var d = JSON.parse(JSON.stringify(panel.carDraft)); d[k] = v; panel.carDraft = d }
+        readonly property var titles: ({ root: "Theme", library: "Library", old: "Old themes", screen: "Screen",
+                                         newprofile: "New screen profile", car: "Car", editcar: "Car details", details: "Theme details",
+                                         saveas: "Save", usb: "Export to USB", libitem: "Theme file", newtheme: "New theme" })
         // opening something else while there are unsaved changes needs a second tap
         function guarded(key, action) {
             if (!Studio.dirty || armed === key) { armed = ""; action(); return }
             armed = key
         }
 
-        // S2: two tabs - PARTS (the gallery) and FILE (Library, screen, car, save, export)
-        Row {
+        // S2: tabs - Parts (the gallery), File (Library, screen, car, save, export) and Help.
+        // plugin trial: the kit's UiTabs, so these match every other tab row and carry their tips
+        UiTabs {
             id: tabRow
-            width: parent.width - 1 - 30; height: 40
-            Repeater {
-                model: Studio.hasDoc ? [ { k: "parts", n: "PARTS" }, { k: "file", n: "FILE" }, { k: "help", n: "HELP" } ]
-                                     : [ { k: "file", n: "FILE" }, { k: "help", n: "HELP" } ]
-                Rectangle {
-                    required property var modelData
-                    width: tabRow.width / (Studio.hasDoc ? 3 : 2); height: tabRow.height
-                    color: win.tab === modelData.k ? cRowHi : cPanel
-                    Text { anchors.centerIn: parent; text: modelData.n; color: win.tab === parent.modelData.k ? cText : cDim
-                           font.pixelSize: 12; font.bold: true; font.letterSpacing: 1 }
-                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 3; color: win.tab === parent.modelData.k ? cAccent : cLine }
-                    MouseArea { anchors.fill: parent; onClicked: win.tab = parent.modelData.k }
-                }
-            }
+            width: parent.width - 1 - 30
+            tabs: Studio.hasDoc ? [ { k: "parts", n: "Parts", tip: H.tip("parts") }, { k: "file", n: "File", tip: H.tip("files") }, { k: "help", n: "Help", tip: H.tip("help") } ]
+                                : [ { k: "file", n: "File", tip: H.tip("files") }, { k: "help", n: "Help", tip: H.tip("help") } ]
+            current: win.tab
+            onPicked: (k) => win.tab = k
         }
         Rectangle {                                 // fold the left panel away
             x: tabRow.width; width: 30; height: tabRow.height
             color: lfm.containsMouse ? cRowHi : cPanel
-            Text { anchors.centerIn: parent; text: "\u00AB"; color: cDim; font.pixelSize: 16 }
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 3; color: cLine }
+            Text { anchors.centerIn: parent; text: "\u00AB"; color: cDim; font.pixelSize: S.fsLarge }
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: cLine }
             MouseArea { id: lfm; anchors.fill: parent; hoverEnabled: true; onClicked: win.leftOpen = false }
-            UiTip { text: "Fold this panel away (drag its edge to resize it)"; hovered: lfm.containsMouse }
+            UiTip { text: H.tip("panels"); hovered: lfm.containsMouse }
         }
 
         // header: Back always in the same place
@@ -298,24 +337,24 @@ Window {
             visible: win.tab === "file"
             y: tabRow.height
             width: parent.width - 1; height: 48; color: cPanel
-            Rectangle {
+            BarButton {
                 id: backBtn
                 visible: panel.stack.length > 1
-                x: 8; y: 8; width: 72; height: 32; radius: 6
-                color: backMa.pressed ? cRowHi : "transparent"
-                border.color: cLine
-                Text { anchors.centerIn: parent; text: "‹  Back"; color: cText; font.pixelSize: 13 }
-                MouseArea { id: backMa; anchors.fill: parent; onClicked: panel.back() }
+                x: S.sp2; anchors.verticalCenter: parent.verticalCenter
+                label: "‹  Back"; tip: H.tip("back")
+                onClicked: panel.back()
             }
             Text {
                 anchors.left: parent.left; anchors.leftMargin: panel.stack.length > 1 ? 92 : 14
                 anchors.verticalCenter: parent.verticalCenter
-                text: panel.titles[panel.page] || ""; color: cDim; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.8
+                text: panel.titles[panel.page] || ""; color: cText; font.pixelSize: S.fsLarge; font.bold: true
             }
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: cLine }
         }
 
         Flickable {
+            interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
+            UiScrollBar { target: list }
             id: list
             visible: win.tab === "file"
             anchors.top: head.bottom; anchors.bottom: parent.bottom
@@ -333,17 +372,17 @@ Window {
                 Column {
                     width: parent.width; spacing: 2
                     visible: panel.page === "root"
-                    MenuRow { label: "New theme"; hint: "Choose the screen and starting colours"; accent: true; arrow: true; onClicked: panel.go("newtheme") }
-                    MenuRow { label: "Library"; hint: Studio.library.length + " saved theme" + (Studio.library.length === 1 ? "" : "s"); arrow: true; onClicked: panel.go("library") }
-                    MenuRow { label: "Screen"; hint: (prof.name || "-") + "  ·  " + pxW + " x " + pxH; arrow: true; onClicked: panel.go("screen") }
-                    MenuRow { label: "Car"; hint: Studio.vehicleName; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("car") }
-                    MenuRow { label: "Theme details"; hint: Studio.hasDoc ? Studio.docName + (Studio.docAuthor !== "" ? "  ·  " + Studio.docAuthor : "") : "No theme open"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("details") }
-                    MenuRow { label: "Save"; hint: !Studio.hasDoc ? "No theme open" : (Studio.dirty ? "Unsaved changes" : "Saved"); enabled: Studio.hasDoc; onClicked: win.doSave("") }
-                    MenuRow { label: "Save as"; hint: "Save a copy under a new name"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("saveas") }
-                    MenuRow { label: "Export to USB"; hint: "Copy this theme to E85/themes on a stick"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("usb") }
-                    MenuRow { visible: Studio.autosaveTime !== ""; label: "Restore unsaved work"; hint: "Autosaved " + Studio.autosaveTime; accent: true
+                    MenuRow { tip: H.tip("newtheme"); label: "New theme"; hint: "Choose the screen and starting colours"; accent: true; arrow: true; onClicked: panel.go("newtheme") }
+                    MenuRow { tip: H.tip("library"); label: "Library"; hint: Studio.library.length + " saved theme" + (Studio.library.length === 1 ? "" : "s"); arrow: true; onClicked: panel.go("library") }
+                    MenuRow { tip: H.tip("screen"); label: "Screen"; hint: (prof.name || "-") + "  ·  " + pxW + " x " + pxH; arrow: true; onClicked: panel.go("screen") }
+                    MenuRow { tip: H.tip("car"); label: "Car"; hint: win.carName; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("car") }
+                    MenuRow { tip: H.tip("details"); label: "Theme details"; hint: Studio.hasDoc ? Studio.docName + (Studio.docAuthor !== "" ? "  ·  " + Studio.docAuthor : "") : "No theme open"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("details") }
+                    MenuRow { tip: H.tip("save"); label: "Save"; hint: !Studio.hasDoc ? "No theme open" : (Studio.dirty ? "Unsaved changes" : "Saved"); enabled: Studio.hasDoc; onClicked: win.doSave("") }
+                    MenuRow { tip: H.tip("saveas"); label: "Save as"; hint: "Save a copy under a new name"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("saveas") }
+                    MenuRow { tip: H.tip("export"); label: "Export to USB"; hint: "Copy this theme to E85/themes on a stick"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("usb") }
+                    MenuRow { tip: H.tip("autosave"); visible: Studio.autosaveTime !== ""; label: "Restore unsaved work"; hint: "Autosaved " + Studio.autosaveTime; accent: true
                               onClicked: panel.guarded("restore", function() { Studio.restoreAutosave() }) }
-                    MenuRow { visible: Studio.autosaveTime !== ""; label: panel.armed === "discard" ? "Tap again to throw it away" : "Throw away unsaved work"; hint: "Deletes the autosave copy"
+                    MenuRow { tip: H.tip("autosave"); visible: Studio.autosaveTime !== ""; label: panel.armed === "discard" ? "Tap again to throw it away" : "Throw away unsaved work"; hint: "Deletes the autosave copy"
                               onClicked: { if (panel.armed === "discard") { panel.armed = ""; Studio.discardAutosave() } else panel.armed = "discard" } }
                 }
 
@@ -353,14 +392,17 @@ Window {
                     visible: panel.page === "library"
                     Repeater {
                         model: panel.page === "library" ? Studio.library : []
-                        MenuRow {
+                        MenuRow { tip: H.tip("library");
                             label: modelData.name
                             hint: modelData.problem !== "" ? modelData.problem
                                   : "Made for " + modelData.designedFor + "  ·  " + modelData.modified
                             marked: modelData.file === Studio.docPath
                             warn: modelData.problem !== ""
                             arrow: modelData.file !== Studio.docPath
-                            onClicked: { panel.libSel = modelData; if (modelData.file !== Studio.docPath) Studio.previewFile(modelData.file); panel.go("libitem") }
+                            lit: modelData.file !== Studio.docPath && modelData.file === Studio.previewPath
+                            // one click: preview it on the canvas only. Double click: its page (Open, Duplicate, Rename, Delete)
+                            onClicked: { panel.libSel = modelData; if (modelData.file !== Studio.docPath) Studio.previewFile(modelData.file); else Studio.endFilePreview() }
+                            onDoubleClicked: { panel.libSel = modelData; if (modelData.file !== Studio.docPath) Studio.previewFile(modelData.file); panel.go("libitem") }
                         }
                     }
                     InfoText { visible: Studio.library.length === 0; text: "No saved themes yet. Start one with New theme (one step back)." }
@@ -372,19 +414,19 @@ Window {
                     visible: panel.page === "libitem" && panel.libSel !== null
                     readonly property var t: panel.libSel || ({ name: "", file: "" })
                     readonly property bool isOpen: t.file === Studio.docPath
-                    InfoText { text: parent.t.name + (parent.isOpen ? "  (open now)" : ""); color: win.cText; font.pixelSize: 17 }
-                    MenuRow {
+                    InfoText { text: parent.t.name + (parent.isOpen ? "  (open now)" : ""); color: win.cText; font.pixelSize: S.fsLarge }
+                    MenuRow { tip: H.tip("library");
                         visible: !parent.isOpen
                         label: panel.armed === "open" ? "Tap again to open anyway" : "Open"
                         hint: panel.armed === "open" ? "Your unsaved changes to " + Studio.docName + " are lost" : "Work on it (it is only being shown now)"
                         warn: panel.armed === "open"; accent: true
                         onClicked: { var f = parent.t.file; panel.guarded("open", function() { if (Studio.openFile(f)) panel.home() }) }
                     }
-                    MenuRow { label: "Duplicate"; hint: "Save a copy in the Library"; onClicked: { if (Studio.duplicateFile(parent.t.file)) panel.back() } }
+                    MenuRow { tip: H.tip("library"); label: "Duplicate"; hint: "Save a copy in the Library"; onClicked: { if (Studio.duplicateFile(parent.t.file)) panel.back() } }
                     Field { id: renName; label: "Rename to"; text: parent.t.name }
-                    MenuRow { label: "Rename"; hint: "Gives the theme the name above"
+                    MenuRow { tip: H.tip("library"); label: "Rename"; hint: "Gives the theme the name above"
                               onClicked: { if (Studio.renameFile(parent.t.file, renName.text)) panel.back() } }
-                    MenuRow {
+                    MenuRow { tip: H.tip("library");
                         label: panel.armed === "del" ? "Tap again to delete" : "Delete"
                         hint: panel.armed === "del" ? "Removes the file from the Library" : (parent.isOpen ? "It stays open, unsaved" : "")
                         warn: panel.armed === "del"
@@ -395,7 +437,7 @@ Window {
                 // ---------------- S2: new theme: screen size, resolution, starting colours (named when saved)
                 Column {
                     id: nt
-                    x: 14; width: parent.width - 28; spacing: 12
+                    x: 14; width: parent.width - 28; spacing: S.sp3
                     visible: panel.page === "newtheme"
                     property string size: "14"                 // S3: or "custom" (then the box below)
                     property string res: "3840x1100"
@@ -410,14 +452,14 @@ Window {
                     readonly property real diag: size === "custom" ? (Number(ntD.text) || 0) : Number(size)
                     readonly property var pv: Profiles.preview(diag, w, h, 0, 0)
                     Item { width: 1; height: 4 }
-                    UiDropdown {
+                    UiDropdown { tip: H.tip("newtheme");
                         label: "Screen size"
                         options: nt.sizes.map(function (z) { return { k: z, n: z + " inch" } }).concat([{ k: "custom", n: "Custom size ..." }])
                         current: nt.size
                         onPicked: (k) => nt.size = k
                     }
-                    UiField { id: ntD; visible: nt.size === "custom"; width: parent.width; label: "Diagonal"; suffix: "inch"; numeric: true; placeholder: "10.1" }
-                    UiDropdown {
+                    UiField { tip: H.tip("newtheme"); id: ntD; visible: nt.size === "custom"; width: parent.width; label: "Diagonal"; suffix: "inch"; numeric: true; placeholder: "10.1" }
+                    UiDropdown { tip: H.tip("newtheme");
                         label: "Resolution"
                         options: nt.resList.map(function (r) { return { k: r, n: r.replace("x", " x ") } }).concat([{ k: "custom", n: "Custom resolution ..." }])
                         current: nt.res
@@ -425,23 +467,23 @@ Window {
                     }
                     Row {
                         visible: nt.res === "custom"
-                        width: parent.width; spacing: 8
-                        UiField { id: ntW; width: (parent.width - 8) / 2; label: "Width"; suffix: "px"; numeric: true; placeholder: "1280" }
-                        UiField { id: ntH; width: (parent.width - 8) / 2; label: "Height"; suffix: "px"; numeric: true; placeholder: "720" }
+                        width: parent.width; spacing: S.sp2
+                        UiField { tip: H.tip("newtheme"); id: ntW; width: (parent.width - 8) / 2; label: "Width"; suffix: "px"; numeric: true; placeholder: "1280" }
+                        UiField { tip: H.tip("newtheme"); id: ntH; width: (parent.width - 8) / 2; label: "Height"; suffix: "px"; numeric: true; placeholder: "720" }
                     }
-                    UiDropdown {
+                    UiDropdown { tip: H.tip("newtheme");
                         label: "Starting colours"
                         options: panel.page === "newtheme" ? Theme.themeList().map(function (t) { return { k: t.key, n: t.name, c1: "" + t.bg, c2: "" + t.accent } }) : []
                         current: nt.colours
                         onPicked: (k) => nt.colours = k
                     }
                     Text {
-                        width: parent.width; wrapMode: Text.WordWrap; color: cDim; font.pixelSize: 12
+                        width: parent.width; wrapMode: Text.WordWrap; color: cDim; font.pixelSize: S.fsSmall
                         text: nt.w > 0 && nt.h > 0 && nt.pv.width_mm > 0
                               ? "Screen " + nt.pv.width_mm + " x " + nt.pv.height_mm + " mm  ·  shape " + nt.pv.shape + "  ·  " + nt.pv.px_per_mm.toFixed(1) + " px per mm"
                               : "Enter the width and height in pixels"
                     }
-                    MenuRow {
+                    MenuRow { tip: H.tip("newtheme");
                         width: parent.width
                         label: panel.armed === "new" ? "Tap again to start anyway" : "Create"
                         hint: panel.armed === "new" ? "Your unsaved changes to " + Studio.docName + " are lost" : "You name it when you save it"
@@ -457,7 +499,7 @@ Window {
                     visible: panel.page === "screen"
                     Repeater {
                         model: panel.page === "screen" ? Profiles.list : []
-                        MenuRow {
+                        MenuRow { tip: H.tip("screen");
                             label: modelData.name
                             hint: modelData.width_px + " x " + modelData.height_px + "  ·  " + modelData.diagonal_in + " in  ·  "
                                   + Math.round(modelData.width_mm) + " x " + Math.round(modelData.height_mm) + " mm" + (modelData.custom ? "  ·  yours" : "")
@@ -465,14 +507,14 @@ Window {
                             onClicked: Studio.setProfile(modelData.id)
                         }
                     }
-                    MenuRow { label: "New profile"; hint: "Diagonal and resolution of another screen"; arrow: true; onClicked: panel.go("newprofile") }
+                    MenuRow { tip: H.tip("newprofile"); label: "New profile"; hint: "Diagonal and resolution of another screen"; arrow: true; onClicked: panel.go("newprofile") }
                     InfoText { visible: !Studio.hasDoc; text: "Open a theme to change the screen it is designed for." }
                 }
 
                 // ---------------- new profile
                 Column {
                     id: np
-                    width: parent.width; spacing: 10
+                    width: parent.width; spacing: S.sp3
                     visible: panel.page === "newprofile"
                     readonly property var pv: Profiles.preview(Number(npDiag.text), (parseInt(npW.text) || 0), (parseInt(npH.text) || 0), 0, 0)
                     Item { width: 1; height: 6 }
@@ -487,7 +529,7 @@ Window {
                               : "Fill in the diagonal and the resolution"
                     }
                     InfoText { visible: Profiles.lastError !== ""; text: Profiles.lastError; color: win.cWarn }
-                    MenuRow {
+                    MenuRow { tip: H.tip("newprofile");
                         label: "Add profile"; accent: true
                         onClicked: {
                             var id = Profiles.addCustom(npName.text, Number(npDiag.text), (parseInt(npW.text) || 0), (parseInt(npH.text) || 0), 0, 0, 0)
@@ -502,19 +544,89 @@ Window {
                     visible: panel.page === "car"
                     Repeater {
                         model: panel.page === "car" ? Vehicles.list : []
-                        MenuRow {
-                            label: modelData.name
-                            hint: "Redline " + modelData.redline_rpm + " rpm  ·  gauge ranges and signal map from this car"
-                            marked: modelData.id === Studio.vehicleId
-                            onClicked: Studio.setVehicle(modelData.id)
+                        Column {
+                            required property var modelData
+                            width: parent.width; spacing: 0
+                            MenuRow { tip: H.tip("car");
+                                label: modelData.name
+                                hint: "Redline " + modelData.redline_rpm + " rpm" + (modelData.engine ? "  ·  " + modelData.engine : "")
+                                      + (modelData.custom ? "  ·  made by you" : "  ·  built in")
+                                marked: modelData.id === Studio.vehicleId
+                                onClicked: Studio.setVehicle(modelData.id)
+                            }
+                            // the car in use can be changed (a built-in car is copied into a new one) or, if you made it, deleted
+                            Flow {
+                                visible: modelData.id === Studio.vehicleId
+                                x: 20; width: parent.width - 40; spacing: S.sp2; bottomPadding: S.sp2
+                                UiButton { label: modelData.custom ? "Change" : "Change a copy"; tip: H.tip("caredit")
+                                           onClicked: panel.editCar(modelData, !modelData.custom) }
+                                UiButton { visible: modelData.custom; danger: true; tip: H.tip("caredit")
+                                           label: panel.armed === "delcar" + modelData.id ? "Click again to delete" : "Delete"
+                                           onClicked: {
+                                               if (panel.armed !== "delcar" + modelData.id) { panel.armed = "delcar" + modelData.id; return }
+                                               panel.armed = ""
+                                               var id = modelData.id
+                                               Studio.setVehicle(Vehicles.list[0].id)
+                                               Vehicles.removeCustom(id)
+                                           } }
+                            }
                         }
                     }
-                    InfoText { text: "Only the Z4 E85 2.5i is built for now. More cars can be added later as files in vehicles/." }
+                    MenuRow { tip: H.tip("caradd"); label: "Add a car"; hint: "Name it and set its gauge ranges"; accent: true; arrow: true
+                              onClicked: { var v = Vehicles.get(Studio.vehicleId); panel.editCar(v.id ? v : Vehicles.list[0], true) } }
+                }
+
+                // ---------------- car details (S3e: a new car, or one you made, being changed)
+                Column {
+                    width: parent.width; spacing: S.sp1
+                    visible: panel.page === "editcar" && panel.carDraft !== null
+                    Item { width: 1; height: 6 }
+                    Field { label: "Car name"; placeholder: "For example BMW Z4 E85 3.0i"; tip: H.tip("caradd")
+                            text: panel.carDraft ? panel.carDraft.name : ""; onDone: panel.setCar1("name", text) }
+                    Field { label: "Engine (optional)"; placeholder: "For example M54B30"; tip: H.tip("caradd")
+                            text: panel.carDraft ? panel.carDraft.engine : ""; onDone: panel.setCar1("engine", text) }
+                    Field { label: "Redline (rpm)"; numeric: true; tip: H.tip("caradd")
+                            text: panel.carDraft ? "" + panel.carDraft.redline_rpm : ""; onDone: panel.setCar1("redline_rpm", parseInt(text) || 0) }
+                    InfoText { text: "Gauge ranges: where each scale starts and ends, and where its danger or warning starts. Leave a box empty for none." }
+                    Repeater {
+                        model: panel.page === "editcar" ? panel.carRows : []
+                        Column {
+                            id: cg
+                            required property var modelData
+                            width: parent.width; spacing: 0
+                            SectionHead { text: cg.modelData.n + "  (" + cg.modelData.u + ")" }
+                            Row {
+                                width: parent.width
+                                Repeater {
+                                    model: cg.modelData.f
+                                    Field {
+                                        required property string modelData
+                                        width: parent.width / cg.modelData.f.length
+                                        label: panel.carFieldNames[modelData]; numeric: true; tip: H.tip("caradd")
+                                        text: { var g = panel.carDraft && panel.carDraft.gauges[cg.modelData.k]
+                                                return g && g[modelData] !== undefined && g[modelData] >= 0 ? "" + g[modelData] : "" }
+                                        onDone: panel.setCarG(cg.modelData.k, modelData, text)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    InfoText { visible: Vehicles.lastError !== ""; text: Vehicles.lastError; color: win.cWarn }
+                    MenuRow { tip: H.tip("caradd")
+                        label: panel.carDraft && panel.carDraft.id !== "" ? "Save changes" : "Add car"; accent: true
+                        onClicked: {
+                            if (win.activeFocusItem) win.activeFocusItem.focus = false        // keep a box still being typed in
+                            Qt.callLater(function () {
+                                var id = Vehicles.saveCustom(panel.carDraft)
+                                if (id !== "") { Studio.setVehicle(id); panel.back() }
+                            })
+                        }
+                    }
                 }
 
                 // ---------------- details
                 Column {
-                    width: parent.width; spacing: 10
+                    width: parent.width; spacing: S.sp3
                     visible: panel.page === "details"
                     Item { width: 1; height: 6 }
                     Field { id: dName; label: "Theme name"; text: Studio.docName; onDone: Studio.setName(text) }
@@ -524,11 +636,11 @@ Window {
 
                 // ---------------- save as
                 Column {
-                    width: parent.width; spacing: 10
+                    width: parent.width; spacing: S.sp3
                     visible: panel.page === "saveas"
                     Item { width: 1; height: 6 }
                     Field { id: saName; label: Studio.docPath === "" ? "Name your theme" : "New name"; placeholder: "My theme" }
-                    MenuRow { label: "Save"; accent: true; enabled: saName.text.trim() !== ""
+                    MenuRow { tip: H.tip("saveas"); label: "Save"; accent: true; enabled: saName.text.trim() !== ""
                               onClicked: { win.doSave(saName.text.trim()); panel.home() } }
                     InfoText { text: Studio.docPath === "" ? "It goes into the Library under this name." : "The original file stays as it is." }
                 }
@@ -540,21 +652,21 @@ Window {
                     InfoText { visible: Studio.dirty || Studio.docPath === ""; text: "Save the theme first."; color: win.cWarn }
                     Repeater {
                         model: panel.page === "usb" ? Studio.usbTargets : []
-                        MenuRow { label: modelData.label; hint: "Checks the theme, then writes E85/themes/ here"; onClicked: win.doExport(modelData.path) }
+                        MenuRow { tip: H.tip("export"); label: modelData.label; hint: "Checks the theme, then writes E85/themes/ here"; onClicked: win.doExport(modelData.path) }
                     }
-                    SectionHead { text: "OR ANOTHER FOLDER" }
+                    SectionHead { text: "Or another folder" }
                     Field { id: usbPath; label: "Folder"; placeholder: "/mnt/e" }
-                    MenuRow { label: checkRunner.busy ? "Checking the theme ..." : "Export to this folder"; accent: true; onClicked: win.doExport(usbPath.text) }
+                    MenuRow { tip: H.tip("export"); label: checkRunner.busy ? "Checking the theme ..." : "Export to this folder"; accent: true; onClicked: win.doExport(usbPath.text) }
                     InfoText { text: Studio.themeMode === "cluster"
-                                        ? "Before it is written, the theme goes through the standards checks (day and night). A Cluster mode theme with anything to fix is refused; the list is in TEST DRIVE > Checks."
-                                        : "The standards checks run first (day and night) as advice. Head unit themes export however you like; anything flagged is listed in TEST DRIVE > Checks." }
+                                        ? "Before it is written, the theme goes through the standards checks (day and night). A Cluster mode theme with anything to fix is refused; the list is in Test Drive > Checks."
+                                        : "The standards checks run first (day and night) as advice. Head unit themes export however you like; anything flagged is listed in Test Drive > Checks." }
                     InfoText { text: "In the car: Themes > Library > Import from USB." }
                 }
             }
         }
     }
 
-    // ================================================================= S2: parts gallery (left, PARTS tab)
+    // ================================================================= S2: parts gallery (left, Parts tab)
     PartsPanel {
         id: partsPanel
         visible: win.tab === "parts" && Studio.hasDoc && win.leftOpen
@@ -573,7 +685,7 @@ Window {
         onDragCancel: ghost.visible = false
     }
 
-    // ================================================================= S2: help (left, HELP tab)
+    // ================================================================= S2: help (left, Help tab)
     HelpPanel {
         id: helpPanel
         onShowMe: (where) => win.showMe(where)
@@ -592,7 +704,7 @@ Window {
         item: win.shapeById(win.selId)
         screenAspect: win.pxW / win.pxH
         // the item area in mm: the screen's width and height less the head unit's edge margins
-        stageMmW: (prof.width_mm || 344) * canvasScreen.innerW / win.pxW
+        stageMmW: (prof.width_mm || 344) * canvasScreen.freeW / win.pxW
         stageMmH: (prof.height_mm || 98) * overlay.sh / Math.max(1, win.pxH * canvasArea.k)
         nightView: Studio.nightView
         onRemoved: win.selId = ""
@@ -611,7 +723,7 @@ Window {
         property string note: ""
         z: 9000
         visible: false
-        color: "transparent"; border.color: "#F5B83D"; border.width: 3; radius: 6
+        color: "transparent"; border.color: S.warn; border.width: 3; radius: S.radius
         function restartFlash() {
             if (!target) return
             var p = target.mapToItem(null, 0, 0)
@@ -627,8 +739,8 @@ Window {
         Timer { id: flashEnd; interval: 2900; onTriggered: { flash.visible = false; flash.note = "" } }
         Rectangle {
             visible: flash.note !== ""
-            anchors.centerIn: parent; width: nt2.implicitWidth + 20; height: 30; radius: 5; color: "#2B3139"; border.color: "#F5B83D"
-            Text { id: nt2; anchors.centerIn: parent; text: flash.note; color: "#E8EAED"; font.pixelSize: 13 }
+            anchors.centerIn: parent; width: nt2.implicitWidth + 20; height: S.ctrlH; radius: S.radius; color: S.tipBg; border.color: S.warn
+            Text { id: nt2; anchors.centerIn: parent; text: flash.note; color: S.text; font.pixelSize: S.fs }
         }
     }
 
@@ -640,20 +752,20 @@ Window {
         z: 100
         width: 150; height: 40; radius: 6
         color: S.accent; opacity: 0.85
-        Text { anchors.centerIn: parent; text: ghost.part ? ghost.part.n : ""; color: "#FFFFFF"; font.pixelSize: 14 }
+        Text { anchors.centerIn: parent; text: ghost.part ? ghost.part.n : ""; color: S.white; font.pixelSize: S.fs }
     }
 
     // ================================================================= S2: folded panels and resize edges
     SideStrip {                                     // left panel folded
         visible: !win.leftOpen
         x: 0; y: topBar.height; height: parent.height - topBar.height - statusBar.height
-        arrow: "\u00BB"; tip: "Open the left panel (Parts, File, Help)"
+        arrow: "\u00BB"; tip: H.tip("openleft")
         onOpen: win.leftOpen = true
     }
     SideStrip {                                     // right panel folded
         visible: Studio.hasDoc && !win.rightOpen && !win.testDrive
         x: parent.width - width; y: topBar.height; height: parent.height - topBar.height - statusBar.height
-        arrow: "\u00AB"; tip: "Open the settings panel"
+        arrow: "\u00AB"; tip: H.tip("openright")
         onOpen: win.rightOpen = true
     }
     Splitter {                                      // drag to resize the left panel
@@ -672,8 +784,7 @@ Window {
         id: canvasArea
         x: win.leftEdge; y: topBar.height
         width: parent.width - win.leftEdge - win.rightEdge; height: parent.height - topBar.height - statusBar.height
-        color: "#06080B"
-        gradient: Gradient { GradientStop { position: 0; color: S.canvasTop } GradientStop { position: 1; color: S.canvasBottom } }
+        color: S.canvas
 
         readonly property real availW: width - 48
         readonly property real layersH: !Studio.hasDoc ? 0 : (layers.folded ? 44 : 176)   // S2: layers list under the canvas (S3: foldable)
@@ -696,18 +807,18 @@ Window {
                 height: win.pxH * canvasArea.k
                 x: Math.max(0, (canvasFlick.width - width) / 2)
                 y: Math.max(0, (canvasFlick.height - height) / 2)
-                color: "#000000"
-                border.color: Studio.previewPath !== "" ? S.warn : "#5A6B85"
+                color: S.black
+                border.color: Studio.previewPath !== "" ? S.warn : S.line
                 border.width: 2
                 // S3b: the editor's screen stops drawing while Test Drive or Preview is showing (the checks still use it)
                 visible: (Studio.hasDoc || Studio.previewPath !== "") && ((!win.testDrive && !fullPreview.visible) || checkRunner.busy)
                 // S3: the screen stands out from the backdrop: a soft lit ring and its size on two sides
                 Rectangle { anchors.fill: parent; anchors.margins: -7; z: -1; radius: 6; color: "transparent"
                             border.color: Qt.rgba(0.30, 0.60, 1.0, 0.22); border.width: 5 }
-                Text { anchors.bottom: parent.top; anchors.bottomMargin: 6; anchors.horizontalCenter: parent.horizontalCenter
-                       text: "←  " + win.pxW + " px  ·  " + (prof.width_mm || 0) + " mm  →"; color: S.dim; font.pixelSize: 12 }
-                Text { anchors.right: parent.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
-                       text: win.pxH + " px"; color: S.dim; font.pixelSize: 12 }
+                Text { anchors.bottom: parent.top; anchors.bottomMargin: S.sp2; anchors.horizontalCenter: parent.horizontalCenter
+                       text: "←  " + win.pxW + " px  ·  " + (prof.width_mm || 0) + " mm  →"; color: S.dim; font.pixelSize: S.fsSmall }
+                Text { anchors.right: parent.left; anchors.rightMargin: S.sp2; anchors.verticalCenter: parent.verticalCenter
+                       text: win.pxH + " px"; color: S.dim; font.pixelSize: S.fsSmall }
 
                 // the real head-unit screen at the profile's own resolution, scaled down (or up)
                 HeadUnitScreen {
@@ -715,6 +826,17 @@ Window {
                     width: win.pxW; height: win.pxH
                     transformOrigin: Item.TopLeft
                     scale: canvasArea.k
+                    // the screen is drawn at its full resolution (3840 px wide) and shrunk to fit. Shrunk directly, the
+                    // GPU only samples some of the pixels, so fine lines (scale ticks, needles, brushed and scan-line faces)
+                    // flicker or vanish and a gauge looks lighter than its preview. Drawn into a mipmapped layer first, the
+                    // shrink averages every pixel, so the canvas shows the same colours as the item preview and the car.
+                    // Fix (crash / 20-minute start): the first version mipmapped a full 3840 x 1100 layer on every frame,
+                    // which is far too heavy when the PC falls back to drawing without its graphics card (the
+                    // "ZINK: failed to choose pdev" lines). Now the layer is only twice the size shown, so the shrink
+                    // is done in two cheap, evenly-averaged halves and costs almost nothing.
+                    layer.enabled: canvasArea.k < 0.95
+                    layer.textureSize: Qt.size(Math.max(1, Math.min(Math.ceil(width), Math.ceil(width * canvasArea.k * 2))), Math.max(1, Math.min(Math.ceil(height), Math.ceil(height * canvasArea.k * 2))))
+                    layer.smooth: true
                     allowEditor: false
                     previewOnly: true
                     showMenu: false             // S2: the Edit panel on the left is the editor
@@ -731,10 +853,10 @@ Window {
                     enabled: Studio.previewPath === ""
                     // the stage (where items live) in canvas pixels: the same area the head unit lays items out in
                     readonly property real k: canvasArea.k
-                    readonly property real sx: canvasScreen.pad * k
-                    readonly property real sy: (canvasScreen.pad + canvasScreen.topInset) * k
-                    readonly property real sw: canvasScreen.innerW * k
-                    readonly property real sh: (win.pxH - canvasScreen.pad - canvasScreen.topInset - canvasScreen.pad) * k
+                    readonly property real sx: canvasScreen.freeX * k
+                    readonly property real sy: canvasScreen.freeY * k
+                    readonly property real sw: canvasScreen.freeW * k
+                    readonly property real sh: canvasScreen.freeH * k
                     readonly property real minF: 0.06                    // smallest item size the head unit allows (fraction)
                     property var drag: null                              // { id, mode, x0, y0, r0, b0, ink, rot0, cx, cy, l0 }
                     property var live: null                              // { x, y, w, h, rot } while dragging (fractions)
@@ -830,6 +952,14 @@ Window {
                     }
                     function dragTo(px, py, free) {
                         var d = drag, m = d.mode
+                        if (m === "rotkey") {                            // S3e: R key rotation follows the pointer round the centre
+                            var ak = d.rot0 + Math.atan2(py - d.cy, px - d.cx) * 180 / Math.PI - d.a0
+                            if (!free) ak = Math.round(ak / 15) * 15
+                            ak = Math.round(((ak + 540) % 360) - 180)
+                            live = { x: d.r0.x, y: d.r0.y, w: d.r0.w, h: d.r0.h, rot: ak }
+                            if (!pushTimer.running) pushTimer.start()
+                            return
+                        }
                         if (m === "rot") {                               // turn round the drawn part's centre; 15° steps unless Alt
                             var a = Math.atan2(py - d.cy, px - d.cx) * 180 / Math.PI + (d.below ? -90 : 90)
                             if (!free) a = Math.round(a / 15) * 15
@@ -871,6 +1001,30 @@ Window {
                         r.rot = d.rot0
                         live = r; guidesX = gx; guidesY = gy
                         if (!pushTimer.running) pushTimer.start()        // the real item follows about 12 times a second
+                    }
+                    // S3e: R rotates the selected item with the mouse (like Blender): move to turn round its centre,
+                    // click to keep it, Esc or right-click to put it back. 15° steps unless Alt is held.
+                    function rotKeyOn() { return drag !== null && drag.mode === "rotkey" }
+                    function startRotKey() {
+                        var id = win.selId
+                        if (id === "" || boxOf(id) === null) return
+                        var c = centreOf(id), mx = ovMa.mouseX, my = ovMa.mouseY
+                        if (Math.abs(mx - c.x) + Math.abs(my - c.y) < 4) mx = c.x + 40                       // pointer on the centre: start from the right
+                        drag = { id: id, mode: "rotkey", r0: rectOf(id), rot0: rotOf(id), cx: c.x, cy: c.y,
+                                 a0: Math.atan2(my - c.y, mx - c.x) * 180 / Math.PI }
+                        live = null
+                    }
+                    function cancelRotKey() {
+                        if (!rotKeyOn()) return
+                        var d = drag
+                        pushTimer.stop(); drag = null; live = null
+                        commit(d.id, { x: d.r0.x, y: d.r0.y, w: d.r0.w, h: d.r0.h, rot: d.rot0 })
+                    }
+                    function finishRotKey() {
+                        if (!rotKeyOn()) return
+                        var d = drag, r = live
+                        pushTimer.stop(); drag = null; live = null
+                        if (r !== null) commit(d.id, r)
                     }
                     function commit(id, r) {
                         if (r === null) return
@@ -941,8 +1095,8 @@ Window {
                             visible: modelData.n !== "Whole screen" && modelData.n !== "Full height"
                             x: overlay.sx + modelData.x * overlay.sw; y: overlay.sy + modelData.y * overlay.sh
                             width: modelData.w * overlay.sw; height: modelData.h * overlay.sh
-                            color: "transparent"; border.color: "#4060A0FF"; border.width: 1
-                            Text { x: 4; y: 2; width: parent.width - 8; elide: Text.ElideRight; color: "#9060A0FF"; font.pixelSize: 11
+                            color: "transparent"; border.color: S.zoneLine; border.width: 1
+                            Text { x: 4; y: 2; width: parent.width - 8; elide: Text.ElideRight; color: S.zoneText; font.pixelSize: S.fsSmall
                                    text: parent.modelData.g + " " + parent.modelData.n.toLowerCase() }
                         }
                     }
@@ -953,16 +1107,16 @@ Window {
                         x: b ? overlay.sx + b.x * overlay.sw : 0; y: b ? overlay.sy + b.y * overlay.sh : 0
                         width: b ? b.w * overlay.sw : 0; height: b ? b.h * overlay.sh : 0
                         rotation: overlay.hoverId !== "" ? overlay.rotOf(overlay.hoverId) : 0
-                        color: "#14FFFFFF"; border.color: "#B0FFFFFF"; border.width: 1; radius: 2
+                        color: S.ghostFill; border.color: S.ghostLine; border.width: 1; radius: 2
                     }
                     // guides
                     Repeater {
                         model: overlay.drag !== null ? overlay.guidesX : []
-                        Rectangle { required property var modelData; x: overlay.sx + modelData * overlay.sw; y: 0; width: 1; height: overlay.height; color: "#FF2FD0" }
+                        Rectangle { required property var modelData; x: overlay.sx + modelData * overlay.sw; y: 0; width: 1; height: overlay.height; color: S.guide }
                     }
                     Repeater {
                         model: overlay.drag !== null ? overlay.guidesY : []
-                        Rectangle { required property var modelData; x: 0; y: overlay.sy + modelData * overlay.sh; width: overlay.width; height: 1; color: "#FF2FD0" }
+                        Rectangle { required property var modelData; x: 0; y: overlay.sy + modelData * overlay.sh; width: overlay.width; height: 1; color: S.guide }
                     }
                     // selection box, handles and the rotate handle
                     Item {
@@ -973,12 +1127,12 @@ Window {
                         x: b ? overlay.sx + b.x * overlay.sw : 0; y: b ? overlay.sy + b.y * overlay.sh : 0
                         width: b ? b.w * overlay.sw : 0; height: b ? b.h * overlay.sh : 0
                         rotation: overlay.rotOf(win.selId)
-                        Rectangle { anchors.fill: parent; anchors.margins: -1; color: "#1A4C9AFF"; border.color: win.cAccent; border.width: 2 }
+                        Rectangle { anchors.fill: parent; anchors.margins: -1; color: "transparent"; border.color: win.cAccent; border.width: 2 }   // S3e: outline only, no tint over the design
                         Repeater {
                             model: [[0, 0], [0.5, 0], [1, 0], [1, 0.5], [1, 1], [0.5, 1], [0, 1], [0, 0.5]]
                             Rectangle {
                                 required property var modelData
-                                width: 13; height: 13; radius: 2; color: "#FFFFFF"; border.color: win.cAccent; border.width: 2
+                                width: 13; height: 13; radius: 2; color: S.white; border.color: win.cAccent; border.width: 2
                                 x: modelData[0] * selBox.width - 6.5; y: modelData[1] * selBox.height - 6.5
                             }
                         }
@@ -989,25 +1143,27 @@ Window {
                         Rectangle {                     // rotate handle: drag to turn the item
                             id: rotKnob
                             x: selBox.width / 2 - 11; y: selBox.below ? selBox.height + 17 : -39
-                            width: 22; height: 22; radius: 11; color: "#FFFFFF"; border.color: win.cAccent; border.width: 2
-                            Text { anchors.centerIn: parent; text: "↻"; color: win.cAccent; font.pixelSize: 14; font.bold: true }
+                            width: 22; height: 22; radius: 11; color: S.white; border.color: win.cAccent; border.width: 2
+                            Text { anchors.centerIn: parent; text: "↻"; color: win.cAccent; font.pixelSize: S.fs; font.bold: true }
                         }
                         Rectangle {                     // name tag
                             visible: selBox.b !== null
                             rotation: -selBox.rotation
                             y: selBox.below ? -24 : selBox.height + 6
                             height: 22; width: tagText.implicitWidth + 14; radius: 4; color: win.cAccent
-                            Text { id: tagText; anchors.centerIn: parent; color: "#FFFFFF"; font.pixelSize: 12; font.bold: true
+                            Text { id: tagText; anchors.centerIn: parent; color: S.white; font.pixelSize: S.fsSmall; font.bold: true
                                    text: { var o = win.shapeById(win.selId), r = overlay.rectOf(win.selId), a = overlay.rotOf(win.selId)
                                            return o && r ? M.itemName(o) + "  " + Math.round(r.w * 100) + " x " + Math.round(r.h * 100) + " %" + (a !== 0 ? "  " + a + "°" : "") : "" } }
                         }
                     }
 
                     MouseArea {
+                        id: ovMa
                         anchors.fill: parent
                         hoverEnabled: true
-                        enabled: Studio.hasDoc && Studio.previewPath === ""
-                        cursorShape: overlay.drag !== null ? (overlay.drag.mode === "rot" ? Qt.CrossCursor : Qt.ClosedHandCursor)
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        enabled: Studio.hasDoc && Studio.previewPath === "" && !inspector.ptsOnScreen
+                        cursorShape: overlay.drag !== null ? (overlay.drag.mode === "rot" || overlay.drag.mode === "rotkey" ? Qt.CrossCursor : Qt.ClosedHandCursor)
                                      : (overlay.handleAt(mouseX, mouseY) === "rot" ? Qt.PointingHandCursor : Qt.ArrowCursor)
                         onPositionChanged: (mouse) => {
                             if (overlay.drag !== null) { overlay.dragTo(mouse.x, mouse.y, (mouse.modifiers & Qt.AltModifier) !== 0); return }
@@ -1016,6 +1172,11 @@ Window {
                         }
                         onExited: overlay.hoverId = ""
                         onPressed: (mouse) => {
+                            if (overlay.rotKeyOn()) {                    // S3e: R rotation: left click keeps it, right click puts it back
+                                if (mouse.button === Qt.RightButton) overlay.cancelRotKey(); else overlay.finishRotKey()
+                                return
+                            }
+                            if (mouse.button === Qt.RightButton) return
                             overlay.forceActiveFocus()
                             var h = overlay.handleAt(mouse.x, mouse.y), id = win.selId
                             if (h === "") {
@@ -1036,6 +1197,86 @@ Window {
                             overlay.drag = null
                             if (d !== null && r !== null) overlay.commit(d.id, r)
                             overlay.live = null; overlay.guidesX = []; overlay.guidesY = []
+                        }
+                    }
+                    // ---- S3e: card shape points edited on the canvas (Shape tab > Edit on screen) ----
+                    // The dots sit on the item itself so they can be lined up with the rest of the screen: a dot snaps to
+                    // the other dots and to other items' edges and centres, with a guide line across the canvas. While
+                    // this is on, the canvas does nothing else (the item cannot be moved or another one selected).
+                    Item {
+                        id: ptsLayer
+                        anchors.fill: parent
+                        z: 50
+                        readonly property bool on: inspector.ptsOnScreen && win.selId !== "" && inspector.item !== null
+                        visible: on
+                        readonly property var r: on ? overlay.rectOf(win.selId) : null           // the item's box (fractions of the stage)
+                        readonly property real rot: on ? overlay.rotOf(win.selId) : 0
+                        readonly property real bx: r ? overlay.sx + r.x * overlay.sw : 0
+                        readonly property real by: r ? overlay.sy + r.y * overlay.sh : 0
+                        readonly property real bw: r ? r.w * overlay.sw : 1
+                        readonly property real bh: r ? r.h * overlay.sh : 1
+                        readonly property var c: ({ x: bx + bw / 2, y: by + bh / 2 })
+                        readonly property var pts: on ? (inspector.tryProps && inspector.tryProps.shapeadj ? inspector.tryProps.shapeadj.pts
+                                                                                                             : M.shapeNorm(inspector.item, inspector.itemAspect)) : []
+                        property real gx: -1                   // guide lines (fractions of the item box; -1 = none)
+                        property real gy: -1
+                        function toScreen(fx, fy) { return overlay.turn(bx + fx * bw, by + fy * bh, c, rot) }
+                        function toFrac(px, py) { var p = overlay.turn(px, py, c, -rot); return { x: (p.x - bx) / bw, y: (p.y - by) / bh } }
+                        // other items' edges and centres as lines inside this item's box
+                        function extra(axis) {
+                            var t = overlay.targets(axis, win.selId), out = []
+                            for (var i = 0; i < t.length; ++i) out.push(axis === "x" ? (t[i] - r.x) / r.w : (t[i] - r.y) / r.h)
+                            return out
+                        }
+                        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; hoverEnabled: true }   // the canvas stays still
+                        Canvas {
+                            id: ptsScreenCv
+                            anchors.fill: parent
+                            property var key: [ptsLayer.pts, ptsLayer.gx, ptsLayer.gy, ptsLayer.bx, ptsLayer.by, ptsLayer.bw, ptsLayer.bh, ptsLayer.rot, inspector.adjSmooth, ptsLayer.on]
+                            onKeyChanged: requestPaint()
+                            onPaint: {
+                                var g = getContext("2d"); g.reset()
+                                var p = ptsLayer.pts
+                                if (!ptsLayer.on || !p || p.length < 6) return
+                                g.save()
+                                g.translate(ptsLayer.c.x, ptsLayer.c.y); g.rotate(ptsLayer.rot * Math.PI / 180); g.translate(-ptsLayer.bw / 2, -ptsLayer.bh / 2)
+                                inspector.tracePts(g, p, ptsLayer.bw, ptsLayer.bh, inspector.adjSmooth)
+                                g.strokeStyle = S.white; g.lineWidth = 2; g.stroke()
+                                g.strokeStyle = S.guide; g.lineWidth = 1
+                                if (ptsLayer.gx >= 0) { g.beginPath(); g.moveTo(ptsLayer.gx * ptsLayer.bw, -ptsLayer.by - 4000); g.lineTo(ptsLayer.gx * ptsLayer.bw, 4000); g.stroke() }
+                                if (ptsLayer.gy >= 0) { g.beginPath(); g.moveTo(-ptsLayer.bx - 4000, ptsLayer.gy * ptsLayer.bh); g.lineTo(4000, ptsLayer.gy * ptsLayer.bh); g.stroke() }
+                                g.restore()
+                            }
+                        }
+                        Repeater {
+                            model: ptsLayer.on ? ptsLayer.pts.length / 2 : 0
+                            Rectangle {
+                                id: sdot
+                                required property int index
+                                readonly property var at: ptsLayer.toScreen(ptsLayer.pts[index * 2], ptsLayer.pts[index * 2 + 1])
+                                x: at.x - 8; y: at.y - 8; width: 16; height: 16; radius: 8
+                                color: sdm.pressed ? S.white : S.accent; border.color: S.white; border.width: 2
+                                MouseArea {
+                                    id: sdm
+                                    anchors.fill: parent; anchors.margins: -5
+                                    preventStealing: true
+                                    function moveTo(m) {
+                                        var p = mapToItem(ptsLayer, m.x, m.y), f = ptsLayer.toFrac(p.x, p.y)
+                                        var res = inspector.snapPt(ptsLayer.pts, sdot.index, f.x, f.y, 7 / Math.max(1, ptsLayer.bw), 7 / Math.max(1, ptsLayer.bh),
+                                                                   ptsLayer.extra("x"), ptsLayer.extra("y"))
+                                        ptsLayer.gx = res.gx; ptsLayer.gy = res.gy
+                                        return res.pts
+                                    }
+                                    onPositionChanged: (m) => { if (pressed) inspector.tryProps = { shapeadj: inspector.adjWith(moveTo(m)) } }
+                                    onReleased: (m) => { var f = moveTo(m); ptsLayer.gx = -1; ptsLayer.gy = -1; inspector.tryProps = null; inspector.put({ shapeadj: inspector.adjWith(f) }) }
+                                }
+                            }
+                        }
+                        Rectangle {                     // how to leave
+                            x: Math.max(4, Math.min(parent.width - width - 4, ptsLayer.bx)); y: Math.max(4, ptsLayer.by - 34)
+                            height: 28; width: ptsHint.implicitWidth + S.sp4; radius: S.radius; color: S.tipBg
+                            Text { id: ptsHint; anchors.centerIn: parent; color: S.text; font.pixelSize: S.fsSmall
+                                   text: "Editing the shape on screen: drag a dot. Done editing on screen (Card tab) or Esc to finish." }
                         }
                     }
                     // arrow keys nudge the selected item by one screen pixel (Shift: ten)
@@ -1060,15 +1301,15 @@ Window {
         Rectangle {                             // S3: a Library theme is only being shown
             visible: Studio.previewPath !== ""
             x: canvasFlick.x; y: 2; height: 20; width: pvText.implicitWidth + 20; radius: 10; color: S.warn
-            Text { id: pvText; anchors.centerIn: parent; text: "Preview only: press Open in the Library to work on it"; color: "#1A1200"; font.pixelSize: 12; font.bold: true }
+            Text { id: pvText; anchors.centerIn: parent; text: "Preview only: press Open in the Library to work on it"; color: S.bg; font.pixelSize: S.fsSmall; font.bold: true }
         }
         Text {
             visible: !Studio.hasDoc && Studio.previewPath === ""
             anchors.centerIn: canvasFlick
             width: canvasFlick.width * 0.6
             horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-            text: "Open a theme from the Library, or start one with New theme (FILE tab)"
-            color: cDim; font.pixelSize: 20
+            text: "Open a theme from the Library, or start one with New theme (File tab)"
+            color: cDim; font.pixelSize: S.fsLarge
         }
 
         // ---- S2: layers (front first). Click selects; Back / Front move it behind or in front ----
@@ -1087,24 +1328,26 @@ Window {
             }
             Row {
                 id: layHeadRow
-                spacing: 10; height: 26
+                spacing: S.sp3; height: 26
                 Rectangle {
                     width: 26; height: 26; radius: 13; color: lfold.containsMouse ? S.hover : S.row; border.color: S.line
-                    Text { anchors.centerIn: parent; text: layers.folded ? "▸" : "▾"; color: S.text; font.pixelSize: 13 }
+                    Text { anchors.centerIn: parent; text: layers.folded ? "▸" : "▾"; color: S.text; font.pixelSize: S.fs }
                     MouseArea { id: lfold; anchors.fill: parent; hoverEnabled: true; onClicked: layers.folded = !layers.folded }
                     UiTip { text: layers.folded ? "Show the layers" : "Fold the layers away"; hovered: lfold.containsMouse }
                 }
-                Text { id: layHead; anchors.verticalCenter: parent.verticalCenter; text: "LAYERS  ·  " + layers.order.length + " item" + (layers.order.length === 1 ? "" : "s") + "  ·  front first"
-                       color: S.text; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.8 }
+                Text { id: layHead; anchors.verticalCenter: parent.verticalCenter; text: "Layers (" + layers.order.length + " item" + (layers.order.length === 1 ? "" : "s") + ", front first)"
+                       color: S.text; font.pixelSize: S.fsHead; font.bold: true }
                 UiInfo { anchors.verticalCenter: parent.verticalCenter; tip: H.tip("layers") }
             }
-            Text { visible: !layers.folded && layers.order.length === 0; y: 34; text: "Nothing placed yet: click or drag a part from PARTS."; color: cDim; font.pixelSize: 14 }
+            Text { visible: !layers.folded && layers.order.length === 0; y: 34; text: "Nothing placed yet: click or drag a part from Parts."; color: cDim; font.pixelSize: S.fs }
             ListView {
+                interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
+                UiScrollBar { target: layList; horizontal: true }
                 id: layList
                 visible: !layers.folded
                 y: 32; width: parent.width; height: parent.height - 32
                 orientation: ListView.Horizontal
-                spacing: 8; clip: true
+                spacing: S.sp2; clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: layers.order
                 delegate: Rectangle {
@@ -1114,7 +1357,7 @@ Window {
                     readonly property bool sel: win.selId === modelData.id
                     readonly property int num: layers.order.length - index
                     width: 250; height: layList.height
-                    radius: 6
+                    radius: S.radius
                     color: sel ? S.accentDim : (lcm.containsMouse ? S.hover : S.row)
                     border.color: sel ? cAccent : cLine; border.width: sel ? 2 : 1
                     MouseArea { id: lcm; anchors.fill: parent; hoverEnabled: true; onClicked: win.selId = lcard.modelData.id }
@@ -1122,33 +1365,33 @@ Window {
                     Rectangle {
                         x: 8; y: 8; width: 34; height: 34; radius: 17
                         color: lcard.sel ? cAccent : S.panel2; border.color: S.line
-                        Text { anchors.centerIn: parent; text: lcard.num; color: S.text; font.pixelSize: 16; font.bold: true }
+                        Text { anchors.centerIn: parent; text: lcard.num; color: S.text; font.pixelSize: S.fs; font.bold: true }
                     }
                     Column {
                         x: 50; y: 8; width: parent.width - 50 - 84; spacing: 2
-                        Text { width: parent.width; elide: Text.ElideRight; text: M.itemName(lcard.modelData); color: cText; font.pixelSize: 14; font.bold: true }
-                        Text { width: parent.width; elide: Text.ElideRight; color: cDim; font.pixelSize: 12
+                        Text { width: parent.width; elide: Text.ElideRight; text: M.itemName(lcard.modelData); color: cText; font.pixelSize: S.fs; font.bold: true }
+                        Text { width: parent.width; elide: Text.ElideRight; color: cDim; font.pixelSize: S.fsSmall
                                text: lcard.index === 0 ? "Front (layer " + lcard.num + " of " + layers.order.length + ")"
                                      : (lcard.num === 1 ? "Back (layer 1 of " + layers.order.length + ")" : "Layer " + lcard.num + " of " + layers.order.length) }
-                        Text { width: parent.width; elide: Text.ElideRight; text: M.zoneOf(lcard.modelData, win.pxW / win.pxH); color: cDim; font.pixelSize: 12 }
+                        Text { width: parent.width; elide: Text.ElideRight; text: M.zoneOf(lcard.modelData, win.pxW / win.pxH); color: cDim; font.pixelSize: S.fsSmall }
                     }
                     // where it is on the screen
                     Rectangle {
                         id: mini
-                        anchors.right: parent.right; anchors.rightMargin: 8; y: 10
-                        width: 74; height: Math.max(18, Math.min(50, width * win.pxH / win.pxW)); color: "#000000"; border.color: S.line
+                        anchors.right: parent.right; anchors.rightMargin: S.sp2; y: 10
+                        width: 74; height: Math.max(18, Math.min(50, width * win.pxH / win.pxW)); color: S.black; border.color: S.line
                         Rectangle {
                             x: Math.max(0, lcard.modelData.x) * mini.width; y: Math.max(0, lcard.modelData.y) * mini.height
                             width: Math.max(3, Math.min(1, lcard.modelData.w) * mini.width); height: Math.max(3, Math.min(1, lcard.modelData.h) * mini.height)
-                            color: lcard.sel ? cAccent : "#8FA3BF"; opacity: 0.9
+                            color: lcard.sel ? cAccent : S.dim; opacity: 0.9
                         }
                     }
                     Row {
-                        anchors.right: parent.right; anchors.rightMargin: 8; anchors.bottom: parent.bottom; anchors.bottomMargin: 8
-                        spacing: 6
-                        BarButton { label: "▼ Back"; height: 30; enabled: lcard.index < layers.order.length - 1; tip: "One layer further back"
+                        anchors.right: parent.right; anchors.rightMargin: S.sp2; anchors.bottom: parent.bottom; anchors.bottomMargin: S.sp2
+                        spacing: S.sp2
+                        BarButton { label: "▼ Back"; enabled: lcard.index < layers.order.length - 1; tip: H.tip("layerorder")
                                     onClicked: { win.selId = lcard.modelData.id; Layouts.moveLayer(lcard.modelData.id, -1) } }
-                        BarButton { label: "▲ Front"; height: 30; enabled: lcard.index > 0; tip: "One layer further forward"
+                        BarButton { label: "▲ Front"; enabled: lcard.index > 0; tip: H.tip("layerorder")
                                     onClicked: { win.selId = lcard.modelData.id; Layouts.moveLayer(lcard.modelData.id, 1) } }
                     }
                 }
@@ -1158,7 +1401,7 @@ Window {
         Text {
             x: 24; anchors.bottom: parent.bottom; anchors.bottomMargin: 20
             width: parent.width - 48; elide: Text.ElideRight
-            color: cDim; font.pixelSize: 14
+            color: cDim; font.pixelSize: S.fs
             text: (prof.name || "") + "  ·  " + win.pxW + " x " + win.pxH + " px  ·  "
                   + (prof.width_mm || 0) + " x " + (prof.height_mm || 0) + " mm  ·  "
                   + (win.realSize ? "Real size (monitor " + Screen.pixelDensity.toFixed(2) + " px/mm, so check with a ruler)"
@@ -1166,7 +1409,7 @@ Window {
         }
     }
 
-    // ================================================================= S3: TEST DRIVE tab (over the canvas and the settings panel)
+    // ================================================================= S3: Test Drive tab (over the canvas and the settings panel)
     TestDrive {
         id: testDriveTab
         visible: win.testDrive && Studio.hasDoc
@@ -1257,8 +1500,10 @@ Window {
         radius: S.radius; color: S.panel2; border.color: S.line
         onVisibleChanged: if (!visible) customOpen = false
         ListView {
+            interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
+            UiScrollBar { target: smList }
             id: smList
-            anchors.fill: parent; anchors.margins: 4; clip: true; boundsBehavior: Flickable.StopAtBounds
+            anchors.fill: parent; anchors.margins: S.sp1; clip: true; boundsBehavior: Flickable.StopAtBounds
             model: screenMenu.visible ? Profiles.list.concat([{ id: "__custom", name: "Custom resolution ...", custom_row: true }]) : []
             delegate: Rectangle {
                 required property var modelData
@@ -1286,11 +1531,11 @@ Window {
             width: 500; height: 92; radius: S.radius; color: S.panel2; border.color: S.accent
             Text { x: 12; y: 8; text: "Custom screen"; color: S.text; font.pixelSize: S.fs; font.bold: true }
             Row {
-                x: 12; y: 34; spacing: 8
-                UiField { id: cW; width: 120; label: "W"; labelW: 18; suffix: "px"; numeric: true; placeholder: "1280" }
-                UiField { id: cH; width: 120; label: "H"; labelW: 18; suffix: "px"; numeric: true; placeholder: "720" }
-                UiField { id: cD; width: 120; label: "⌀"; labelW: 18; suffix: "in"; numeric: true; placeholder: "10.1" }
-                UiButton {
+                x: 12; y: 34; spacing: S.sp2
+                UiField { tip: H.tip("screen"); id: cW; width: 120; label: "W"; labelW: 18; suffix: "px"; numeric: true; placeholder: "1280" }
+                UiField { tip: H.tip("screen"); id: cH; width: 120; label: "H"; labelW: 18; suffix: "px"; numeric: true; placeholder: "720" }
+                UiField { tip: H.tip("screen"); id: cD; width: 120; label: "⌀"; labelW: 18; suffix: "in"; numeric: true; placeholder: "10.1" }
+                UiButton { tip: H.tip("screen");
                     label: "Use"; primary: true
                     enabled: (parseInt(cW.text) || 0) >= 320 && (parseInt(cH.text) || 0) >= 200 && (Number(cD.text) || 0) >= 3
                     onClicked: {
@@ -1317,18 +1562,18 @@ Window {
         id: statusBar
         x: 0; y: parent.height - height; width: parent.width; height: 36
         color: cPanel
-        gradient: Gradient { GradientStop { position: 0; color: S.panelBottom } GradientStop { position: 1; color: S.panelTop } }
         Rectangle { width: parent.width; height: 1; color: cLine }
         Text {
             x: 20; anchors.verticalCenter: parent.verticalCenter
             width: parent.width - 40; elide: Text.ElideRight
             text: checkRunner.busy ? "Checking the theme on the real screen, by day and at night ..." : Studio.status
-            color: cDim; font.pixelSize: 14
+            color: cDim; font.pixelSize: S.fs
         }
     }
 
     // ================================================================= parts
-    // (inline components have their own id scope, so their colours are written out here)
+    // plugin trial: these pieces now take every colour, size and corner from UiStyle.js, the same as the shared
+    // Ui* kit (they used to write the S2 colours out by hand), so the File panel and top bar match the settings panel
     component BarButton: Rectangle {
         id: bb
         property string label: ""
@@ -1337,12 +1582,12 @@ Window {
         property real maxW: 1000
         property string tip: ""
         signal clicked()
-        height: 30; width: Math.min(maxW, Math.max(56, bbText.implicitWidth + 20)); radius: 4
-        color: !enabled ? "transparent" : (bbMa.pressed ? "#2E343C" : (warn ? "#8A5A00" : (active ? "#3D8BFD" : "#252A31")))
-        border.color: "#323840"
+        height: S.ctrlH; width: Math.min(maxW, Math.max(48, bbText.implicitWidth + S.sp4 + S.sp1)); radius: S.radius
+        // S3e: the same look as UiButton (no outline, soft fill; accent when on, amber when it warns)
+        color: !enabled ? S.btn : (warn ? S.warn : (active ? (bbMa.pressed ? S.accentDim : (bbMa.containsMouse ? S.accentHi : S.accent)) : (bbMa.pressed ? S.btnPress : (bbMa.containsMouse ? S.btnHover : S.btn))))
         opacity: enabled ? 1 : 0.4
-        Text { id: bbText; anchors.centerIn: parent; width: Math.min(implicitWidth, bb.maxW - 16); elide: Text.ElideRight
-               text: bb.label; color: "#E8EAED"; font.pixelSize: 13 }
+        Text { id: bbText; anchors.centerIn: parent; width: Math.min(implicitWidth, bb.maxW - S.sp4); elide: Text.ElideRight
+               text: bb.label; color: bb.warn || bb.active ? S.bg : S.text; font.pixelSize: S.fs; font.bold: bb.active }
         MouseArea { id: bbMa; anchors.fill: parent; hoverEnabled: true; onClicked: bb.clicked() }
         UiTip { text: bb.tip; hovered: bbMa.containsMouse }
     }
@@ -1353,10 +1598,10 @@ Window {
         property string arrow: "\u00BB"
         property string tip: ""
         signal open()
-        width: 22
-        color: ssm.containsMouse ? "#2E343C" : "#1A1D22"
-        border.color: "#323840"
-        Text { anchors.horizontalCenter: parent.horizontalCenter; y: 10; text: ss.arrow; color: "#E8EAED"; font.pixelSize: 16 }
+        width: 24
+        color: ssm.containsMouse ? S.hover : S.panel
+        border.color: S.line
+        Text { anchors.horizontalCenter: parent.horizontalCenter; y: S.sp2; text: ss.arrow; color: S.text; font.pixelSize: S.fsLarge }
         MouseArea { id: ssm; anchors.fill: parent; hoverEnabled: true; onClicked: ss.open() }
         UiTip { text: ss.tip; hovered: ssm.containsMouse }
     }
@@ -1364,45 +1609,19 @@ Window {
     component Splitter: Item {
         id: sp
         signal dragTo(real gx)
-        width: 6
+        width: 8
         z: 20
-        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: spm.containsMouse || spm.pressed ? 3 : 0; height: parent.height; color: "#3D8BFD" }
+        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: spm.containsMouse || spm.pressed ? 3 : 0; height: parent.height; color: S.accent }
         MouseArea {
             id: spm
             anchors.fill: parent; hoverEnabled: true
             cursorShape: Qt.SizeHorCursor
             onPositionChanged: (m) => { if (pressed) sp.dragTo(mapToItem(null, m.x, 0).x) }
         }
+        UiTip { text: H.tip("panels"); hovered: spm.containsMouse && !spm.pressed }
     }
 
-    // a few options side by side, one lit (e.g. Day | Night)
-    component Segment: Row {
-        id: seg
-        property var options: []
-        property string current: ""
-        property string warnKey: ""
-        property string tip: ""
-        signal picked(string k)
-        spacing: 0
-        opacity: enabled ? 1 : 0.4
-        Repeater {
-            model: seg.options
-            Rectangle {
-                id: sb
-                required property var modelData
-                required property int index
-                readonly property bool on: seg.current === modelData.k
-                height: 30; width: sbt.implicitWidth + 20
-                radius: 4
-                color: seg.warnKey === modelData.k ? "#8A5A00" : (on ? "#3D8BFD" : (sbm.containsMouse ? "#2E343C" : "#252A31"))
-                border.color: "#323840"
-                Text { id: sbt; anchors.centerIn: parent; text: sb.modelData.n; color: "#E8EAED"; font.pixelSize: 13 }
-                MouseArea { id: sbm; anchors.fill: parent; hoverEnabled: true; enabled: seg.enabled; onClicked: seg.picked(sb.modelData.k) }
-                UiTip { text: seg.tip; hovered: sbm.containsMouse }
-            }
-        }
-    }
-    component Sep: Rectangle { width: 1; height: 24; color: "#323840"; anchors.verticalCenter: parent ? parent.verticalCenter : undefined }
+    component Sep: Rectangle { width: 1; height: S.sp6; color: S.line; anchors.verticalCenter: parent ? parent.verticalCenter : undefined }
 
     component MenuRow: Rectangle {
         id: mr
@@ -1412,68 +1631,61 @@ Window {
         property bool marked: false              // the one in use now
         property bool accent: false              // a "do it" row
         property bool warn: false
+        property bool lit: false                 // being previewed (Library)
+        property string tip: ""
         signal clicked()
+        signal doubleClicked()
         width: parent ? parent.width : 400
         height: hint !== "" ? 52 : 40
-        color: mrMa.pressed || mrMa.containsMouse ? "#2E343C" : "#1A1D22"
+        color: mrMa.pressed ? S.row : (mrMa.containsMouse ? S.hover : (lit ? S.row : S.panel))
         opacity: enabled ? 1 : 0.4
-        Rectangle { visible: mr.marked || mr.accent; width: 4; height: parent.height; color: mr.marked ? "#3D8BFD" : "#3D8BFD" }
+        Rectangle { visible: mr.marked || mr.accent || mr.lit; width: 4; height: parent.height; color: mr.lit ? S.warn : S.accent }
         Column {
             anchors.left: parent.left; anchors.leftMargin: 20
             anchors.right: parent.right; anchors.rightMargin: 44
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 4
-            Text { width: parent.width; elide: Text.ElideRight; text: mr.label; color: mr.accent ? "#8DB8FF" : "#E8EAED"; font.pixelSize: 14 }
+            spacing: S.sp1
+            Text { width: parent.width; elide: Text.ElideRight; text: mr.label; color: mr.accent ? S.accentHi : S.text; font.pixelSize: S.fs; font.bold: mr.accent }
             Text { visible: mr.hint !== ""; width: parent.width; elide: Text.ElideRight; text: mr.hint
-                   color: mr.warn ? "#F5B83D" : "#9AA0A8"; font.pixelSize: 12 }
+                   color: mr.warn ? S.warn : S.dim; font.pixelSize: S.fsSmall }
         }
-        Text { visible: mr.arrow; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
-               text: "›"; color: "#9AA0A8"; font.pixelSize: 20 }
-        Text { visible: mr.marked; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
-               text: "✓"; color: "#3D8BFD"; font.pixelSize: 15 }
-        MouseArea { id: mrMa; anchors.fill: parent; hoverEnabled: true; onClicked: mr.clicked() }
+        Text { visible: mr.arrow; anchors.right: parent.right; anchors.rightMargin: S.sp4; anchors.verticalCenter: parent.verticalCenter
+               text: "›"; color: S.dim; font.pixelSize: S.fsLarge }
+        Text { visible: mr.marked; anchors.right: parent.right; anchors.rightMargin: S.sp4; anchors.verticalCenter: parent.verticalCenter
+               text: "✓"; color: S.accent; font.pixelSize: S.fs; font.bold: true }
+        MouseArea { id: mrMa; anchors.fill: parent; hoverEnabled: true; onClicked: mr.clicked(); onDoubleClicked: mr.doubleClicked() }
+        UiTip { text: mr.tip; hovered: mrMa.containsMouse }
     }
 
+    // a heading inside the File panel: the kit's section-heading type (sentence case, bold)
     component SectionHead: Text {
         width: parent ? parent.width : 400
-        leftPadding: 20; topPadding: 14; bottomPadding: 6
-        color: "#9AA0A8"; font.pixelSize: 13; font.bold: true; font.letterSpacing: 1
+        leftPadding: 20; topPadding: S.sp4; bottomPadding: S.sp1
+        color: S.dim; font.pixelSize: S.fsHead; font.bold: true
     }
 
     component InfoText: Text {
         width: parent ? parent.width : 400
-        leftPadding: 20; rightPadding: 20; topPadding: 10; bottomPadding: 10
+        leftPadding: 20; rightPadding: 20; topPadding: S.sp2; bottomPadding: S.sp2
         wrapMode: Text.WordWrap
-        color: "#9AA0A8"; font.pixelSize: 14
+        color: S.dim; font.pixelSize: S.fs
     }
 
-    // a labelled text box; numeric = numbers only. done() fires on Enter or when the box loses focus.
+    // a labelled text box (the kit's UiField, with the File panel's side margins). done() on Enter or leaving it.
     component Field: Item {
         id: fd
         property string label: ""
-        property alias text: input.text
+        property alias text: uf.text
         property string placeholder: ""
         property bool numeric: false
+        property string tip: ""
         signal done()
         width: parent ? parent.width : 400
-        height: 74
-        Text { x: 20; y: 0; text: fd.label; color: "#9AA0A8"; font.pixelSize: 14 }
-        Rectangle {
-            x: 20; y: 22; width: parent.width - 40; height: 46; radius: 4
-            color: "#252A31"; border.color: input.activeFocus ? "#3D8BFD" : "#323840"
-            TextInput {
-                id: input
-                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
-                verticalAlignment: TextInput.AlignVCenter
-                color: "#E8EAED"; font.pixelSize: 17; clip: true
-                selectByMouse: true
-                validator: fd.numeric ? numVal : null
-                onAccepted: fd.done()
-                onActiveFocusChanged: if (!activeFocus) fd.done()
-            }
-            Text { visible: input.text === "" && !input.activeFocus; anchors.verticalCenter: parent.verticalCenter; x: 12
-                   text: fd.placeholder; color: "#5F6670"; font.pixelSize: 17 }
-            RegularExpressionValidator { id: numVal; regularExpression: /^[0-9]*\.?[0-9]*$/ }
-        }
+        height: uf.height + S.sp3
+        UiField { id: uf; x: 20; y: S.sp1; width: parent.width - 40
+                  label: fd.label; placeholder: fd.placeholder; tip: fd.tip
+                  validator: fd.numeric ? posNum : null              // sizes: no minus sign
+                  RegularExpressionValidator { id: posNum; regularExpression: /^[0-9]*\.?[0-9]*$/ }
+                  onDone: fd.done() }
     }
 }

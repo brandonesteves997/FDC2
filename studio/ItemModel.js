@@ -245,7 +245,11 @@ function relevant(o, cat) {
     return list.indexOf(cat) >= 0
 }
 // the standard choice of each part (what you get when nothing is picked)
-var partDefault = { dialv: "round", barv: "flat", barmarks: "none", bartrack: "filled", digv: "plain", textv: "plain",
+// S3e: the angled path's Artwork: how its bar is built
+var stepBars = [ { key: "solid", label: "Solid", family: "" }, { key: "slits", label: "Slits", family: "" },
+                 { key: "slant", label: "Slanted slits", family: "" }, { key: "blocks", label: "Blocks", family: "" },
+                 { key: "dots", label: "Dots", family: "" }, { key: "taper", label: "Tapered", family: "" } ]
+var partDefault = { stepbar: "solid", dialv: "round", barv: "flat", barmarks: "none", bartrack: "filled", digv: "plain", textv: "plain",
                     gdesign: "rings", needle: "line", scale: "ticks", glow: "off", startup: "off", bg: "plain",
                     texture: "none", depth: "flat", bezel: "none", bglayer: "std", glass: "off", vignette: "off", shimmer: "off",
                     tilt: "off", trail: "off", peak: "off", shift: "off", shiftside: "outer", shiftqty: "many" }
@@ -323,7 +327,22 @@ var limMarkCols = ["#33c8ff", "#ffd000", "#4cff6a", "#ff3b30", "#ffffff", "#ff7a
 // S3: how a warning shows itself (the warning colour always comes on)
 var warnFx = [ { k: "", n: "Steady", h: "Colour only" }, { k: "flash", n: "Flash", h: "Fades in and out" }, { k: "strobe", n: "Strobe", h: "Fast hard blink" },
                { k: "pulse", n: "Pulse", h: "Grows and shrinks" }, { k: "glow", n: "Glow", h: "A ring glows round it" }, { k: "shake", n: "Shake", h: "Quick shudder" } ]
+// S3e: the chosen car's gauge ranges (File > Car), set by the Studio; they replace limTab's where given
+var carRanges = null
+function setCar(r) { carRanges = r || null }
 function limInfo(t, speedUnit, o) {
+    var b = limInfoBase(t, speedUnit, o)
+    if (!carRanges || (t === "boost")) return b
+    var c = carRanges[t === "speed" ? (speedUnit === "kmh" ? "speed_kmh" : "speed_mph") : t]
+    if (!c) return b
+    var r = {}; for (var k in b) r[k] = b[k]
+    if (c.min !== undefined) r.min = Number(c.min)
+    if (c.max !== undefined) { r.max = Number(c.max); r.hi = Math.max(b.hi, r.max) }
+    if (c.danger !== undefined) r.red = Number(c.danger)
+    if (c.low !== undefined) r.low = Number(c.low)
+    return r
+}
+function limInfoBase(t, speedUnit, o) {
     if (t === "speed" && speedUnit === "kmh") return { min: 0, max: 260, red: -1, low: -1, lo: 0, hi: 400, st: 5, unit: "km/h" }
     if (t === "boost" && o && o.lim && o.lim.unit === "psi") return limTab.boostpsi
     return limTab[t] || limTab.speed

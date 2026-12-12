@@ -7,11 +7,13 @@ qt_add_library(e85ui STATIC
     layoutmanager.cpp layoutmanager.h buscommands.cpp buscommands.h audio.cpp audio.h
     projection.cpp projection.h
     e85zip.cpp e85zip.h screenprofiles.cpp screenprofiles.h themepackage.cpp themepackage.h
-    themeimporter.cpp themeimporter.h)
+    themeimporter.cpp themeimporter.h appfont.h)
 
 # Shipped screen profiles and car profiles (repo folders profiles/ and vehicles/), read as :/e85data/...
 file(GLOB E85_PROFILE_FILES ${CMAKE_CURRENT_SOURCE_DIR}/../profiles/*.json ${CMAKE_CURRENT_SOURCE_DIR}/../vehicles/*.json)
 qt_add_resources(e85ui "e85-data" PREFIX "/e85data" BASE ${CMAKE_CURRENT_SOURCE_DIR}/.. FILES ${E85_PROFILE_FILES})
+# plugin trial: the one typeface both apps use (see appfont.h), read as :/e85fonts/fonts/...
+qt_add_resources(e85ui "e85-fonts" PREFIX "/e85fonts" FILES fonts/DejaVuSans.ttf fonts/DejaVuSans-Bold.ttf)
 
 target_include_directories(e85ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(e85ui PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)

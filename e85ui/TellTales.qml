@@ -20,6 +20,10 @@ WidgetBase {
         lights: ["beam", "high", "fog"],
         warn: ["hand", "brake", "engine", "dsc", "dscoff"],
         status: ["sport", "cruise", "doorR", "doorL", "lock", "rev"] })
+    // plugin trial: read by the Theme Studio's lamp contrast check
+    readonly property bool plated: Theme.light                      // lit lamps sit on a dark plate (see below)
+    readonly property color plateColour: "#14181E"
+    readonly property var lampColours: [TA.colours.white, TA.colours.amber, TA.colours.green, TA.colours.red, TA.colours.blue]
     readonly property var keys: group === "one" ? [cl.lamp || "left"] : (groups[group] || groups.all)
     readonly property int n: keys.length
     readonly property real s: n === 1 ? Math.max(12, Math.min(width, height) * 0.85)
@@ -180,6 +184,15 @@ WidgetBase {
                     radius: width * 0.22
                     color: cell.on ? Qt.rgba(cell.lit.r, cell.lit.g, cell.lit.b, 0.28) : Theme.button
                     border.color: cell.on ? cell.lit : Theme.outline; border.width: 1.5
+                }
+                // plugin trial (ISO 2575 4.6: a symbol must contrast well with what is behind it): the lamp colours are
+                // fixed, and on a light theme white, amber and green almost vanish (1.0 to 1.9:1), so a lit lamp sits
+                // on a small dark plate there. Dark themes are unchanged.
+                Rectangle {
+                    visible: Theme.light && cell.on
+                    anchors.centerIn: lamp
+                    width: lamp.width * 1.28; height: width; radius: width * 0.24
+                    color: tt.plateColour
                 }
                 Lamp {
                     id: lamp

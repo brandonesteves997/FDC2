@@ -48,11 +48,13 @@ Canvas {
     property color fill: Theme.card
     property color stroke: Theme.cardBorder
     property real strokeW: 1
+    property real cornerScale: Theme.radius      // S3e: corner rounding (0..3); items set their own, otherwise the theme's
     property bool mask: false
     // the point of the shape (set per item): size multiplies how deep it goes; ts / tip / te = where along the edge the point starts, where its tip is and where it ends (0..1 of the height)
     property var adjPts: []                       // free-form outline: flat [x0, y0, x1, y1 ...] as fractions of the card (set when the points were dragged)
     onAdjPtsChanged: requestPaint()
     property real adjSize: 1
+    property bool adjSmooth: false                // S3e: the free-form outline drawn as one smooth curve through its points
     property real adjTs: 0
     property real adjTip: 0.5
     property real adjTe: 1
@@ -81,6 +83,8 @@ Canvas {
     onStrokeChanged: requestPaint()
     onMaskChanged: requestPaint()
     onFadeChanged: requestPaint()
+    onAdjSmoothChanged: requestPaint()
+    onCornerScaleChanged: requestPaint()
     onMaskColorChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
@@ -98,7 +102,17 @@ Canvas {
         var ps = sc.adjSize, ts = sc.adjTs * h, tp = sc.adjTip * h, te = sc.adjTe * h
         var k = Math.min(Math.min(h * 0.3, w * 0.18) * ps, m * 0.45)
         c.beginPath()
-        if (sc.adjPts && sc.adjPts.length >= 6 && sc.shape !== "") {
+        if (sc.adjPts && sc.adjPts.length >= 6 && sc.shape !== "" && sc.adjSmooth) {
+            // S3e: Smooth: a closed curve through every point (Catmull-Rom as Bezier), no sharp corners
+            var np = Math.floor(sc.adjPts.length / 2)
+            function PX(i) { i = (i + np) % np; return sc.adjPts[i * 2] * w }
+            function PY(i) { i = (i + np) % np; return sc.adjPts[i * 2 + 1] * h }
+            M(PX(0), PY(0))
+            for (var si = 0; si < np; ++si)
+                B(PX(si) + (PX(si + 1) - PX(si - 1)) / 6, PY(si) + (PY(si + 1) - PY(si - 1)) / 6,
+                  PX(si + 1) - (PX(si + 2) - PX(si)) / 6, PY(si + 1) - (PY(si + 2) - PY(si)) / 6,
+                  PX(si + 1), PY(si + 1))
+        } else if (sc.adjPts && sc.adjPts.length >= 6 && sc.shape !== "") {
             M(sc.adjPts[0] * w, sc.adjPts[1] * h)
             for (var pi = 2; pi + 1 < sc.adjPts.length; pi += 2) L(sc.adjPts[pi] * w, sc.adjPts[pi + 1] * h)
         } else if (shape === "slant") {
@@ -180,7 +194,7 @@ Canvas {
         } else if (shape === "pill") {
             c.roundedRect(ox, oy, w, h, m / 2, m / 2)
         } else {
-            var r = m * 0.06 * Math.min(Theme.radius, 3)
+            var r = m * 0.06 * Math.min(cornerScale, 3)
             c.roundedRect(ox, oy, w, h, r, r)
         }
         c.closePath()
