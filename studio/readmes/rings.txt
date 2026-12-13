@@ -1,4 +1,4 @@
-FDC2 Studio | RINGS | edition 2
+FDC2 Studio | RINGS | edition 3
 ====================================
 
 WHAT THIS FOLDER IS
@@ -17,6 +17,12 @@ HOW TO MAKE ONE, STEP BY STEP
 
 HOW TO USE IT
 Select a gauge > Style tab > Pictures > Ring, and pick it. Ring layer puts it above or below the needle.
+
+FOR AN AGENT OR HELPER: EXACT RULES
+  Deliver      an SVG, or a PNG with transparency, square, the same size as the face (1024 x 1024 or more).
+  Shape        an outer band only, centred; the middle see-through (it is laid over the needle and numbers).
+               A printed scale on it follows the faces' 270 degree sweep (7:30 to 4:30).
+  Check        [ ] square  [ ] centred  [ ] middle see-through
 
 GOOD TO KNOW
 - The picture is copied into the theme when you use it.

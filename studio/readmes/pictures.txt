@@ -1,4 +1,4 @@
-FDC2 Studio | PICTURES | edition 2
+FDC2 Studio | PICTURES | edition 3
 =======================================
 
 WHAT THIS FOLDER IS
@@ -19,6 +19,13 @@ HOW TO USE IT
 - As an item: Parts panel > Pictures, click or drag it onto the screen.
 - On a card: select an item > Card tab > Picture.
 - Behind the whole screen: nothing selected > Colours > Background > Background picture.
+
+FOR AN AGENT OR HELPER: EXACT RULES
+  Deliver      SVG (best), PNG with transparency, or JPG for photos.
+  Size         as big as it will be shown: 3840 pixels across for the full width of the 14 inch screen
+               (3840 x 1100 pixels for the whole screen).
+  Avoid        words in the picture where a Text item could do it; anything you may not share.
+  Check        [ ] big enough  [ ] see-through where it should not be a rectangle
 
 GOOD TO KNOW
 - Keep words out of pictures where you can: Text items stay sharp and pass the readability checks.

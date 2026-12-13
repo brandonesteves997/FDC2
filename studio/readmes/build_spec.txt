@@ -1,4 +1,4 @@
-FDC2 Studio | BUILD SPEC: MAKING YOUR OWN THEMES AND PARTS | edition 2
+FDC2 Studio | BUILD SPEC: MAKING YOUR OWN THEMES AND PARTS | edition 3
 =========================================================================
 
 This guide is for anyone, with no experience needed. It takes you from nothing to your own theme in the car,
@@ -83,16 +83,25 @@ and points you to the guide for each kind of part. Take it one step at a time.
     - Metres. Front facing -Y, the model's left is +X, standing on Z = 0.
     - Name the materials (MAT_Body, MAT_Glass, MAT_Lines ...) to choose which theme colour each part takes.
     - File > Export > glTF 2.0, format glTF Binary (.glb), +Y Up, Normals ticked.
+    - A part can move with the car: name it Tie_<value>_<action> (Tie_speed_stretch, Tie_rpm_spin,
+      Tie_brake_glow ...). The values and actions are listed in models/model/README.txt.
     - In the Studio, select the Model widget, Style tab: pick Upload from your computer in Model, Ground,
       Edging or Prop. Each can be drawn Solid, as an Outline or as a Mesh.
     - The road, kerbs, lamp post and tree that come with the Studio each have their .glb in their folder:
       open one in Blender to see how it is made.
 
 
+5b. HANDING A PART TO SOMEONE ELSE (OR AN AI)
+------------------------------------------
+  Give them that folder's README.txt: its section FOR AN AGENT OR HELPER: EXACT RULES lists exactly what to
+  deliver (file type, size, axes, names, colours) and a checklist to tick before handing it back. For a 3D model
+  that moves with the car, models/model/README.txt also lists every value and action a part can be tied to.
+
+
 6. SIZES AND RULES AT A GLANCE
 ------------------------------
   Faces, needles, rings     square; SVG, or PNG 1024 x 1024 or more; centred; see-through outside the dial
-  Built-in artwork          round designs 560 x 560, bar designs 640 x 400 (keep the size you replace)
+  Built-in artwork          round 560 x 560, bars 640 x 400, upright bars 240 x 400 (keep the size you replace)
   Full-width picture        3840 pixels wide on the 14 inch screen
   Gauge sweep               270 degrees, lower left to lower right
   3D units                  metres; road 4.8 m wide, kerbs from its edge outwards

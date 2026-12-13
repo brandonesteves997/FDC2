@@ -1,4 +1,4 @@
-FDC2 Studio | PROPS: THINGS BESIDE THE ROAD | edition 2
+FDC2 Studio | PROPS: THINGS BESIDE THE ROAD | edition 3
 ============================================================
 
 WHAT THIS FOLDER IS
@@ -15,6 +15,20 @@ HOW TO MAKE ONE, STEP BY STEP (in Blender)
 2. Name the materials: MAT_Lamp glows in the headlight colour when the car's lights are on. Any other material has
    its own colour (set in model.json).
 3. File > Export > glTF 2.0: glTF Binary (.glb), +Y Up and Normals ticked.
+
+FOR AN AGENT OR HELPER: EXACT RULES
+  Deliver      one .glb file (glTF 2.0 binary) holding ONE prop as it stands on the LEFT side of the road.
+  Units, axes  metres. In the .glb: +Y up, the road running along Z, the prop's base at the origin standing on
+               height 0, the road towards -X (a lamp's arm reaches that way). The right side is it mirrored.
+  Size         real size: the lamp post is 2 m high, the tree 1.7 m. Keep under 5,000 triangles: it is drawn
+               dozens of times.
+  Placing      spacing (metres between copies, standard 10) and offset (metres out from the road's edge,
+               standard 1) are written to its model.json and can be changed there.
+  Materials    MAT_Lamp glows in the headlight colour when the car's lights are on. Other names have a colour of
+               their own: pole (grey), trunk (brown), leaves (green), or give one in model.json "colours".
+  Check before handing it back:
+    [ ] base at the origin, standing on 0, road towards -X
+    [ ] real size in metres, under 5,000 triangles
 
 HOW TO ADD IT
 In the Studio: Model widget > Style tab > Prop 1 or Prop 2 > Upload from your computer. Then pick its Look, Side

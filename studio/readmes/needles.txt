@@ -1,4 +1,4 @@
-FDC2 Studio | NEEDLES | edition 2
+FDC2 Studio | NEEDLES | edition 3
 ======================================
 
 WHAT THIS FOLDER IS
@@ -19,6 +19,13 @@ HOW TO MAKE ONE, STEP BY STEP
 HOW TO USE IT
 Select a gauge > Style tab > Pictures > Needle, and pick it. The Studio turns the whole picture about its centre,
 from 135 degrees left (lowest value) to 135 degrees right (highest).
+
+FOR AN AGENT OR HELPER: EXACT RULES
+  Deliver      an SVG, or a PNG with transparency, square, the same size as the face (1024 x 1024 or more).
+  Shape        pointing STRAIGHT UP from the exact centre of the picture (the pivot); a short tail below the
+               centre is fine; 2 to 3 % of the width wide. Everything else see-through.
+  Turning      the picture is turned about its centre from 135 degrees left (lowest value) to 135 degrees right.
+  Check        [ ] square  [ ] pivot at the exact centre  [ ] points straight up  [ ] see-through background
 
 GOOD TO KNOW
 - The needle's colour is your picture's: the theme's needle colour does not change it.

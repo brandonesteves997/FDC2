@@ -1,4 +1,4 @@
-FDC2 Studio | MODEL: WHAT DRIVES ALONG | edition 2
+FDC2 Studio | MODEL: WHAT DRIVES ALONG | edition 4
 =======================================================
 
 WHAT THIS FOLDER IS
@@ -20,6 +20,65 @@ HOW TO MAKE ONE, STEP BY STEP (in Blender)
      MAT_Chrome, MAT_Exhaust, MAT_Mirror, MAT_Headlights, MAT_Taillights, MAT_Indicators, MAT_ReverseLamps
    (any other name is coloured like trim; lamps light up with the car; textures are not used).
 6. File > Export > glTF 2.0: format glTF Binary (.glb), +Y Up and Normals ticked, compression off.
+
+TIE A PART TO THE CAR (optional)
+Any part can move with one of the car's values: a thruster flame that grows with speed, a fan that spins with the
+revs, a light bar that glows when braking. Name the object in Blender:
+
+    Tie_<value>_<action>          for example  Tie_speed_stretch,  Tie_rpm_spin,  Tie_brake_glow
+
+Anything after a third _ is just a name for you (Tie_speed_stretch_left). Objects with the same name, as Blender
+makes with Tie_speed_stretch.001, move together.
+
+  value       what it follows
+  speed       road speed: 0 standing, full at 120 mph
+  rpm         engine revs: full at 7000 rpm
+  throttle    the accelerator: 0 to full
+  steer       the steering: full left to full right (turn and tilt swing both ways)
+  brake       how hard it is braking
+  handbrake   the handbrake
+  lights      headlights on
+  highbeam    high beam on
+  left        left indicator on
+  right       right indicator on
+  reverse     in reverse
+  roof        the roof: 0 up, full when folded away
+  doors       a door is open
+  dsc         DSC is working (sliding)
+
+  action      what the part does
+  stretch     gets longer backwards from its front end: a third of its length at 0, longer than modelled at full.
+              Model it pointing backwards (+Y in Blender) at about full length.
+  grow        gets bigger all round from its middle, the same way
+  glow        lights up in its own colour
+  show        appears when the value is past half way (and is hidden below it)
+  hide        disappears when the value is past half way
+  spin        turns round like a propeller (about the front-to-back line), faster with the value: speed or rpm only
+  roll        turns over like a wheel, faster with the value: speed or rpm only
+  turn        swings left and right, up to 30 degrees each way (steer swings both ways)
+  tilt        leans forwards and back, up to 30 degrees
+
+Each tied part moves about its own middle (stretch: about its front end), so model it where it sits on the model.
+A wrong name is refused when you upload, with the list of names it can take.
+
+FOR AN AGENT OR HELPER: EXACT RULES
+  Deliver      one .glb file (glTF 2.0 binary): meshes with POSITION, NORMAL and indices, materials named as below.
+               Textures, animations, cameras and lights in the file are ignored.
+  Units, axes  metres. In the .glb: +Y up, the front facing +Z, the model's left at +X (Blender: front -Y, left +X,
+               up +Z, exported with +Y Up). Stands on height 0, centred front-to-back and side-to-side on the origin.
+  Size         real size; the Z4 is 4.1 m long, 1.8 m wide, 1.3 m high. Keep under 100,000 triangles.
+  Names        Tyre_FL Tyre_FR Tyre_RL Tyre_RR (all four or none), Rim_<corner>, Brake_<corner>,
+               Roof_Fabric..., Door_Glass..., Tie_<value>_<action>... (see TIE A PART), Logo_... (left out).
+               Everything else is the body.
+  Materials    MAT_Body MAT_Roof MAT_Wheels MAT_Tyres MAT_Brakes MAT_Glass MAT_Interior MAT_Seats MAT_Trim
+               MAT_Chrome MAT_Exhaust MAT_Mirror MAT_Headlights MAT_Taillights MAT_Indicators MAT_ReverseLamps.
+               Any other material is coloured like trim.
+  Check before handing it back:
+    [ ] one .glb, Normals included, no Draco compression
+    [ ] front towards +Z in the file, standing on 0, real size in metres
+    [ ] four tyres named, or none
+    [ ] every Tie_ name uses a value and an action from the tables above
+    [ ] materials named from the list above
 
 HOW TO ADD IT
 In the Studio: select the Model widget > Style tab > Model > Upload from your computer, and pick the .glb.

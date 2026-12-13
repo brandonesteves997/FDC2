@@ -25,6 +25,28 @@ WidgetBase {
     property real hb: 0                 // handbrake light 0..1 (smoothed)
     property real lastV: 0
     property real dist: 0               // distance driven (for lamp posts, trees, speed lines)
+    property real speedK: 0             // 0 standing .. 1 at 120 mph (smoothed)
+    property real rpmSpin: 0            // turns with the engine's revs (a model's Tie_rpm_spin parts)
+    // A model part named Tie_<value>_<action> follows one of these (see the model README): 0 .. 1, steer -1 .. 1
+    function tieValue(v) {
+        switch (v) {
+        case "speed": return speedK
+        case "rpm": return Math.min(1, Math.max(0, Vehicle.rpm / 7000))
+        case "throttle": return Math.min(1, Math.max(0, Vehicle.throttle / 100))
+        case "steer": return turn
+        case "brake": return bkI
+        case "handbrake": return hb
+        case "lights": return headOn ? 1 : 0
+        case "highbeam": return Vehicle.highBeam ? 1 : 0
+        case "left": return leftOn ? 1 : 0
+        case "right": return rightOn ? 1 : 0
+        case "reverse": return reverseOn ? 1 : 0
+        case "roof": return fold
+        case "doors": return (Vehicle.doorDriver || Vehicle.doorPass) ? 1 : 0
+        case "dsc": return Vehicle.dscActive ? 1 : 0
+        }
+        return 0
+    }
     // S2: the road and glow settings belong to the theme (this item's cluster: zc_speed_lines, zc_lamp_posts,
     // zc_trees, zc_kerbs, zc_scan, zc_glow). The car's Widgets menu can change them for this theme without
     // touching the theme file (Config.widgetOverrides).
@@ -99,6 +121,8 @@ WidgetBase {
             zc.bkI += (want_b - zc.bkI) * (want_b > zc.bkI ? 0.35 : 0.12)
             zc.bkHeat = Math.max(0, Math.min(1, zc.bkHeat + zc.bkI * 0.012 - 0.004))
             zc.hb += ((Vehicle.handbrake ? 1 : 0) - zc.hb) * 0.2
+            zc.speedK += (Math.min(1, v / 120) - zc.speedK) * 0.12
+            zc.rpmSpin = (zc.rpmSpin + Vehicle.rpm * 0.0009) % (2 * Math.PI)
             zc.dist = ((zc.dist + dir * v * 0.006) % 100000 + 100000) % 100000   // wraps rarely: props and road pieces jump when it does
             var t = Math.max(-1, Math.min(1, zc.steerSign * zc.vSteer() / 360 * zc.kI))
             zc.turn += (t - zc.turn) * 0.15

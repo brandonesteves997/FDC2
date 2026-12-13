@@ -497,7 +497,7 @@ var items = [
       shows: "The text moves on the canvas." },
     { id: "zcmodel", g: "settings", n: "Model",
       tip: "What drives along the road: the solid Z4 as standard, or one of your own.",
-      what: "A 3D model from the models folder (models/model): a car, a bike, even a dinosaur. Wheels are optional.",
+      what: "A 3D model from the models folder (models/model): a car, a bike, even a dinosaur. Wheels are optional, and any part named Tie_<value>_<action> moves with the car (speed, revs, steering, brake, lights ...).",
       how: "Style tab > Model: pick it from the list, or Upload from your computer and pick a Blender .glb (it is converted into models/model; needs python3 with numpy). The README in models/model says how to make one.",
       shows: "The model widget's scene changes as you pick." },
     { id: "zclook", g: "settings", n: "Look",

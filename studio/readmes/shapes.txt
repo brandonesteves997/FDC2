@@ -1,4 +1,4 @@
-FDC2 Studio | SHAPES | edition 2
+FDC2 Studio | SHAPES | edition 3
 =====================================
 
 WHAT THIS FOLDER IS
@@ -22,6 +22,13 @@ Make a text file ending in .json, for example my_wedge.json:
 - Each number is a fraction of the item's box: 0 is the left or top edge, 1 the right or bottom edge.
 - "smooth": true rounds the shape through the points instead of straight lines.
 - The shape closes itself; "name" is what the Studio shows.
+
+FOR AN AGENT OR HELPER: EXACT RULES
+  Deliver      a text file ending in .json:  { "name": "...", "smooth": false, "pts": [x1, y1, x2, y2, ...] }
+  Points       corners in order round the shape (either direction), at least 3; each number from 0 to 1 as a
+               fraction of the item's box (0, 0 top left; 1, 1 bottom right). The shape closes itself.
+  smooth       true: a smooth curve through the points; false: straight lines between them.
+  Check        [ ] valid JSON  [ ] an even count of numbers, all between 0 and 1  [ ] at least 3 points
 
 GOOD TO KNOW
 - Deleting a custom shape in the Studio (right-click it) deletes its file here.

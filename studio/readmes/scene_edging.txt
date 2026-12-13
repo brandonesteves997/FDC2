@@ -1,4 +1,4 @@
-FDC2 Studio | EDGING: THE STRIP DOWN THE SIDES | edition 2
+FDC2 Studio | EDGING: THE STRIP DOWN THE SIDES | edition 3
 ===============================================================
 
 WHAT THIS FOLDER IS
@@ -15,6 +15,21 @@ HOW TO MAKE ONE, STEP BY STEP (in Blender)
 3. Name the materials: MAT_Stripe takes the theme's Edging stripe colour, MAT_Lines its Road lines colour. Any
    other material has its own colour (set in model.json).
 4. File > Export > glTF 2.0: glTF Binary (.glb), +Y Up and Normals ticked.
+
+FOR AN AGENT OR HELPER: EXACT RULES
+  Deliver      one .glb file (glTF 2.0 binary) holding ONE piece for the LEFT side of the road.
+  Units, axes  metres. In the .glb: +Y up, the road running along Z (the piece starts at its lowest Z), the road's
+               edge at X = 0 and the piece reaching outwards towards +X, its bottom at height 0.
+               The right side is the same piece mirrored.
+  Size         the standard kerbs are 1 m long, 0.32 m of stripe then a 2.7 m grass verge (to X = 3.0): lamp
+               posts stand 0.9 m out and trees 2 m out, so leave ground under them. Keep under 5,000 triangles.
+  Ends         the front and back edges must line up exactly, as the piece is laid end to end.
+  Materials    MAT_Stripe takes the theme's Edging stripe colour, MAT_Lines its Road lines colour.
+               Other names have a colour of their own: verge (grass green), posts (light grey), stripe2 (white),
+               or give one in model.json "colours".
+  Check before handing it back:
+    [ ] left side only, starting at X = 0 and going out to +X
+    [ ] ends line up, bottom at 0, under 5,000 triangles
 
 HOW TO ADD IT
 In the Studio: Model widget > Style tab > Edging > Upload from your computer. Then pick its Look and Side.

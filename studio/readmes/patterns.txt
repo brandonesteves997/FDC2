@@ -1,4 +1,4 @@
-FDC2 Studio | PATTERNS | edition 2
+FDC2 Studio | PATTERNS | edition 3
 =======================================
 
 WHAT THIS FOLDER IS
@@ -19,6 +19,12 @@ HOW TO USE IT
 Select a gauge > Style tab > Pictures > Face pattern picture (or Add from your computer there).
 Size, Left / right, Up / down and Rotation move it; Put it back as it was resets them.
 Face pattern > Strength makes it fainter; Face pattern > Layer puts it above or below the needle.
+
+FOR AN AGENT OR HELPER: EXACT RULES
+  Deliver      SVG, PNG or JPG; any shape. It is shown once, scaled to cover the gauge's face and cut to its outline.
+  Size         at least as big as shown: 1024 x 1024 for a round dial on the 14 inch screen; wide for wide gauges.
+  Keep clear   a calm middle for the needle and the big number.
+  Check        [ ] big enough  [ ] calm middle
 
 GOOD TO KNOW
 - The picture is copied into the theme when you use it.

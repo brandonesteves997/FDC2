@@ -1,4 +1,4 @@
-FDC2 Studio | COLOUR PALETTES | edition 2
+FDC2 Studio | COLOUR PALETTES | edition 3
 ==============================================
 
 WHAT THIS FOLDER IS
@@ -37,6 +37,12 @@ WHAT EACH COLOUR IS
   needle, red_zone, warning_zone, good   needles, danger, caution and OK colours
   backlight, button, viewport   button lighting, buttons, the area behind CarPlay
   radius        how round corners are: 0 square to 3 very round
+
+FOR AN AGENT OR HELPER: EXACT RULES
+  Deliver      a folder holding one file, theme.json: a JSON object with "name" and any of the colours listed in
+               WHAT EACH COLOUR IS, each "#RRGGBB" or "#AARRGGBB", and "radius" a number from 0 to 3.
+  Readable     text and dim_text must stand out from bg, card and panel; on_accent from accent.
+  Check        [ ] valid JSON (no notes inside)  [ ] colours in # form  [ ] text readable on its backgrounds
 
 GOOD TO KNOW
 - Colours are #RRGGBB, or #AARRGGBB to be see-through (the first two after # are how solid: F2 is nearly solid).

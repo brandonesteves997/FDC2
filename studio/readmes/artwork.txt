@@ -1,4 +1,4 @@
-FDC2 Studio | ARTWORK | edition 2
+FDC2 Studio | ARTWORK | edition 3
 ======================================
 
 WHAT THIS FOLDER IS
@@ -21,8 +21,18 @@ WHAT IS IN A DESIGN'S FOLDER (only the ones that design uses)
 HOW TO RESTYLE A DESIGN, STEP BY STEP
 1. Pick the design's folder and copy the picture somewhere safe first, so you can go back.
 2. Open the picture, change it, and save it over the one here with the SAME name and the SAME size
-   (round designs 560 x 560, bar designs 640 x 400), as PNG, keeping see-through where the gauge shows through.
+   (round designs 560 x 560, bar designs 640 x 400, upright bars 240 x 400), as PNG, keeping see-through where
+   the gauge shows through.
 3. Restart the Studio. Every gauge using that design now shows your picture.
+
+FOR AN AGENT OR HELPER: EXACT RULES
+  Deliver      PNG files with transparency, named exactly as the ones they replace, the SAME size:
+               round designs 560 x 560 pixels; bar designs (arcbar_, dots_, hex_, prog_, wing_) 640 x 400;
+               upright bars (vbar_) 240 x 400. Open the one you replace to be sure.
+  Round        face_rpm / face_speed / face_gen: dial faces, 270 degree sweep (7:30 to 4:30) about the centre;
+               needle: pointing straight up from the exact centre; arc: the lit arc on the same sweep.
+  Bar          face_*: the unlit bar; lit_gen: the same picture lit (shown up to the value).
+  Check        [ ] same names  [ ] same sizes  [ ] PNG with transparency
 
 GOOD TO KNOW
 - You can change the designs that are here; a new design folder does not add a new design to the list.

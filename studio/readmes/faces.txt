@@ -1,4 +1,4 @@
-FDC2 Studio | FACES | edition 2
+FDC2 Studio | FACES | edition 3
 ====================================
 
 WHAT THIS FOLDER IS
@@ -20,6 +20,15 @@ HOW TO MAKE ONE, STEP BY STEP
 HOW TO USE IT
 Select a gauge > Style tab > Pictures > Face, and pick it (or Add from your computer there).
 Size, Left / right, Up / down and Rotation adjust it.
+
+FOR AN AGENT OR HELPER: EXACT RULES
+  Deliver      an SVG, or a PNG with transparency, 1024 x 1024 pixels or more. Square.
+  Centre       the needle turns about the exact centre of the picture.
+  Scale        270 degrees: lowest value 135 degrees left of straight up (7:30 on a clock), highest value 135
+               degrees right of straight up (4:30), marks evenly between. Nothing in the bottom 90 degrees.
+  Keep clear   the middle (about a third of the width) for the needle hub and the big number; the corners
+               see-through for a round gauge.
+  Check        [ ] square  [ ] centred  [ ] sweep 7:30 to 4:30  [ ] see-through corners
 
 GOOD TO KNOW
 - The gauge's range (Data tab) decides where the needle points, so match your numbers to it (for example 0 to 8

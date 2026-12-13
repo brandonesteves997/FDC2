@@ -1,4 +1,4 @@
-FDC2 Studio | GROUND: WHAT IT DRIVES ON | edition 2
+FDC2 Studio | GROUND: WHAT IT DRIVES ON | edition 3
 ========================================================
 
 WHAT THIS FOLDER IS
@@ -17,6 +17,21 @@ HOW TO MAKE ONE, STEP BY STEP (in Blender)
 4. Name the materials: MAT_Lines for road markings (they take the theme's Road lines colour). Any other material
    has its own colour (set in model.json, see below).
 5. File > Export > glTF 2.0: glTF Binary (.glb), +Y Up and Normals ticked.
+
+FOR AN AGENT OR HELPER: EXACT RULES
+  Deliver      one .glb file (glTF 2.0 binary) holding ONE tile: meshes with POSITION, NORMAL and indices.
+  Units, axes  metres. In the .glb: +Y up, the road running along Z (the converter starts the tile at its lowest Z
+               and measures its length), centred across the road on X = 0, the driving surface at height 0.
+  Size         the standard road is 4.8 m wide (X -2.4 to 2.4) and 2 m long. Keep under 2,000 triangles: it is
+               drawn about a dozen times. Points every 0.5 m or so along its length let it bend smoothly.
+  Ends         the front and back edges must line up exactly, as the tile is laid end to end.
+  Materials    MAT_Lines takes the theme's Road lines colour. Other names have a colour of their own:
+               surface (dark grey), verge (grass green), or give one in model.json "colours".
+               In the Outline and Mesh looks everything is drawn in the Road lines colour.
+  Check before handing it back:
+    [ ] one tile, ends line up, top at 0, centred on X = 0
+    [ ] runs along the road (the file's Z), not across it
+    [ ] under 2,000 triangles
 
 HOW TO ADD IT
 In the Studio: Model widget > Style tab > Ground > Upload from your computer. Its length is measured for you.

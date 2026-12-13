@@ -89,8 +89,40 @@ if kind == 'model':
     for c in have:
         P = np.vstack([m[2] for m in meshes if m[0] == 'Tyre_' + c]); centre[c] = (P.min(0) + P.max(0)) / 2
         print(c, np.round(centre[c], 3))
+    # Tied parts: an object named Tie_<value>_<action>[_anything] moves with one of the car's values (see the model
+    # README). Each is its own group (tie0, tie1 ...), kept apart and measured from its pivot: the end nearest the front
+    # for stretch, its middle for everything else.
+    VALUES = ('speed', 'rpm', 'throttle', 'steer', 'brake', 'handbrake', 'lights', 'highbeam', 'left', 'right',
+              'reverse', 'roof', 'doors', 'dsc')
+    ACTIONS = ('stretch', 'grow', 'glow', 'show', 'hide', 'spin', 'roll', 'turn', 'tilt')
+    ties = []
+    tieOf = {}
+    for nm, mat, V, N, F in meshes:
+        if not nm.lower().startswith('tie_'): continue
+        bits = nm.split('_')
+        if len(bits) < 3 or bits[1].lower() not in VALUES or bits[2].lower().split('.')[0] not in ACTIONS:
+            sys.exit('Cannot read "' + nm + '": name it Tie_<value>_<action>, value one of ' + ', '.join(VALUES)
+                     + ', action one of ' + ', '.join(ACTIONS))
+        val, act = bits[1].lower(), bits[2].lower().split('.')[0]
+        if act in ('spin', 'roll') and val not in ('speed', 'rpm'):
+            sys.exit('"' + nm + '": spin and roll go with speed or rpm only')
+        key = nm.split('.')[0]                     # Tie_speed_stretch and Tie_speed_stretch.001 are separate objects
+        if key not in tieOf:
+            tieOf[key] = {'group': 'tie%d' % len(tieOf), 'value': val, 'action': act, 'pts': []}
+        tieOf[key]['pts'].append(V)
+    for key, t in tieOf.items():
+        P = np.vstack(t.pop('pts'))
+        mid = (P.min(0) + P.max(0)) / 2
+        t['at'] = [round(float(x), 3) for x in (np.array([mid[0], mid[1], P[:, 2].max()]) if t['action'] == 'stretch' else mid)]
+        ties.append(t)
+        print(key, '->', t['value'], t['action'], t['at'])
+    if ties:
+        info['ties'] = ties
     for nm, mat, V, N, F in meshes:
         if nm.startswith('Logo_'): continue          # textured roundels: not used
+        if nm.lower().startswith('tie_'):
+            t = tieOf[nm.split('.')[0]]
+            groups.setdefault(t['group'] + '_' + ('paint' if mat == 'body' else mat), []).append((V - np.array(t['at']), N, F)); continue
         if centre and nm.startswith(('Rim_', 'Tyre_', 'Brake_')) and nm[-2:] in centre:
             grp = 'wheel' + nm[-2:].lower(); V = V - centre[nm[-2:]]
         elif nm.startswith(('Roof_Fabric', 'Door_Glass')): grp = 'roof'

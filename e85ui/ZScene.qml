@@ -167,6 +167,7 @@ View3D {
         readonly property bool lit: (key === "headlights" && view.car.headOn) || (key === "taillights" && view.car.tailOn)
             || (key === "indicatorsl" && view.car.leftOn) || (key === "indicatorsr" && view.car.rightOn)
             || (key === "reverselamps" && view.car.reverseOn)
+        property real tieGlow: -1                 // a Tie_<value>_glow part: how brightly it glows (0 .. 1)
         file: view.car.modelItem.dir + "/" + modelData
         look: view.car.modelLook
         solidColor: (view.car.modelItem.colours || {})[key] || view.car[lk[0]]
@@ -174,13 +175,34 @@ View3D {
         metal: lk[2]
         rough: lk[3]
         alpha: key === "glass" ? 0.35 : key === "headlights" ? 0.55 : 1
-        glow: lit ? (key === "headlights" ? 0.45 : 1) : key !== "brakes" ? 0 : group[5] === "f" ? view.car.frontGlow : view.car.rearGlow
+        glow: tieGlow >= 0 ? tieGlow : lit ? (key === "headlights" ? 0.45 : 1) : key !== "brakes" ? 0 : group[5] === "f" ? view.car.frontGlow : view.car.rearGlow
         glowColor: key === "brakes" ? view.car.carTaillights : view.car[lk[0]]
     }
     component Group: Repeater3D {
+        id: grp
         property string name
+        property real glow: -1                           // tied parts that glow: how brightly
         model: view.car.modelItem ? view.car.modelItem.parts.filter(p => p.startsWith(name + "_")) : []
-        delegate: Component { ModelPart {} }             // Qt 6.4 needs the explicit Component for an inline component type
+        delegate: Component { ModelPart { tieGlow: grp.glow } }   // Qt 6.4 needs the explicit Component for an inline component type
+    }
+    // A part tied to one of the car's values (model.json "ties", from objects named Tie_<value>_<action>): it moves
+    // about its pivot as the value changes. stretch: longer backwards; grow: bigger; spin: turns like a propeller;
+    // roll: turns like a wheel; turn: swings left and right; tilt: leans; glow: lights up; show / hide: appears or goes.
+    component TiePart: Node {
+        id: tp
+        property var tie
+        readonly property real v: view.car.tieValue(tie.value)
+        readonly property real a: Math.min(1, Math.abs(v))
+        readonly property real angle: (tie.value === "rpm" ? view.car.rpmSpin : view.car.spin) * 180 / Math.PI
+        position: Qt.vector3d(tie.at[0], tie.at[1], tie.at[2])
+        visible: tie.action === "show" ? a > 0.5 : tie.action === "hide" ? a <= 0.5 : true
+        scale: tie.action === "stretch" ? Qt.vector3d(1, 1, 0.3 + 1.2 * a)
+             : tie.action === "grow" ? Qt.vector3d(0.3 + 1.2 * a, 0.3 + 1.2 * a, 0.3 + 1.2 * a) : Qt.vector3d(1, 1, 1)
+        eulerRotation: tie.action === "spin" ? Qt.vector3d(0, 0, angle)
+                     : tie.action === "roll" ? Qt.vector3d(angle, 0, 0)
+                     : tie.action === "turn" ? Qt.vector3d(0, -30 * v, 0)
+                     : tie.action === "tilt" ? Qt.vector3d(30 * v, 0, 0) : Qt.vector3d(0, 0, 0)
+        Group { name: tp.tie.group; glow: tp.tie.action === "glow" ? tp.a : -1 }
     }
     component Wheel: Node {
         id: wheel
@@ -239,6 +261,10 @@ View3D {
                             position: Qt.vector3d(0, 0.84 * e, -0.84 * e)
                             scale: Qt.vector3d(1, Math.max(0.02, 1 - e), 1 - 0.7 * e)
                             Group { name: "roof" }
+                        }
+                        Repeater3D {                    // parts tied to the car's values (Tie_<value>_<action>)
+                            model: view.car.modelItem && view.car.modelItem.ties ? view.car.modelItem.ties : []
+                            delegate: Component { TiePart { tie: modelData } }
                         }
                         Node {
                             visible: view.car.modelItem !== null && view.car.modelItem.wheels !== undefined
