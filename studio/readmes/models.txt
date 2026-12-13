@@ -1,36 +1,17 @@
-# Your own car models
+THE 3D SCENE: models, grounds, edgings and props
+================================================
 
-Each folder in here is one car. It appears under **Car model** in the Studio and the car widget's menu after a restart.
+Everything the 3D scene is built from lives in here, one folder for each part of the scene:
 
-## 1. Model it in Blender
-- Units are metres. Use a real size (the Z4 is about 4.1 m long).
-- The car's front faces Blender's -Y, its left side is +X, and the tyres sit on Z = 0, centred on the origin.
-- Name the four tyres `Tyre_FL`, `Tyre_FR`, `Tyre_RL`, `Tyre_RR` (required).
-- Name rims `Rim_FL` etc. and brakes `Brake_FL` etc., so they turn with the wheel.
-- Name a folding top `Roof_Fabric...` and side windows that go down with it `Door_Glass...`.
-- Everything else is the body.
+  model    what drives along: a car, a bike, a dinosaur (the solid Z4 comes with the build)
+  ground   what it drives on: a tile that repeats along the way (a road comes with the build)
+  edging   the strip along the ground's edge: kerbs, a verge, a barrier (kerbs come with the build)
+  prop     things repeated beside the road: lamp posts, trees, signs (a lamp post and a tree come with the build)
 
-## 2. Name the materials (these set the colours)
-`MAT_Body` (paint), `MAT_Roof`, `MAT_Wheels`, `MAT_Tyres`, `MAT_Brakes`, `MAT_Glass`, `MAT_Interior`,
-`MAT_Seats`, `MAT_Trim`, `MAT_Chrome`, `MAT_Exhaust`, `MAT_Mirror`, `MAT_Headlights`, `MAT_Taillights`,
-`MAT_Indicators`, `MAT_ReverseLamps`. Any other name is coloured like trim. Textures are not used.
+Each of those folders has its own README on making your own in Blender and adding it. In the Studio each one has
+its own drop-down with "Upload from your computer ...". Converting an upload needs python3 with numpy
+(on Ubuntu: sudo apt install python3-numpy).
 
-## 3. Export
-File > Export > glTF 2.0, format **glTF Binary (.glb)**, with +Y Up and Normals ticked, compression off.
-
-## 4. Add it
-In the Studio: Car model > Upload from your computer, and pick the .glb. Or from a terminal:
-
-## Converting by hand (needs python3-numpy)
-From the project folder, with your own names and data folder:
-
-    python3 tools/blender/glb_to_car_mesh.py mycar.glb "/mnt/c/Users/YOU/Downloads/z4 headunit/models/mycar" --model "My car"
-
-This writes the `.bin` parts and `model.json`. Restart the Studio and pick **My car**.
-
-## Fixed colours (optional)
-Parts follow the Theme Studio's "Solid car" colours. To fix one for this car, add to `model.json`:
-
-    "colours": { "paint": "#b00020", "wheels": "#101010" }
-
-Sharing a car is copying its folder. The head unit reads a `models` folder in its own data folder, so copy it there too.
+Things that came with the build are given once: delete one and it stays deleted.
+The head unit reads the same layout from its own data folder (models/model, models/ground ...): copy a folder there
+to use it in the car.

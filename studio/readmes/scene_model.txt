@@ -1,0 +1,36 @@
+MODELS: the thing that drives along the road
+=============================================
+
+Each folder in here is one model: a car, a bike, a dinosaur... It appears in the Studio under Model, and in the
+car's own menu. The solid Z4 comes with the build (z4_e85_solid).
+
+1. Model it in Blender
+- Units are metres. Use a real size (the Z4 is about 4.1 m long).
+- The front faces Blender's -Y, its left side is +X, and it stands on Z = 0, centred on the origin.
+- Wheels (optional): name the four tyres Tyre_FL, Tyre_FR, Tyre_RL, Tyre_RR. Then rims named Rim_FL etc. and
+  brakes named Brake_FL etc. turn with them, and the front ones steer. Name all four tyres or none: a model with
+  no tyres (a dinosaur, a hovercraft) has no wheels and simply moves along.
+- A folding top: name it Roof_Fabric..., and side windows that go down with it Door_Glass...
+- Everything else is the body.
+
+2. Name the materials (these set the colours)
+MAT_Body (paint), MAT_Roof, MAT_Wheels, MAT_Tyres, MAT_Brakes, MAT_Glass, MAT_Interior, MAT_Seats, MAT_Trim,
+MAT_Chrome, MAT_Exhaust, MAT_Mirror, MAT_Headlights, MAT_Taillights, MAT_Indicators, MAT_ReverseLamps.
+Headlights, tail lights, indicators and reverse lamps light up with the car. Any other name is coloured like
+trim. Textures are not used.
+
+3. Export
+File > Export > glTF 2.0, format glTF Binary (.glb), with +Y Up and Normals ticked, compression off.
+
+4. Add it
+In the Studio: Model > Upload from your computer, and pick the .glb. It is converted into a folder in here.
+Converting needs python3 with numpy (on Ubuntu: sudo apt install python3-numpy).
+
+By hand, from the project folder:
+    python3 tools/blender/glb_to_car_mesh.py mything.glb "<this folder>/mything" --kind model --model "My thing"
+
+Fixed colours (optional): parts follow the theme's model colours. To fix one for this model, add to model.json:
+    "colours": { "paint": "#b00020", "wheels": "#101010" }
+
+Sharing a model is copying its folder. The head unit reads models/model in its own data folder, so copy it
+there too. A model that came with the build and is deleted here does not come back.

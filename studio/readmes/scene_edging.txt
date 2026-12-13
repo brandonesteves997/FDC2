@@ -1,0 +1,20 @@
+EDGINGS: the strip along the side of the ground
+===============================================
+
+Each folder in here is one edging: kerbs, a verge, a barrier, a fence. It repeats along the ground's edge, on the
+left, the right or both (Edging > Side). Kerbs come with the build (kerbs, with kerbs.glb to open in Blender).
+
+1. Model one piece in Blender, for the LEFT side of the road
+- Units are metres. Forward is Blender's -Y; the piece is copied end to end, so make its two ends meet.
+- X = 0 is the edge of the ground, and it reaches outwards towards +X. Its bottom is at Z = 0.
+- On the right side it is mirrored for you.
+
+2. Name the materials (these set the colours)
+MAT_Stripe (follows the theme's Edging stripe colour), MAT_Lines (Road lines colour). Any other material has its own
+colour, set in the Colours tab or fixed in model.json: "colours": { "verge": "#1d3b1d" }.
+
+3. Export and add
+Export as glTF Binary (.glb) with +Y Up and Normals ticked. In the Studio: Edging > Upload from your computer.
+Its length is measured for you and written to model.json ("length").
+
+By hand: python3 tools/blender/glb_to_car_mesh.py fence.glb "<this folder>/fence" --kind edging --model "Fence"

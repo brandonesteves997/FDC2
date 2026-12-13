@@ -1,4 +1,5 @@
 .pragma library
+.import "qrc:/E85/ZcSlots.js" as Z
 // Theme Studio item model (S2): what can be placed, which settings each item has, and the rules that keep
 // every option relevant to the item being edited. Pure functions over an item's settings
 // ({ type, style, cluster, lim, txt, shape, ... } as LayoutManager.currentShapes() returns them), so the
@@ -7,7 +8,7 @@
 
 // ------------------------------------------------------------------ what can be placed
 var names = { rpm: "RPM", speed: "Speed", coolant: "Coolant", oil: "Oil", fuel: "Fuel", volt: "Battery", throttle: "Throttle",
-              clock: "Clock", obc: "Trip info", lamps: "Lamps", roof: "Roof and windows", zcar: "Z4 car", carplay: "CarPlay",
+              clock: "Clock", obc: "Trip info", lamps: "Lamps", roof: "Roof and windows", zcar: "Model", carplay: "CarPlay",
               volume: "Volume", gforce: "G-force", laptimer: "Lap timer", gear: "Gear", controls: "Controls",
               boost: "Boost", shape: "Shape", camera: "Camera" }
 
@@ -36,7 +37,7 @@ var parts = [
     { id: "lmp_warn", type: "lamps", cat: "lamps", n: "Warning lamps", h: "Handbrake, brake, engine, DSC", kw: "warning engine brake dsc", cluster: { group: "warn", look: "oem", show: "always" } },
     { id: "lmp_status", type: "lamps", cat: "lamps", n: "Status lamps", h: "Sport, cruise, doors, lock, reverse", kw: "sport cruise door lock reverse", cluster: { group: "status", look: "oem", show: "always" } },
     { id: "lmp_one", type: "lamps", cat: "lamps", n: "Single lamp", h: "One lamp of your choice", kw: "one lamp", cluster: { group: "one", lamp: "left", look: "oem", show: "always" } },
-    { id: "zcar", type: "zcar", cat: "car", n: "Z4 car", h: "Wireframe Z4 that reacts to the car", kw: "car 3d wireframe hologram e85" },
+    { id: "zcar", type: "zcar", cat: "car", n: "Model", h: "A 3D model (the Z4 as standard) driving along a road, reacting to the car", kw: "car z4 3d model scene road wireframe hologram e85" },
     { id: "gforce", type: "gforce", cat: "car", n: "G-force", h: "G-force circle (estimated)", kw: "g meter g-meter cornering" },
     { id: "clock", type: "clock", cat: "info", n: "Clock", h: "Time and date", kw: "time date" },
     { id: "obc", type: "obc", cat: "info", n: "Trip info", h: "Range, average, consumption", kw: "trip computer obc range mpg" },
@@ -575,8 +576,8 @@ var otherTexts = {
     volume: { accent: "Volume bar", dialText: "Volume number", track: "Empty bar" },
     controls: { accent: "Active button", text: "Button names", track: "Slider track", dimText: "Fader ticks" },
     carplay: { accent: "Icon and frame" },
-    zcar: { solidPaint: "Solid car: paint", solidRoof: "Solid car: soft top", solidWheels: "Solid car: wheels", solidTyres: "Solid car: tyres", solidBrakes: "Solid car: brakes", solidGlass: "Solid car: glass", solidInterior: "Solid car: interior", solidSeats: "Solid car: seats", solidTrim: "Solid car: trim and grille", solidChrome: "Solid car: chrome", solidExhaust: "Solid car: exhaust", solidMirrors: "Solid car: mirror strip", carLines: "Wireframe", carRoof: "Roof", carWheels: "Wheels", carGlass: "Windscreen", carPaint: "Paint and kerb stripes",
-            roadMarks: "Road lines", carHighlight: "Open doors", carFault: "Brake glow", carHeadlights: "Headlights",
+    zcar: { solidPaint: "Paint", solidRoof: "Soft top", solidWheels: "Wheels", solidTyres: "Tyres", solidBrakes: "Brakes", solidGlass: "Glass", solidInterior: "Interior", solidSeats: "Seats", solidTrim: "Trim and grille", solidChrome: "Chrome", solidExhaust: "Exhaust", solidMirrors: "Mirror strip", carLines: "Model lines", carRoof: "Roof lines", carWheels: "Wheel lines", carGlass: "Glass lines", carPaint: "Edging stripe",
+            roadMarks: "Road lines", carHighlight: "Scan line", carFault: "Brake glow", carHeadlights: "Headlights",
             carHighbeam: "High beam", carTaillights: "Tail lights", carSignal: "Indicators", carReverse: "Reverse light" },
     lamps: { lampOff: "Unlit lamps" } }
 function gaugeRoleName(r, c) {
@@ -600,24 +601,28 @@ function gaugeRoleName(r, c) {
     }
     return r
 }
-// The Z4 car's colours. Wireframe: the wireframe colours. A solid car from the models folder: only the colours of parts that
-// model has (models = the CarModels list; leave it out to get every colour the car widget could use).
-var zcWireKeys = ["carLines", "carRoof", "carWheels", "carGlass", "carPaint", "roadMarks", "carHighlight", "carFault", "carHeadlights", "carHighbeam", "carTaillights", "carSignal", "carReverse"]
+// The model widget's colours: the model's (only those of parts it has, solid colours or line colours by its look),
+// the scan line's when it is on, and the scenery's line and stripe colours. models = the CarModels list; leave it out
+// to get every colour the widget could use.
+var zcLineKeys = { carLines: [], carRoof: ["roof"], carWheels: ["wheels", "rims", "tyres", "brakes"], carGlass: ["glass"] }
 var zcSolidKeys = { solidPaint: ["paint"], solidRoof: ["roof"], solidWheels: ["wheels", "rims"], solidTyres: ["tyres"], solidBrakes: ["brakes"],
     solidGlass: ["glass"], solidInterior: ["interior"], solidSeats: ["seats"], solidTrim: ["trim"], solidChrome: ["chrome"], solidExhaust: ["exhaust"],
-    solidMirrors: ["mirror"], carHeadlights: ["headlights"], carTaillights: ["taillights"], carSignal: ["indicatorsl", "indicatorsr"], carReverse: ["reverselamps"] }
-var zcSolidOrder = ["solidPaint", "solidRoof", "solidWheels", "solidTyres", "solidBrakes", "solidGlass", "solidInterior", "solidSeats", "solidTrim",
-    "solidChrome", "solidExhaust", "solidMirrors", "carHeadlights", "carTaillights", "carSignal", "carReverse"]
+    solidMirrors: ["mirror"] }
+var zcLampKeys = { carHeadlights: ["headlights"], carTaillights: ["taillights", "brakes"], carSignal: ["indicatorsl", "indicatorsr"], carReverse: ["reverselamps"] }
 function zcarColourKeys(cl, models) {
-    if (!models) return zcSolidOrder.slice(0, 12).concat(zcWireKeys.slice(0, 4), ["carPaint", "roadMarks", "carHighlight", "carFault", "carHeadlights", "carHighbeam", "carTaillights", "carSignal", "carReverse"])
-    var id = cl.zc_model === "solid" ? "folder:z4_e85_solid" : (cl.zc_model || "wire"), info = null
+    if (!models) return Object.keys(zcSolidKeys).concat(Object.keys(zcLineKeys), Object.keys(zcLampKeys), ["carHighlight", "roadMarks", "carPaint"])
+    var id = Z.get(cl, {}, "model"), info = null
     for (var i = 0; i < models.length; ++i) if (models[i].id === id) info = models[i]
-    if (!info) return zcWireKeys
     var have = {}
-    ;(info.parts || []).forEach(function (f) { have[f.slice(f.indexOf("_") + 1, -4)] = true })
-    var out = []
-    zcSolidOrder.forEach(function (k) { if (zcSolidKeys[k].some(function (p) { return have[p] })) out.push(k) })
-    return out.concat(["carPaint", "roadMarks"])
+    ;((info && info.parts) || []).forEach(function (f) { have[f.slice(f.indexOf("_") + 1, -4)] = true })
+    function has(list) { return list.length === 0 || list.some(function (p) { return have[p] }) }
+    var out = [], set = Z.get(cl, {}, "model_look") === "solid" ? zcSolidKeys : zcLineKeys
+    if (info) {
+        Object.keys(set).forEach(function (k) { if (has(set[k])) out.push(k) })
+        Object.keys(zcLampKeys).forEach(function (k) { if (zcLampKeys[k].some(function (p) { return have[p] })) out.push(k) })
+    }
+    if (Z.get(cl, {}, "scan") === true) out.push("carHighlight")
+    return out.concat(["roadMarks", "carPaint"])
 }
 // (warning lamps are the fixed e85-telltales set: their colours are locked, only the unlit look can change)
 function colourRoles(o, models) {
@@ -656,16 +661,6 @@ function colourRoles(o, models) {
 }
 
 // ------------------------------------------------------------------ Z4 car
-var zcSettings = [ { k: "speed_lines", n: "Speed lines", d: false }, { k: "lamp_posts", n: "Lamp posts", d: false },
-                   { k: "trees", n: "Roadside trees", d: false }, { k: "kerbs", n: "Kerbs and verge", d: true },
-                   { k: "scan", n: "Scan line", d: false }, { k: "glow", n: "Glow", d: true } ]
-function zcOn(o, k) {
-    var cl = o.cluster || {}
-    if (cl["zc_" + k] !== undefined) return cl["zc_" + k] === true
-    for (var i = 0; i < zcSettings.length; ++i) if (zcSettings[i].k === k) return zcSettings[i].d
-    return false
-}
-
 // ------------------------------------------------------------------ flip (the gauge runs the other way)
 // Flip mirrors the drawn gauge (numbers stay readable). Named for what this gauge does.
 function flipLabel(o) {

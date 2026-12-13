@@ -1,4 +1,5 @@
 import QtQuick
+import "ZcSlots.js" as Z
 
 // OEM-style side menu. Slides in from the left edge (tap the small edge tab).
 //   left column  : scrollable list with sub-lists (Menu > Widgets > Gauges > Speed ...)
@@ -30,7 +31,7 @@ Item {
     // ---------------------------------------------------------------- data
     readonly property var wNames: ({ rpm: "RPM", speed: "Speed", coolant: "Coolant", oil: "Oil", fuel: "Fuel",
                                      volt: "Battery", throttle: "Throttle", clock: "Clock", obc: "Trip info",
-                                     lamps: "Lamps", roof: "Roof and window panel", zcar: "Z4 3D car", carplay: "CarPlay", volume: "Volume", gforce: "G-force", laptimer: "Lap timer", gear: "Gear", controls: "Controls",
+                                     lamps: "Lamps", roof: "Roof and window panel", zcar: "Model", carplay: "CarPlay", volume: "Volume", gforce: "G-force", laptimer: "Lap timer", gear: "Gear", controls: "Controls",
                                      ctl_roof: "Roof controls", ctl_window: "Window controls", ctl_volume: "Volume controls",
                                      ctl_bright: "Brightness controls", ctl_climate: "Climate controls",
                                      lmp_all: "All lamps", lmp_signals: "Indicator lamps", lmp_lights: "Light lamps", lmp_warn: "Warning lamps", lmp_status: "Status lamps", lmp_one: "Single lamp" })
@@ -93,7 +94,7 @@ Item {
         w_info:   { title: "Info",   types: ["clock", "obc", "laptimer", "gear"] },
         w_media:  { title: "Media",  types: ["carplay", "volume"] },
         w_ctrl:   { title: "Controls", types: ["ctl_roof", "ctl_window", "ctl_volume", "ctl_bright", "ctl_climate"] } })
-    readonly property var titles: ({ root: "MENU", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", usbimport: "IMPORT FROM USB", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "Z4 CAR GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", cwidgets: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_car: "CAR",
+    readonly property var titles: ({ root: "MENU", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", usbimport: "IMPORT FROM USB", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "MODEL GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", cwidgets: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_car: "CAR",
                                      w_info: "INFO", w_media: "MEDIA", w_ctrl: "CONTROLS", w_lamps: "LAMPS", p_lgroup: "LAMP GROUP", p_llamp: "SINGLE LAMP", p_llook: "STYLE", p_lshow: "WHEN TO SHOW", p_cgroup: "CONTROL GROUP", p_cvar: "BUTTONS", p_clook: "STYLE", themes: "THEME COLOURS", place: "PLACE WIDGET", shapes: "SHAPE",
                                      items: "WHAT'S ON SCREEN", zones: "POSITION", scale: "WIDTH AND HEIGHT", fine: "NUDGE" })
     readonly property var sizes: [ { n: "Small", f: 0.7 }, { n: "Medium", f: 1.0 }, { n: "Large", f: 1.25 } ]
@@ -616,27 +617,27 @@ Item {
         carplay: {
             accent: ["Icon and frame", "The phone icon and the edge of the frame."] },
         zcar: {
-            solidPaint: ["Solid car: paint", "Colour of this part of the solid car."],
-            solidRoof: ["Solid car: soft top", "Colour of this part of the solid car."],
-            solidWheels: ["Solid car: wheels", "Colour of this part of the solid car."],
-            solidTyres: ["Solid car: tyres", "Colour of this part of the solid car."],
-            solidBrakes: ["Solid car: brakes", "Colour of this part of the solid car."],
-            solidGlass: ["Solid car: glass", "Colour of this part of the solid car."],
-            solidInterior: ["Solid car: interior", "Colour of this part of the solid car."],
-            solidSeats: ["Solid car: seats", "Colour of this part of the solid car."],
-            solidTrim: ["Solid car: trim and grille", "Colour of this part of the solid car."],
-            solidChrome: ["Solid car: chrome", "Colour of this part of the solid car."],
-            solidExhaust: ["Solid car: exhaust", "Colour of this part of the solid car."],
-            solidMirrors: ["Solid car: mirror strip", "Colour of this part of the solid car."],
-            carLines: ["Wireframe", "The car's wire outline and the main glow."],
-            carRoof: ["Roof", "The roof lines. They fold away when the roof opens."],
-            carWheels: ["Wheels", "The wheel outlines."],
-            carGlass: ["Windscreen", "The windscreen."],
-            carPaint: ["Paint and kerb stripes", "The kerb stripes, and the body paint in the cartoon look."],
-            roadMarks: ["Road lines", "The road lines, kerb posts and the dots on the ground."],
-            carHighlight: ["Open doors", "A door or the roof lights up in this colour while it is open."],
+            solidPaint: ["Paint", "Colour of this part of the model when it is drawn solid."],
+            solidRoof: ["Soft top", "Colour of this part of the model when it is drawn solid."],
+            solidWheels: ["Wheels", "Colour of this part of the model when it is drawn solid."],
+            solidTyres: ["Tyres", "Colour of this part of the model when it is drawn solid."],
+            solidBrakes: ["Brakes", "Colour of this part of the model when it is drawn solid."],
+            solidGlass: ["Glass", "Colour of this part of the model when it is drawn solid."],
+            solidInterior: ["Interior", "Colour of this part of the model when it is drawn solid."],
+            solidSeats: ["Seats", "Colour of this part of the model when it is drawn solid."],
+            solidTrim: ["Trim and grille", "Colour of this part of the model when it is drawn solid."],
+            solidChrome: ["Chrome", "Colour of this part of the model when it is drawn solid."],
+            solidExhaust: ["Exhaust", "Colour of this part of the model when it is drawn solid."],
+            solidMirrors: ["Mirror strip", "Colour of this part of the model when it is drawn solid."],
+            carLines: ["Model lines", "The model's lines when it is drawn as an Outline or Mesh."],
+            carRoof: ["Roof lines", "The roof's lines. They fold away when the roof opens."],
+            carWheels: ["Wheel lines", "The wheels' lines."],
+            carGlass: ["Glass lines", "The windows' lines."],
+            carPaint: ["Edging stripe", "The stripe on the kerbs (or any edging's stripe)."],
+            roadMarks: ["Road lines", "The road lines, and the scenery when it is drawn as lines."],
+            carHighlight: ["Scan line", "The slice that sweeps through the model when Scan line is on."],
             carFault: ["Brake glow", "The glow on the brakes when you slow down."],
-            carHeadlights: ["Headlights", "The headlights and the street lamps beside the road."],
+            carHeadlights: ["Headlights", "The headlights and the lamps on the lamp posts."],
             carHighbeam: ["High beam", "The long beam when the high beam is on."],
             carTaillights: ["Tail lights", "The rear lights, brighter when you brake."],
             carSignal: ["Indicators", "The indicator lights when they flash."],
@@ -743,7 +744,9 @@ Item {
         case "gear": return ["dialText", "dimText", "redZone"]
         case "controls": return (wCl && wCl.look === "retro") ? ["accent", "text", "track", "dimText"] : ["accent", "text", "track"]
         case "carplay": return ["accent"]
-        case "zcar": return ["solidPaint", "solidRoof", "solidWheels", "solidTyres", "solidBrakes", "solidGlass", "solidInterior", "solidSeats", "solidTrim", "solidChrome", "solidExhaust", "solidMirrors", "carLines", "carRoof", "carWheels", "carGlass", "carPaint", "roadMarks", "carHighlight", "carFault", "carHeadlights", "carHighbeam", "carTaillights", "carSignal", "carReverse"]
+        case "zcar": return (Z.get(wCl, {}, "model_look") === "solid"
+                             ? ["solidPaint", "solidRoof", "solidWheels", "solidTyres", "solidBrakes", "solidGlass", "solidInterior", "solidSeats", "solidTrim", "solidChrome", "solidExhaust", "solidMirrors"]
+                             : ["carLines", "carRoof", "carWheels", "carGlass"]).concat(["carHeadlights", "carTaillights", "carSignal", "carReverse", "carHighlight", "roadMarks", "carPaint"])
         case "lamps": {
             var ids = lampIdsNow(), order = ["lampSignal", "lampBeam", "lampHigh", "lampAlert", "lampInfo", "warning"], out = []
             for (var q = 0; q < order.length; ++q)
@@ -1149,9 +1152,9 @@ Item {
             }
             add("action", "Look again", "back", "usbrescan", "Checks the stick again")
         } else if (page === "cwidgets") {           // S2 car Widgets menu: saved in the car's settings for this theme, never in the theme
-            var zw = carWidgets(), zkeys = [["trees", "Roadside trees"], ["lamp_posts", "Lamp posts"], ["speed_lines", "Speed lines"], ["glow", "Glow"]]
+            var zw = carWidgets(), zkeys = [["ground_on", "Ground"], ["edging_on", "Edging"], ["prop1_on", "Prop 1"], ["prop2_on", "Prop 2"], ["speed_lines", "Speed lines"], ["glow", "Glow"]]
             for (i = 0; i < zw.length; ++i) {
-                add("head", zw.length > 1 ? "Z4 CAR " + (i + 1) : "Z4 CAR", "", "", "")
+                add("head", zw.length > 1 ? "MODEL " + (i + 1) : "MODEL", "", "", "")
                 for (var zj = 0; zj < zkeys.length; ++zj)
                     add("cycle", zkeys[zj][1], "zcar", "wg|" + zw[i].id + "|" + zkeys[zj][0], wgOn(zw[i], zkeys[zj][0]) ? "On" : "Off", false, "On|Off")
             }
@@ -1326,15 +1329,15 @@ Item {
                 add("cycle", "Fit text to shape", "obc", "tfit", wTfit ? "On" : "Off", false, "On|Off")
                 add("cycle", "Wrap text", "obc", "wrap", wWrap ? "On" : "Off", false, "On|Off")
             }
-            if (wType === "zcar") {                                    // the Z4 wireframe settings live on the car widget's own Look page (S2: stored in the theme)
-                var mods = [{ id: "wire", name: "Wireframe" }].concat(typeof CarModels !== "undefined" ? CarModels : [])
-                add("cycle", "Car model", "zcar", "zmodel", (mods.find(m => m.id === (wCl.zc_model === "solid" ? "folder:z4_e85_solid" : wCl.zc_model)) || mods[0]).name, false, mods.map(m => m.name).join("|"))
-                add("cycle", "Speed lines", "zcar", "zc_speed_lines", zcOn("speed_lines") ? "On" : "Off", false, "On|Off")
-                add("cycle", "Lamp posts", "zcar", "zc_lamp_posts", zcOn("lamp_posts") ? "On" : "Off", false, "On|Off")
-                add("cycle", "Roadside trees", "zcar", "zc_trees", zcOn("trees") ? "On" : "Off", false, "On|Off")
-                add("cycle", "Kerbs and verge", "zcar", "zc_kerbs", zcOn("kerbs") ? "On" : "Off", false, "On|Off")
-                add("cycle", "Scan line", "zcar", "zc_scan", zcOn("scan") ? "On" : "Off", false, "On|Off")
-                add("cycle", "Glow", "zcar", "zc_glow", zcOn("glow") ? "On" : "Off", false, "On|Off")
+            if (wType === "zcar") {                                    // the model widget's own settings (S3h: five slots, see ZcSlots.js; stored in the theme)
+                for (var zs = 0; zs < Z.slots.length; ++zs) {
+                    var sl = Z.slots[zs], zl = zcList(sl.k), offOk = sl.k !== "model"
+                    var nowName = offOk && !Z.on(wCl, {}, sl.k + "_on") ? "Off" : (Z.name(zl, Z.get(wCl, {}, sl.k)) || "Missing")
+                    add("cycle", sl.n, "zcar", "zslot|" + sl.k, nowName, false, (offOk ? ["Off"] : []).concat(zl.map(m => m.name)).join("|"))
+                    add("cycle", sl.n + " look", "zcar", "zlook|" + sl.k, Z.lookName(Z.get(wCl, {}, sl.k + "_look")), false, "Solid|Outline|Mesh")
+                }
+                for (var ze = 0; ze < Z.effects.length; ++ze)
+                    add("cycle", Z.effects[ze].n, "zcar", "zc_" + Z.effects[ze].k, zcOn(Z.effects[ze].k) ? "On" : "Off", false, "On|Off")
             }
             if (lm.count === 0) add("head", "NOTHING TO CHANGE HERE", "", "", "")
         } else if (page === "p_type") {
@@ -1379,11 +1382,8 @@ Item {
             add("head", "NUDGE OFF THE SNAP", "", "", "")
             add("action", "Reset position", "layout", "finereset", "Back to the snapped spot")
         } else if (page === "zgfx") {
-            add("cycle", "Speed lines", "zcar", "zc_speed_lines", Config.zcarSpeed ? "On" : "Off", false, "On|Off")
-            add("cycle", "Lamp posts", "zcar", "zc_lamp_posts", Config.zcarPosts ? "On" : "Off", false, "On|Off")
-            add("cycle", "Roadside trees", "zcar", "zc_trees", Config.zcarTrees ? "On" : "Off", false, "On|Off")
-            add("cycle", "Kerbs and verge", "zcar", "zc_kerbs", Config.zcarKerbs ? "On" : "Off", false, "On|Off")
-            add("cycle", "Scan line", "zcar", "zc_scan", Config.zcarScan ? "On" : "Off", false, "On|Off")
+            add("head", "THE MODEL'S SETTINGS ARE PER THEME NOW", "", "", "")
+            add("head", "WIDGETS (THIS THEME), OR THE MODEL ITEM'S LOOK PAGE", "", "", "")
         } else if (page === "zones") {
             var last = ""
             for (i = 0; i < zones.length; ++i) {
@@ -1684,7 +1684,14 @@ Item {
 
     // S2: Z4 wireframe settings of the item being edited (theme defaults when the item does not set them)
     readonly property var zcDefaults: ({ speed_lines: false, lamp_posts: false, trees: false, kerbs: true, scan: false, glow: true })
-    function zcOn(k) { return wCl["zc_" + k] !== undefined ? wCl["zc_" + k] === true : zcDefaults[k] === true }
+    function zcOn(k) { return Z.on(wCl, {}, k) }
+    function zcList(k) {                                  // the items in a slot's folder (models/model, ground, edging, prop)
+        var n = (Z.slot(k) || {}).list
+        if (n === "CarModels") return typeof CarModels !== "undefined" ? CarModels : []
+        if (n === "SceneGrounds") return typeof SceneGrounds !== "undefined" ? SceneGrounds : []
+        if (n === "SceneEdgings") return typeof SceneEdgings !== "undefined" ? SceneEdgings : []
+        return typeof SceneProps !== "undefined" ? SceneProps : []
+    }
     // S2: car Widgets menu - the current theme's animated widgets, changed for this theme in the car's own settings
     function carWidgets() {
         var it = Layouts.currentShapes(), out = []
@@ -1693,10 +1700,7 @@ Item {
     }
     function wgOn(item, k) {
         var all = Config.widgetOverrides, th = all ? all[Layouts.activeKey] : undefined, ov = (th && th[item.id]) ? th[item.id] : ({})
-        if (ov[k] !== undefined) return ov[k] === true
-        var cl = item.cluster || ({})
-        if (cl["zc_" + k] !== undefined) return cl["zc_" + k] === true
-        return zcDefaults[k] === true
+        return Z.on(item.cluster || ({}), ov, k)
     }
     function cycle(what) {
         delArm = false
@@ -1708,14 +1712,27 @@ Item {
             setHint(what, wnow ? "On" : "Off")
             return
         }
-        if (what === "zmodel") {
-            var cm = {}
-            for (var cq in wCl) cm[cq] = wCl[cq]
-            var all = [{ id: "wire", name: "Wireframe" }].concat(typeof CarModels !== "undefined" ? CarModels : [])
-            var next = all[(Math.max(0, all.findIndex(m => m.id === (wCl.zc_model === "solid" ? "folder:z4_e85_solid" : wCl.zc_model))) + 1) % all.length]
-            cm.zc_model = next.id
-            wCl = cm; wClTry = null; pvTick++
-            setHint(what, next.name)
+        if (what.indexOf("zslot|") === 0 || what.indexOf("zlook|") === 0) {   // S3h: a slot's item (Off, then each one) or its look
+            var zk2 = what.slice(6), zsl = Z.slot(zk2), zm2 = {}
+            for (var zq2 in wCl) zm2[zq2] = wCl[zq2]
+            if (Z.oldWire(wCl, {}))                              // an older theme: keep its wireframe look as things change
+                Z.slots.forEach(function (q) { zm2["zc_" + q.k + "_look"] = Z.get(wCl, {}, q.k + "_look") })
+            var shown
+            if (what.indexOf("zlook|") === 0) {
+                var lk = ["solid", "outline", "mesh"], cur = lk.indexOf(Z.get(wCl, {}, zk2 + "_look"))
+                zm2["zc_" + zk2 + "_look"] = lk[(cur + 1) % 3]
+                shown = Z.lookName(lk[(cur + 1) % 3])
+            } else {
+                var zl2 = zcList(zk2), offOk2 = zk2 !== "model"
+                var order = (offOk2 ? [""] : []).concat(zl2.map(m => m.id))
+                var at = offOk2 && !Z.on(wCl, {}, zk2 + "_on") ? 0 : order.indexOf(Z.get(wCl, {}, zk2))   // not found: -1, so the next is the first
+                var nxt = order.length ? order[(at + 1) % order.length] : ""
+                if (offOk2) zm2["zc_" + zk2 + "_on"] = nxt !== ""
+                if (nxt !== "") zm2["zc_" + zk2] = nxt
+                shown = nxt === "" ? "Off" : (Z.name(zl2, nxt) || nxt)
+            }
+            wCl = zm2; wClTry = null; pvTick++
+            setHint(what, shown)
             return
         }
         if (what.indexOf("zc_") === 0 && page === "p_look") {     // the item's own Z4 settings (stored in the theme)

@@ -1,0 +1,21 @@
+GROUNDS: what the model drives on
+=================================
+
+Each folder in here is one ground: a tile that repeats along the way (a road, a track, sand, a runway).
+It appears in the Studio under Ground. The road comes with the build (road, with road.glb to open in Blender).
+
+1. Model one tile in Blender
+- Units are metres. Forward along the road is Blender's -Y; the tile is copied end to end along it, so make its
+  two ends meet (the road is 2 m long).
+- Centre it across the road on X = 0 (the road is 4.8 m wide, X from -2.4 to 2.4), with its top at Z = 0.
+- Keep it light: a few hundred triangles is plenty, it is drawn many times.
+
+2. Name the materials (these set the colours)
+MAT_Lines (road markings: follows the theme's Road lines colour). Any other material has its own colour, set in
+the theme's Colours tab or fixed in model.json: "colours": { "surface": "#202226" }.
+
+3. Export and add
+Export as glTF Binary (.glb) with +Y Up and Normals ticked. In the Studio: Ground > Upload from your computer.
+The tile's length is measured for you and written to model.json ("length"); change it there to overlap tiles.
+
+By hand: python3 tools/blender/glb_to_car_mesh.py road.glb "<this folder>/myroad" --kind ground --model "My road"

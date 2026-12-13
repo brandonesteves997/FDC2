@@ -17,7 +17,7 @@ Item {
         { t: "rpm", n: "RPM" }, { t: "speed", n: "SPEED" }, { t: "coolant", n: "COOLANT" },
         { t: "oil", n: "OIL" }, { t: "fuel", n: "FUEL" }, { t: "volt", n: "BATTERY" },
         { t: "throttle", n: "THROTTLE" }, { t: "clock", n: "CLOCK" }, { t: "obc", n: "TRIP INFO" },
-        { t: "lamps", n: "LAMPS" }, { t: "roof", n: "ROOF/WINDOWS" }, { t: "zcar", n: "Z4 WIREFRAME" }, { t: "carplay", n: "CARPLAY" }, { t: "volume", n: "VOLUME" }, { t: "gforce", n: "G-FORCE" }, { t: "laptimer", n: "LAP TIMER" }, { t: "gear", n: "GEAR" }
+        { t: "lamps", n: "LAMPS" }, { t: "roof", n: "ROOF/WINDOWS" }, { t: "zcar", n: "MODEL" }, { t: "carplay", n: "CARPLAY" }, { t: "volume", n: "VOLUME" }, { t: "gforce", n: "G-FORCE" }, { t: "laptimer", n: "LAP TIMER" }, { t: "gear", n: "GEAR" }
     ]
 
     function choose(t) {

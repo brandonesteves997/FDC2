@@ -10,6 +10,7 @@
 #include "thememanager.h"
 
 #include <QDateTime>
+#include <QMap>
 #include <QImage>
 #include <QDir>
 #include <QFile>
@@ -40,6 +41,7 @@ QJsonObject readJson(const QString &path, bool *ok)
     return d.object();
 }
 const QStringList kPartFolders{ "themes", "colour palettes", "faces", "needles", "rings", "patterns", "pictures", "shapes", "models" };
+const QStringList kSceneFolders{ "model", "ground", "edging", "prop" };   // inside models
 QJsonObject readSettings(const QString &dir)
 {
     QFile f(dir + "/settings.json");
@@ -204,6 +206,21 @@ void StudioBackend::ensureLibraryFolders()
                 out.write(src.readAll());
         }
     }
+    E85Core::seedSceneFolders(m_libRoot);          // the road, kerbs, lamp post, tree and the solid Z4, given once
+    for (const QString &k : kSceneFolders) {        // models/model, ground, edging, prop: each with its own README
+        QFile src(":/readmes/scene_" + k + ".txt");
+        QFile out(m_libRoot + "/models/" + k + "/README.txt");
+        if (!out.exists() && src.open(QIODevice::ReadOnly) && out.open(QIODevice::WriteOnly))
+            out.write(src.readAll());
+    }
+    {   // the models folder's own README is the overview now: replace the older one about cars
+        QFile top(m_libRoot + "/models/README.txt");
+        QByteArray old;
+        if (top.open(QIODevice::ReadOnly)) { old = top.readAll(); top.close(); }
+        QFile src(":/readmes/models.txt");
+        if (!old.startsWith("THE 3D SCENE") && src.open(QIODevice::ReadOnly) && top.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            top.write(src.readAll());
+    }
 }
 
 QString StudioBackend::libraryRootFor(const QString &studioDir)
@@ -299,8 +316,19 @@ bool StudioBackend::canBrowse() const
 
 QString StudioBackend::addCarModel()
 {
+    return addSceneModel(QStringLiteral("model"));
+}
+
+// Upload a Blender .glb as a model, ground, edging or prop: converted into its folder (needs python3 with numpy).
+// Returns the new item's id ("folder:<name>"), or "" when nothing was added.
+QString StudioBackend::addSceneModel(const QString &kind)
+{
 #ifdef E85_HAVE_WIDGETS
-    const QString f = QFileDialog::getOpenFileName(nullptr, QStringLiteral("Upload a car model"),
+    static const QMap<QString, QString> folders{ { "model", "models/model" }, { "ground", "models/ground" }, { "edging", "models/edging" }, { "prop", "models/prop" } };
+    static const QMap<QString, QString> words{ { "model", "model" }, { "ground", "ground" }, { "edging", "edging" }, { "prop", "prop" } };
+    if (!folders.contains(kind))
+        return QString();
+    const QString f = QFileDialog::getOpenFileName(nullptr, QStringLiteral("Upload a ") + words.value(kind),
         QFileInfo(m_libRoot).absolutePath(), QStringLiteral("Blender export (*.glb)"));
     if (f.isEmpty())
         return QString();
@@ -309,25 +337,30 @@ QString StudioBackend::addCarModel()
     for (QChar &c : folder)
         if (!c.isLetterOrNumber())
             c = QLatin1Char('_');
-    const QString dst = m_libRoot + "/models/" + folder;
+    const QString dst = m_libRoot + "/" + folders.value(kind) + "/" + folder;
     if (QFileInfo::exists(dst)) {
-        setStatus(QStringLiteral("There is already a model folder called ") + folder);
+        setStatus(QStringLiteral("There is already a ") + words.value(kind) + QStringLiteral(" folder called ") + folder);
         return QString();
     }
     QTemporaryDir tmp;
     const QString script = tmp.filePath("convert.py");
     QFile::copy(":/tools/glb_to_car_mesh.py", script);
     QProcess p;
-    p.start("python3", { script, f, dst, "--model", name });
+    p.start("python3", { script, f, dst, "--kind", kind, "--model", name });
+    if (!p.waitForStarted(10000)) {
+        setStatus(QStringLiteral("Not added: python3 is needed to convert the file (sudo apt install python3 python3-numpy)"));
+        return QString();
+    }
     if (!p.waitForFinished(120000) || p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0) {
         QDir(dst).removeRecursively();
         const QString err = QString::fromUtf8(p.readAllStandardError()).trimmed();
         qWarning("Studio: model not added: %s", qPrintable(err));
-        setStatus(QStringLiteral("Model not added: ") + err.section('\n', -1));
+        setStatus(QStringLiteral("Not added: ") + (err.contains("numpy") ? QStringLiteral("python3-numpy is needed (sudo apt install python3-numpy)")
+                                                                         : err.section('\n', -1)));
         return QString();
     }
     emit modelsChanged();
-    setStatus(QStringLiteral("Added car model ") + name);
+    setStatus(QStringLiteral("Added ") + words.value(kind) + QStringLiteral(" ") + name);
     return QStringLiteral("folder:") + folder;
 #else
     return QString();

@@ -288,6 +288,7 @@ Item {
                     Val { label: "Engine speed"; key: "rpm"; lo: 0; hi: 7500; unit: "rpm"; dec: 0 }
                     Val { label: "Road speed"; key: "speed"; lo: 0; hi: 160; unit: "mph"; dec: 0 }
                     Val { label: "Throttle"; key: "throttle"; lo: 0; hi: 100; unit: "%"; dec: 0 }
+                    Val { label: "Steering"; key: "steer"; lo: -360; hi: 360; unit: "°"; dec: 0 }   // left is minus, right is plus
                     Text { text: "Gear" + (td.v.gear === "auto" ? "  (rpm set by hand)" : "  (rpm follows road speed)"); color: S.text; font.pixelSize: S.fs }
                     UiSegment {
                         options: [{ k: "N", n: "N" }, { k: "1", n: "1" }, { k: "2", n: "2" }, { k: "3", n: "3" }, { k: "4", n: "4" },

@@ -3,6 +3,7 @@ import E85
 import "UiStyle.js" as S
 import "ItemModel.js" as M
 import "HelpText.js" as H
+import "qrc:/E85/ZcSlots.js" as Z
 
 // Settings panel (S2), right of the canvas.
 // With an item selected: a toolbar, a live preview, then tabs (Layout, Style, Shape, Text, Colours, Data) showing
@@ -274,6 +275,33 @@ Rectangle {
     function txt() { return (shownItem && shownItem.txt) ? shownItem.txt : ({}) }
     // writes always start from the saved look (a preview being shown is dropped first)
     function setCl(k, v) { clearTry(); put({ cluster: M.with1((item && item.cluster) || ({}), k, v) }) }
+    // S3h: the model widget's scene (e85ui/ZcSlots.js): Model, Ground, Edging, Prop 1, Prop 2 and the effects
+    function zcGet(k) { return Z.get(cl(), ({}), k) }
+    function zcList(k) {
+        var s = Z.slot(k), n = s ? s.list : ""
+        if (n === "CarModels") return typeof CarModels !== "undefined" ? CarModels : []
+        if (n === "SceneGrounds") return typeof SceneGrounds !== "undefined" ? SceneGrounds : []
+        if (n === "SceneEdgings") return typeof SceneEdgings !== "undefined" ? SceneEdgings : []
+        return typeof SceneProps !== "undefined" ? SceneProps : []
+    }
+    function zcOptions(k) { return zcList(k).map(function (m) { return { k: m.id, n: m.name } }).concat([{ k: "@add", n: "Upload from your computer ..." }]) }
+    function zcSet(o) {                          // several settings in one change (one Undo step)
+        clearTry()
+        var c = M.copy((item && item.cluster) || ({}))
+        for (var k in o) { if (o[k] === "" || o[k] === undefined) delete c["zc_" + k]; else c["zc_" + k] = o[k] }
+        put({ cluster: c })
+    }
+    function zcSet1(k, v) { var o = {}; o[k] = v; zcSet(o) }
+    function zcPick(k, id) {
+        var s = Z.slot(k)
+        if (id === "@add") id = Studio.addSceneModel(s.kind)
+        if (id === "") return
+        var o = {}; o[k] = id
+        if (Z.oldWire(cl(), ({})))               // an older theme: keep its wireframe look when the model changes
+            Z.slots.forEach(function (q) { o[q.k + "_look"] = zcGet(q.k + "_look") })
+        if (k !== "model") o[k + "_on"] = true
+        zcSet(o)
+    }
     function setTxt(k, v) { clearTry(); put({ txt: M.with1((item && item.txt) || ({}), k, v) }) }
     function r3(v) { return Math.round(v * 1000) / 1000 }
 
@@ -1261,33 +1289,74 @@ Rectangle {
                 UiSwitch { label: "Wrap text onto more lines"; checked: ins.item !== null && ins.item.wrap === true; onToggled: (on) => ins.put({ wrap: on }) }
             }
 
-            // ================================================================ ITEM: Z4 car
-            UiSection {
-                title: "Z4 car"
-                tip: H.tip("zcaritem")
+            // ================================================================ ITEM: the model widget (S3h: one drop-down per slot)
+            UiSection {                               // the whole scene's intensity, above the slots
+                title: "Whole scene"
+                flat: true
+                tip: H.tip("zc_intensity")
                 shown: ins.isTab("style") && ins.type === "zcar"
-                note: "The car's Widgets menu can change these"
                 UiSlider { label: "Intensity"; tip: H.tip("zc_intensity")
                            value: (ins.cl().zc_intensity !== undefined ? Number(ins.cl().zc_intensity) : 1) / 2
                            valueText: Math.round((ins.cl().zc_intensity !== undefined ? Number(ins.cl().zc_intensity) : 1) * 100) + " %"
                            onMoved: (v) => ins.tryProps = { cluster: M.with1(ins.cl(), "zc_intensity", Math.round(v * 40) / 20) }
                            onReleased: (v) => { var x = Math.round(v * 40) / 20; ins.tryProps = null; ins.setCl("zc_intensity", Math.abs(x - 1) < 0.01 ? "" : x) } }
-                UiDropdown { tip: H.tip("zcaritem"); label: "Car model"; width: parent.width
-                           options: [{ k: "wire", n: "Wireframe" }]
-                                    .concat((typeof CarModels !== "undefined" ? CarModels : []).map(m => ({ k: m.id, n: m.name })))
-                                    .concat([{ k: "@add", n: "Upload from your computer ..." }])
-                           current: ins.cl().zc_model === "solid" ? "folder:z4_e85_solid" : (ins.cl().zc_model || "wire")
-                           onPicked: (k) => {
-                               if (k === "@add") k = Studio.addCarModel()
-                               if (k !== "") ins.setCl("zc_model", k === "wire" ? "" : k)
-                           } }
+            }
+            UiSection {
+                title: "Model"
+                tip: H.tip("zcmodel")
+                shown: ins.isTab("style") && ins.type === "zcar"
+                note: (Z.name(ins.zcList("model"), ins.zcGet("model")) || "Missing") + ", " + Z.lookName(ins.zcGet("model_look"))
+                UiDropdown { tip: H.tip("zcmodel"); label: "Model"; width: parent.width
+                             options: ins.type === "zcar" ? ins.zcOptions("model") : []
+                             current: ins.zcGet("model"); onPicked: (k) => ins.zcPick("model", k) }
+                UiChoice { tip: H.tip("zclook"); label: "Look"; options: Z.looks
+                           current: ins.zcGet("model_look"); onPicked: (k) => ins.zcSet1("model_look", k) }
+            }
+            Repeater {
+                model: ins.type === "zcar" ? Z.slots.slice(1) : []
+                UiSection {
+                    id: zsec
+                    required property var modelData
+                    readonly property string k: modelData.k
+                    readonly property bool isOn: ins.zcGet(k + "_on") === true
+                    title: modelData.n
+                    tip: H.tip("zc" + modelData.kind)
+                    shown: ins.isTab("style") && ins.type === "zcar"
+                    note: !isOn ? "Off" : (Z.name(ins.zcList(k), ins.zcGet(k)) || "Missing") + ", " + Z.lookName(ins.zcGet(k + "_look"))
+                    UiSwitch { label: zsec.modelData.n; hint: checked ? "On: pick it below" : "Off"; tip: H.tip("zc" + zsec.modelData.kind)
+                               checked: zsec.isOn; onToggled: (on) => ins.zcSet1(zsec.k + "_on", on) }
+                    UiDropdown { visible: zsec.isOn; tip: H.tip("zc" + zsec.modelData.kind); label: zsec.modelData.n; width: parent.width
+                                 options: zsec.isOn ? ins.zcOptions(zsec.k) : []
+                                 current: ins.zcGet(zsec.k); onPicked: (k) => ins.zcPick(zsec.k, k) }
+                    UiChoice { visible: zsec.isOn; tip: H.tip("zclook"); label: "Look"; options: Z.looks
+                               current: ins.zcGet(zsec.k + "_look"); onPicked: (k) => ins.zcSet1(zsec.k + "_look", k) }
+                    UiChoice { visible: zsec.isOn && zsec.modelData.side === true; tip: H.tip("zcside"); label: "Side"; options: Z.sideList
+                               current: ins.zcGet(zsec.k + "_side"); onPicked: (k) => ins.zcSet1(zsec.k + "_side", k === "both" ? "" : k) }
+                    UiSlider {
+                        visible: zsec.isOn && zsec.modelData.spacing === true
+                        label: "Spacing"; tip: H.tip("zcspacing")
+                        readonly property var it: (ins.zcList(zsec.k) || []).find(function (m) { return m.id === ins.zcGet(zsec.k) }) || null
+                        readonly property real cur: ins.zcGet(zsec.k + "_spacing") !== "" ? Number(ins.zcGet(zsec.k + "_spacing"))
+                                                    : (it && it.spacing !== undefined ? Number(it.spacing) : 10)
+                        value: (cur - 1) / 29; valueText: cur.toFixed(1) + " m"
+                        function at(v) { return Math.round((1 + v * 29) * 2) / 2 }
+                        onMoved: (v) => ins.tryProps = { cluster: M.with1(ins.cl(), "zc_" + zsec.k + "_spacing", at(v)) }
+                        onReleased: (v) => { ins.tryProps = null; ins.zcSet1(zsec.k + "_spacing", at(v)) }
+                    }
+                }
+            }
+            UiSection {
+                title: "Effects"
+                tip: H.tip("zceffects")
+                shown: ins.isTab("style") && ins.type === "zcar"
+                note: Z.effects.filter(function (e) { return ins.zcGet(e.k) === true }).map(function (e) { return e.n }).join(", ") || "None"
                 Repeater {
-                    model: ins.type === "zcar" ? M.zcSettings : []
-                    UiSwitch { tip: H.tip("zcaritem");
+                    model: ins.type === "zcar" ? Z.effects : []
+                    UiSwitch { tip: H.tip("zceffects")
                         required property var modelData
                         label: modelData.n
-                        checked: ins.item !== null && M.zcOn(ins.item, modelData.k)
-                        onToggled: (on) => ins.setCl("zc_" + modelData.k, on)
+                        checked: ins.zcGet(modelData.k) === true
+                        onToggled: (on) => ins.zcSet1(modelData.k, on)
                     }
                 }
             }

@@ -392,7 +392,7 @@ QVariantList standardsIssues(const ThemeDoc &doc)
     };
     auto label = [](const QString &t) {
         static const QHash<QString, QString> names{ { "speed", "speed gauge" }, { "rpm", "rev counter" }, { "lamps", "warning lamps" },
-                                                    { "carplay", "CarPlay area" }, { "zcar", "Z4 car" }, { "fuel", "fuel gauge" } };
+                                                    { "carplay", "CarPlay area" }, { "zcar", "Model" }, { "fuel", "fuel gauge" } };
         return names.value(t, t);
     };
 

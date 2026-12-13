@@ -456,3 +456,13 @@ demos["cardtilt"] = { where: "right.tabs" }
 demos["caradd"] = { where: "left.file" }
 demos["caredit"] = { where: "left.file" }
 demos["carlist"] = { where: "left.file" }
+
+// S3h: the model widget's scene (Style tab)
+demos["zcmodel"] = { where: "right.tabs" }
+demos["zclook"] = { where: "right.tabs" }
+demos["zcground"] = { where: "right.tabs" }
+demos["zcedging"] = { where: "right.tabs" }
+demos["zcprop"] = { where: "right.tabs" }
+demos["zcside"] = { where: "right.tabs" }
+demos["zcspacing"] = { where: "right.tabs" }
+demos["zceffects"] = { where: "right.tabs" }

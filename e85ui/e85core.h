@@ -50,6 +50,10 @@ public:
     // SimW / SimH (E85_PROFILE=<profile id> or E85_SCREEN=WxH) and ScreenProfileId.
     // modelsDir: where added car models live (empty = <dataDir>/models)
     void publishModels(QQmlContext *ctx, const QString &modelsDir);
+    // Copies the scene items that come with the build into <root>/models/model, ground, edging and prop (and moves
+    // older layouts there). Each is given once only (listed in that folder's .defaults_given), so one the owner
+    // deletes does not come back.
+    static void seedSceneFolders(const QString &root);
     void publish(QQmlContext *ctx, bool editorEnabled, const QString &modelsDir = QString());
 
     Config &config() { return *m_config; }

@@ -102,10 +102,11 @@ E85Core::E85Core(const E85Options &opt)
 
 E85Core::~E85Core() = default;
 
-// Solid car models people add: <models folder>/<folder>/model.json with its .bin parts. Read once at start.
-static QVariantList carModels(const QString &modelsDir)
+// The 3D scene's items: <models folder>/<kind>/<item>/model.json with its .bin parts (kind: model, ground, edging, prop).
+// Read at start, and again after an upload in the Studio.
+static QVariantList sceneItems(const QString &modelsDir, const QString &kind)
 {
-    const QDir root(modelsDir);
+    const QDir root(modelsDir + "/" + kind);
 
     QVariantList out;
     for (const QString &folder : root.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
@@ -116,11 +117,12 @@ static QVariantList carModels(const QString &modelsDir)
             continue;
         const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
         if (o.isEmpty()) {
-            qWarning("Car models: %s/model.json is not valid JSON", qPrintable(folder));
+            qWarning("Scene: models/%s/%s/model.json is not valid JSON", qPrintable(kind), qPrintable(folder));
             continue;
         }
         QVariantMap m = o.toVariantMap();
         m["id"] = "folder:" + folder;
+        m["kind"] = kind;
         m["name"] = o.value("name").toString(folder);
         m["dir"] = d.absolutePath();
         m["parts"] = parts;
@@ -129,9 +131,87 @@ static QVariantList carModels(const QString &modelsDir)
     return out;
 }
 
+// Moves a folder's contents into another folder (same drive: a rename), leaving out what is already there.
+static void moveInto(const QString &from, const QString &to)
+{
+    QDir().mkpath(to);
+    for (const QString &name : QDir(from).entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+        if (!QFileInfo::exists(to + "/" + name))
+            QDir().rename(from + "/" + name, to + "/" + name);
+}
+
+void E85Core::seedSceneFolders(const QString &root)
+{
+    // Everything for the 3D scene lives under <root>/models: model (what drives), ground, edging and prop.
+    const QString scene = root + "/models";
+    QDir().mkpath(scene);
+    const QStringList kinds{ "model", "ground", "edging", "prop" };
+
+    // Older layouts: models straight in <root>/models, and <root>/grounds, edgings, props beside it
+    for (const QString &name : QDir(scene).entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+        if (!kinds.contains(name) && QFileInfo::exists(scene + "/" + name + "/model.json")) {
+            QDir().mkpath(scene + "/model");
+            if (!QFileInfo::exists(scene + "/model/" + name))
+                QDir().rename(scene + "/" + name, scene + "/model/" + name);
+        }
+    const QStringList oldTop{ "grounds", "edgings", "props" };
+    for (int k = 0; k < oldTop.size(); ++k) {
+        const QString old = root + "/" + oldTop[k];
+        if (!QFileInfo::exists(old))
+            continue;
+        const QString to = scene + "/" + kinds[k + 1];
+        moveInto(old, to);
+        if (!QFileInfo::exists(to + "/.defaults_given"))
+            QFile::rename(old + "/.defaults_given", to + "/.defaults_given");
+        QFile::remove(old + "/.defaults_given");
+        QFile::remove(old + "/README.txt");
+        if (!QDir().rmdir(old))
+            qInfo("Scene: %s still has files of yours: they now belong in models/%s", qPrintable(old), qPrintable(kinds[k + 1]));
+    }
+    // models' own "given" list from the older layout
+    if (QFileInfo::exists(scene + "/.defaults_given") && !QFileInfo::exists(scene + "/model/.defaults_given")) {
+        QDir().mkpath(scene + "/model");
+        QFile::rename(scene + "/.defaults_given", scene + "/model/.defaults_given");
+    }
+
+    for (const QString &kind : kinds) {
+        const QString dir = scene + "/" + kind;
+        QDir().mkpath(dir);
+        QFile mark(dir + "/.defaults_given");
+        QStringList given;
+        if (mark.open(QIODevice::ReadOnly)) {
+            given = QString::fromUtf8(mark.readAll()).split('\n', Qt::SkipEmptyParts);
+            mark.close();
+        }
+        bool changed = false;
+        const QDir res(":/scene/" + kind);
+        for (const QString &name : res.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+            if (given.contains(name))
+                continue;
+            given << name;
+            changed = true;
+            const QString to = dir + "/" + name;
+            if (QFileInfo::exists(to))                    // already there (copied by hand): leave it as it is
+                continue;
+            QDir().mkpath(to);
+            for (const QString &f : QDir(res.filePath(name)).entryList(QDir::Files)) {
+                const QString out = to + "/" + f;
+                if (QFile::copy(res.filePath(name) + "/" + f, out))     // copies of built-in files are read-only: make them normal files
+                    QFile::setPermissions(out, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
+            }
+            qInfo("Scene: added models/%s/%s", qPrintable(kind), qPrintable(name));
+        }
+        if (changed && mark.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            mark.write(given.join('\n').toUtf8() + '\n');
+    }
+}
+
 void E85Core::publishModels(QQmlContext *ctx, const QString &modelsDir)
 {
-    ctx->setContextProperty("CarModels", carModels(modelsDir));
+    ctx->setContextProperty("CarModels", sceneItems(modelsDir, "model"));       // what drives along
+    ctx->setContextProperty("SceneGrounds", sceneItems(modelsDir, "ground"));
+    ctx->setContextProperty("SceneEdgings", sceneItems(modelsDir, "edging"));
+    ctx->setContextProperty("SceneProps", sceneItems(modelsDir, "prop"));
 }
 
 void E85Core::publish(QQmlContext *ctx, bool editorEnabled, const QString &modelsDir)
@@ -140,7 +220,9 @@ void E85Core::publish(QQmlContext *ctx, bool editorEnabled, const QString &model
     qmlRegisterType<CarMesh>("E85Car3D", 1, 0, "CarMesh");
 #endif
     ctx->setContextProperty("Vehicle", m_vehicle.get());
-    ctx->setContextProperty("CarModels", carModels(modelsDir.isEmpty() ? m_config->dataDir() + "/models" : modelsDir));
+    if (modelsDir.isEmpty())                       // the head unit: its own data folder gets the scene items that come with the build
+        seedSceneFolders(m_config->dataDir());
+    publishModels(ctx, modelsDir.isEmpty() ? m_config->dataDir() + "/models" : modelsDir);
     ctx->setContextProperty("Power", m_power.get());
     ctx->setContextProperty("Config", m_config.get());
     ctx->setContextProperty("Theme", m_theme.get());
