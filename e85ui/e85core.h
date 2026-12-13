@@ -48,7 +48,9 @@ public:
     // Puts every service on the QML context under its usual name (Vehicle, Theme, Layouts, Profiles,
     // Vehicles, Packages ...), plus EditorEnabled (false in the head unit, true in the Theme Studio),
     // SimW / SimH (E85_PROFILE=<profile id> or E85_SCREEN=WxH) and ScreenProfileId.
-    void publish(QQmlContext *ctx, bool editorEnabled);
+    // modelsDir: where added car models live (empty = <dataDir>/models)
+    void publishModels(QQmlContext *ctx, const QString &modelsDir);
+    void publish(QQmlContext *ctx, bool editorEnabled, const QString &modelsDir = QString());
 
     Config &config() { return *m_config; }
     LayoutManager &layouts() { return *m_layouts; }

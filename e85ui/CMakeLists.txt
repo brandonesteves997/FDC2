@@ -23,6 +23,13 @@ file(GLOB E85_ART RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} art/*.png)
 # qmlcachegen (Qt 6.4.2) segfaults on Gauge.qml. Skip the ahead-of-time cache for that one file; it is compiled when the app starts instead.
 set_source_files_properties(Gauge.qml StyleGlyph.qml PROPERTIES QT_QML_SKIP_CACHEGEN TRUE)
 
+set(E85_QML_3D "")
+find_package(Qt6 6.4 QUIET OPTIONAL_COMPONENTS Quick3D)
+if(TARGET Qt6::Quick3D)
+    set(E85_QML_3D ZCarFolder.qml)
+    set_source_files_properties(ZCarFolder.qml PROPERTIES QT_QML_SKIP_CACHEGEN TRUE)
+endif()
+
 qt_add_qml_module(e85ui
     URI E85
     VERSION 1.0
@@ -32,7 +39,19 @@ qt_add_qml_module(e85ui
               ActionButton.qml EditPanel.qml WidgetPicker.qml ThemePicker.qml SettingsPanel.qml ThemeEditor.qml TouchSlider.qml ClusterWindow.qml ZCar.qml
               MenuIcon.qml ShapeCard.qml EdgeShade.qml GlowFx.qml FaceFx.js CarPlayPanel.qml MiniScreen.qml SideMenu.qml OSK.qml StyleGlyph.qml Controls.qml ItemColours.qml
               VolumeBar.qml VolumeWidget.qml VolumeStrip.qml CameraView.qml GForce.qml LapTimer.qml GearIndicator.qml
+              ${E85_QML_3D}
 )
+
+# The solid Z4 needs Qt Quick 3D. Without it everything still builds and the wireframe is shown.
+find_package(Qt6 6.4 QUIET OPTIONAL_COMPONENTS Quick3D)
+if(TARGET Qt6::Quick3D)
+    target_sources(e85ui PRIVATE carmesh.cpp carmesh.h)
+    target_link_libraries(e85ui PUBLIC Qt6::Quick3D)
+    target_compile_definitions(e85ui PRIVATE E85_QUICK3D)
+    message(STATUS "Qt Quick 3D found: building the solid Z4")
+else()
+    message(WARNING "Qt Quick 3D not found: the Z4 widget shows the wireframe only")
+endif()
 
 if(TARGET Qt6::ShaderTools)
     qt_add_shaders(e85ui "e85-shaders" BATCHABLE PREFIX "/" FILES shaders/shapemask.frag)

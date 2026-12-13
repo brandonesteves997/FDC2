@@ -147,6 +147,7 @@ public:
     // S3g: pick a picture on the computer and copy it into one of the parts folders (faces, needles, rings,
     // patterns, pictures). Returns the copy's path, or "" (cancelled, or no file picker: the status says what to do).
     Q_INVOKABLE QString addFromComputer(const QString &folder);
+    Q_INVOKABLE QString addCarModel();          // converts a .glb into models/<name>; returns its id
     Q_PROPERTY(bool canBrowse READ canBrowse CONSTANT)
     bool canBrowse() const;
     Q_INVOKABLE void clearAsset(const QString &kind, const QString &itemId);
@@ -156,6 +157,7 @@ signals:
     void previewChanged();
     void docChanged();
     void filesChanged();
+    void modelsChanged();
     void statusChanged();
     void canvasReloaded(bool opened);               // S2: another theme opened (true) or undo / redo (false): the Edit panel resets
 

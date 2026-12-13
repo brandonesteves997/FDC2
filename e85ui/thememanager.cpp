@@ -73,6 +73,18 @@ const RoleDef kRoles[] = {
     { "lamp_alert", nullptr },
     { "lamp_info", nullptr },
     { "car_paint", nullptr },
+    { "solid_paint", nullptr },
+    { "solid_roof", nullptr },
+    { "solid_wheels", nullptr },
+    { "solid_tyres", nullptr },
+    { "solid_brakes", nullptr },
+    { "solid_glass", nullptr },
+    { "solid_interior", nullptr },
+    { "solid_seats", nullptr },
+    { "solid_trim", nullptr },
+    { "solid_chrome", nullptr },
+    { "solid_exhaust", nullptr },
+    { "solid_mirrors", nullptr },
     { "car_ink", nullptr },
     { "road_marks", nullptr },
 };
@@ -113,6 +125,18 @@ const EditDef kEdit[] = {
     { "car_wheels", "Wheels", "Z4 CAR", &ThemeManager::Look::carWheels },
     { "car_glass", "Windscreen", "Z4 CAR", &ThemeManager::Look::carGlass },
     { "car_paint", "Cartoon car paint", "Z4 CAR", &ThemeManager::Look::carPaint },
+    { "solid_paint", "Paint", "Z4 SOLID CAR", &ThemeManager::Look::solidPaint },
+    { "solid_roof", "Soft top", "Z4 SOLID CAR", &ThemeManager::Look::solidRoof },
+    { "solid_wheels", "Wheels", "Z4 SOLID CAR", &ThemeManager::Look::solidWheels },
+    { "solid_tyres", "Tyres", "Z4 SOLID CAR", &ThemeManager::Look::solidTyres },
+    { "solid_brakes", "Brakes", "Z4 SOLID CAR", &ThemeManager::Look::solidBrakes },
+    { "solid_glass", "Glass", "Z4 SOLID CAR", &ThemeManager::Look::solidGlass },
+    { "solid_interior", "Interior", "Z4 SOLID CAR", &ThemeManager::Look::solidInterior },
+    { "solid_seats", "Seats", "Z4 SOLID CAR", &ThemeManager::Look::solidSeats },
+    { "solid_trim", "Trim and grille", "Z4 SOLID CAR", &ThemeManager::Look::solidTrim },
+    { "solid_chrome", "Chrome", "Z4 SOLID CAR", &ThemeManager::Look::solidChrome },
+    { "solid_exhaust", "Exhaust", "Z4 SOLID CAR", &ThemeManager::Look::solidExhaust },
+    { "solid_mirrors", "Mirror strip", "Z4 SOLID CAR", &ThemeManager::Look::solidMirrors },
     { "road_marks", "Road lines", "Z4 CAR", &ThemeManager::Look::roadMarks },
     { "car_highlight", "Open doors", "Z4 CAR", &ThemeManager::Look::carHighlight },
     { "car_fault", "Brake glow", "Z4 CAR", &ThemeManager::Look::carFault },
@@ -347,6 +371,18 @@ QVariantMap ThemeManager::presetColors(const QString &key)
     r["carWheels"] = pick(l.carWheels, QColor("#808080"));
     r["carGlass"] = pick(l.carGlass, QColor("#808080"));
     r["carPaint"] = pick(l.carPaint, QColor("#808080"));
+    r["solidPaint"] = pick(l.solidPaint, QColor("#b9bfc9"));
+    r["solidRoof"] = pick(l.solidRoof, QColor("#141518"));
+    r["solidWheels"] = pick(l.solidWheels, QColor("#111214"));
+    r["solidTyres"] = pick(l.solidTyres, QColor("#08080a"));
+    r["solidBrakes"] = pick(l.solidBrakes, QColor("#55585e"));
+    r["solidGlass"] = pick(l.solidGlass, QColor("#8fa6bb"));
+    r["solidInterior"] = pick(l.solidInterior, QColor("#1b1c1f"));
+    r["solidSeats"] = pick(l.solidSeats, QColor("#242529"));
+    r["solidTrim"] = pick(l.solidTrim, QColor("#0d0e10"));
+    r["solidChrome"] = pick(l.solidChrome, QColor("#c3cad1"));
+    r["solidExhaust"] = pick(l.solidExhaust, QColor("#4a4b50"));
+    r["solidMirrors"] = pick(l.solidMirrors, QColor("#b9bfc9"));
     r["roadMarks"] = pick(l.roadMarks, QColor("#808080"));
     r["carHighlight"] = pick(l.carHighlight, QColor("#808080"));
     r["carFault"] = pick(l.carFault, QColor("#808080"));
@@ -482,6 +518,18 @@ ThemeManager::Look ThemeManager::lookFrom(const QJsonObject &o, const QString &n
     L.lampAlert = col("lamp_alert", nullptr, L.error);
     L.lampInfo = col("lamp_info", nullptr, L.text);
     L.carPaint = col("car_paint", nullptr, QColor("#b9bfc9"));
+    L.solidPaint = col("solid_paint", nullptr, QColor("#b9bfc9"));
+    L.solidRoof = col("solid_roof", nullptr, QColor("#141518"));
+    L.solidWheels = col("solid_wheels", nullptr, QColor("#111214"));
+    L.solidTyres = col("solid_tyres", nullptr, QColor("#08080a"));
+    L.solidBrakes = col("solid_brakes", nullptr, QColor("#55585e"));
+    L.solidGlass = col("solid_glass", nullptr, QColor("#8fa6bb"));
+    L.solidInterior = col("solid_interior", nullptr, QColor("#1b1c1f"));
+    L.solidSeats = col("solid_seats", nullptr, QColor("#242529"));
+    L.solidTrim = col("solid_trim", nullptr, QColor("#0d0e10"));
+    L.solidChrome = col("solid_chrome", nullptr, QColor("#c3cad1"));
+    L.solidExhaust = col("solid_exhaust", nullptr, QColor("#4a4b50"));
+    L.solidMirrors = col("solid_mirrors", nullptr, QColor("#b9bfc9"));
     L.carInk = col("car_ink", nullptr, QColor("#14161c"));
     L.roadMarks = col("road_marks", nullptr, L.carLines);
     L.nightTheme = o.value("night_theme").toString();
@@ -548,6 +596,18 @@ QJsonObject ThemeManager::blockFromLook(const Look &L) const
     c.insert("lamp_alert", hex(L.lampAlert));
     c.insert("lamp_info", hex(L.lampInfo));
     c.insert("car_paint", hex(L.carPaint));
+    c.insert("solid_paint", hex(L.solidPaint));
+    c.insert("solid_roof", hex(L.solidRoof));
+    c.insert("solid_wheels", hex(L.solidWheels));
+    c.insert("solid_tyres", hex(L.solidTyres));
+    c.insert("solid_brakes", hex(L.solidBrakes));
+    c.insert("solid_glass", hex(L.solidGlass));
+    c.insert("solid_interior", hex(L.solidInterior));
+    c.insert("solid_seats", hex(L.solidSeats));
+    c.insert("solid_trim", hex(L.solidTrim));
+    c.insert("solid_chrome", hex(L.solidChrome));
+    c.insert("solid_exhaust", hex(L.solidExhaust));
+    c.insert("solid_mirrors", hex(L.solidMirrors));
     c.insert("car_ink", hex(L.carInk));
     c.insert("road_marks", hex(L.roadMarks));
     QJsonObject look;
@@ -761,7 +821,8 @@ ThemeManager::Look ThemeManager::blend(const Look &a, const Look &b, qreal t)
         &Look::gaugeLabels, &Look::carRoof, &Look::carWheels, &Look::carFault, &Look::carGlass, &Look::carHeadlights,
         &Look::carTaillights, &Look::carSignal, &Look::carHighbeam, &Look::carReverse, &Look::lampSignal,
         &Look::lampBeam, &Look::lampHigh, &Look::lampAlert, &Look::lampInfo, &Look::dialText, &Look::carPaint,
-        &Look::carInk, &Look::roadMarks };
+        &Look::carInk, &Look::roadMarks,
+        &Look::solidPaint, &Look::solidRoof, &Look::solidWheels, &Look::solidTyres, &Look::solidBrakes, &Look::solidGlass, &Look::solidInterior, &Look::solidSeats, &Look::solidTrim, &Look::solidChrome, &Look::solidExhaust, &Look::solidMirrors };
     Look r = b;                                   // graphics, names and flags switch straight away
     for (QColor Look::*p : kCols)
         r.*p = mix(a.*p, b.*p, t);

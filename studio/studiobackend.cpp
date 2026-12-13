@@ -1,3 +1,5 @@
+#include <QProcess>
+#include <QTemporaryDir>
 #include "studiobackend.h"
 
 #include "config.h"
@@ -37,7 +39,7 @@ QJsonObject readJson(const QString &path, bool *ok)
     *ok = d.isObject();
     return d.object();
 }
-const QStringList kPartFolders{ "themes", "colour palettes", "faces", "needles", "rings", "patterns", "pictures", "shapes" };
+const QStringList kPartFolders{ "themes", "colour palettes", "faces", "needles", "rings", "patterns", "pictures", "shapes", "models" };
 QJsonObject readSettings(const QString &dir)
 {
     QFile f(dir + "/settings.json");
@@ -292,6 +294,43 @@ bool StudioBackend::canBrowse() const
     return true;
 #else
     return false;
+#endif
+}
+
+QString StudioBackend::addCarModel()
+{
+#ifdef E85_HAVE_WIDGETS
+    const QString f = QFileDialog::getOpenFileName(nullptr, QStringLiteral("Upload a car model"),
+        QFileInfo(m_libRoot).absolutePath(), QStringLiteral("Blender export (*.glb)"));
+    if (f.isEmpty())
+        return QString();
+    const QString name = QFileInfo(f).completeBaseName();
+    QString folder = name.toLower();
+    for (QChar &c : folder)
+        if (!c.isLetterOrNumber())
+            c = QLatin1Char('_');
+    const QString dst = m_libRoot + "/models/" + folder;
+    if (QFileInfo::exists(dst)) {
+        setStatus(QStringLiteral("There is already a model folder called ") + folder);
+        return QString();
+    }
+    QTemporaryDir tmp;
+    const QString script = tmp.filePath("convert.py");
+    QFile::copy(":/tools/glb_to_car_mesh.py", script);
+    QProcess p;
+    p.start("python3", { script, f, dst, "--model", name });
+    if (!p.waitForFinished(120000) || p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0) {
+        QDir(dst).removeRecursively();
+        const QString err = QString::fromUtf8(p.readAllStandardError()).trimmed();
+        qWarning("Studio: model not added: %s", qPrintable(err));
+        setStatus(QStringLiteral("Model not added: ") + err.section('\n', -1));
+        return QString();
+    }
+    emit modelsChanged();
+    setStatus(QStringLiteral("Added car model ") + name);
+    return QStringLiteral("folder:") + folder;
+#else
+    return QString();
 #endif
 }
 

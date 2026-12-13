@@ -1272,6 +1272,15 @@ Rectangle {
                            valueText: Math.round((ins.cl().zc_intensity !== undefined ? Number(ins.cl().zc_intensity) : 1) * 100) + " %"
                            onMoved: (v) => ins.tryProps = { cluster: M.with1(ins.cl(), "zc_intensity", Math.round(v * 40) / 20) }
                            onReleased: (v) => { var x = Math.round(v * 40) / 20; ins.tryProps = null; ins.setCl("zc_intensity", Math.abs(x - 1) < 0.01 ? "" : x) } }
+                UiDropdown { tip: H.tip("zcaritem"); label: "Car model"; width: parent.width
+                           options: [{ k: "wire", n: "Wireframe" }]
+                                    .concat((typeof CarModels !== "undefined" ? CarModels : []).map(m => ({ k: m.id, n: m.name })))
+                                    .concat([{ k: "@add", n: "Upload from your computer ..." }])
+                           current: ins.cl().zc_model === "solid" ? "folder:z4_e85_solid" : (ins.cl().zc_model || "wire")
+                           onPicked: (k) => {
+                               if (k === "@add") k = Studio.addCarModel()
+                               if (k !== "") ins.setCl("zc_model", k === "wire" ? "" : k)
+                           } }
                 Repeater {
                     model: ins.type === "zcar" ? M.zcSettings : []
                     UiSwitch { tip: H.tip("zcaritem");
@@ -1655,7 +1664,7 @@ Rectangle {
                 UiSwitch { label: "Own colours"; tip: H.tip("owncolours"); hint: ins.ownColours ? "This item keeps its own colours" : "Follows the theme's colours"
                            checked: ins.ownColours; onToggled: (on) => ins.setOwnColours(on) }
                 Repeater {
-                    model: ins.item && ins.ownColours ? M.colourRoles(ins.item) : []
+                    model: ins.item && ins.ownColours ? M.colourRoles(ins.item, typeof CarModels !== "undefined" ? CarModels : []) : []
                     Column {
                         id: rr
                         required property var modelData

@@ -78,6 +78,18 @@ class ThemeManager : public QObject
     Q_PROPERTY(QColor carFault READ carFault NOTIFY changed)
     Q_PROPERTY(QColor carGlass READ carGlass NOTIFY changed)
     Q_PROPERTY(QColor carPaint READ carPaint NOTIFY changed)
+    Q_PROPERTY(QColor solidPaint READ solidPaint NOTIFY changed)
+    Q_PROPERTY(QColor solidRoof READ solidRoof NOTIFY changed)
+    Q_PROPERTY(QColor solidWheels READ solidWheels NOTIFY changed)
+    Q_PROPERTY(QColor solidTyres READ solidTyres NOTIFY changed)
+    Q_PROPERTY(QColor solidBrakes READ solidBrakes NOTIFY changed)
+    Q_PROPERTY(QColor solidGlass READ solidGlass NOTIFY changed)
+    Q_PROPERTY(QColor solidInterior READ solidInterior NOTIFY changed)
+    Q_PROPERTY(QColor solidSeats READ solidSeats NOTIFY changed)
+    Q_PROPERTY(QColor solidTrim READ solidTrim NOTIFY changed)
+    Q_PROPERTY(QColor solidChrome READ solidChrome NOTIFY changed)
+    Q_PROPERTY(QColor solidExhaust READ solidExhaust NOTIFY changed)
+    Q_PROPERTY(QColor solidMirrors READ solidMirrors NOTIFY changed)
     Q_PROPERTY(QColor carInk READ carInk NOTIFY changed)
     Q_PROPERTY(QColor roadMarks READ roadMarks NOTIFY changed)
     Q_PROPERTY(QColor carHeadlights READ carHeadlights NOTIFY changed)
@@ -146,6 +158,7 @@ public:
         QString bgPicture;                            // S3g
         QVariantMap bgPicPlace;
         QColor carPaint, carInk, roadMarks;
+        QColor solidPaint, solidRoof, solidWheels, solidTyres, solidBrakes, solidGlass, solidInterior, solidSeats, solidTrim, solidChrome, solidExhaust, solidMirrors;
     };
 
     QString name() const { return m.name; }
@@ -193,6 +206,18 @@ public:
     QColor carFault() const { return m.carFault; }
     QColor carGlass() const { return m.carGlass; }
     QColor carPaint() const { return m.carPaint; }
+    QColor solidPaint() const { return m.solidPaint; }
+    QColor solidRoof() const { return m.solidRoof; }
+    QColor solidWheels() const { return m.solidWheels; }
+    QColor solidTyres() const { return m.solidTyres; }
+    QColor solidBrakes() const { return m.solidBrakes; }
+    QColor solidGlass() const { return m.solidGlass; }
+    QColor solidInterior() const { return m.solidInterior; }
+    QColor solidSeats() const { return m.solidSeats; }
+    QColor solidTrim() const { return m.solidTrim; }
+    QColor solidChrome() const { return m.solidChrome; }
+    QColor solidExhaust() const { return m.solidExhaust; }
+    QColor solidMirrors() const { return m.solidMirrors; }
     QColor carInk() const { return m.carInk; }
     QColor roadMarks() const { return m.roadMarks; }
     QColor carHeadlights() const { return m.carHeadlights; }

@@ -575,7 +575,7 @@ var otherTexts = {
     volume: { accent: "Volume bar", dialText: "Volume number", track: "Empty bar" },
     controls: { accent: "Active button", text: "Button names", track: "Slider track", dimText: "Fader ticks" },
     carplay: { accent: "Icon and frame" },
-    zcar: { carLines: "Wireframe", carRoof: "Roof", carWheels: "Wheels", carGlass: "Windscreen", carPaint: "Paint and kerb stripes",
+    zcar: { solidPaint: "Solid car: paint", solidRoof: "Solid car: soft top", solidWheels: "Solid car: wheels", solidTyres: "Solid car: tyres", solidBrakes: "Solid car: brakes", solidGlass: "Solid car: glass", solidInterior: "Solid car: interior", solidSeats: "Solid car: seats", solidTrim: "Solid car: trim and grille", solidChrome: "Solid car: chrome", solidExhaust: "Solid car: exhaust", solidMirrors: "Solid car: mirror strip", carLines: "Wireframe", carRoof: "Roof", carWheels: "Wheels", carGlass: "Windscreen", carPaint: "Paint and kerb stripes",
             roadMarks: "Road lines", carHighlight: "Open doors", carFault: "Brake glow", carHeadlights: "Headlights",
             carHighbeam: "High beam", carTaillights: "Tail lights", carSignal: "Indicators", carReverse: "Reverse light" },
     lamps: { lampOff: "Unlit lamps" } }
@@ -600,8 +600,27 @@ function gaugeRoleName(r, c) {
     }
     return r
 }
+// The Z4 car's colours. Wireframe: the wireframe colours. A solid car from the models folder: only the colours of parts that
+// model has (models = the CarModels list; leave it out to get every colour the car widget could use).
+var zcWireKeys = ["carLines", "carRoof", "carWheels", "carGlass", "carPaint", "roadMarks", "carHighlight", "carFault", "carHeadlights", "carHighbeam", "carTaillights", "carSignal", "carReverse"]
+var zcSolidKeys = { solidPaint: ["paint"], solidRoof: ["roof"], solidWheels: ["wheels", "rims"], solidTyres: ["tyres"], solidBrakes: ["brakes"],
+    solidGlass: ["glass"], solidInterior: ["interior"], solidSeats: ["seats"], solidTrim: ["trim"], solidChrome: ["chrome"], solidExhaust: ["exhaust"],
+    solidMirrors: ["mirror"], carHeadlights: ["headlights"], carTaillights: ["taillights"], carSignal: ["indicatorsl", "indicatorsr"], carReverse: ["reverselamps"] }
+var zcSolidOrder = ["solidPaint", "solidRoof", "solidWheels", "solidTyres", "solidBrakes", "solidGlass", "solidInterior", "solidSeats", "solidTrim",
+    "solidChrome", "solidExhaust", "solidMirrors", "carHeadlights", "carTaillights", "carSignal", "carReverse"]
+function zcarColourKeys(cl, models) {
+    if (!models) return zcSolidOrder.slice(0, 12).concat(zcWireKeys.slice(0, 4), ["carPaint", "roadMarks", "carHighlight", "carFault", "carHeadlights", "carHighbeam", "carTaillights", "carSignal", "carReverse"])
+    var id = cl.zc_model === "solid" ? "folder:z4_e85_solid" : (cl.zc_model || "wire"), info = null
+    for (var i = 0; i < models.length; ++i) if (models[i].id === id) info = models[i]
+    if (!info) return zcWireKeys
+    var have = {}
+    ;(info.parts || []).forEach(function (f) { have[f.slice(f.indexOf("_") + 1, -4)] = true })
+    var out = []
+    zcSolidOrder.forEach(function (k) { if (zcSolidKeys[k].some(function (p) { return have[p] })) out.push(k) })
+    return out.concat(["carPaint", "roadMarks"])
+}
 // (warning lamps are the fixed e85-telltales set: their colours are locked, only the unlit look can change)
-function colourRoles(o) {
+function colourRoles(o, models) {
     var t = o.type, keys = [], cl = o.cluster || {}
     if (isGauge(t)) {
         var c = gaugeComp(o), have = gaugeRoles[c] || [], order = ["needle", "needleHub", "infill", "dialText", "text", "gaugeLabels", "track"]
@@ -622,7 +641,7 @@ function colourRoles(o) {
         case "gear": keys = ["dialText", "dimText", "redZone"]; break
         case "controls": keys = cl.look === "retro" ? ["accent", "text", "track", "dimText"] : ["accent", "text", "track"]; break
         case "carplay": keys = ["accent"]; break
-        case "zcar": keys = ["carLines", "carRoof", "carWheels", "carGlass", "carPaint", "roadMarks", "carHighlight", "carFault", "carHeadlights", "carHighbeam", "carTaillights", "carSignal", "carReverse"]; break
+        case "zcar": keys = zcarColourKeys(cl, models); break
         case "lamps": keys = cl.show === "lit" ? [] : ["lampOff"]; break
         case "shape": case "camera": case "picture": case "line": keys = []; break
         }

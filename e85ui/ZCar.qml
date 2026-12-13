@@ -49,6 +49,22 @@ WidgetBase {
     function vSteer() { return zt ? (zt.steer || 0) : Vehicle.steer }
     function vBrake() { return zt ? zt.brake === true : Vehicle.brake }
     readonly property color line: zc.carLines
+    // the car shown: "wire" (standard) or "solid" (the Blender model, needs Qt Quick 3D; the wireframe stays if it can't load)
+    readonly property string model: zov.model !== undefined ? zov.model : (zcl.zc_model || "wire")
+    readonly property var folderModel: (typeof CarModels !== "undefined" ? CarModels : []).find(m => m.id === (model === "solid" ? "folder:z4_e85_solid" : model)) || null
+    readonly property bool solid: solidView.status === Loader.Ready
+    onFolderModelChanged: solidView.load()
+    onModelChanged: solidView.load()
+    onSolidChanged: cv.requestPaint()
+    readonly property real spinDeg: spin * 180 / Math.PI
+    readonly property real steerDeg: -turn * 0.5 * 180 / Math.PI
+    readonly property bool headOn: Vehicle.lowBeam || Vehicle.highBeam
+    readonly property bool tailOn: vBrake() || Vehicle.lowBeam
+    readonly property bool reverseOn: Vehicle.reverse
+    readonly property bool leftOn: Vehicle.leftInd
+    readonly property bool rightOn: Vehicle.rightInd
+    readonly property real frontGlow: Math.min(1, (bkI * 1.8 + bkHeat * 0.5) * (0.6 + 0.2 * bkSharp))
+    readonly property real rearGlow: Math.max(hb, Math.min(1, (bkI * 1.8 + bkHeat * 0.5) * (0.4 - 0.2 * bkSharp)))
     // nose to tail: z, half width, underside, shoulder height (the simple wire car)
     readonly property var body: [[2.08,.30,.30,.42],[2.0,.60,.24,.52],[1.82,.78,.30,.60],[1.62,.86,.68,.77],[1.35,.90,.78,.83],
         [1.08,.89,.68,.81],[.88,.86,.22,.79],[.35,.84,.20,.82],[-.2,.84,.20,.83],[-.7,.87,.22,.86],[-.9,.90,.66,.89],
@@ -255,6 +271,7 @@ WidgetBase {
                 L([[q[0], 0.005, q[1] - .16], [q[0], 0.005, q[1] + .16]], .7, 1.4, col)
             })
             onCar = true
+            if (zc.solid) return                 // the 3D view draws the car over this road
 
             // ------------------------------------------------------------ the car
             // shell: interpolated sections, open cockpit between z .35 and -.95
@@ -417,6 +434,18 @@ WidgetBase {
                 if (Vehicle.highBeam) L([[x*.6,.57,1.95],[x*.9,.1,4]], .6, 3, "" + zc.carHighbeam)
             })
         }
+    }
+
+    // same camera as the canvas: its centre is at 56 % of the height
+    Loader {
+        id: solidView
+        width: parent.width; height: parent.height; y: parent.height * 0.06
+        active: zc.folderModel !== null
+        function load() {
+            if (zc.folderModel) setSource("ZCarFolder.qml", { car: zc, info: zc.folderModel })
+            else source = ""
+        }
+        Component.onCompleted: load()
     }
 
     MouseArea {

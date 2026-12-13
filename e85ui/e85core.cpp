@@ -5,9 +5,16 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonObject>
+#include <QJsonDocument>
+#include <QJsonArray>
+#include <QFile>
 #include <QQmlContext>
 
 #include "audio.h"
+#ifdef E85_QUICK3D
+#include <QtQml/qqml.h>
+#include "carmesh.h"
+#endif
 #include "buscommands.h"
 #include "cansource.h"
 #include "config.h"
@@ -95,9 +102,45 @@ E85Core::E85Core(const E85Options &opt)
 
 E85Core::~E85Core() = default;
 
-void E85Core::publish(QQmlContext *ctx, bool editorEnabled)
+// Solid car models people add: <models folder>/<folder>/model.json with its .bin parts. Read once at start.
+static QVariantList carModels(const QString &modelsDir)
 {
+    const QDir root(modelsDir);
+
+    QVariantList out;
+    for (const QString &folder : root.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+        const QDir d(root.filePath(folder));
+        QFile f(d.filePath("model.json"));
+        const QStringList parts = d.entryList({ "*.bin" }, QDir::Files, QDir::Name);
+        if (!f.open(QIODevice::ReadOnly) || parts.isEmpty())
+            continue;
+        const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
+        if (o.isEmpty()) {
+            qWarning("Car models: %s/model.json is not valid JSON", qPrintable(folder));
+            continue;
+        }
+        QVariantMap m = o.toVariantMap();
+        m["id"] = "folder:" + folder;
+        m["name"] = o.value("name").toString(folder);
+        m["dir"] = d.absolutePath();
+        m["parts"] = parts;
+        out << m;
+    }
+    return out;
+}
+
+void E85Core::publishModels(QQmlContext *ctx, const QString &modelsDir)
+{
+    ctx->setContextProperty("CarModels", carModels(modelsDir));
+}
+
+void E85Core::publish(QQmlContext *ctx, bool editorEnabled, const QString &modelsDir)
+{
+#ifdef E85_QUICK3D
+    qmlRegisterType<CarMesh>("E85Car3D", 1, 0, "CarMesh");
+#endif
     ctx->setContextProperty("Vehicle", m_vehicle.get());
+    ctx->setContextProperty("CarModels", carModels(modelsDir.isEmpty() ? m_config->dataDir() + "/models" : modelsDir));
     ctx->setContextProperty("Power", m_power.get());
     ctx->setContextProperty("Config", m_config.get());
     ctx->setContextProperty("Theme", m_theme.get());

@@ -79,7 +79,7 @@ Window {
         case "top.testdrive": t = editSeg; break
         case "top.preview": t = previewBtn; break
         case "right.tester": t = inspector; break
-        case "top.test": t = testBtn; break
+        case "top.test": t = editSeg; break
         case "td.toolbar": case "td.view": case "td.drives": case "td.controls": case "td.checks":
             if (!Studio.hasDoc) { flash.note = "Open a theme first, then press Test Drive"; t = canvasArea; break }
             win.openTestDrive(false)
@@ -261,7 +261,6 @@ Window {
             BarButton { id: undoBtn; label: "Undo"; enabled: Studio.canUndo; tip: H.tip("undo"); onClicked: Studio.undo() }
             BarButton { label: "Redo"; enabled: Studio.canRedo; tip: H.tip("undo"); onClicked: Studio.redo() }
             BarButton { id: saveBtn; label: "Save"; enabled: Studio.hasDoc; active: Studio.dirty; tip: H.tip("save"); onClicked: win.doSave("") }
-            BarButton { id: testBtn; label: "Test"; enabled: Studio.hasDoc; tip: H.tip("test"); onClicked: win.openTestDrive(true) }
             BarButton { id: helpBtn; label: "?"; tip: H.tip("help"); onClicked: win.tab = "help" }
         }
     }

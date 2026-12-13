@@ -616,6 +616,18 @@ Item {
         carplay: {
             accent: ["Icon and frame", "The phone icon and the edge of the frame."] },
         zcar: {
+            solidPaint: ["Solid car: paint", "Colour of this part of the solid car."],
+            solidRoof: ["Solid car: soft top", "Colour of this part of the solid car."],
+            solidWheels: ["Solid car: wheels", "Colour of this part of the solid car."],
+            solidTyres: ["Solid car: tyres", "Colour of this part of the solid car."],
+            solidBrakes: ["Solid car: brakes", "Colour of this part of the solid car."],
+            solidGlass: ["Solid car: glass", "Colour of this part of the solid car."],
+            solidInterior: ["Solid car: interior", "Colour of this part of the solid car."],
+            solidSeats: ["Solid car: seats", "Colour of this part of the solid car."],
+            solidTrim: ["Solid car: trim and grille", "Colour of this part of the solid car."],
+            solidChrome: ["Solid car: chrome", "Colour of this part of the solid car."],
+            solidExhaust: ["Solid car: exhaust", "Colour of this part of the solid car."],
+            solidMirrors: ["Solid car: mirror strip", "Colour of this part of the solid car."],
             carLines: ["Wireframe", "The car's wire outline and the main glow."],
             carRoof: ["Roof", "The roof lines. They fold away when the roof opens."],
             carWheels: ["Wheels", "The wheel outlines."],
@@ -731,7 +743,7 @@ Item {
         case "gear": return ["dialText", "dimText", "redZone"]
         case "controls": return (wCl && wCl.look === "retro") ? ["accent", "text", "track", "dimText"] : ["accent", "text", "track"]
         case "carplay": return ["accent"]
-        case "zcar": return ["carLines", "carRoof", "carWheels", "carGlass", "carPaint", "roadMarks", "carHighlight", "carFault", "carHeadlights", "carHighbeam", "carTaillights", "carSignal", "carReverse"]
+        case "zcar": return ["solidPaint", "solidRoof", "solidWheels", "solidTyres", "solidBrakes", "solidGlass", "solidInterior", "solidSeats", "solidTrim", "solidChrome", "solidExhaust", "solidMirrors", "carLines", "carRoof", "carWheels", "carGlass", "carPaint", "roadMarks", "carHighlight", "carFault", "carHeadlights", "carHighbeam", "carTaillights", "carSignal", "carReverse"]
         case "lamps": {
             var ids = lampIdsNow(), order = ["lampSignal", "lampBeam", "lampHigh", "lampAlert", "lampInfo", "warning"], out = []
             for (var q = 0; q < order.length; ++q)
@@ -1315,6 +1327,8 @@ Item {
                 add("cycle", "Wrap text", "obc", "wrap", wWrap ? "On" : "Off", false, "On|Off")
             }
             if (wType === "zcar") {                                    // the Z4 wireframe settings live on the car widget's own Look page (S2: stored in the theme)
+                var mods = [{ id: "wire", name: "Wireframe" }].concat(typeof CarModels !== "undefined" ? CarModels : [])
+                add("cycle", "Car model", "zcar", "zmodel", (mods.find(m => m.id === (wCl.zc_model === "solid" ? "folder:z4_e85_solid" : wCl.zc_model)) || mods[0]).name, false, mods.map(m => m.name).join("|"))
                 add("cycle", "Speed lines", "zcar", "zc_speed_lines", zcOn("speed_lines") ? "On" : "Off", false, "On|Off")
                 add("cycle", "Lamp posts", "zcar", "zc_lamp_posts", zcOn("lamp_posts") ? "On" : "Off", false, "On|Off")
                 add("cycle", "Roadside trees", "zcar", "zc_trees", zcOn("trees") ? "On" : "Off", false, "On|Off")
@@ -1692,6 +1706,16 @@ Item {
             var wnow = !wgOn(wit, wp[2])
             Config.setWidgetOverride(Layouts.activeKey, wp[1], wp[2], wnow)
             setHint(what, wnow ? "On" : "Off")
+            return
+        }
+        if (what === "zmodel") {
+            var cm = {}
+            for (var cq in wCl) cm[cq] = wCl[cq]
+            var all = [{ id: "wire", name: "Wireframe" }].concat(typeof CarModels !== "undefined" ? CarModels : [])
+            var next = all[(Math.max(0, all.findIndex(m => m.id === (wCl.zc_model === "solid" ? "folder:z4_e85_solid" : wCl.zc_model))) + 1) % all.length]
+            cm.zc_model = next.id
+            wCl = cm; wClTry = null; pvTick++
+            setHint(what, next.name)
             return
         }
         if (what.indexOf("zc_") === 0 && page === "p_look") {     // the item's own Z4 settings (stored in the theme)
