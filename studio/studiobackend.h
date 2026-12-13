@@ -30,6 +30,13 @@ class StudioBackend : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool hasDoc READ hasDoc NOTIFY docChanged)
+    // true while an item is being dragged, resized or turned on the canvas: moving widgets (the 3D Model) pause, so
+    // the drag stays smooth
+    Q_PROPERTY(bool interacting MEMBER m_interacting NOTIFY interactingChanged)
+    // the item being moved or resized and where it is right now (x, y, w, h: fractions of the screen area). The canvas
+    // draws that one item there straight away; the layout itself changes once, when the mouse is let go.
+    Q_PROPERTY(QString liveId MEMBER m_liveId NOTIFY liveChanged)
+    Q_PROPERTY(QVariantMap liveRect MEMBER m_liveRect NOTIFY liveChanged)
     Q_PROPERTY(QString docName READ docName NOTIFY docChanged)
     Q_PROPERTY(QString docAuthor READ docAuthor NOTIFY docChanged)
     Q_PROPERTY(QString docPath READ docPath NOTIFY docChanged)
@@ -157,6 +164,8 @@ signals:
     void customShapesChanged();
     void previewChanged();
     void docChanged();
+    void interactingChanged();
+    void liveChanged();
     void filesChanged();
     void modelsChanged();
     void statusChanged();
@@ -201,4 +210,7 @@ private:
     QString m_previewPath;
     QString m_shownId;
     ThemeDoc m_previewDoc;
+    bool m_interacting = false;
+    QString m_liveId;
+    QVariantMap m_liveRect;
 };

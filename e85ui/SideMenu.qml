@@ -1683,7 +1683,6 @@ Item {
     }
 
     // S2: Z4 wireframe settings of the item being edited (theme defaults when the item does not set them)
-    readonly property var zcDefaults: ({ speed_lines: false, lamp_posts: false, trees: false, kerbs: true, scan: false, glow: true })
     function zcOn(k) { return Z.on(wCl, {}, k) }
     function zcList(k) {                                  // the items in a slot's folder (models/model, ground, edging, prop)
         var n = (Z.slot(k) || {}).list
@@ -1741,12 +1740,6 @@ Item {
             zm["zc_" + zk] = !zcOn(zk)
             wCl = zm; wClTry = null; pvTick++
             setHint(what, zcOn(zk) ? "On" : "Off")
-            return
-        }
-        if (what.indexOf("zc_") === 0) {                 // Z4 graphic settings (Widgets -> Z4 3D car)
-            var k = what.slice(3), on = { speed_lines: Config.zcarSpeed, lamp_posts: Config.zcarPosts, trees: Config.zcarTrees, kerbs: Config.zcarKerbs, scan: Config.zcarScan }[k]
-            Config.setZcarFx(k, !on)
-            setHint(what, !on ? "On" : "Off")
             return
         }
         if (what === "size") {

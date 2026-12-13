@@ -931,6 +931,10 @@ Window {
                     readonly property real sh: canvasScreen.freeH * k
                     readonly property real minF: 0.06                    // smallest item size the head unit allows (fraction)
                     property var drag: null                              // { id, mode, x0, y0, r0, b0, ink, rot0, cx, cy, l0 }
+                    onDragChanged: {
+                        Studio.interacting = drag !== null               // moving widgets pause while dragging
+                        if (drag === null) Qt.callLater(function () { if (overlay.drag === null) Studio.liveId = "" })   // however the drag ended
+                    }
                     property var live: null                              // { x, y, w, h, rot } while dragging (fractions)
                     property var guidesX: []
                     property var guidesY: []
@@ -1072,7 +1076,9 @@ Window {
                         if (r.w < minF || r.h < minF) { var cr = clampRect({ x: r.x, y: r.y, w: r.w, h: r.h }, d.id); r = cr }
                         r.rot = d.rot0
                         live = r; guidesX = gx; guidesY = gy
-                        if (!pushTimer.running) pushTimer.start()        // the real item follows about 12 times a second
+                        // the item is drawn here straight away (Studio.liveRect); the layout changes when the mouse is let go
+                        Studio.liveRect = { x: r.x, y: r.y, w: r.w, h: r.h }
+                        Studio.liveId = d.id
                     }
                     // S3e: R rotates the selected item with the mouse (like Blender): move to turn round its centre,
                     // click to keep it, Esc or right-click to put it back. 15° steps unless Alt is held.
@@ -1268,6 +1274,7 @@ Window {
                             var d = overlay.drag, r = overlay.live
                             overlay.drag = null
                             if (d !== null && r !== null) overlay.commit(d.id, r)
+                            Studio.liveId = ""                            // after the commit, so the item does not jump back
                             overlay.live = null; overlay.guidesX = []; overlay.guidesY = []
                         }
                     }

@@ -13,6 +13,9 @@ View3D {
     readonly property real half: car.groundItem && Number(car.groundItem.width) > 0 ? Number(car.groundItem.width) / 2 : 2.4
 
     // where the road goes: straight behind the car, bending ahead of it with the steering (as the old drawn road)
+    // On a straight road nothing bends: ground and edging pieces are then moved as a whole instead of having every
+    // point re-placed each frame (much less work, and most driving is straight)
+    readonly property bool straight: Math.abs(car.turn) < 0.003
     function bendX(z) { return z > 0 ? -car.turn * z * z * 0.035 : 0 }
     function bendA(z) { return z > 0 ? Math.atan(-car.turn * 0.07 * z) * 180 / Math.PI : 0 }
     function tail(name) { return name.slice(name.indexOf("_") + 1, -4) }     // body_paint.bin -> paint
@@ -58,7 +61,7 @@ View3D {
         property bool mirrorX: false
         geometry: CarMesh { part: pt.file; style: pt.look; crease: 30
                             placed: pt.placed; originX: pt.originX; originZ: pt.originZ; mirrorX: pt.mirrorX
-                            bend: pt.placed ? -view.car.turn * 0.035 : 0 }
+                            bend: pt.placed && !view.straight ? -view.car.turn * 0.035 : 0 }
         PrincipledMaterial {
             id: solidMat
             baseColor: pt.solidColor
@@ -122,7 +125,9 @@ View3D {
                     // neighbouring pieces share their ends exactly however sharp the bend (see CarMesh)
                     info: st.info; look: st.look
                     placed: true
-                    originZ: -4 + index * st.len - ((view.car.dist % st.len) + st.len) % st.len
+                    readonly property real at: -4 + index * st.len - ((view.car.dist % st.len) + st.len) % st.len
+                    z: view.straight ? at : 0                   // straight: move the piece; bending: place its points
+                    originZ: view.straight ? 0 : at
                     originX: st.side * view.half
                     mirrorX: st.side < 0
                 }

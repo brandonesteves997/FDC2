@@ -414,7 +414,6 @@ demos["normallimits"] = { where: "right" }
 demos["lampsitem"] = { where: "right" }
 demos["controlsitem"] = { where: "right" }
 demos["textitem"] = { where: "right" }
-demos["zcaritem"] = { where: "right" }
 demos["cardbehind"] = { where: "right" }
 demos["cardmatch"] = { where: "right" }
 demos["owncolours"] = { where: "right" }

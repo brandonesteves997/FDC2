@@ -235,12 +235,16 @@ Item {
             delegate: WidgetHost {
                 required property int index
                 readonly property var d: Layouts.freeWidgets[index] || ({ type: "speed", x: 0, y: 0, w: 0, h: 0, z: 0 })
+                // FDC2 Studio: the item being dragged is drawn where the mouse has it (Studio.liveRect), at full speed;
+                // the layout itself only changes when the mouse is let go
+                readonly property bool liveOn: typeof Studio !== "undefined" && Studio.liveId !== "" && Studio.liveId === d.id
+                readonly property var at: liveOn ? Studio.liveRect : d
                 cfg: d
                 editor: editCtl
-                x: d.x * stage.width
-                y: d.y * stage.height
-                width: d.w * stage.width
-                height: d.h * stage.height
+                x: at.x * stage.width
+                y: at.y * stage.height
+                width: at.w * stage.width
+                height: at.h * stage.height
                 z: d.z
                 // while a theme is being edited with the menu open: tap an item to edit it, press and hold for the quick sheet
                 MouseArea {

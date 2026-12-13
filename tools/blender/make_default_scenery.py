@@ -102,7 +102,7 @@ def road():                                     # 2 m tile: surface, edge lines,
 def kerbs():                                    # 1 m tile from the road's edge outwards: two stripes and a small post
     return [('Stripe_A', 'stripe', box(0, 0.32, 0, 0.04, 0, 0.5)),
             ('Stripe_B', 'stripe2', box(0, 0.32, 0, 0.04, 0.5, 1.0)),
-            ('Verge', 'verge', flat(0.32, 1.4, 0, 1, 0.002)),
+            ('Verge', 'verge', flat(0.32, 3.0, 0, 1, 0.002)),     # wide enough for the trees (2 m out) and lamp posts to stand on
             ('Post', 'posts', box(0.58, 0.66, 0, 0.12, 0.45, 0.53))]
 
 

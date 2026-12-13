@@ -83,7 +83,8 @@ WidgetBase {
     Component.onCompleted: if (still) stillPaint.start()
     Timer { id: stillPaint; interval: 60; onTriggered: cv.requestPaint() }
     Timer {
-        interval: 33; repeat: true; running: zc.visible && !zc.still
+        // pauses while something is dragged on the Studio's canvas, so the drag stays smooth
+        interval: 33; repeat: true; running: zc.visible && !zc.still && !(typeof Studio !== "undefined" && Studio.interacting === true)
         onTriggered: {
             var v = zc.vSpeed()
             var dir = Vehicle.reverse ? -1 : 1
@@ -98,7 +99,7 @@ WidgetBase {
             zc.bkI += (want_b - zc.bkI) * (want_b > zc.bkI ? 0.35 : 0.12)
             zc.bkHeat = Math.max(0, Math.min(1, zc.bkHeat + zc.bkI * 0.012 - 0.004))
             zc.hb += ((Vehicle.handbrake ? 1 : 0) - zc.hb) * 0.2
-            zc.dist = ((zc.dist + dir * v * 0.006) % 1000 + 1000) % 1000
+            zc.dist = ((zc.dist + dir * v * 0.006) % 100000 + 100000) % 100000   // wraps rarely: props and road pieces jump when it does
             var t = Math.max(-1, Math.min(1, zc.steerSign * zc.vSteer() / 360 * zc.kI))
             zc.turn += (t - zc.turn) * 0.15
             var pace = Math.min(v / 70, 1.4)
