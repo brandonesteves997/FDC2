@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick)
 find_package(Qt6 6.4 QUIET OPTIONAL_COMPONENTS ShaderTools)
+find_package(Qt6 6.4 QUIET OPTIONAL_COMPONENTS Widgets)      # S3g: the Studio's "Add from your computer" file picker
 qt_standard_project_setup()
 
 # The Buildroot image builds the head unit only (-DE85_BUILD_STUDIO=OFF).

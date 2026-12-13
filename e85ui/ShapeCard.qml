@@ -15,6 +15,38 @@ Canvas {
     onLayersChanged: requestPaint()
     property color patColour: Theme.light ? Qt.darker(Theme.track, 1.5) : Qt.lighter(Theme.track, 2.0)
     property color glowColour: Theme.accent
+    property real lastPad: 1                     // where the card was drawn (the light sweep follows it)
+    // S3g: a light sweeping across the card now and then, kept inside its shape (its own small canvas, so the
+    // card itself is not redrawn while it moves)
+    Canvas {
+        id: shimCv
+        anchors.fill: parent
+        readonly property string mode: sc.layers && sc.layers.shim ? sc.layers.shim : ""
+        visible: mode !== "" && sc.visible && !sc.mask && !sc.alphaMask
+        property real t: -1
+        onTChanged: requestPaint()
+        onVisibleChanged: if (!visible) { t = -1; requestPaint() }
+        SequentialAnimation on t {
+            running: shimCv.visible
+            loops: Animation.Infinite
+            NumberAnimation { from: 0; to: 1; duration: 1500; easing.type: Easing.InOutSine }
+            PropertyAction { value: -1 }
+            PauseAnimation { duration: 3200 }
+        }
+        onPaint: {
+            var c = getContext("2d"); c.reset()
+            if (t < 0 || mode === "") return
+            var p = sc.lastPad, w = width - 2 * p, h = height - 2 * p
+            if (w < 4 || h < 4) return
+            c.save(); sc.trace(c, p, p, w, h); c.clip()
+            var bw = Math.max(w, h) * 0.35, x0 = p - bw * 2 + t * (w + bw * 3)
+            var g = c.createLinearGradient(x0, p, x0 + bw, p + h * 0.4)
+            var a = mode === "bright" ? 0.32 : 0.16
+            g.addColorStop(0, Qt.rgba(1, 1, 1, 0)); g.addColorStop(0.5, Qt.rgba(1, 1, 1, a)); g.addColorStop(1, Qt.rgba(1, 1, 1, 0))
+            c.fillStyle = g; c.fillRect(p, p, w, h)
+            c.restore()
+        }
+    }
     function glowFor(c, pad, w, h, dirs) {
         var L = layers || ({})
         if (!L.glow) return
@@ -28,10 +60,16 @@ Canvas {
     }
     function paintLayers(c, pad, w, h) {
         var L = layers || ({})
-        if (L.pat || L.tex || L.fin) {
+        lastPad = pad
+        if (L.pat || L.tex || L.fin || L.glass || L.vig) {
             c.save(); trace(c, pad, pad, w, h); c.clip()
             if (L.pat) { c.save(); c.translate(pad, pad)
-                         FX.pattern(c, L.pat, w, h, patColour, Math.max(8, Math.min(w, h) / 12), function (r, g, b, a) { return Qt.rgba(r, g, b, a) })
+                         c.globalAlpha = L.pamt !== undefined ? Math.max(0, Math.min(1, L.pamt)) : 1
+                         var ps = L.pscale !== undefined && L.pscale > 0 ? L.pscale : 1
+                         // S3g: the size zooms around the card's centre, so the design stays put
+                         c.translate(w / 2, h / 2); c.scale(ps, ps); c.translate(-w / (2 * ps), -h / (2 * ps))
+                         FX.pattern(c, L.pat, w / ps, h / ps, patColour, Math.max(8, Math.min(w, h) / 12), function (r, g, b, a) { return Qt.rgba(r, g, b, a) },
+                                    { horizon: 0.55, col2: Theme.secondary, sun: Theme.warn })
                          c.restore() }
             if (L.tex === "scan") { c.fillStyle = Qt.rgba(0, 0, 0, 0.22); for (var y = pad; y < pad + h; y += 4) c.fillRect(pad, y, w, 2) }
             if (L.fin) {
@@ -39,6 +77,20 @@ Canvas {
                 gr.addColorStop(0, Qt.rgba(1, 1, 1, L.fin === "rich" ? 0.16 : 0.07)); gr.addColorStop(0.45, Qt.rgba(1, 1, 1, 0))
                 gr.addColorStop(1, Qt.rgba(0, 0, 0, L.fin === "rich" ? 0.12 : 0.04))
                 c.fillStyle = gr; c.fillRect(pad, pad, w, h)
+            }
+            if (L.vig) {                                        // S3g: edge shading, darker towards the card's edges
+                var va = (L.vig === "strong" ? 0.62 : 0.36) * (L.vigamt !== undefined ? L.vigamt : 1)
+                var vr = Math.sqrt(w * w + h * h) / 2
+                var vg = c.createRadialGradient(pad + w / 2, pad + h / 2, vr * 0.35, pad + w / 2, pad + h / 2, vr)
+                vg.addColorStop(0, Qt.rgba(0, 0, 0, 0)); vg.addColorStop(1, Qt.rgba(0, 0, 0, Math.min(0.95, va)))
+                c.fillStyle = vg; c.fillRect(pad, pad, w, h)
+            }
+            if (L.glass) {                                      // S3g: glass reflection, a light sheet across the top left
+                var ga = L.glass === "strong" ? 0.26 : 0.13
+                var gg = c.createLinearGradient(pad, pad, pad + w * 0.6, pad + h * 0.9)
+                gg.addColorStop(0, Qt.rgba(1, 1, 1, ga)); gg.addColorStop(1, Qt.rgba(1, 1, 1, ga * 0.25))
+                c.beginPath(); c.moveTo(pad, pad); c.lineTo(pad + w * 0.78, pad); c.lineTo(pad + w * 0.38, pad + h); c.lineTo(pad, pad + h); c.closePath()
+                c.fillStyle = gg; c.fill()
             }
             c.restore()
         }
@@ -77,6 +129,39 @@ Canvas {
     onEdgeKChanged: requestPaint()
     // S3: card effect: "" plain | gradient | glass | glow | neon | carbon | scan | bevel | inner | stripes
     property string fx: ""
+    // S3g: a gradient of your own for the card fill: { stops: [[0, "#RRGGBB"], [1, "#RRGGBB"] ...], angle: degrees }
+    // (0 = top to bottom, 90 = left to right). It replaces the card's fill colour.
+    property var grad: null
+    readonly property bool hasGrad: grad !== null && grad !== undefined && grad.stops !== undefined && grad.stops.length >= 2
+    readonly property string gradKey: JSON.stringify(grad)   // S3g: repaint only when the gradient itself changes
+    // S3g: a picture filling the card's shape (Card tab > Card picture): { pic: name, s, x, y, r, a }
+    property var pic: null
+    readonly property string picSrc: pic && pic.pic ? (Theme.pictures[pic.pic] || "") : ""
+    readonly property string picKey: JSON.stringify(pic) + "|" + picSrc + "|" + picProbe.status
+    onPicKeyChanged: { if (picSrc !== "" && !isImageLoaded(picSrc)) loadImage(picSrc); requestPaint() }
+    onImageLoaded: requestPaint()
+    Image { id: picProbe; visible: false; source: parent.picSrc; asynchronous: false }
+    function picNum(k, d) { var n = Number(pic ? pic[k] : undefined); return pic && pic[k] !== undefined && pic[k] !== "" && isFinite(n) ? n : d }
+    function paintPic(c, x, y, w, h) {
+        if (picSrc === "" || !isImageLoaded(picSrc) || isImageError(picSrc)) return
+        var pw = Math.max(1, picProbe.implicitWidth), ph = Math.max(1, picProbe.implicitHeight)
+        var k = Math.max(w / pw, h / ph) * picNum("s", 1)                 // covers the card at 100 %, keeping its shape
+        c.save(); trace(c, x, y, w, h); c.clip()
+        c.globalAlpha = picNum("a", 1)
+        c.translate(x + w / 2 + picNum("x", 0) * w, y + h / 2 + picNum("y", 0) * h); c.rotate(picNum("r", 0) * Math.PI / 180)
+        c.drawImage(picSrc, -pw * k / 2, -ph * k / 2, pw * k, ph * k)
+        c.restore()
+        trace(c, x, y, w, h)                                               // the outline is stroked on this path next
+    }
+    onGradKeyChanged: requestPaint()
+    function gradFor(c, x, y, w, h) {
+        var a = (Number(grad.angle) || 0) * Math.PI / 180, dx = Math.sin(a), dy = Math.cos(a)
+        var half = (Math.abs(dx) * w + Math.abs(dy) * h) / 2, cx = x + w / 2, cy = y + h / 2
+        var gr = c.createLinearGradient(cx - dx * half, cy - dy * half, cx + dx * half, cy + dy * half)
+        for (var i = 0; i < grad.stops.length; ++i)
+            gr.addColorStop(Math.max(0, Math.min(1, Number(grad.stops[i][0]))), "" + grad.stops[i][1])
+        return gr
+    }
     onFxChanged: requestPaint()
     onShapeChanged: requestPaint()
     onFillChanged: requestPaint()
@@ -370,9 +455,11 @@ Canvas {
         else if (pk === "cartoon" || pk === "retro") { g.addColorStop(0, "" + fill); g.addColorStop(1, "" + fill) }
         else { g.addColorStop(0, "" + Qt.lighter(fill, 1.25)); g.addColorStop(1, "" + fill) }
         c.fillStyle = g
-        if (fx !== "") paintFx(c, pad, w, h)                  // S3: card effects (the fill is part of the effect)
+        if (hasGrad) { c.fillStyle = gradFor(c, pad, pad, w, h); c.fill() }    // S3g: your own gradient
+        else if (fx !== "") paintFx(c, pad, w, h)                  // S3: card effects (the fill is part of the effect)
         else c.fill()
         c.shadowBlur = 0; c.shadowOffsetY = 0
+        paintPic(c, pad, pad, w, h)                            // S3g: the card's picture, over its fill, under its effects
         paintLayers(c, pad, w, h)                              // S3: the card's own pattern, screen effect, finish, glow
         if (pk === "realistic") {                                    // top bevel highlight
             c.save(); trace(c, pad, pad, w, h); c.clip()

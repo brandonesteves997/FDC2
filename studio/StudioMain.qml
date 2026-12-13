@@ -128,6 +128,11 @@ Window {
     function addItem(p, cx, cy) {
         if (!Studio.hasDoc) return
         var n = M.newItemProps(p), r = M.defaultRect(p.type, win.pxW / win.pxH)
+        if (p.type === "picture" && p.file) {               // S3g: the picture goes into the theme first
+            var pic = Studio.useAsset("picture", p.file, "")
+            if (pic === "") return
+            n.cluster = { pic: pic }
+        }
         if (cx >= 0) {
             r.x = Math.max(0, Math.min(1 - r.w, cx - r.w / 2))
             r.y = Math.max(0, Math.min(1 - r.h, cy - r.h / 2))
@@ -314,7 +319,7 @@ Window {
         }
         function setCar1(k, v) { var d = JSON.parse(JSON.stringify(panel.carDraft)); d[k] = v; panel.carDraft = d }
         readonly property var titles: ({ root: "Theme", library: "Library", old: "Old themes", screen: "Screen",
-                                         newprofile: "New screen profile", car: "Car", editcar: "Car details", details: "Theme details",
+                                         newprofile: "New screen profile", car: "Car", editcar: "Car details", details: "Theme details", folder: "Themes and parts folder",
                                          saveas: "Save", usb: "Export to USB", libitem: "Theme file", newtheme: "New theme" })
         // opening something else while there are unsaved changes needs a second tap
         function guarded(key, action) {
@@ -386,6 +391,7 @@ Window {
                     MenuRow { tip: H.tip("library"); label: "Library"; hint: Studio.library.length + " saved theme" + (Studio.library.length === 1 ? "" : "s"); arrow: true; onClicked: panel.go("library") }
                     MenuRow { tip: H.tip("screen"); label: "Screen"; hint: (prof.name || "-") + "  ·  " + pxW + " x " + pxH; arrow: true; onClicked: panel.go("screen") }
                     MenuRow { tip: H.tip("car"); label: "Car"; hint: win.carName + (Studio.hasDoc ? "" : "  ·  for new themes"); arrow: true; onClicked: panel.go("car") }
+                    MenuRow { tip: H.tip("partsfolder"); label: "Themes and parts folder"; hint: Studio.libraryRoot; arrow: true; onClicked: panel.go("folder") }
                     MenuRow { tip: H.tip("details"); label: "Theme details"; hint: Studio.hasDoc ? Studio.docName + (Studio.docAuthor !== "" ? "  ·  " + Studio.docAuthor : "") : "No theme open"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("details") }
                     MenuRow { tip: H.tip("save"); label: "Save"; hint: !Studio.hasDoc ? "No theme open" : (Studio.dirty ? "Unsaved changes" : "Saved"); enabled: Studio.hasDoc; onClicked: win.doSave("") }
                     MenuRow { tip: H.tip("saveas"); label: "Save as"; hint: "Save a copy under a new name"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("saveas") }
@@ -591,6 +597,24 @@ Window {
                     }
                     MenuRow { tip: H.tip("caradd"); label: "Add a car"; hint: "Name it and set its gauge ranges"; accent: true; arrow: true
                               onClicked: { var v = Vehicles.get(win.carId); panel.editCar(v.id ? v : Vehicles.list[0], true) } }
+                }
+
+                // ---------------- S3g: the themes and parts folder
+                Column {
+                    width: parent.width; spacing: S.sp1
+                    visible: panel.page === "folder"
+                    Item { width: 1; height: 6 }
+                    InfoText { text: "Themes and parts are read from this folder, nothing is built in. Put a file in the right folder and it can be used: themes, colour palettes, faces, needles, rings, patterns, pictures and shapes. Each folder has a README on making your own." }
+                    Field { id: folderField; label: "Folder"; tip: H.tip("partsfolder"); text: Studio.libraryRoot; onDone: {} }
+                    MenuRow { tip: H.tip("partsfolder"); label: "Use this folder"; hint: "Makes any folders that are missing, with their READMEs"; accent: true
+                              onClicked: Studio.setLibraryRoot(folderField.text) }
+                    MenuRow { tip: H.tip("partsfolder"); label: "Look again"; hint: "After adding or removing files in the folder"
+                              onClicked: { Studio.refresh(); Studio.rescanAssets() } }
+                    Repeater {
+                        model: panel.page === "folder" ? ["themes", "faces", "needles", "rings", "patterns", "pictures", "shapes"] : []
+                        InfoText { required property string modelData
+                                   text: modelData + ":  " + (modelData === "themes" ? Studio.library.length : (modelData === "shapes" ? Studio.customShapes.length : (Studio.assets[modelData] || []).length)) + " file(s)" }
+                    }
                 }
 
                 // ---------------- car details (S3e: a new car, or one you made, being changed)

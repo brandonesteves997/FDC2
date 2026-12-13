@@ -1,0 +1,21 @@
+PATTERNS (face pattern pictures)
+================================
+A face pattern picture fills a gauge's face behind the needle and numbers: a sunset photo, a carbon
+texture, a logo. It is shown once, keeping its own shape, and stays inside the gauge's own outline.
+Any SVG, PNG or JPG here can be used: select the gauge, Style tab > Pictures > Face pattern picture
+(or Add from your computer there).
+
+Making your own
+- Any shape works: the picture keeps its proportions and covers the face at 100 % size. Square
+  pictures fit round dials best; for a wide bar gauge, use a wide picture.
+- Size: at least as big as it will be shown. 1024 x 1024 pixels is plenty for a dial on the 14 inch screen.
+- Keep the middle calm: the needle and the big number sit there.
+- See-through parts let the face colour show through.
+
+Placing it
+- Under the list: Size, Left / right, Up / down and Rotation move it about, and Put it back as it was resets them.
+- Face pattern > Strength makes it fainter; Face pattern > Layer puts it above or below the needle.
+
+Good to know
+- The picture is copied into the theme when you use it, so the theme works on its own.
+- File name = the name shown in the list (for example "ocean_sunset.jpg" shows as ocean_sunset).

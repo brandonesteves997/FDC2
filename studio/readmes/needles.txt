@@ -1,0 +1,18 @@
+NEEDLES
+=======
+A needle picture replaces the drawn needle on a round gauge. Any SVG, PNG or JPG here can be used:
+select the gauge, Style tab > Pictures > Needle.
+
+Making your own
+- Size: a SQUARE picture, the same size as the face it goes on (SVG is best; PNG 1024 x 1024 or more).
+- Draw the needle POINTING STRAIGHT UP (12 o'clock), starting from the exact centre of the picture.
+  The Studio turns the whole picture around its centre: from 135 degrees left (lowest value) to 135 degrees
+  right (highest value).
+- Its pivot must be the exact middle of the picture. A short tail below the centre is fine.
+- Everything else must be see-through (PNG with transparency, or no background in the SVG).
+- Thin needles look best a little wider than you think: 2 to 3 % of the picture's width.
+
+Good to know
+- The needle's own colour comes from your picture, not the theme (warnings still show on the scale and readout).
+- Style tab > Dial layout can still set where a drawn needle starts and ends; a picture needle is drawn as it is.
+- The picture is copied into the theme when you use it.

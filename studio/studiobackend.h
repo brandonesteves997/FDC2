@@ -54,6 +54,9 @@ class StudioBackend : public QObject
     Q_PROPERTY(QStringList clusterMissing READ clusterMissing NOTIFY docChanged) // S2: what Cluster mode still needs
     // S3e: card outlines saved from the shape points editor ("Custom shape 1", "2" ...), shared by every theme
     Q_PROPERTY(QVariantList customShapes READ customShapes NOTIFY customShapesChanged)
+    // S3g: the themes and parts folder (themes/, faces/, needles/, rings/, patterns/, pictures/, shapes/); nothing is built in
+    Q_PROPERTY(QString libraryRoot READ libraryRoot NOTIFY filesChanged)
+    Q_PROPERTY(QVariantMap assets READ assets NOTIFY filesChanged)
 
 public:
     StudioBackend(E85Core &core, const QString &studioDataDir, const QString &headUnitDataDir, QObject *parent = nullptr);
@@ -133,6 +136,21 @@ public:
     Q_INVOKABLE QString saveCustomShape(const QVariantList &pts, bool smooth);   // returns the new name
     Q_INVOKABLE void deleteCustomShape(int index);
 
+    QString libraryRoot() const { return m_libRoot; }
+    static QString libraryRootFor(const QString &studioDir);   // S3g: the chosen folder, or the default one
+    QVariantMap assets() const { return m_assets; }   // folder name -> [{ name, file, url }]
+    Q_INVOKABLE bool setLibraryRoot(const QString &path);
+    Q_INVOKABLE void rescanAssets();
+    // S3g: put a picture from a parts folder (or anywhere) into the open theme. kind: "face" / "needle" (one gauge,
+    // itemId) or "picture" (a Picture item). Returns the name the theme knows it by, or "" (status says why).
+    Q_INVOKABLE QString useAsset(const QString &kind, const QString &file, const QString &itemId);
+    // S3g: pick a picture on the computer and copy it into one of the parts folders (faces, needles, rings,
+    // patterns, pictures). Returns the copy's path, or "" (cancelled, or no file picker: the status says what to do).
+    Q_INVOKABLE QString addFromComputer(const QString &folder);
+    Q_PROPERTY(bool canBrowse READ canBrowse CONSTANT)
+    bool canBrowse() const;
+    Q_INVOKABLE void clearAsset(const QString &kind, const QString &itemId);
+
 signals:
     void customShapesChanged();
     void previewChanged();
@@ -144,6 +162,10 @@ signals:
 private:
     ThemeDoc withCar(const ThemeDoc &d) const;          // S3e: the doc with its car written into the manifest
     QVariantList m_customShapes;
+    QString m_libRoot;
+    QVariantMap m_assets;
+    void ensureLibraryFolders();
+    static QString defaultLibraryRoot();
     void loadCustomShapes();
     void writeCustomShapes();
     void setStatus(const QString &s);

@@ -70,6 +70,7 @@ QVariantList standardsIssues(const ThemeDoc &doc);
 // --- converting the step 18/19 layout files (<data>/layouts/<key>.json) ---
 struct LegacySources {
     QString themesDir;                                          // folder of the colour preset / graphics folders
+    QString packagesRoot;                                       // S3g: where packages/<key> pictures live (else themesDir)
     std::function<QJsonObject(const QString &)> presetBlock;    // colour preset key -> theme block (ThemeManager::presetTheme)
     std::function<QVariantList(const QJsonObject &)> shapes;    // layout file -> item rectangles (LayoutManager::shapesFromJson)
 };

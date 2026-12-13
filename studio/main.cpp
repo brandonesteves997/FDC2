@@ -21,6 +21,9 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#ifdef E85_HAVE_WIDGETS
+#include <QApplication>
+#endif
 #include "appfont.h"
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -115,7 +118,7 @@ int installTheme(const QString &path, const QString &dataDir)
         return 1;
     }
     const QString key = "pkg_" + ThemePackage::slug(d.id().isEmpty() ? d.name() : d.id());
-    if (!ThemePackage::install(d, key, dataDir + "/layouts", dataDir + "/themes", &err)) {
+    if (!ThemePackage::install(d, key, dataDir + "/layouts", dataDir, &err)) {
         out << "FAIL: " << err << Qt::endl;
         return 1;
     }
@@ -126,7 +129,11 @@ int installTheme(const QString &path, const QString &dataDir)
 
 int main(int argc, char *argv[])
 {
+#ifdef E85_HAVE_WIDGETS
+    QApplication app(argc, argv);                 // S3g: lets the Studio open a file picker
+#else
     QGuiApplication app(argc, argv);
+#endif
     app.setApplicationName("e85-studio");
     e85InstallAppFont(app);                       // plugin trial: same typeface as the car
 
@@ -170,6 +177,10 @@ int main(int argc, char *argv[])
         opt.dataDir = QDir::homePath() + "/e85os/studio-data";      // the Studio never changes the Head Unit's own settings
     if (opt.themesDir.isEmpty())
         opt.themesDir = headUnitThemesDir(huData);                     // same colour presets and graphics as the car
+    // S3g: the colour palettes are files in the themes and parts folder, in a folder of their own
+    // ("colour palettes"), next to themes; nothing else of the Studio's goes there
+    if (!parser.isSet("themes"))
+        opt.themesDir = StudioBackend::libraryRootFor(opt.dataDir) + QStringLiteral("/colour palettes");
 
     E85Core core(opt);
 

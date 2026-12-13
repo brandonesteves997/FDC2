@@ -1,0 +1,21 @@
+SHAPES (custom card shapes)
+===========================
+Custom shapes for cards and items. "Save as custom shape" in the Studio (Card tab > Shape points)
+saves one here, and every .json file here shows in the Card tab > Shape list.
+
+Making your own by hand
+A shape file is a small text file ending in .json, for example:
+
+  { "name": "My wedge", "smooth": false,
+    "pts": [0, 0,  1, 0,  1, 1,  0.2, 1] }
+
+- "pts" are corner points, in order around the shape, as x, y pairs.
+- Each number is a fraction of the item's box: 0 is the left (or top) edge, 1 the right (or bottom) edge.
+  So 0, 0 is the top-left corner and 1, 1 the bottom-right.
+- At least 3 points (6 numbers). The shape closes itself (the last point joins the first).
+- "smooth": true rounds the shape through the points instead of straight lines between them.
+- "name" is what the Studio shows.
+
+Good to know
+- Deleting a custom shape in the Studio (right-click it) deletes its file here.
+- A shape used in a theme is stored in the theme, so the theme still works without this file.

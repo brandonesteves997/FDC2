@@ -1,0 +1,17 @@
+PICTURES (Picture items)
+========================
+A Picture item is any picture placed on the screen like any other part: moved, resized, rotated,
+put in front of or behind other items. Use it for a sunset, a logo you made, a grid, a badge, a frame.
+Any SVG, PNG or JPG in this folder shows in the Parts panel under Pictures.
+
+Making your own
+- SVG is best: it stays sharp at any size. PNG works too; make it at least as big as it will be shown
+  (for a full-width picture on the 14 inch screen, 3840 pixels wide).
+- Use transparency for anything that should not be a rectangle.
+- Keep text out of pictures where you can: Text items stay sharp, can be changed, and pass the
+  readability checks.
+
+Good to know
+- When you add a Picture item, the picture is copied into the theme, so the theme works on its own.
+- File name = the name shown in the Parts panel.
+- Do not use pictures you do not have the rights to share if you plan to share the theme.

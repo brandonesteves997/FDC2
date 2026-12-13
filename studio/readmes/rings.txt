@@ -1,0 +1,16 @@
+RINGS (bezels and scale rings)
+==============================
+A ring is a picture laid OVER a round gauge, around its edge: a chrome bezel, a printed scale ring,
+a carbon surround. It does not turn. Any SVG, PNG or JPG here can be used:
+select the gauge, Style tab > Pictures > Ring.
+
+Making your own
+- Size: a SQUARE picture, the same size as the face (SVG best; PNG 1024 x 1024 or more).
+- Centre it exactly: the ring is drawn centred on the gauge.
+- The MIDDLE MUST BE SEE-THROUGH, or it covers the needle and the numbers. Only draw the outer band.
+- If your ring carries a scale, it follows the same 270 degree sweep as the faces (start at lower left,
+  end at lower right) - see faces/README.txt.
+
+Good to know
+- The ring sits above the face and the needle, below the warning effects.
+- The picture is copied into the theme when you use it.

@@ -16,7 +16,7 @@
 
 namespace {
 const QStringList kGeomKeys{ "id", "type", "region", "weight", "x", "y", "w", "h", "z" };
-const QStringList kArtFolders{ "dials", "needles", "info" };
+const QStringList kArtFolders{ "dials", "needles", "info", "pictures" };   // S3g: pictures/ for Picture items
 const QStringList kArtSuffixes{ "svg", "png", "jpg", "jpeg" };
 
 double r3(double v) { return qRound(v * 1000.0) / 1000.0; }
@@ -288,7 +288,9 @@ ThemeDoc fromLegacy(const QJsonObject &v1In, const QString &key, const LegacySou
     // 4. the theme's own pictures (dials, needles, info) from its graphics folder
     const QString g = day.value("graphics").toString();
     if (!g.isEmpty() && !src.themesDir.isEmpty()) {
-        const QString folder = src.themesDir + "/" + g;
+        QString folder = src.themesDir + "/" + g;
+        if (g.startsWith(QStringLiteral("packages/")) && !src.packagesRoot.isEmpty() && QFileInfo(src.packagesRoot + "/" + g).isDir())
+            folder = src.packagesRoot + "/" + g;           // S3g
         for (const QString &sub : kArtFolders) {
             const QDir dir(folder + "/" + sub);
             if (!dir.exists())
@@ -632,7 +634,7 @@ QJsonObject toLegacy(const ThemeDoc &doc, const QString &graphicsKey)
     return o;
 }
 
-bool install(const ThemeDoc &doc, const QString &key, const QString &layoutsDir, const QString &themesDir, QString *error,
+bool install(const ThemeDoc &doc, const QString &key, const QString &layoutsDir, const QString &themesDir /* S3g: the packages root */, QString *error,
              bool allowEmpty)
 {
     const QStringList p = problems(doc, allowEmpty);

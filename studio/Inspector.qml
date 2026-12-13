@@ -103,7 +103,7 @@ Rectangle {
     property string tab: "layout"
     property string themeTab: "colours"
     property string openPart: ""                // Style tab: the design part whose styles are open ("" = the list)
-    readonly property bool hasStyle: gauge || type === "gforce" || type === "lamps" || type === "controls" || type === "zcar" || M.isInfoType(type)
+    readonly property bool hasStyle: gauge || type === "gforce" || type === "lamps" || type === "controls" || type === "zcar" || M.isInfoType(type) || type === "picture" || type === "line"   // S3g
     readonly property var itemTabs: {
         if (!item) return []
         var t = [{ k: "layout", n: "Layout", tip: H.tip("tab_layout") }]
@@ -161,7 +161,8 @@ Rectangle {
         if (tryProps) for (var k in tryProps) o[k] = tryProps[k]
         return o
     }
-    readonly property var previewCfg: shownItem ? ({ id: "inspector_preview", type: shownItem.type, style: shownItem.style || "", region: "free",
+    // S3g: artId lets the preview show the item's own pictures
+    readonly property var previewCfg: shownItem ? ({ id: "inspector_preview", artId: ins.itemId, type: shownItem.type, style: shownItem.style || "", region: "free",
         bare: shownItem.bare === true, shape: shownItem.shape || "", shapeadj: shownItem.shapeadj || ({}), clip: shownItem.clip === true,
         fade: shownItem.fade || 0, align: shownItem.align || "", tfit: shownItem.tfit !== false, wrap: shownItem.wrap === true,
         palette: shownItem.palette || "", cols: shownItem.cols || ({}), lim: shownItem.lim || ({}), cluster: shownItem.cluster || ({}),
@@ -184,6 +185,62 @@ Rectangle {
         return [M.limVal(item, "min", ins.limUnit), M.limVal(item, "max", ins.limUnit)]
     }
     function fxOf(o) { return (o && o.fx) ? o.fx : ({}) }
+    readonly property bool cardOn: item !== null && item.bare !== true     // S3g: the item has a card behind it
+    // S3g: one of the card's own settings, written the way the Style tab writes a design part: the hint line,
+    // an on/off switch for an effect (its styles show once it is on), then every style as a picture tile
+    component CardPart: Column {
+        id: cp
+        property string key: ""
+        property var opts: []
+        property bool fxSwitch: false
+        property string switchLabel: ""
+        property bool moves: false             // plays on a loop in its tiles while the section is open
+        property bool open: false
+        property string tip: ""
+        width: parent ? parent.width : 300
+        spacing: S.sp2
+        readonly property string cur: "" + (ins.fxOf(ins.item)[key] || "")
+        function fxFor(k) { return M.with1(ins.fxOf(ins.item), key, k) }
+        Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+               text: "Click a style to preview it, click it again to use it. Undo (top bar) takes it back." }
+        UiSwitch {
+            visible: cp.fxSwitch && ins.item !== null
+            label: cp.switchLabel
+            hint: checked ? "On: pick its style below" : "Off (standard)"
+            tip: H.tip("fxswitch")
+            checked: cp.cur !== ""
+            onToggled: (on) => {
+                var first = cp.opts.filter(function (o) { return o.k !== "" })[0] || null
+                ins.clearTry()
+                if (on && first) ins.put({ fx: cp.fxFor(first.k) })
+                else if (!on) ins.put({ fx: cp.fxFor("") })
+            }
+        }
+        UiTiles {
+            visible: !cp.fxSwitch || cp.cur !== ""
+            tip: cp.tip; columns: 3
+            options: !(cp.open && ins.curTab === "shape") ? [] : cp.opts.filter(function (o) { return !cp.fxSwitch || o.k !== "" }).map(function (o) {
+                return { k: o.k, n: o.n, h: "Standard", cfg: ins.cfgWith({ fx: cp.fxFor(o.k) }, cp.moves ? { cardloop: true } : {}) } })
+            current: cp.cur
+            trying: { var t = ins.tryTag; return t.indexOf("card:" + cp.key + "|") === 0 ? t.split("|")[1] : "" }
+            onPicked: (k) => { if (k === current) return; ins.tryOrUse("card:" + cp.key + "|" + k, { fx: cp.fxFor(k) }) }
+        }
+    }
+    // S3g: a slider for one of the card's own settings: previews while dragging, saves on letting go
+    component FxSlider: UiSlider {
+        property string key: ""
+        property real lo: 0
+        property real hi: 1
+        property real d: 0
+        property int dec: 2
+        property real mul: 100                // shown as a percentage unless told otherwise
+        property string suffix: " %"
+        readonly property real cur: { var v = ins.fxOf(ins.item)[key]; return v !== undefined && v !== null && v !== "" ? Number(v) : d }
+        function at(x) { var p = Math.pow(10, dec); return Math.round((lo + x * (hi - lo)) * p) / p }
+        value: (cur - lo) / (hi - lo); valueText: Math.round(cur * mul) + suffix
+        onMoved: (x) => ins.tryProps = { fx: M.with1(ins.fxOf(ins.item), key, at(x)) }
+        onReleased: (x) => { ins.tryProps = null; var v = at(x); ins.setFx(key, Math.abs(v - d) < (hi - lo) * 0.01 ? "" : v) }
+    }
     function setFx(k, v) { put({ fx: M.with1(fxOf(item), k, v) }) }
     // ---- picture tiles: built from the item's LOOK only (not its place, a preview or a test value), so they are
     // made again only when the look really changes - never on a drag step or a tester tick
@@ -194,7 +251,8 @@ Rectangle {
     onLookKeyChanged: {
         if (!item) { baseCfg = ({}); return }
         var o = item
-        baseCfg = { id: "tile", type: o.type, style: o.style || "", region: "free", bare: o.bare === true, shape: o.shape || "",
+        // S3g: artId lets the tiles show this item's own pictures
+        baseCfg = { id: "tile", artId: ins.itemId, type: o.type, style: o.style || "", region: "free", bare: o.bare === true, shape: o.shape || "",
                     shapeadj: o.shapeadj || ({}), clip: o.clip === true, fade: o.fade || 0, align: o.align || "", tfit: o.tfit !== false,
                     wrap: o.wrap === true, palette: o.palette || "", cols: o.cols || ({}), lim: o.lim || ({}), cluster: o.cluster || ({}),
                     txt: o.txt || ({}), fx: { card: (o.fx || {}).card || "", edge: (o.fx || {}).edge || ({}) },
@@ -346,7 +404,10 @@ Rectangle {
                 readonly property var rg: ins.testRange()
                 label: "Value"; value: (ins.testV - rg[0]) / Math.max(0.001, rg[1] - rg[0])
                 valueText: ins.testV.toFixed(ins.type === "volt" || ins.type === "boost" ? 1 : 0) + " " + M.limInfo(ins.type, ins.limUnit, ins.item).unit
-                onMoved: (v) => ins.testV = rg[0] + v * (rg[1] - rg[0])
+                // S3g: the preview takes the value about 15 times a second while dragging (every mouse move made it lag)
+                onMoved: (v) => { testThrottle.want = rg[0] + v * (rg[1] - rg[0]); if (!testThrottle.running) { ins.testV = testThrottle.want; testThrottle.start() } }
+                onReleased: (v) => { testThrottle.stop(); ins.testV = rg[0] + v * (rg[1] - rg[0]) }
+                Timer { id: testThrottle; interval: 66; property real want: 0; onTriggered: ins.testV = want }
             }
             Flow {
                 visible: ins.testOn && ins.gauge
@@ -556,8 +617,15 @@ Rectangle {
                 // artwork first (when this type has any), then every part this gauge shape uses.
                 // S3e: the angled path's Artwork is how its bar is built (slits, blocks ...), not a colour run
                 readonly property bool isStep: ins.item !== null && ins.gauge && M.gaugeComp(ins.item) === "step"
+                // S3g: settings that belong to another part sit inside that part's section (the pattern's layer inside
+                // Face pattern, the shift lights' side and number inside Shift lights), not as sections of their own
+                readonly property var subOf: ({ bg: ["bglayer"], shift: ["shiftside", "shiftqty"] })
+                function subRows(k) { var a = subOf[k] || [], out = []
+                                      for (var i = 0; i < groups.length; ++i) if (a.indexOf(groups[i].key) >= 0) out.push(groups[i])
+                                      return out }
                 readonly property var rows: (isStep ? [{ key: "stepbar", label: "Artwork", options: M.stepBars }]
-                                             : (art.length > 0 ? [{ key: "art", label: "Artwork", options: artOptions }] : [])).concat(groups)
+                                             : (art.length > 0 ? [{ key: "art", label: "Artwork", options: artOptions }] : []))
+                                            .concat(groups.filter(function (g) { return ["bglayer", "shiftside", "shiftqty"].indexOf(g.key) < 0 }))
                 // S3e: the Repeater below follows only which parts there are, so using a style does not rebuild
                 // (and close) the open part's section
                 readonly property string rowKeys: rows.map(function (r) { return r.key }).join(",")
@@ -607,10 +675,57 @@ Rectangle {
                             }
                             columns: 3
                             options: ed.row.options.filter(function (op) { return !fxSwitch.fxPart || op.key !== "off" }).map(function (op) {
-                                return { k: op.key, n: op.label, h: op.family !== "" ? op.family : "Standard", cfg: ins.cfgWith({ cluster: partTiles.clFor(op.key) }) } })
+                                return { k: op.key, n: op.label, h: op.family !== "" ? op.family : "Standard",
+                                         cfg: ins.cfgWith({ cluster: partTiles.clFor(op.key) }, partTiles.moves ? { loopdemo: true } : {}) } })
+                            // S3g: parts that move play on a loop in their thumbnails while this section is open
+                            readonly property bool moves: ["startup", "glow", "shimmer", "shift", "trail", "peak", "stepbar", "warn", "flash"].indexOf(part) >= 0
                             current: part === "art" ? (ins.cl().art || "") : M.partValue(ins.item, part)
                             trying: { var t = ins.tryTag; return t.indexOf("part:" + part + "|") === 0 ? t.split("|")[1] : "" }
                             onPicked: (k) => { if (k === current) return; ins.tryOrUse("part:" + part + "|" + k, { cluster: clFor(k) }) }
+                        }
+                        // S3g: the part's own extra settings (e.g. the pattern's layer) and, for every effect, its layer
+                        readonly property bool partOn: ins.item !== null && ["off", "none", "plain", ""].indexOf(M.partValue(ins.item, ed.row.key)) < 0
+                        Repeater {
+                            model: ed.partOn ? designSec.subRows(ed.row.key) : []
+                            UiChoice {
+                                required property var modelData
+                                width: ed.width
+                                label: modelData.label; tip: H.tip("design")
+                                options: modelData.options.map(function (op) { return { k: op.key, n: op.label } })
+                                current: M.partValue(ins.item, modelData.key)
+                                onPicked: (k) => { var d = M.partDefault[modelData.key] || ""; ins.setCl(modelData.key, k === d ? "" : k) }
+                            }
+                        }
+                        UiChoice {
+                            readonly property string lk: ed.row.key === "shift" ? "shiftlayer" : "layer_" + ed.row.key
+                            visible: ed.partOn && ["glow", "texture", "glass", "vignette", "shimmer", "trail", "peak", "shift"].indexOf(ed.row.key) >= 0
+                            width: ed.width
+                            label: "Layer"; tip: H.tip("fxlayer")
+                            options: ed.row.key === "shift" ? [{ k: "", n: "Above the gauge" }, { k: "under", n: "Below the gauge" }]
+                                                            : [{ k: "", n: "Usual place" }, { k: "under", n: "Below the gauge" }, { k: "over", n: "Above the gauge" }]
+                            current: ins.item ? ("" + (ins.cl()[lk] || "")) : ""
+                            onPicked: (k) => ins.setCl(lk, k)
+                        }
+                        // S3g: Pattern size (how many lines or cells fit across the face)
+                        UiSlider {
+                            visible: ed.row.key === "bg" && ed.partOn && (ins.cl().bg || "") !== "picture"
+                            width: ed.width; label: "Pattern size"; tip: H.tip("patsize")
+                            readonly property real sv: ins.cl().bg_scale !== undefined && ins.cl().bg_scale !== "" ? Number(ins.cl().bg_scale) : 1
+                            value: (sv - 0.3) / 2.7; valueText: Math.round(sv * 100) + " %"
+                            onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "bg_scale", Math.round((0.3 + x * 2.7) * 100) / 100) }
+                            onReleased: (x) => { ins.tryProps = null; var v = Math.round((0.3 + x * 2.7) * 100) / 100; ins.setCl("bg_scale", Math.abs(v - 1) < 0.03 ? "" : v) }
+                        }
+                        // S3g: perspective grid and sunset: where the horizon sits, and the sky colour
+                        Column {
+                            visible: ed.row.key === "bg" && ins.item !== null && ["persp", "sunset"].indexOf(ins.cl().bg || "") >= 0
+                            width: ed.width; spacing: S.sp1
+                            readonly property real hz: ins.cl().horizon !== undefined && ins.cl().horizon !== "" ? Number(ins.cl().horizon) : 0.55
+                            UiSlider { tip: H.tip("horizon"); label: "Horizon height"; width: parent.width
+                                       value: 1 - parent.hz; valueText: Math.round((1 - parent.hz) * 100) + " % up"
+                                       onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "horizon", Math.round((1 - x) * 100) / 100) }
+                                       onReleased: (x) => { ins.tryProps = null; ins.setCl("horizon", Math.round((1 - x) * 100) / 100) } }
+                            Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                                   text: "Its sky" + ((ins.cl().bg || "") === "sunset" ? " and sun" : "") + " colours are in the Colours tab." }
                         }
                         // S3b: edge shading gets sliders: how dark, how far in (or each side on its own)
                         Column {
@@ -891,8 +1006,15 @@ Rectangle {
                 UiTiles { tip: H.tip("lampsitem"); label: "Which lamps"; columns: 2; tileAspect: 0.4
                           options: !(ins.curTab === "style" && ins.type === "lamps") ? [] : M.lmpGroups.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "group", g.k), bare: true, shape: "" }, { testlit: true }) } })
                           current: ins.cl().group || "all"; onPicked: (k) => ins.setCl("group", k) }
-                UiTiles { tip: H.tip("lampsitem"); visible: (ins.bcl().group || "all") === "one"; label: "Lamp"; columns: 4; tileAspect: 0.8
-                          options: !(ins.curTab === "style" && ins.type === "lamps") ? [] : M.lmpLamps.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(M.with1(ins.bcl(), "group", "one"), "lamp", g.k), bare: true, shape: "" }, { testlit: true }) } })
+                // S3g: which lamp a Single lamp shows, as a drop-down
+                // S3g: pick the list first (indicators, lights, warnings, status), then the lamp from that list
+                UiChoice { tip: H.tip("lampsitem"); visible: (ins.cl().group || "all") === "one"; label: "Lamp list"; width: parent.width
+                           options: M.lmpLists.map(function (l) { return { k: l.k, n: l.n } })
+                           current: M.lampListOf(ins.cl().lamp || "left")
+                           onPicked: (k) => { var l = M.lmpLists.filter(function (x) { return x.k === k })[0]; if (l) ins.setCl("lamp", l.lamps[0]) } }
+                UiDropdown { tip: H.tip("lampsitem"); visible: (ins.cl().group || "all") === "one"; label: "Lamp shown"; width: parent.width
+                          readonly property var list: M.lmpLists.filter(function (x) { return x.k === M.lampListOf(ins.cl().lamp || "left") })[0]
+                          options: !(ins.curTab === "style" && ins.type === "lamps") ? [] : M.lmpLamps.filter(function (g) { return list.lamps.indexOf(g.k) >= 0 }).map(function (g) { return { k: g.k, n: g.n } })
                           current: ins.cl().lamp || "left"; onPicked: (k) => ins.setCl("lamp", k) }
                 UiTiles { tip: H.tip("lampsitem"); label: "Style"; columns: 2; tileAspect: 0.4
                           options: !(ins.curTab === "style" && ins.type === "lamps") ? [] : M.lmpLooks.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "look", g.k), bare: true, shape: "" }, { testlit: true }) } })
@@ -900,6 +1022,203 @@ Rectangle {
                 UiTiles { tip: H.tip("lampsitem"); label: "When to show"; columns: 2; tileAspect: 0.4
                           options: !(ins.curTab === "style" && ins.type === "lamps") ? [] : M.lmpShows.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "show", g.k), bare: true, shape: "" }, { testlit: false }) } })
                           current: ins.cl().show || "always"; onPicked: (k) => ins.setCl("show", k) }
+            }
+
+            // ================================================================ S3g: ITEM: picture
+            UiSection {
+                title: "Picture"
+                tip: H.tip("pictureitem")
+                shown: ins.isTab("style") && ins.type === "picture"
+                note: ins.cl().pic || "None"
+                UiDropdown { tip: H.tip("pictureitem"); label: "Picture"; width: parent.width
+                    readonly property var pics: Studio.assets.pictures || []
+                    options: [{ k: "", n: "Choose a picture ..." }, { k: "@add", n: "Add from your computer ..." }].concat(
+                             (ins.cl().pic && pics.filter(function (p) { return p.name === ins.cl().pic }).length === 0) ? [{ k: "@" + ins.cl().pic, n: ins.cl().pic + " (in the theme)" }] : [],
+                             pics.map(function (p) { return { k: p.file, n: p.name } }))
+                    current: ""
+                    onPicked: (k) => { if (k === "@add") k = Studio.addFromComputer("pictures")      // S3g
+                                       if (k === "" || k.charAt(0) === "@") return
+                                       var id = ins.item.id, b = Studio.useAsset("picture", k, "")
+                                       if (b !== "") Qt.callLater(function () { Layouts.updateWidget(id, { cluster: M.with1(ins.cl(), "pic", b) }) }) } }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; text: "Pictures come from " + Studio.libraryRoot + "/pictures (SVG, PNG or JPG). Add files there, then File > Themes and parts folder > Look again." }
+                UiChoice { tip: H.tip("pictureitem"); label: "Fit"; width: parent.width
+                           options: [{ k: "", n: "Whole picture" }, { k: "fill", n: "Fill and crop" }, { k: "stretch", n: "Stretch" }]
+                           current: ins.cl().fit || ""; onPicked: (k) => ins.setCl("fit", k) }
+                UiSlider { tip: H.tip("pictureitem"); label: "See-through"; width: parent.width
+                           readonly property real av: ins.cl().alpha !== undefined && ins.cl().alpha !== "" ? Number(ins.cl().alpha) : 1
+                           value: 1 - av; valueText: Math.round((1 - av) * 100) + " %"
+                           onReleased: (x) => ins.setCl("alpha", x < 0.01 ? "" : Math.round((1 - x) * 100) / 100) }
+            }
+            // ================================================================ S3g: ITEM: line
+            UiSection {
+                id: lineSec
+                title: "Line"
+                tip: H.tip("lineitem")
+                shown: ins.isTab("style") && ins.type === "line"
+                function v(k, d) { var c = ins.cl(); return c[k] !== undefined && c[k] !== "" ? Number(c[k]) : d }
+                Repeater {
+                    model: [{ k: "x0", n: "Start: across", d: 0 }, { k: "y0", n: "Start: down", d: 0.5 }, { k: "x1", n: "End: across", d: 1 }, { k: "y1", n: "End: down", d: 0.5 }]
+                    UiSlider { tip: H.tip("lineitem")
+                        required property var modelData
+                        width: lineSec.width - 24; label: modelData.n
+                        value: lineSec.v(modelData.k, modelData.d); valueText: Math.round(lineSec.v(modelData.k, modelData.d) * 100) + " %"
+                        onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), modelData.k, Math.round(x * 1000) / 1000) }
+                        onReleased: (x) => { ins.tryProps = null; ins.setCl(modelData.k, Math.round(x * 1000) / 1000) } }
+                }
+                UiSlider { tip: H.tip("lineitem"); label: "Thickness"; width: lineSec.width - 24
+                           value: (lineSec.v("lw", 4) - 1) / 39; valueText: Math.round(lineSec.v("lw", 4)) + " px"
+                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "lw", Math.round(1 + x * 39)) }
+                           onReleased: (x) => { ins.tryProps = null; ins.setCl("lw", Math.round(1 + x * 39)) } }
+                UiChoice { tip: H.tip("lineitem"); label: "Glow"; width: lineSec.width - 24
+                           options: [{ k: "off", n: "Off" }, { k: "soft", n: "Soft" }, { k: "strong", n: "Strong" }]
+                           current: ins.cl().glow || "off"; onPicked: (k) => ins.setCl("glow", k) }
+                UiChoice { tip: H.tip("lineitem"); label: "Ends"; width: lineSec.width - 24
+                           options: [{ k: "", n: "Square" }, { k: "round", n: "Round" }]
+                           current: ins.cl().cap || ""; onPicked: (k) => ins.setCl("cap", k) }
+                Text { text: "Colour"; color: S.dim; font.pixelSize: S.fsSmall }
+                ColourPicker {
+                    value: { var c = "" + (ins.cl().col || ""); return c.charAt(0) === "#" ? c : (Theme[c || "accent"] !== undefined ? Theme[c || "accent"] : Theme.accent) }
+                    onPicked: (c) => ins.setCl("col", "" + c)
+                }
+            }
+            // ================================================================ S3g: GAUGE: pictures, dial layout, segments
+            UiSection {
+                id: picSec
+                title: "Pictures"
+                tip: H.tip("gaugepics")
+                shown: ins.isTab("style") && ins.gauge && ins.item !== null
+                readonly property string ak: { var k = ("" + (ins.item ? ins.item.id : "")).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40)
+                                               return "item_" + (k === "" ? "theme" : k) }
+                readonly property bool roundDial: ins.item !== null && M.gaugeComp(ins.item) === "dial"
+                note: (Theme.dials[ak] ? "Face " : "") + (Theme.needles[ak] ? "Needle " : "") + (Theme.dials[ak + "_ring"] ? "Ring " : "") + (Theme.dials[ak + "_pattern"] ? "Pattern" : "")
+                Repeater {
+                    model: [{ k: "face", f: "faces", n: "Face", inTheme: "dials", suf: "", round: true },
+                            { k: "needle", f: "needles", n: "Needle", inTheme: "needles", suf: "", round: true },
+                            { k: "ring", f: "rings", n: "Ring", inTheme: "dials", suf: "_ring", round: true },
+                            { k: "pattern", f: "patterns", n: "Face pattern picture", inTheme: "dials", suf: "_pattern", round: false }]
+                    Column {                                  // S3g: a picture, then how it sits (size, across, down, turn)
+                        id: picCol
+                        required property var modelData
+                        visible: !modelData.round || picSec.roundDial
+                        width: picSec.width - 24; spacing: S.sp1
+                        readonly property bool has: !!Theme[modelData.inTheme][picSec.ak + modelData.suf]
+                        function v(k, d) { var o = (ins.cl().pics || {})[modelData.k] || {}; var n = Number(o[k]); return o[k] !== undefined && o[k] !== "" && isFinite(n) ? n : d }
+                        function setP(k, val, live) {
+                            var all = JSON.parse(JSON.stringify(ins.cl().pics || {})), o = all[modelData.k] || {}
+                            if (val === "" || val === null) delete o[k]; else o[k] = val
+                            all[modelData.k] = o
+                            if (live) ins.tryProps = { cluster: M.with1(ins.cl(), "pics", all) }
+                            else { ins.tryProps = null; ins.setCl("pics", all) }
+                        }
+                            UiDropdown { tip: H.tip("gaugepics")
+                            width: picCol.width; label: picCol.modelData.n
+                            readonly property bool has: picCol.has
+                            readonly property string usedName: ((ins.cl().pics || {})[picCol.modelData.k] || {}).name || ""
+                            options: [{ k: "", n: has ? (usedName !== "" ? "In use: " + usedName : "In use (from the theme)") : "None" }, { k: "@add", n: "Add from your computer ..." }].concat(has ? [{ k: "@clear", n: "Remove it" }] : [],
+                                     (Studio.assets[picCol.modelData.f] || []).map(function (p) { return { k: p.file, n: p.name } }))
+                            current: ""
+                            onPicked: (k) => {
+                                if (k === "@add") k = Studio.addFromComputer(picCol.modelData.f)       // S3g: copied into its folder, then used
+                                if (k === "") return
+                                var id = ins.item.id, kind = picCol.modelData.k
+                                if (k === "@clear") {
+                                    Studio.clearAsset(kind, id)
+                                    if (kind === "pattern") Qt.callLater(function () { Layouts.updateWidget(id, { cluster: M.with1(ins.cl(), "bg", "") }) })
+                                    return
+                                }
+                                // S3g: remember the picture's name (shown in this list); a pattern also switches the face to it
+                                if (Studio.useAsset(kind, k, id) !== "") {
+                                    var nm = ("" + k).split("/").pop().replace(/\.[^.]+$/, "")
+                                    Qt.callLater(function () {
+                                        var c2 = M.copy(ins.cl()), all = JSON.parse(JSON.stringify(c2.pics || {})), o = all[kind] || {}
+                                        o.name = nm; all[kind] = o; c2.pics = all
+                                        if (kind === "pattern") c2.bg = "picture"
+                                        Layouts.updateWidget(id, { cluster: c2 })
+                                    })
+                                }
+                            }
+                        }
+                        Repeater {
+                            model: picCol.has ? [{ k: "s", n: "Size", lo: 0.2, hi: 3, d: 1, f: function (v) { return Math.round(v * 100) + " %" } },
+                                                 { k: "x", n: "Left / right", lo: -0.5, hi: 0.5, d: 0, f: function (v) { return Math.round(v * 100) + " %" } },
+                                                 { k: "y", n: "Up / down", lo: -0.5, hi: 0.5, d: 0, f: function (v) { return Math.round(v * 100) + " %" } },
+                                                 { k: "r", n: picCol.modelData.k === "needle" ? "Rotation (start point)" : "Rotation", lo: -180, hi: 180, d: 0, f: function (v) { return Math.round(v) + "°" } }] : []
+                            UiSlider { tip: H.tip("picplace")
+                                required property var modelData
+                                width: picCol.width; label: modelData.n
+                                readonly property real cur: picCol.v(modelData.k, modelData.d)
+                                value: (cur - modelData.lo) / (modelData.hi - modelData.lo); valueText: modelData.f(cur)
+                                function at(x) { var r = modelData.lo + x * (modelData.hi - modelData.lo); return modelData.k === "r" ? Math.round(r) : Math.round(r * 100) / 100 }
+                                onMoved: (x) => picCol.setP(modelData.k, at(x), true)
+                                onReleased: (x) => { var a = at(x); picCol.setP(modelData.k, Math.abs(a - modelData.d) < 0.011 ? "" : a, false) } }
+                        }
+                        UiChoice { tip: H.tip("picplace"); visible: picCol.has && picCol.modelData.k === "ring"; label: "Ring layer"; width: picCol.width
+                                   options: [{ k: "", n: "Over the needle" }, { k: "under", n: "Under the needle" }]
+                                   current: picCol.v("under", 0) ? "under" : ""; onPicked: (k) => picCol.setP("under", k === "under" ? true : "", false) }
+                        UiButton { visible: picCol.has && Object.keys((ins.cl().pics || {})[picCol.modelData.k] || {}).filter(function (k) { return k !== "name" }).length > 0; label: "Put it back as it was"; tip: H.tip("picplace")
+                                   onClicked: { var all = JSON.parse(JSON.stringify(ins.cl().pics || {})), nm = (all[picCol.modelData.k] || {}).name
+                                                if (nm) all[picCol.modelData.k] = { name: nm }; else delete all[picCol.modelData.k]   // keeps the name
+                                                ins.setCl("pics", Object.keys(all).length ? all : "") } }
+                    }
+                }
+                Text { visible: !picSec.roundDial; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; text: "Face, needle and ring pictures are for the round dial (Gauge type: Round). The pattern picture works on any face." }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; text: "Pictures come from " + Studio.libraryRoot + " (faces, needles, rings, patterns). Each folder has a README on making your own." }
+            }
+            UiSection {
+                id: dialLay
+                title: "Dial layout"
+                tip: H.tip("diallayout")
+                shown: ins.isTab("style") && ins.gauge && ins.item !== null && M.gaugeComp(ins.item) === "dial"
+                function v(k, d) { var c = ins.cl(); return c[k] !== undefined && c[k] !== "" ? Number(c[k]) : d }
+                UiChoice { tip: H.tip("diallayout"); label: "Numbers"; width: dialLay.width - 24
+                           options: [{ k: "", n: "Inside the ticks" }, { k: "outside", n: "Outside the ticks" }]
+                           current: ins.cl().numpos || ""; onPicked: (k) => ins.setCl("numpos", k) }
+                UiSlider { tip: H.tip("diallayout"); label: "Needle starts at"; width: dialLay.width - 24
+                           value: dialLay.v("needle_in", 0) / 0.45; valueText: dialLay.v("needle_in", 0) <= 0 ? "Centre" : Math.round(dialLay.v("needle_in", 0) / 0.5 * 100) + " % out"
+                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "needle_in", Math.round(x * 45) / 100) }
+                           onReleased: (x) => { ins.tryProps = null; ins.setCl("needle_in", x < 0.02 ? "" : Math.round(x * 45) / 100) } }
+                UiSlider { tip: H.tip("diallayout"); label: "Needle ends at"; width: dialLay.width - 24
+                           value: (dialLay.v("needle_out", 0.36) - 0.05) / 0.45; valueText: Math.round(dialLay.v("needle_out", 0.36) / 0.5 * 100) + " % out"
+                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "needle_out", Math.round((0.05 + x * 0.45) * 100) / 100) }
+                           onReleased: (x) => { ins.tryProps = null; ins.setCl("needle_out", Math.round((0.05 + x * 0.45) * 100) / 100) } }
+                Text { width: dialLay.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "A needle that starts away from the centre sits only on the outer edge, like a pointer on the rim." }
+                Text { text: "Dial centre"; color: S.dim; font.pixelSize: S.fsSmall }
+                GradientEditor {
+                    width: dialLay.width - 24
+                    radialOption: true
+                    grad: ins.cl().face_grad || null
+                    startA: Qt.lighter(Theme.bg, 2.2); startB: Theme.bg
+                    onEdited: (g) => ins.setCl("face_grad", g === null ? "" : g)
+                }
+            }
+            UiSection {
+                id: segSec
+                title: "Segments"
+                tip: H.tip("segments")
+                shown: ins.isTab("style") && ins.gauge && ins.item !== null && ["arc", "seg"].indexOf(M.gaugeComp(ins.item)) >= 0
+                function v(k, d) { var c = ins.cl(); return c[k] !== undefined && c[k] !== "" ? Number(c[k]) : d }
+                readonly property bool ring: ins.item !== null && M.gaugeComp(ins.item) === "arc"
+                note: segSec.v("seg_n", 0) > 0 ? segSec.v("seg_n", 0) + " segments" : (ring ? "One band" : "24 segments")
+                UiSlider { tip: H.tip("segments"); label: "How many"; width: segSec.width - 24
+                           value: segSec.v("seg_n", segSec.ring ? 0 : 24) / 60
+                           valueText: segSec.v("seg_n", segSec.ring ? 0 : 24) > 0 ? "" + segSec.v("seg_n", segSec.ring ? 0 : 24) : "One band"
+                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "seg_n", Math.round(x * 60)) }
+                           onReleased: (x) => { ins.tryProps = null; ins.setCl("seg_n", Math.round(x * 60) === 0 ? "" : Math.round(x * 60)) } }
+                UiSlider { tip: H.tip("segments"); label: "Gap"; width: segSec.width - 24
+                           value: segSec.v("seg_gap", 0.25) / 0.8; valueText: Math.round(segSec.v("seg_gap", 0.25) * 100) + " %"
+                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "seg_gap", Math.round(x * 80) / 100) }
+                           onReleased: (x) => { ins.tryProps = null; ins.setCl("seg_gap", Math.round(x * 80) / 100) } }
+                UiSlider { tip: H.tip("segments"); label: "Thickness"; width: segSec.width - 24
+                           value: (segSec.v("seg_w", 1) - 0.3) / 2.7; valueText: Math.round(segSec.v("seg_w", 1) * 100) + " %"
+                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "seg_w", Math.round((0.3 + x * 2.7) * 100) / 100) }
+                           onReleased: (x) => { ins.tryProps = null; ins.setCl("seg_w", Math.round((0.3 + x * 2.7) * 100) / 100) } }
+                Text { text: "Red zone segments"; color: S.dim; font.pixelSize: S.fsSmall }
+                ColourPicker {
+                    value: ("" + (ins.cl().seg_red || "")).charAt(0) === "#" ? ins.cl().seg_red : Theme.redZone
+                    onPicked: (c) => ins.setCl("seg_red", "" + c)
+                }
+                UiButton { label: "Theme's red"; tip: H.tip("segments"); visible: !!ins.cl().seg_red; onClicked: ins.setCl("seg_red", "") }
             }
 
             // ================================================================ ITEM: controls
@@ -913,6 +1232,11 @@ Rectangle {
                 UiTiles { tip: H.tip("controlsitem"); label: "Buttons"; columns: 3
                           options: !(ins.curTab === "style" && ins.type === "controls") ? [] : M.ctlVariants.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "variant", g.k) }) } })
                           current: ins.cl().variant || "full"; onPicked: (k) => ins.setCl("variant", k) }
+                // S3g: which button a Single button is
+                UiDropdown { tip: H.tip("controlsitem"); visible: (ins.cl().variant || "full") === "single"; label: "Button shown"; width: parent.width
+                          options: !(ins.curTab === "style" && ins.type === "controls") ? [] : (M.ctlButtons[ins.cl().group || "roof"] || []).map(function (b) { return { k: b.k, n: b.n } })
+                          current: ins.cl().button || ((M.ctlButtons[ins.cl().group || "roof"] || [{ k: "" }])[0].k)
+                          onPicked: (k) => ins.setCl("button", k === M.ctlButtons[ins.cl().group || "roof"][0].k ? "" : k) }
                 UiTiles { tip: H.tip("controlsitem"); label: "Style"; columns: 2
                           options: !(ins.curTab === "style" && ins.type === "controls") ? [] : M.ctlLooks.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "look", g.k) }) } })
                           current: ins.cl().look || "oem"; onPicked: (k) => ins.setCl("look", k) }
@@ -960,35 +1284,74 @@ Rectangle {
             }
 
             // ================================================================ ITEM: card and edge
+            // S3g: the Card tab is laid out like the Style tab: one drop-down per setting, and every setting here is
+            // the card's own (the gauge or item on it keeps its Style settings)
             UiSection {
                 id: cardSec
-                title: "Card and edge"
-                tip: H.tip("tab_shape")
-                shown: ins.isTab("shape")
-                flat: true
+                title: "Card behind"
+                open: true
+                tip: H.tip("cardbehind")
+                shown: ins.isTab("shape") && ins.type !== "shape"     // a plain shape is its own card
+                note: ins.item === null ? "" : (ins.item.bare === true ? "Off" : "On")
                 UiSwitch { visible: ins.type !== "shape"; label: "Card behind"; hint: "A panel behind the item"; tip: H.tip("cardbehind"); checked: ins.item !== null && ins.item.bare !== true
                            onToggled: (on) => ins.put({ bare: !on }) }
+                UiButton {
+                    visible: ins.gauge && ins.cardOn
+                    label: "Copy from the gauge"
+                    tip: H.tip("cardmatch")
+                    onClicked: {
+                        var c = ins.cl(), f = M.copy(ins.fxOf(ins.item))
+                        function setK(k, v) { if (v) f[k] = v; else delete f[k] }
+                        function on(v, offs) { return v && offs.indexOf(v) < 0 }
+                        setK("cpat", on(c.bg, ["plain"]) && c.bg !== "picture" ? c.bg : "")
+                        setK("ctex", on(c.texture, ["none"]) ? "scan" : "")
+                        setK("cfin", on(c.depth, ["flat"]) ? (c.depth === "rich" ? "rich" : "soft") : "")
+                        setK("cglow", on(c.glow, ["off"]) ? (c.glow === "strong" ? "strong" : "soft") : "")
+                        setK("cglowdir", c.glowdir || "")
+                        setK("cglass", on(c.glass, ["off", "none"]) ? "soft" : "")
+                        setK("cvig", on(c.vignette, ["off"]) ? "soft" : "")
+                        setK("cshim", on(c.shimmer, ["off", "none"]) ? "soft" : "")
+                        ins.put({ fx: f })
+                    }
+                }
+            }
+            UiSection {
+                id: csizeSec
+                title: "Content size"
+                tip: H.tip("contentsize")
+                shown: ins.isTab("shape") && ins.item !== null && ins.type !== "shape"
+                note: Math.round((ins.fxOf(ins.item).cscale !== undefined && ins.fxOf(ins.item).cscale !== "" ? Number(ins.fxOf(ins.item).cscale) : 1) * 100) + " %"
                 // S3e: the drawing's size inside the card (the card stays; a hard edge cuts off what reaches past it)
-                UiSlider { visible: ins.type !== "shape"; label: "Content size"; tip: H.tip("contentsize")
+                UiSlider { label: "Content size"; tip: H.tip("contentsize")
                            readonly property real cs: { var v = ins.fxOf(ins.item).cscale; return v !== undefined && v !== null && v !== "" ? Number(v) : 1 }
                            value: (cs - 0.5) / 1.5; valueText: Math.round(cs * 100) + " %"
                            onMoved: (v) => ins.tryProps = { fx: M.with1(ins.fxOf(ins.item), "cscale", Math.round((0.5 + v * 1.5) * 100) / 100) }
                            onReleased: (v) => { ins.tryProps = null; var c = Math.round((0.5 + v * 1.5) * 100) / 100; ins.setFx("cscale", Math.abs(c - 1) < 0.015 ? "" : c) } }
+            }
+            UiSection {
+                id: cornerSec
+                title: "Corner rounding"
+                tip: H.tip("cornerround")
+                shown: ins.isTab("shape") && ins.cardOn
+                note: (ins.fxOf(ins.item).radius !== undefined && ins.fxOf(ins.item).radius !== "") ? Number(ins.fxOf(ins.item).radius).toFixed(1) : "Theme"
                 // S3e: corner rounding is per item now (it was one value for the whole theme, on the Look page)
-                UiSlider { visible: ins.item !== null && ins.item.bare !== true; label: "Corner rounding"; tip: H.tip("cornerround")
+                UiSlider { label: "Corner rounding"; tip: H.tip("cornerround")
                            readonly property bool own: { var v = ins.fxOf(ins.item).radius; return v !== undefined && v !== null && v !== "" }
                            readonly property real rv: own ? Number(ins.fxOf(ins.item).radius) : Theme.radius
                            value: rv / 3; valueText: own ? rv.toFixed(1) : rv.toFixed(1) + " (theme)"
                            onMoved: (v) => ins.tryProps = { fx: M.with1(ins.fxOf(ins.item), "radius", Math.round(v * 30) / 10) }
                            onReleased: (v) => { ins.tryProps = null; ins.setFx("radius", Math.round(v * 30) / 10) } }
-                UiFold { tip: H.tip("tab_shape");                                 // S3: drop-downs keep the Shape tab short
-                    id: shapeFold
-                    label: "Shape"
-                    value: ins.item ? M.nameIn(M.shapeList, ins.item.shape || "", "Rectangle") : ""
+            }
+            UiSection {
+                id: shapeSec
+                title: "Shape"
+                tip: H.tip("tab_shape")
+                shown: ins.isTab("shape") && ins.item !== null
+                note: ins.item ? M.nameIn(M.shapeList, ins.item.shape || "", "Rectangle") : ""
                 Grid {
                     columns: 4; spacing: S.sp2; width: parent.width
                     Repeater {
-                        model: ins.item && shapeFold.open ? M.shapeList : []
+                        model: ins.item && shapeSec.open ? M.shapeList : []
                         Rectangle {
                             id: shc
                             required property var modelData
@@ -1007,7 +1370,7 @@ Rectangle {
                     }
                     // S3e: shapes saved from the points editor
                     Repeater {
-                        model: ins.item && shapeFold.open ? Studio.customShapes : []
+                        model: ins.item && shapeSec.open ? Studio.customShapes : []
                         Rectangle {
                             id: csh
                             required property var modelData
@@ -1030,105 +1393,18 @@ Rectangle {
                         }
                     }
                 }
-                }
-                UiFold {
-                    id: fxFold
-                    visible: ins.item !== null && ins.item.bare !== true
-                    label: "Card effect"; tip: H.tip("cardfx")
-                    value: ins.item ? M.nameIn(M.cardFxList, ins.fxOf(ins.item).card || "", "Plain") : ""
-                UiTiles { tip: H.tip("cardfx"); columns: 5; tileAspect: 0.7
-                          options: !(ins.curTab === "shape" && fxFold.open) ? [] : M.cardFxList.map(function (f) { return { k: f.k, n: f.n, card: { shape: ins.baseCfg.shape || "rect", fx: f.k, fill: (ins.baseCfg.cols || {}).card || Theme.card } } })
-                          current: ins.item ? (ins.fxOf(ins.item).card || "") : ""
-                          onPicked: (k) => ins.setFx("card", k) }
-                }
-                // S3: the card's own layers, inside the card shape, separate from the gauge's
-                UiFold {
-                    visible: ins.item !== null && ins.item.bare !== true
-                    label: "Card layers"; tip: H.tip("cardlayers")
-                    value: { var f = ins.fxOf(ins.item), n = []
-                             if (f.cpat) n.push(M.nameIn(M.cardPatterns, f.cpat, "")); if (f.ctex) n.push("scan lines")
-                             if (f.cfin) n.push(f.cfin + " sheen"); if (f.cglow) n.push(f.cglow + " glow")
-                             return n.length ? n.join(", ") : "None" }
-                Column {
-                    id: cardLay
-                    width: parent.width; spacing: S.sp2
-                    readonly property var f: ins.fxOf(ins.shownItem)
-                    function set1(k, v) { ins.setFx(k, v) }
-                    UiChoice { label: "Pattern"; tip: H.tip("cardlayers"); options: M.cardPatterns; current: cardLay.f.cpat || ""; onPicked: (k) => cardLay.set1("cpat", k) }
-                    // plugin trial: each effect is an off-by-default switch; its choices show once it is on
-                    UiSwitch { label: "Scan lines"; hint: "A screen effect over the card"; tip: H.tip("fxswitch"); checked: !!cardLay.f.ctex; onToggled: (on) => cardLay.set1("ctex", on ? "scan" : "") }
-                    UiSwitch { label: "Sheen"; hint: cardLay.f.cfin ? "" : "Off: a flat card"; tip: H.tip("fxswitch"); checked: !!cardLay.f.cfin; onToggled: (on) => cardLay.set1("cfin", on ? "soft" : "") }
-                    UiChoice { visible: !!cardLay.f.cfin; options: [ { k: "soft", n: "Soft sheen" }, { k: "rich", n: "Rich sheen" } ]; current: cardLay.f.cfin || ""; onPicked: (k) => cardLay.set1("cfin", k) }
-                    UiSwitch { label: "Card glow"; tip: H.tip("fxswitch"); checked: !!cardLay.f.cglow; onToggled: (on) => cardLay.set1("cglow", on ? "soft" : "") }
-                    UiChoice { visible: !!cardLay.f.cglow; options: [ { k: "soft", n: "Soft" }, { k: "strong", n: "Strong" } ]; current: cardLay.f.cglow || ""; onPicked: (k) => cardLay.set1("cglow", k) }
-                    UiChoice { visible: !!cardLay.f.cglow; label: "Glow direction"; tip: H.tip("glowdir"); options: M.glowDirs; current: cardLay.f.cglowdir || ""; onPicked: (k) => cardLay.set1("cglowdir", k) }
-                    UiButton {
-                        visible: ins.gauge
-                        label: "Copy from the gauge"
-                        tip: H.tip("cardmatch")
-                        onClicked: {
-                            var c = ins.cl(), f = M.copy(ins.fxOf(ins.item))
-                            function setK(k, v) { if (v) f[k] = v; else delete f[k] }
-                            setK("cpat", c.bg && c.bg !== "plain" ? c.bg : "")
-                            setK("ctex", c.texture && c.texture !== "none" ? c.texture : "")
-                            setK("cfin", c.depth && c.depth !== "flat" ? c.depth : "")
-                            setK("cglow", c.glow && c.glow !== "off" ? c.glow : "")
-                            setK("cglowdir", c.glowdir || "")
-                            ins.put({ fx: f })
-                        }
-                    }
-                }
-                }
-                UiFold {
-                    id: edgeFold
-                    label: "Edge"; tip: H.tip("edge")
-                    value: ins.item ? M.edgeList[M.edgeIndex(ins.item)].n + ((ins.fxOf(ins.item).edgeTone || "") === "" ? "" : (ins.fxOf(ins.item).edgeTone === "dark" ? ", darken" : ", colour")) : ""
-                UiTiles { tip: H.tip("edge"); columns: 5; tileAspect: 0.7
-                          options: !(ins.curTab === "shape" && edgeFold.open) ? [] : M.edgeList.map(function (e, i) { return { k: "" + i, n: e.n, cfg: ins.cfgWith({ clip: e.clip, fade: e.fade }) } })
-                          current: ins.item ? "" + M.edgeIndex(ins.item) : "0"
-                          onPicked: (k) => { var e = M.edgeList[parseInt(k)]; ins.put({ clip: e.clip, fade: e.fade }) } }
-                // S3: how far the soft edge reaches in (the buttons set its strength)
-                Column {
-                    id: edgeCol
-                    visible: ins.item !== null && M.edgeIndex(ins.item) >= 2
-                    width: parent.width; spacing: S.sp1
-                    readonly property var ed: ins.shownItem ? (ins.fxOf(ins.shownItem).edge || ({})) : ({})
-                    function ev(k) { return ed[k] !== undefined ? Number(ed[k]) : 1 }
-                    function setE(k, v) {
-                        var e = M.copy(ed); e[k] = Math.round(v * 100) / 100
-                        ins.setFx("edge", e)
-                    }
-                    // S3: what the soft edge fades into (see-through by default)
-                    FadeTone {
-                        tone: ins.fxOf(ins.shownItem).edgeTone || ""; col: ins.fxOf(ins.shownItem).edgeCol || ""
-                        function withTone(t, c) { return M.with1(M.with1(ins.fxOf(ins.item), "edgeTone", t), "edgeCol", c) }
-                        onChosen: (t, c) => { ins.clearTry(); ins.put({ fx: withTone(t, c) }) }
-                        onPicking: (t, c) => ins.tryProps = { fx: withTone(t, c) }
-                    }
-                    UiSwitch { tip: H.tip("edge"); label: "Each side on its own"; hint: "Off: left and right together, top and bottom together"
-                               checked: edgeCol.ed.split === true
-                               onToggled: (on) => { var e = M.copy(edgeCol.ed); if (on) { e.split = true; e.l = edgeCol.ev("h"); e.r = edgeCol.ev("h"); e.t = edgeCol.ev("v"); e.b = edgeCol.ev("v") } else delete e.split; ins.setFx("edge", e) } }
-                    Repeater {
-                        model: edgeCol.ed.split === true
-                               ? [{ k: "l", t: "Left edge distance" }, { k: "r", t: "Right edge distance" }, { k: "t", t: "Top edge distance" }, { k: "b", t: "Bottom edge distance" }]
-                               : [{ k: "h", t: "Left and right distance" }, { k: "v", t: "Top and bottom distance" }]
-                        UiSlider { tip: H.tip("edge");
-                            required property var modelData
-                            label: modelData.t
-                            value: edgeCol.ev(modelData.k) / 3
-                            valueText: Math.round(edgeCol.ev(modelData.k) * 100) + " %"
-                            onMoved: (v) => { var e = M.copy(edgeCol.ed); e[modelData.k] = Math.round(v * 300) / 100; ins.tryProps = { fx: M.with1(ins.fxOf(ins.item), "edge", e) } }
-                            onReleased: (v) => { var e = M.copy(edgeCol.ed); ins.tryProps = null; e[modelData.k] = Math.round(v * 300) / 100; ins.setFx("edge", e) }
-                        }
-                    }
-                    UiButton { tip: H.tip("edge"); label: "Standard distances"; onClicked: ins.setFx("edge", "") }
-                }
-                }
+            }
+            // S3g: the card's own points, as a drop-down of its own (it was inside Shape)
+            UiSection {
+                id: ptsSec
+                title: "Shape points"
+                tip: H.tip("customshape")
+                shown: ins.isTab("shape") && ins.item !== null && (ins.item.shape || "") !== "" && ins.item.bare !== true
+                note: (ins.item && ins.item.shapeadj && ins.item.shapeadj.pts) ? "Edited" : "Standard"
                 // shape points: drag a dot to reshape the card
                 Column {
-                    visible: ins.item !== null && (ins.item.shape || "") !== "" && ins.item.bare !== true
                     width: parent.width; spacing: S.sp2
-                    Text { text: "Shape points (drag a dot)"; color: S.text; font.pixelSize: S.fs }
+                    Text { text: "Drag a dot to reshape the card"; color: S.faint; font.pixelSize: S.fsSmall }
                     Rectangle {
                         id: ptsBox
                         width: parent.width; height: Math.min(150, width / Math.max(0.5, ins.itemAspect)); color: S.bg; radius: S.radius
@@ -1195,6 +1471,178 @@ Rectangle {
                                    onClicked: { var n = Studio.saveCustomShape(ptsBox.pts, ins.adjSmooth); if (n !== "") ins.savedNote = n + " saved: it is in the Shape list" } }
                     }
                     Text { visible: ins.savedNote !== ""; width: parent.width; wrapMode: Text.WordWrap; text: ins.savedNote; color: S.ok; font.pixelSize: S.fsSmall }
+                }
+            }
+            UiSection {
+                id: fxSec
+                title: "Card effect"
+                tip: H.tip("cardfx")
+                shown: ins.isTab("shape") && ins.cardOn
+                note: M.nameIn(M.cardFxList, ins.fxOf(ins.item).card || "", "Plain")
+                UiTiles { tip: H.tip("cardfx"); columns: 5; tileAspect: 0.7
+                          options: !(ins.curTab === "shape" && fxSec.open) ? [] : M.cardFxList.map(function (f) { return { k: f.k, n: f.n, card: { shape: ins.baseCfg.shape || "rect", fx: f.k, fill: (ins.baseCfg.cols || {}).card || Theme.card } } })
+                          current: ins.item ? (ins.fxOf(ins.item).card || "") : ""
+                          onPicked: (k) => ins.setFx("card", k) }
+            }
+            UiSection {
+                id: gradSec
+                title: "Gradient"
+                tip: H.tip("gradient")
+                shown: ins.isTab("shape") && ins.cardOn
+                note: ins.fxOf(ins.item).grad ? "On" : "Off"
+                // S3g: the card's fill as your own gradient (2 to 5 colours and a direction)
+                GradientEditor {
+                    visible: ins.item !== null && ins.item.bare !== true
+                    width: parent.width
+                    grad: ins.item ? (ins.fxOf(ins.item).grad || null) : null
+                    startA: Qt.lighter(Theme.card, 1.6); startB: Theme.card
+                    onEdited: (g) => ins.setFx("grad", g === null ? "" : g)
+                }
+            }
+            UiSection {
+                id: cglowSec
+                title: "Glow"
+                tip: H.tip("cardglow")
+                shown: ins.isTab("shape") && ins.cardOn
+                note: M.nameIn(M.cardGlows, "" + (ins.fxOf(ins.item).cglow || ""), "Off")
+                CardPart { key: "cglow"; opts: M.cardGlows; fxSwitch: true; switchLabel: "Glow"; tip: H.tip("cardglow"); open: cglowSec.open }
+                UiChoice { visible: !!ins.fxOf(ins.item).cglow; label: "Glow direction"; tip: H.tip("glowdir"); options: M.glowDirs
+                           current: ins.fxOf(ins.item).cglowdir || ""; onPicked: (k) => ins.setFx("cglowdir", k) }
+            }
+            UiSection {
+                id: cstartSec
+                title: "Start-up"
+                tip: H.tip("cardstart")
+                shown: ins.isTab("shape") && ins.cardOn
+                note: M.nameIn(M.cardStarts, "" + (ins.fxOf(ins.item).cstart || ""), "None")
+                CardPart { key: "cstart"; opts: M.cardStarts; moves: true; tip: H.tip("cardstart"); open: cstartSec.open }
+            }
+            UiSection {
+                id: cpatSec
+                title: "Pattern"
+                tip: H.tip("cardpattern")
+                shown: ins.isTab("shape") && ins.cardOn
+                note: M.nameIn(M.cardPatterns, "" + (ins.fxOf(ins.item).cpat || ""), "None")
+                CardPart { key: "cpat"; opts: M.cardPatterns; tip: H.tip("cardpattern"); open: cpatSec.open }
+                FxSlider { visible: !!ins.fxOf(ins.item).cpat; label: "Pattern size"; tip: H.tip("cardpattern"); key: "cpat_scale"; lo: 0.3; hi: 3; d: 1 }
+                FxSlider { visible: !!ins.fxOf(ins.item).cpat; label: "Pattern strength"; tip: H.tip("cardpattern"); key: "cpat_amt"; lo: 0; hi: 1; d: 1 }
+            }
+            UiSection {
+                id: ctexSec
+                title: "Screen effect"
+                tip: H.tip("cardscreen")
+                shown: ins.isTab("shape") && ins.cardOn
+                note: M.nameIn(M.cardScreens, "" + (ins.fxOf(ins.item).ctex || ""), "None")
+                CardPart { key: "ctex"; opts: M.cardScreens; tip: H.tip("cardscreen"); open: ctexSec.open }
+            }
+            UiSection {
+                id: cfinSec
+                title: "Sheen"
+                tip: H.tip("cardsheen")
+                shown: ins.isTab("shape") && ins.cardOn
+                note: M.nameIn(M.cardSheens, "" + (ins.fxOf(ins.item).cfin || ""), "Off")
+                CardPart { key: "cfin"; opts: M.cardSheens; tip: H.tip("cardsheen"); open: cfinSec.open }
+            }
+            UiSection {
+                id: cglassSec
+                title: "Glass reflection"
+                tip: H.tip("cardglass")
+                shown: ins.isTab("shape") && ins.cardOn
+                note: M.nameIn(M.cardGlass, "" + (ins.fxOf(ins.item).cglass || ""), "Off")
+                CardPart { key: "cglass"; opts: M.cardGlass; tip: H.tip("cardglass"); open: cglassSec.open }
+            }
+            UiSection {
+                id: cvigSec
+                title: "Edge shading"
+                tip: H.tip("cardshade")
+                shown: ins.isTab("shape") && ins.cardOn
+                note: M.nameIn(M.cardShades, "" + (ins.fxOf(ins.item).cvig || ""), "Off")
+                CardPart { key: "cvig"; opts: M.cardShades; fxSwitch: true; switchLabel: "Edge shading"; tip: H.tip("cardshade"); open: cvigSec.open }
+                FxSlider { visible: !!ins.fxOf(ins.item).cvig; label: "Strength"; tip: H.tip("cardshade"); key: "cvig_amt"; lo: 0; hi: 2; d: 1 }
+            }
+            UiSection {
+                id: cshimSec
+                title: "Moving light sweep"
+                tip: H.tip("cardsweep")
+                shown: ins.isTab("shape") && ins.cardOn
+                note: M.nameIn(M.cardSweeps, "" + (ins.fxOf(ins.item).cshim || ""), "Off")
+                CardPart { key: "cshim"; opts: M.cardSweeps; tip: H.tip("cardsweep"); open: cshimSec.open }
+            }
+            UiSection {
+                id: ctiltSec
+                title: "3D tilt"
+                tip: H.tip("cardtilt")
+                shown: ins.isTab("shape") && ins.cardOn
+                note: M.nameIn(M.cardTilts, "" + (ins.fxOf(ins.item).ctilt || ""), "Off")
+                CardPart { key: "ctilt"; opts: M.cardTilts; tip: H.tip("cardtilt"); open: ctiltSec.open }
+            }
+            UiSection {
+                id: cpicSec
+                title: "Picture"
+                tip: H.tip("picplace")
+                shown: ins.isTab("shape") && ins.cardOn
+                note: ins.fxOf(ins.item).cardpic ? (ins.fxOf(ins.item).cardpic.name || ins.fxOf(ins.item).cardpic.pic || "On") : "None"
+                // S3g: a picture filling the card's shape, kept in proportion
+                PicturePicker {
+                    id: cardPic
+                    width: parent.width; label: "Card picture"
+                    readonly property var cp: ins.item ? (ins.fxOf(ins.item).cardpic || null) : null
+                    name: cp ? (cp.name || cp.pic || "") : ""
+                    place: { var p = JSON.parse(JSON.stringify(cp || {})); delete p.pic; delete p.name; return p }
+                    function full(p) { var o = JSON.parse(JSON.stringify(p || {})); o.pic = cp.pic; o.name = cp.name || cp.pic; return o }
+                    onChosen: (f) => { var id = ins.itemId, b = Studio.useAsset("picture", f, ""), nm = ("" + f).split("/").pop().replace(/\.[^.]+$/, "")
+                                       if (b !== "") Qt.callLater(function () {
+                                           Layouts.updateWidget(id, { fx: M.with1(ins.fxOf(ins.item), "cardpic", { pic: b, name: nm }) }) }) }
+                    onCleared: ins.setFx("cardpic", "")
+                    onPlacing: (p) => ins.tryProps = { fx: M.with1(ins.fxOf(ins.item), "cardpic", full(p)) }
+                    onPlaced: (p) => { ins.tryProps = null; ins.setFx("cardpic", full(p)) }
+                }
+            }
+            UiSection {
+                id: edgeSec
+                title: "Edge"
+                tip: H.tip("edge")
+                shown: ins.isTab("shape") && ins.item !== null
+                note: ins.item ? M.edgeList[M.edgeIndex(ins.item)].n + ((ins.fxOf(ins.item).edgeTone || "") === "" ? "" : (ins.fxOf(ins.item).edgeTone === "dark" ? ", darken" : ", colour")) : ""
+                UiTiles { tip: H.tip("edge"); columns: 5; tileAspect: 0.7
+                          options: !(ins.curTab === "shape" && edgeSec.open) ? [] : M.edgeList.map(function (e, i) { return { k: "" + i, n: e.n, cfg: ins.cfgWith({ clip: e.clip, fade: e.fade }) } })
+                          current: ins.item ? "" + M.edgeIndex(ins.item) : "0"
+                          onPicked: (k) => { var e = M.edgeList[parseInt(k)]; ins.put({ clip: e.clip, fade: e.fade }) } }
+                // S3: how far the soft edge reaches in (the buttons set its strength)
+                Column {
+                    id: edgeCol
+                    visible: ins.item !== null && M.edgeIndex(ins.item) >= 2
+                    width: parent.width; spacing: S.sp1
+                    readonly property var ed: ins.shownItem ? (ins.fxOf(ins.shownItem).edge || ({})) : ({})
+                    function ev(k) { return ed[k] !== undefined ? Number(ed[k]) : 1 }
+                    function setE(k, v) {
+                        var e = M.copy(ed); e[k] = Math.round(v * 100) / 100
+                        ins.setFx("edge", e)
+                    }
+                    // S3: what the soft edge fades into (see-through by default)
+                    FadeTone {
+                        tone: ins.fxOf(ins.shownItem).edgeTone || ""; col: ins.fxOf(ins.shownItem).edgeCol || ""
+                        function withTone(t, c) { return M.with1(M.with1(ins.fxOf(ins.item), "edgeTone", t), "edgeCol", c) }
+                        onChosen: (t, c) => { ins.clearTry(); ins.put({ fx: withTone(t, c) }) }
+                        onPicking: (t, c) => ins.tryProps = { fx: withTone(t, c) }
+                    }
+                    UiSwitch { tip: H.tip("edge"); label: "Each side on its own"; hint: "Off: left and right together, top and bottom together"
+                               checked: edgeCol.ed.split === true
+                               onToggled: (on) => { var e = M.copy(edgeCol.ed); if (on) { e.split = true; e.l = edgeCol.ev("h"); e.r = edgeCol.ev("h"); e.t = edgeCol.ev("v"); e.b = edgeCol.ev("v") } else delete e.split; ins.setFx("edge", e) } }
+                    Repeater {
+                        model: edgeCol.ed.split === true
+                               ? [{ k: "l", t: "Left edge distance" }, { k: "r", t: "Right edge distance" }, { k: "t", t: "Top edge distance" }, { k: "b", t: "Bottom edge distance" }]
+                               : [{ k: "h", t: "Left and right distance" }, { k: "v", t: "Top and bottom distance" }]
+                        UiSlider { tip: H.tip("edge");
+                            required property var modelData
+                            label: modelData.t
+                            value: edgeCol.ev(modelData.k) / 3
+                            valueText: Math.round(edgeCol.ev(modelData.k) * 100) + " %"
+                            onMoved: (v) => { var e = M.copy(edgeCol.ed); e[modelData.k] = Math.round(v * 300) / 100; ins.tryProps = { fx: M.with1(ins.fxOf(ins.item), "edge", e) } }
+                            onReleased: (v) => { var e = M.copy(edgeCol.ed); ins.tryProps = null; e[modelData.k] = Math.round(v * 300) / 100; ins.setFx("edge", e) }
+                        }
+                    }
+                    UiButton { tip: H.tip("edge"); label: "Standard distances"; onClicked: ins.setFx("edge", "") }
                 }
             }
 
@@ -1296,6 +1744,18 @@ Rectangle {
                             value: ins.themeValue(tr.modelData.key)
                             onChanging: (c) => ins.themeEdit(tr.modelData.key, c, false)
                             onPicked: (c) => ins.themeEdit(tr.modelData.key, c, true)
+                        }
+                        // S3g: the background can also be a picture (over the background colours, under everything)
+                        PicturePicker {
+                            visible: ins.themeRole === tr.modelData.key && tr.modelData.key === "bg"
+                            width: parent.width; label: "Background picture"
+                            name: Theme.bgPicture
+                            place: Theme.bgPicPlace
+                            onChosen: (f) => { var b = Studio.useAsset("picture", f, "")
+                                               if (b !== "") Qt.callLater(function () { ins.themeLook(function () { Theme.setEditBgPicture(b, ({})) }) }) }
+                            onCleared: ins.themeLook(function () { Theme.setEditBgPicture("", ({})) })
+                            onPlacing: (p) => { if (!Theme.editing) Theme.startEdit(); Theme.setEditBgPicture(Theme.bgPicture, p) }
+                            onPlaced: (p) => ins.themeLook(function () { Theme.setEditBgPicture(Theme.bgPicture, p) })
                         }
                     }
                 }

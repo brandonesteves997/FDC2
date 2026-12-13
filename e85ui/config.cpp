@@ -17,7 +17,7 @@ const char *kDefaults = R"({
   "theme": "ember",
   "themes_path": "",
   "sport_theme": "sport",
-  "sport_layout_preset": "bmw_sport",
+  "sport_layout_preset": "",
   "shutdown_grace_seconds": 20,
   "speed_unit": "mph",
   "screen_rotation": 0

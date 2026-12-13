@@ -9,7 +9,7 @@ Column {
     property var options: []
     property string current: ""
     property bool open: false
-    property int maxRows: 8
+    property int maxRows: 12               // S3g: long enough to show a whole list
     property string tip: ""
     signal picked(string k)
     width: parent ? parent.width : 280

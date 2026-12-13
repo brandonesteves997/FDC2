@@ -21,7 +21,7 @@ Rectangle {
     signal dragEnd(var part, real sx, real sy)
     signal dragCancel()
 
-    readonly property var shownParts: M.galleryParts(cat, query)
+    readonly property var shownParts: M.galleryParts(cat, query, Studio.assets.pictures || [])
     function previewCfg(p) {
         var n = M.newItemProps(p)
         var c = { id: "pv_" + p.id, type: n.type, style: n.style, region: "free", bare: n.bare, shape: n.shape, clip: n.clip, fade: n.fade,
@@ -75,6 +75,11 @@ Rectangle {
             width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
             text: "Plain shapes: a card on its own, for panels and backgrounds. Its colour and effect are in its Card tab."
         }
+        UiButton {                                   // S3g: copy a picture from the computer into the pictures folder
+            visible: pp.cat === "pictures"
+            icon: "+"; label: "Add from your computer"; tip: H.tip("addfile")
+            onClicked: Studio.addFromComputer("pictures")
+        }
     }
 
     GridView {
@@ -100,7 +105,15 @@ Rectangle {
                     id: pvBox
                     x: 6; y: 6; width: parent.width - 12; height: parent.height - 40; radius: 4
                     color: Theme.bg; clip: true
+                    Image {                          // S3g: a picture card shows the picture itself
+                        anchors.fill: parent; anchors.margins: 4
+                        visible: card.modelData.type === "picture"
+                        source: card.modelData.url || ""
+                        sourceSize.width: width; sourceSize.height: height
+                        fillMode: Image.PreserveAspectFit; asynchronous: true
+                    }
                     WidgetHost {                     // the real widget drawing, with this card's settings
+                        visible: card.modelData.type !== "picture"
                         anchors.centerIn: parent
                         width: Math.min(parent.width, parent.height * 1.35) - 8
                         height: Math.min(parent.height, parent.width / 1.35) - 8
@@ -139,6 +152,9 @@ Rectangle {
                 }
             }
         }
-        Text { visible: grid.count === 0; anchors.centerIn: parent; text: "Nothing matches"; color: S.faint; font.pixelSize: S.fs }
+        Text { visible: grid.count === 0; anchors.centerIn: parent; width: parent.width - 24; wrapMode: Text.WordWrap
+               horizontalAlignment: Text.AlignHCenter
+               text: pp.cat === "pictures" && pp.query === "" ? "No pictures yet. Put SVG or PNG files in\n" + Studio.libraryRoot + "/pictures\nthen File > Themes and parts folder > Look again." : "Nothing matches"
+               color: S.faint; font.pixelSize: S.fs }
     }
 }

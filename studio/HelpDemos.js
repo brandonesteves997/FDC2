@@ -397,6 +397,18 @@ demos["shapesmooth"] = { where: "right" }
 demos["ptsonscreen"] = { where: "canvas" }
 demos["customshape"] = { where: "right" }
 demos["colourshift"] = { where: "right" }
+demos["pictureitem"] = { where: "right" }
+demos["lineitem"] = { where: "right" }
+demos["gaugepics"] = { where: "right" }
+demos["diallayout"] = { where: "right" }
+demos["segments"] = { where: "right" }
+demos["horizon"] = { where: "right" }
+demos["gradient"] = { where: "right" }
+demos["patsize"] = { where: "right" }
+demos["picplace"] = { where: "right" }
+demos["addfile"] = { where: "left" }
+demos["fxlayer"] = { where: "right" }
+demos["partsfolder"] = { where: "left" }
 demos["stepbar"] = { where: "right" }
 demos["normallimits"] = { where: "right" }
 demos["lampsitem"] = { where: "right" }
@@ -428,3 +440,19 @@ demos["fp_fold"] = { where: "top.preview" }
 demos["fp_close"] = { where: "top.preview" }
 function demoFor(id) { var d = demos[id]; return d && d.demo ? d.demo : null }
 function whereFor(id) { var d = demos[id]; return d ? d.where : "" }
+
+// S3g: the card's own settings (Card tab)
+demos["cardglow"] = { where: "right.tabs" }
+demos["cardstart"] = { where: "right.tabs" }
+demos["cardpattern"] = { where: "right.tabs" }
+demos["cardscreen"] = { where: "right.tabs" }
+demos["cardsheen"] = { where: "right.tabs" }
+demos["cardglass"] = { where: "right.tabs" }
+demos["cardshade"] = { where: "right.tabs" }
+demos["cardsweep"] = { where: "right.tabs" }
+demos["cardtilt"] = { where: "right.tabs" }
+
+// S3g: the car pages (File > Car)
+demos["caradd"] = { where: "left.file" }
+demos["caredit"] = { where: "left.file" }
+demos["carlist"] = { where: "left.file" }

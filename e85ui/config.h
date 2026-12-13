@@ -66,6 +66,9 @@ public:
     explicit Config(const QString &dataDir, QObject *parent = nullptr);
 
     QString dataDir() const { return m_dir; }
+    // S3g: where installed themes keep their own pictures (<root>/packages/<key>): the data folder, apart from
+    // the colour palettes folder, so working copies never show in a folder people browse
+    QString packagesRoot() const { const QString p = m_json.value("packages_path").toString().trimmed(); return p.isEmpty() ? m_dir : p; }
     bool shaderMask() const {
 #ifdef E85_SHADERS
         // on by default (true transparent clip to the shape). Start with  E85_SHADER_MASK=0 ./e85-headunit  to fall back to the opaque cover.
@@ -81,7 +84,7 @@ public:
     void setThemesPath(const QString &path);       // remembered in config.json
     QString theme() const { return m_json.value("theme").toString("ember"); }
     QString sportTheme() const { return m_json.value("sport_theme").toString("sport"); }
-    QString sportLayoutPreset() const { return m_json.value("sport_layout_preset").toString("bmw_sport"); }
+    QString sportLayoutPreset() const { return m_json.value("sport_layout_preset").toString(""); }
     QJsonObject json() const { return m_json; }
     QJsonValue value(const QString &key, const QJsonValue &def) const { return m_json.contains(key) ? m_json.value(key) : def; }
     void putMany(const QJsonObject &kv);          // set several keys, one save (used by Audio)

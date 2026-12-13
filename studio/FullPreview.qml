@@ -112,7 +112,10 @@ Window {
                     MouseArea {
                         anchors.fill: parent; enabled: Drive.scenario !== ""; preventStealing: true
                         onPressed: (m) => { Drive.pause(); Drive.seek(Math.max(0, Math.min(1, m.x / scrub.width)) * Drive.length) }
-                        onPositionChanged: (m) => { if (pressed) Drive.seek(Math.max(0, Math.min(1, m.x / scrub.width)) * Drive.length) }
+                        // S3g: seek about 15 times a second while dragging, and once more on letting go
+                        Timer { id: seekT; interval: 66; property real want: 0; onTriggered: Drive.seek(want) }
+                        onPositionChanged: (m) => { if (!pressed) return; seekT.want = Math.max(0, Math.min(1, m.x / scrub.width)) * Drive.length; if (!seekT.running) { Drive.seek(seekT.want); seekT.start() } }
+                        onReleased: (m) => { seekT.stop(); Drive.seek(Math.max(0, Math.min(1, m.x / scrub.width)) * Drive.length) }
                     }
                 }
                 Text { width: parent.width; elide: Text.ElideRight; text: Drive.scenario !== "" ? "Now: " + (Drive.step || "-") : "Pick a drive, or use the sliders"; color: S.white; font.pixelSize: S.fsSmall }
@@ -154,7 +157,10 @@ Window {
                                 anchors.fill: parent; anchors.margins: -6; preventStealing: true
                                 function at(mx) { return vrow.modelData.lo + Math.max(0, Math.min(1, mx / tr.width)) * (vrow.modelData.hi - vrow.modelData.lo) }
                                 onPressed: (m) => Drive.set(vrow.modelData.k, at(m.x))
-                                onPositionChanged: (m) => { if (pressed) Drive.set(vrow.modelData.k, at(m.x)) }
+                                // S3g: about 15 times a second while dragging (every mouse move made the preview lag)
+                                Timer { id: setT; interval: 66; property real want: 0; onTriggered: Drive.set(vrow.modelData.k, want) }
+                                onPositionChanged: (m) => { if (!pressed) return; setT.want = at(m.x); if (!setT.running) { Drive.set(vrow.modelData.k, setT.want); setT.start() } }
+                                onReleased: (m) => { setT.stop(); Drive.set(vrow.modelData.k, at(m.x)) }
                             }
                         }
                     }

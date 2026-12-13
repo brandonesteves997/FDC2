@@ -38,6 +38,8 @@ WidgetBase {
             if (variant === "menu") k.push("close")
             return k
         }
+        // S3g: a single button can be any button of its set (cl.button); the set's main action by default
+        if (variant === "single" && cl.button && (fullKeys[group] || []).concat([mainKey[group]]).indexOf(cl.button) >= 0) return [cl.button]
         return [ variant === "menu" ? "menu" : mainKey[group] ]
     }
 

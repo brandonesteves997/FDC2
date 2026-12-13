@@ -6,7 +6,16 @@ qt_add_qml_module(e85-studio
     VERSION 1.0
     QML_FILES StudioMain.qml PartsPanel.qml Inspector.qml ColourPicker.qml
               UiSection.qml UiSwitch.qml UiSlider.qml UiButton.qml UiChoice.qml UiField.qml UiDropdown.qml
-              UiTip.qml UiInfo.qml UiTabs.qml HelpPanel.qml ZonePicker.qml DemoPlayer.qml StudioMap.qml TestDrive.qml UiTiles.qml FullPreview.qml FadeTone.qml UiFold.qml UiSegment.qml UiScrollBar.qml
+              UiTip.qml UiInfo.qml UiTabs.qml HelpPanel.qml ZonePicker.qml DemoPlayer.qml StudioMap.qml TestDrive.qml UiTiles.qml FullPreview.qml FadeTone.qml UiFold.qml UiSegment.qml UiScrollBar.qml GradientEditor.qml PicturePicker.qml
               ItemModel.js UiStyle.js HelpText.js HelpDemos.js CarList.js
 )
 target_link_libraries(e85-studio PRIVATE e85ui e85uiplugin)
+# S3g: a file picker for "Add from your computer" when Qt Widgets is installed (otherwise files are copied in by hand)
+if(TARGET Qt6::Widgets)
+    target_link_libraries(e85-studio PRIVATE Qt6::Widgets)
+    target_compile_definitions(e85-studio PRIVATE E85_HAVE_WIDGETS)
+endif()
+
+# S3g: the README written into each themes and parts folder (how to make your own)
+qt_add_resources(e85-studio "studio-readmes" PREFIX "/readmes" BASE readmes
+    FILES readmes/themes.txt readmes/colour_palettes.txt readmes/faces.txt readmes/needles.txt readmes/rings.txt readmes/patterns.txt readmes/pictures.txt readmes/shapes.txt)

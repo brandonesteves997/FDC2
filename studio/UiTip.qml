@@ -10,8 +10,20 @@ Item {
     property bool hovered: false
     property Item target: parent
     width: 0; height: 0
-    Timer { id: wait; interval: 500; onTriggered: bubble.place() }
-    onHoveredChanged: { if (hovered && text !== "") wait.restart(); else { wait.stop(); bubble.visible = false } }
+    // S3g: the tip only comes up when the mouse has really stayed on the control for half a second. A second,
+    // independent hover check (a HoverHandler on the control itself) guards against a mouse area that still says
+    // "hovered" after the mouse has already moved on, which made tips pop up for things only passed over.
+    HoverHandler { id: hh; parent: tp.target; onHoveredChanged: { if (!hovered) tp.hide(); else if (tp.hovered && tp.text !== "") wait.restart() } }
+    Timer { id: wait; interval: 550; onTriggered: { if (tp.hovered && hh.hovered && tp.visible) bubble.place() } }
+    onHoveredChanged: { if (hovered && hh.hovered && text !== "") wait.restart(); else if (!hovered) hide() }
+    // S3g: a tip never lingers: it goes when the mouse leaves, when its control is hidden, rebuilt or removed,
+    // when the window loses focus, and in any case after a few seconds
+    function hide() { wait.stop(); later.stop(); bubble.visible = false }
+    Timer { id: later; interval: 4000; onTriggered: tp.hide() }
+    onVisibleChanged: if (!visible) hide()
+    onTextChanged: if (text === "") hide()
+    Component.onDestruction: hide()
+    Connections { target: tp.Window.window; function onActiveChanged() { if (tp.Window.window && !tp.Window.window.active) tp.hide() } }
     TextMetrics { id: tm; font.pixelSize: S.fs; text: tp.text }
     Rectangle {
         id: bubble
@@ -30,6 +42,7 @@ Item {
             if (by + height > H - 6) by = p.y - height - 6
             x = bx; y = Math.max(6, by)
             visible = true
+            later.restart()
         }
         Text { id: tt; x: 10; y: 7; width: parent.width - 20; wrapMode: Text.WordWrap; text: tp.text; color: S.text; font.pixelSize: S.fs }
     }

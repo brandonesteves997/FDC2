@@ -17,6 +17,12 @@
 #include <QPair>
 #include <QSaveFile>
 #include <QTextStream>
+#ifdef E85_HAVE_WIDGETS
+#include <QFileDialog>
+#endif
+#include <QJsonObject>
+#include <QUrl>
+#include <QtGlobal>
 
 namespace {
 const int kMaxUndo = 50;
@@ -31,14 +37,56 @@ QJsonObject readJson(const QString &path, bool *ok)
     *ok = d.isObject();
     return d.object();
 }
+const QStringList kPartFolders{ "themes", "colour palettes", "faces", "needles", "rings", "patterns", "pictures", "shapes" };
+QJsonObject readSettings(const QString &dir)
+{
+    QFile f(dir + "/settings.json");
+    if (!f.open(QIODevice::ReadOnly))
+        return QJsonObject();
+    return QJsonDocument::fromJson(f.readAll()).object();
+}
+void writeSettings(const QString &dir, const QJsonObject &o)
+{
+    QSaveFile f(dir + "/settings.json");
+    if (f.open(QIODevice::WriteOnly)) { f.write(QJsonDocument(o).toJson()); f.commit(); }
+}
 } // namespace
 
 StudioBackend::StudioBackend(E85Core &core, const QString &studioDataDir, const QString &headUnitDataDir, QObject *parent)
     : QObject(parent), m_core(core), m_studioDir(studioDataDir), m_huDir(headUnitDataDir)
 {
-    QDir().mkpath(libraryDir());
+    // S3g: the themes and parts folder (chosen in File, remembered); themes are read from there, none are built in
+    QDir().mkpath(m_studioDir);
+    m_libRoot = libraryRootFor(m_studioDir);
+    QDir().mkpath(m_libRoot);
+    ensureLibraryFolders();
+    {   // themes saved in the Studio's old private Library come along once
+        QJsonObject st = readSettings(m_studioDir);
+        if (!st.value("old_library_moved").toBool()) {
+            for (const QFileInfo &fi : QDir(m_studioDir + "/library").entryInfoList(QStringList() << "*.e85theme", QDir::Files))
+                if (!QFileInfo::exists(libraryDir() + "/" + fi.fileName()))
+                    QFile::copy(fi.absoluteFilePath(), libraryDir() + "/" + fi.fileName());
+            st["old_library_moved"] = true;
+            writeSettings(m_studioDir, st);
+        }
+    }
+    // S3g: the one theme that comes with the build: put back in the themes folder whenever it is missing
+    {
+        const QString std = libraryDir() + QStringLiteral("/standard.e85theme");
+        if (!QFileInfo::exists(std)) {
+            const QJsonObject o = LayoutManager::builtinLayout(QStringLiteral("bmw_cluster"));
+            if (!o.isEmpty()) {
+                ThemeDoc d = convertLegacy(m_core, o, QStringLiteral("standard"), ScreenProfiles::defaultId(), QString());
+                d.manifest.insert("name", QStringLiteral("Standard"));
+                QString err;
+                if (!ThemePackage::write(std, d, &err))
+                    qWarning("Studio: the Standard theme could not be written: %s", qPrintable(err));
+            }
+        }
+    }
     QDir().mkpath(m_studioDir + "/autosave");
     loadCustomShapes();                                   // S3e
+    rescanAssets();
     m_core.vehicles().setFollowTheme(false);             // S3e: the Studio shows the car picked in File > Car, not a saved copy
     connect(&m_autosaveTimer, &QTimer::timeout, this, &StudioBackend::autosave);
     // S3: shownProfile follows the open theme, but only says so when the screen really changes (not on every edit)
@@ -55,13 +103,11 @@ StudioBackend::StudioBackend(E85Core &core, const QString &studioDataDir, const 
     connect(lm, &LayoutManager::changed, this, [this] { if (!m_applying) m_syncTimer.start(); });
     connect(lm, &LayoutManager::themeDataChanged, this, [this] { if (!m_applying) m_syncTimer.start(); });
     refresh();
-    const int added = importOldThemes();
+    // S3g: built-in themes are no longer brought into the Library: themes come only from the themes folder
     if (!m_autosaveTime.isEmpty())
         setStatus(QString(QStringLiteral("Unsaved work from ") + m_autosaveTime + QStringLiteral(" can be restored (Restore unsaved work)")));
-    else if (added > 0)
-        setStatus(QStringLiteral("%1 old theme%2 added to the Library").arg(added).arg(added == 1 ? "" : "s"));
     else
-        setStatus(QStringLiteral("Open a theme from the Library, or start a new one"));
+        setStatus(QStringLiteral("Themes from ") + libraryDir() + QStringLiteral(" - open one, or start a new one"));
 }
 
 // S2: old step 18/19 themes go straight into the Library, once each. A theme deleted from the Library later
@@ -123,7 +169,181 @@ int StudioBackend::importOldThemes()
 
 // ------------------------------------------------------------------ helpers
 
-QString StudioBackend::libraryDir() const { return m_studioDir + "/library"; }
+QString StudioBackend::libraryDir() const { return m_libRoot + "/themes"; }       // S3g: the themes folder
+
+// ------------------------------------------------------------------ S3g: themes and parts folder
+
+// Where the folder is when none was chosen: E85_LIBRARY, else the owner's "Downloads/z4 headunit" folder on the
+// Windows side of WSL, else "E85 Studio" in the home folder
+QString StudioBackend::defaultLibraryRoot()
+{
+    const QString env = qEnvironmentVariable("E85_LIBRARY");
+    if (!env.isEmpty())
+        return env;
+    for (const QFileInfo &u : QDir("/mnt/c/Users").entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+        const QString p = u.absoluteFilePath() + "/Downloads/z4 headunit";
+        if (QFileInfo(p).isDir())
+            return p;
+    }
+    return QDir::homePath() + "/E85 Studio";
+}
+
+// every folder exists and has its README (how to make your own); a README is only written when missing
+void StudioBackend::ensureLibraryFolders()
+{
+    for (const QString &k : kPartFolders) {
+        const QString d = m_libRoot + "/" + k;
+        QDir().mkpath(d);
+        const QString rm = d + "/README.txt";
+        if (!QFileInfo::exists(rm)) {
+            QFile src(":/readmes/" + QString(k).replace(' ', '_') + ".txt");
+            QFile out(rm);
+            if (src.open(QIODevice::ReadOnly) && out.open(QIODevice::WriteOnly))
+                out.write(src.readAll());
+        }
+    }
+}
+
+QString StudioBackend::libraryRootFor(const QString &studioDir)
+{
+    const QString r = readSettings(studioDir).value("library_root").toString();
+    return r.isEmpty() ? defaultLibraryRoot() : r;
+}
+
+bool StudioBackend::setLibraryRoot(const QString &path)
+{
+    QString p = QDir::cleanPath(path.trimmed());
+    if (p.startsWith("file://"))
+        p = QUrl(p).toLocalFile();
+    if (p.isEmpty() || !QDir().mkpath(p)) {
+        setStatus(QStringLiteral("Cannot use that folder: ") + path);
+        return false;
+    }
+    m_libRoot = p;
+    QJsonObject o = readSettings(m_studioDir);
+    o["library_root"] = p;
+    writeSettings(m_studioDir, o);
+    ensureLibraryFolders();
+    loadCustomShapes();
+    refresh();
+    rescanAssets();
+    setStatus(QStringLiteral("Themes and parts folder: ") + p);
+    return true;
+}
+
+void StudioBackend::rescanAssets()
+{
+    m_assets.clear();
+    const QStringList exts{ "svg", "png", "jpg", "jpeg" };
+    for (const QString &k : kPartFolders) {
+        if (k == QLatin1String("themes") || k == QLatin1String("shapes") || k == QLatin1String("colour palettes"))
+            continue;
+        QVariantList l;
+        for (const QFileInfo &fi : QDir(m_libRoot + "/" + k).entryInfoList(QDir::Files, QDir::Name))
+            if (exts.contains(fi.suffix().toLower()))
+                l << QVariantMap{ { "name", fi.completeBaseName() }, { "file", fi.absoluteFilePath() },
+                                  { "url", QString::fromUtf8(QUrl::fromLocalFile(fi.absoluteFilePath()).toEncoded()) } };
+        m_assets.insert(k, l);
+    }
+    emit filesChanged();
+}
+
+QString StudioBackend::useAsset(const QString &kind, const QString &file, const QString &itemId)
+{
+    if (!hasDoc())
+        return QString();
+    if (m_syncTimer.isActive()) { m_syncTimer.stop(); syncFromCanvas(); }   // keep edits not read back from the canvas yet
+    QString f = file;
+    if (f.startsWith("file://"))
+        f = QUrl(f).toLocalFile();
+    const QString ext = QFileInfo(f).suffix().toLower();
+    if (!QStringList{ "svg", "png", "jpg", "jpeg" }.contains(ext)) {
+        setStatus(QStringLiteral("Use an SVG, PNG or JPG picture"));
+        return QString();
+    }
+    QFile in(f);
+    if (!in.open(QIODevice::ReadOnly) || in.size() > 8 * 1024 * 1024) {
+        setStatus(QStringLiteral("Cannot read ") + f + QStringLiteral(" (pictures up to 8 MB)"));
+        return QString();
+    }
+    const QByteArray bytes = in.readAll();
+    QString folder, base;
+    if (kind == QLatin1String("face")) { folder = "dials"; base = "item_" + ThemePackage::slug(itemId); }
+    else if (kind == QLatin1String("needle")) { folder = "needles"; base = "item_" + ThemePackage::slug(itemId); }
+    else if (kind == QLatin1String("ring") || kind == QLatin1String("pattern")) { folder = "dials"; base = "item_" + ThemePackage::slug(itemId) + "_" + kind; }
+    else { folder = "pictures"; base = ThemePackage::slug(QFileInfo(f).completeBaseName()); if (base.isEmpty()) base = "picture"; }
+    ThemeDoc next = m_doc;
+    for (auto it = next.files.begin(); it != next.files.end();) {           // one picture per face / needle
+        const QString n = it.key();
+        if ((kind != QLatin1String("picture")) && n.startsWith("art/" + folder + "/" + base + "."))
+            it = next.files.erase(it);
+        else
+            ++it;
+    }
+    next.files.insert("art/" + folder + "/" + base + "." + ext, bytes);
+    edit(next);
+    setStatus(QStringLiteral("Added ") + QFileInfo(f).fileName() + QStringLiteral(" to the theme"));
+    return base;
+}
+
+bool StudioBackend::canBrowse() const
+{
+#ifdef E85_HAVE_WIDGETS
+    return true;
+#else
+    return false;
+#endif
+}
+
+QString StudioBackend::addFromComputer(const QString &folder)
+{
+    if (!QStringList{ "faces", "needles", "rings", "patterns", "pictures" }.contains(folder))
+        return QString();
+#ifdef E85_HAVE_WIDGETS
+    // start in the Windows user's Downloads when running in WSL, else the home folder
+    QString start = QDir::homePath();
+    const QDir users("/mnt/c/Users");
+    for (const QFileInfo &u : users.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot))
+        if (QFileInfo(u.absoluteFilePath() + "/Downloads").isDir() && !u.fileName().startsWith("All") && u.fileName() != "Public"
+            && u.fileName() != "Default" && !u.fileName().startsWith("Default")) { start = u.absoluteFilePath() + "/Downloads"; break; }
+    const QString f = QFileDialog::getOpenFileName(nullptr, QStringLiteral("Add a picture to ") + folder, start,
+                                                   QStringLiteral("Pictures (*.svg *.png *.jpg *.jpeg)"));
+    if (f.isEmpty())
+        return QString();
+    const QString dst = m_libRoot + "/" + folder + "/" + QFileInfo(f).fileName();
+    if (QFileInfo(f).canonicalFilePath() != QFileInfo(dst).canonicalFilePath()) {
+        QFile::remove(dst);
+        if (!QFile::copy(f, dst)) {
+            setStatus(QStringLiteral("Cannot copy ") + f + QStringLiteral(" to ") + dst);
+            return QString();
+        }
+    }
+    rescanAssets();
+    setStatus(QStringLiteral("Added ") + QFileInfo(f).fileName() + QStringLiteral(" to ") + folder);
+    return dst;
+#else
+    setStatus(QStringLiteral("No file picker here: copy the file into ") + m_libRoot + "/" + folder + QStringLiteral(", then Look again"));
+    return QString();
+#endif
+}
+
+void StudioBackend::clearAsset(const QString &kind, const QString &itemId)
+{
+    if (!hasDoc())
+        return;
+    if (m_syncTimer.isActive()) { m_syncTimer.stop(); syncFromCanvas(); }
+    const QString folder = kind == QLatin1String("needle") ? "needles" : "dials";
+    const QString pre = "art/" + folder + "/item_" + ThemePackage::slug(itemId)
+                      + ((kind == QLatin1String("ring") || kind == QLatin1String("pattern")) ? "_" + kind : QString()) + ".";
+    ThemeDoc next = m_doc;
+    bool any = false;
+    for (auto it = next.files.begin(); it != next.files.end();) {
+        if (it.key().startsWith(pre)) { it = next.files.erase(it); any = true; }
+        else ++it;
+    }
+    if (any)
+        edit(next);
+}
 QString StudioBackend::autosaveFile() const { return m_studioDir + "/autosave/current.e85theme"; }
 
 void StudioBackend::setStatus(const QString &s)
@@ -210,11 +430,8 @@ void StudioBackend::refresh()
     const QString lay = m_huDir + "/layouts";
     for (const QString &fn : QDir(lay).entryList(QStringList() << "*.json", QDir::Files, QDir::Name))
         keys << fn.left(fn.size() - 5);
-    for (const QString &k : LayoutManager::builtinKeys())
-        if (!keys.contains(k))
-            keys << k;
     for (const QString &k : std::as_const(keys)) {
-        if (k == canvasKey() || k == QLatin1String("studio_preview") || k.startsWith("pkg_"))
+        if (k == canvasKey() || k == QLatin1String("studio_preview") || k.startsWith("pkg_") || LayoutManager::builtinKeys().contains(k))
             continue;                               // the Studio's own canvas copy and imported v2 themes
         bool ok = false;
         QJsonObject o = readJson(lay + "/" + k + ".json", &ok);
@@ -286,7 +503,7 @@ bool StudioBackend::previewFile(const QString &path)
     if (lm.styling())
         lm.cancelStyle();                           // nothing can be edited while another theme is only being looked at
     if (!ThemePackage::install(ThemePackage::viewFor(d, false), QStringLiteral("studio_preview"), lm.layoutsDir(),
-                               m_core.config().themesDir(), &err, true)) {
+                               m_core.config().packagesRoot(), &err, true)) {
         m_applying = false;
         setStatus(QStringLiteral("Cannot show: ") + err);
         if (hasDoc())
@@ -368,6 +585,7 @@ ThemePackage::LegacySources StudioBackend::sources(E85Core &core)
     ThemeManager *tm = &core.theme();
     ThemePackage::LegacySources src;
     src.themesDir = core.config().themesDir();
+    src.packagesRoot = core.config().packagesRoot();
     src.presetBlock = [tm](const QString &k) { return tm->presetTheme(k); };
     src.shapes = [](const QJsonObject &o) { return LayoutManager::shapesFromJson(o); };
     return src;
@@ -812,7 +1030,7 @@ void StudioBackend::showOnCanvas()
     LayoutManager &lm = m_core.layouts();
     m_applying = true;
     if (!ThemePackage::install(ThemePackage::viewFor(m_doc, m_nightView), canvasKey(), lm.layoutsDir(),
-                               m_core.config().themesDir(), &err, true)) {
+                               m_core.config().packagesRoot(), &err, true)) {
         m_applying = false;
         setStatus(QStringLiteral("Canvas cannot show this theme: ") + err);
         return;
@@ -940,7 +1158,7 @@ int StudioBackend::canvasRoundTrip(E85Core &core, const QString &file)
     LayoutManager &lm = core.layouts();
     const QString key = QStringLiteral("studio_canvas");
     auto pass = [&](const ThemeDoc &in, bool night, ThemeDoc *outDoc) {
-        if (!ThemePackage::install(ThemePackage::viewFor(in, night), key, lm.layoutsDir(), core.config().themesDir(), &err, true))
+        if (!ThemePackage::install(ThemePackage::viewFor(in, night), key, lm.layoutsDir(), core.config().packagesRoot(), &err, true))
             return false;
         lm.reloadAndSelect(key);
         if (lm.activeKey() != key) {
@@ -994,23 +1212,52 @@ int StudioBackend::canvasRoundTrip(E85Core &core, const QString &file)
 
 
 // ---- S3e: custom card shapes (Shape tab > shape points > Save as custom shape) ----
+// S3g: custom shapes are files in the shapes folder (one .json each: { name, pts, smooth }), so shapes made
+// elsewhere can be dropped in. The old custom-shapes.json is moved into the folder once.
 void StudioBackend::loadCustomShapes()
 {
-    QFile f(m_studioDir + QStringLiteral("/custom-shapes.json"));
-    if (!f.open(QIODevice::ReadOnly))
-        return;
-    const QJsonDocument d = QJsonDocument::fromJson(f.readAll());
-    if (d.isArray())
-        m_customShapes = d.array().toVariantList();
+    const QString dir = m_libRoot + QStringLiteral("/shapes");
+    QFile old(m_studioDir + QStringLiteral("/custom-shapes.json"));
+    if (old.open(QIODevice::ReadOnly)) {
+        const QJsonDocument d = QJsonDocument::fromJson(old.readAll());
+        old.close();
+        for (const QJsonValue &v : d.array()) {
+            const QJsonObject o = v.toObject();
+            const QString fn = dir + "/" + ThemePackage::slug(o.value("name").toString()) + ".json";
+            QSaveFile f(fn);
+            if (!QFileInfo::exists(fn) && f.open(QIODevice::WriteOnly)) { f.write(QJsonDocument(o).toJson()); f.commit(); }
+        }
+        old.rename(m_studioDir + QStringLiteral("/custom-shapes.moved.json"));
+    }
+    m_customShapes.clear();
+    for (const QFileInfo &fi : QDir(dir).entryInfoList(QStringList() << "*.json", QDir::Files, QDir::Name)) {
+        QFile f(fi.absoluteFilePath());
+        if (!f.open(QIODevice::ReadOnly))
+            continue;
+        QVariantMap m = QJsonDocument::fromJson(f.readAll()).object().toVariantMap();
+        if (m.value("pts").toList().size() < 6)
+            continue;                                    // not a shape file
+        if (m.value("name").toString().isEmpty())
+            m.insert("name", fi.completeBaseName());
+        m.insert("file", fi.absoluteFilePath());
+        m_customShapes << m;
+    }
+    emit customShapesChanged();
 }
 
 void StudioBackend::writeCustomShapes()
 {
-    QSaveFile f(m_studioDir + QStringLiteral("/custom-shapes.json"));
-    if (!f.open(QIODevice::WriteOnly))
-        return;
-    f.write(QJsonDocument(QJsonArray::fromVariantList(m_customShapes)).toJson(QJsonDocument::Indented));
-    f.commit();
+    for (const QVariant &v : std::as_const(m_customShapes)) {
+        QVariantMap m = v.toMap();
+        QString fn = m.value("file").toString();
+        if (fn.isEmpty())
+            fn = m_libRoot + "/shapes/" + ThemePackage::slug(m.value("name").toString()) + ".json";
+        if (QFileInfo::exists(fn))
+            continue;
+        m.remove("file");
+        QSaveFile f(fn);
+        if (f.open(QIODevice::WriteOnly)) { f.write(QJsonDocument(QJsonObject::fromVariantMap(m)).toJson()); f.commit(); }
+    }
 }
 
 QString StudioBackend::saveCustomShape(const QVariantList &pts, bool smooth)
@@ -1029,7 +1276,7 @@ QString StudioBackend::saveCustomShape(const QVariantList &pts, bool smooth)
     m.insert(QStringLiteral("smooth"), smooth);
     m_customShapes.append(m);
     writeCustomShapes();
-    emit customShapesChanged();
+    loadCustomShapes();                                   // S3g: read back, so each shape knows its file
     return m.value(QStringLiteral("name")).toString();
 }
 
@@ -1037,6 +1284,9 @@ void StudioBackend::deleteCustomShape(int index)
 {
     if (index < 0 || index >= m_customShapes.size())
         return;
+    const QString fn = m_customShapes.at(index).toMap().value("file").toString();
+    if (!fn.isEmpty())
+        QFile::remove(fn);
     m_customShapes.removeAt(index);
     writeCustomShapes();
     emit customShapesChanged();

@@ -8,14 +8,48 @@ Item {
     property var cfg: ({})
     property var editor: null                  // edit controller from Main.qml
     readonly property bool editing: Layouts.editing && editor !== null
-    readonly property bool isGauge: ["clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "gforce", "controls", "laptimer", "gear", "shape", "camera"].indexOf(cfg.type) < 0
+    readonly property bool isGauge: ["clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "gforce", "controls", "laptimer", "gear", "shape", "camera", "picture", "line"].indexOf(cfg.type) < 0
     // S3: fx = { rot: degrees, edge: { h, v } or { split: true, l, r, t, b } (soft-edge distance, 1 = standard),
     //            card: card effect (see ShapeCard.fx) }
     readonly property var fx: cfg.fx || ({})
     readonly property string cardFx: fx.card || ""
     // S3: the card's own layers (pattern, screen effect, finish, glow and its direction), inside the card shape
-    readonly property var cardLayers: ({ pat: fx.cpat || "", tex: fx.ctex || "", fin: fx.cfin || "", glow: fx.cglow || "", glowdir: fx.cglowdir || "" })
-    readonly property bool hasCardLayers: !!(fx.cpat || fx.ctex || fx.cfin || fx.cglow)
+    // S3g: plus the card's own pattern size and strength, glass reflection, edge shading and moving light sweep
+    readonly property var cardLayers: ({ pat: fx.cpat || "", tex: fx.ctex || "", fin: fx.cfin || "", glow: fx.cglow || "", glowdir: fx.cglowdir || "",
+                                         pscale: fx.cpat_scale !== undefined && fx.cpat_scale !== "" ? Number(fx.cpat_scale) : 1,
+                                         pamt: fx.cpat_amt !== undefined && fx.cpat_amt !== "" ? Number(fx.cpat_amt) : 1,
+                                         glass: fx.cglass || "", vig: fx.cvig || "",
+                                         vigamt: fx.cvig_amt !== undefined && fx.cvig_amt !== "" ? Number(fx.cvig_amt) : 1,
+                                         shim: fx.cshim || "" })
+    readonly property bool hasCardLayers: !!(fx.cpat || fx.ctex || fx.cfin || fx.cglow || fx.cglass || fx.cvig || fx.cshim)
+    // S3g: the card's own start-up ("" none | fade | grow | drop) and 3D tilt (degrees: left / right, up / down)
+    readonly property string cardStart: fx.cstart || ""
+    // the same lean as a gauge's own 3D tilt (Style tab): left or right
+    readonly property real cardTiltY: fx.ctilt === "left" ? -16 : (fx.ctilt === "right" ? 16 : 0)
+    property real cardOp: 1
+    property real cardSc: 1
+    property real cardDy: 0
+    function playCardStart() {
+        cardIntro.stop(); cardOp = 1; cardSc = 1; cardDy = 0
+        if (cardStart === "") return
+        cardOp = 0; cardSc = cardStart === "grow" ? 0.82 : 1; cardDy = cardStart === "drop" ? -height * 0.18 : 0
+        cardIntro.start()
+    }
+    onCardStartChanged: playCardStart()
+    readonly property var cardStartTick: fx.cstartk || 0          // the Studio's Play button
+    onCardStartTickChanged: if (cardStartTick) playCardStart()
+    Component.onCompleted: if (cardStart !== "") playCardStart()
+    Timer {                                                    // S3g: Studio thumbnails play the card's start-up over and over
+        running: host.cfg.cardloop === true && host.cardStart !== "" && host.visible
+        interval: 2600; repeat: true
+        onTriggered: host.playCardStart()
+    }
+    ParallelAnimation {
+        id: cardIntro
+        NumberAnimation { target: host; property: "cardOp"; to: 1; duration: 900; easing.type: Easing.OutCubic }
+        NumberAnimation { target: host; property: "cardSc"; to: 1; duration: 900; easing.type: Easing.OutBack }
+        NumberAnimation { target: host; property: "cardDy"; to: 0; duration: 900; easing.type: Easing.OutBounce }
+    }
     readonly property var edgeK: {
         var e = fx.edge || ({})
         function n(v) { return v !== undefined && v !== null ? Number(v) : 1 }
@@ -115,11 +149,22 @@ Item {
     Item {                                     // S3: the card on its own layer, so a gauge and its card can fade differently
         id: cardLayer
         anchors.fill: parent
+        opacity: host.cardOp                                    // S3g: the card's own start-up and tilt (only the card moves)
+        transform: [ Scale { origin.x: cardLayer.width / 2; origin.y: cardLayer.height / 2; xScale: host.cardSc; yScale: host.cardSc },
+                     Translate { y: host.cardDy },
+                     Rotation { origin.x: cardLayer.width / 2; origin.y: cardLayer.height / 2; axis.x: 0; axis.y: 1; axis.z: 0; angle: host.cardTiltY } ]
+        // drawn flat first, then leaned, so the shape's edges stay smooth (room kept for an outward glow)
+        layer.enabled: host.cardTiltY !== 0
+        layer.smooth: true
+        readonly property real tiltPad: Math.max(4, Math.min(width, height) * 0.12)
+        layer.sourceRect: Qt.rect(-tiltPad, -tiltPad, width + 2 * tiltPad, height + 2 * tiltPad)
     ShapeCard {                                // OEM-style card shapes (slant, pod, pill, notch ...)
         cornerScale: host.rad
         adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
-        visible: !host.bare && (host.shape !== "" || host.cardFx !== "" || host.hasCardLayers)
+        visible: !host.bare && (host.shape !== "" || host.cardFx !== "" || host.hasCardLayers || host.fx.grad !== undefined || host.fx.cardpic !== undefined)
         fx: host.cardFx
+        grad: host.fx.grad || null                // S3g: the card's own gradient (Card tab)
+        pic: host.fx.cardpic || null              // S3g: the card's own picture (Card tab)
         layers: host.cardLayers
         anchors.fill: parent
         shape: host.shape
@@ -171,6 +216,8 @@ Item {
             case "obc": return infoC
             case "shape": return null                     // S3: a plain shape: just the card
             case "camera": return cameraC                 // S3: the rear camera picture, always on
+            case "picture": return pictureC               // S3g: a picture from the theme
+            case "line": return lineC                     // S3g: a straight line
             default: return gaugeC
             }
         }
@@ -190,10 +237,14 @@ Item {
     readonly property rect tileRect: Qt.rect(0, 0, width, height)
 
     // the mask pictures (drawn hidden, used by the shader)
+    Item {                                     // S3g: holds the mask so the mask can lean with a tilted card
+        id: alphaWrap
+        visible: host.wholeMask || host.cardMask
+        width: host.width; height: host.height
     ShapeCard {                                // the card shape with its soft edge
         cornerScale: host.rad
         id: alphaCard
-        visible: host.wholeMask || host.cardMask
+        transform: Rotation { origin.x: host.width / 2; origin.y: host.height / 2; axis.x: 0; axis.y: 1; axis.z: 0; angle: host.cardTiltY }
         width: host.width; height: host.height
         alphaMask: true
         shape: host.shape === "" ? "rect" : host.shape
@@ -201,12 +252,17 @@ Item {
         fade: host.edgeTinted ? 0 : host.fadeAmt     // a coloured edge keeps a hard shape; the colour band does the fade
         edgeK: host.edgeK
     }
+    }
     ShaderEffectSource { id: alphaCardSrc; visible: false; live: true; hideSource: true
-                         sourceItem: (host.wholeMask || host.cardMask) ? alphaCard : null; sourceRect: host.tileRect }
+                         sourceItem: (host.wholeMask || host.cardMask) ? alphaWrap : null; sourceRect: host.tileRect }
+    Item {
+        id: hardWrap
+        visible: host.gaugeMask
+        width: host.width; height: host.height
     ShapeCard {                                // the card shape, hard (a gauge is cut to it), or all shown when not cut
         cornerScale: host.rad
         id: hardCard
-        visible: host.gaugeMask
+        transform: Rotation { origin.x: host.width / 2; origin.y: host.height / 2; axis.x: 0; axis.y: 1; axis.z: 0; angle: host.cardTiltY }
         width: host.width; height: host.height
         alphaMask: true
         fullRect: !host.clipOn
@@ -215,8 +271,9 @@ Item {
         fade: 0
         edgeK: host.edgeK
     }
+    }
     ShaderEffectSource { id: hardCardSrc; visible: false; live: true; hideSource: true
-                         sourceItem: host.gaugeMask ? hardCard : null; sourceRect: host.tileRect }
+                         sourceItem: host.gaugeMask ? hardWrap : null; sourceRect: host.tileRect }
     EdgeShade {                                // the dial's own edge, taken away (see-through Edge shading)
         id: vigAlpha
         visible: host.gaugeMask
@@ -277,6 +334,7 @@ Item {
         visible: host.edgeTinted && !host.isGauge
         anchors.fill: parent
         z: 6
+        transform: Rotation { origin.x: host.width / 2; origin.y: host.height / 2; axis.x: 0; axis.y: 1; axis.z: 0; angle: host.cardTiltY }
         tint: true
         shape: host.shape === "" ? "rect" : host.shape
         adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
@@ -297,6 +355,53 @@ Item {
     Component { id: gforceC; GForce { anchors.fill: parent; cfg: host.cfg } }
     Component { id: infoC; InfoText { anchors.fill: parent; cfg: host.cfg } }
     Component { id: cameraC; CameraView { anchors.fill: parent } }
+    // S3g: a Picture item: a picture the theme carries (pictures/ folder), fitted, filling or stretched to the item
+    Component {
+        id: pictureC
+        Image {
+            anchors.fill: parent
+            readonly property var pcl: host.cfg.cluster || ({})
+            source: Theme.pictures[pcl.pic || ""] || ""
+            sourceSize.width: width; sourceSize.height: height
+            fillMode: pcl.fit === "fill" ? Image.PreserveAspectCrop : (pcl.fit === "stretch" ? Image.Stretch : Image.PreserveAspectFit)
+            clip: pcl.fit === "fill"
+            smooth: true; cache: false
+            opacity: pcl.alpha !== undefined && pcl.alpha !== "" ? Math.max(0.05, Math.min(1, Number(pcl.alpha))) : 1
+            Text {                                        // nothing chosen yet (only shows in the Studio)
+                anchors.centerIn: parent
+                visible: parent.source == "" && typeof Studio !== "undefined"
+                text: "Picture: choose one in the Style tab"
+                color: Theme.dimText; font.pixelSize: Math.max(10, Math.min(parent.width, parent.height) * 0.08)
+            }
+        }
+    }
+    // S3g: a Line item: from (x0, y0) to (x1, y1) as fractions of the item, its thickness in pixels, its colour,
+    // and an optional soft glow (no blurred shadow: drawn as wider faint strokes, cheap without a graphics card)
+    Component {
+        id: lineC
+        Canvas {
+            id: lineCv
+            anchors.fill: parent
+            readonly property var lcl: host.cfg.cluster || ({})
+            readonly property var key: [JSON.stringify(lcl), width, height, "" + col]
+            readonly property color col: ("" + (lcl.col || "")).charAt(0) === "#" ? lcl.col : (Theme[lcl.col || "accent"] !== undefined ? Theme[lcl.col || "accent"] : Theme.accent)
+            onKeyChanged: requestPaint()
+            onPaint: {
+                var c = getContext("2d"); c.reset()
+                var lw = Math.max(1, Number(lcl.lw) || 4), gl = lcl.glow || "off"
+                var x0 = Number(lcl.x0 !== undefined ? lcl.x0 : 0) * width, y0 = Number(lcl.y0 !== undefined ? lcl.y0 : 0.5) * height
+                var x1 = Number(lcl.x1 !== undefined ? lcl.x1 : 1) * width, y1 = Number(lcl.y1 !== undefined ? lcl.y1 : 0.5) * height
+                c.lineCap = lcl.cap === "round" ? "round" : "butt"
+                function seg(w, a) { c.strokeStyle = Qt.rgba(col.r, col.g, col.b, col.a * a); c.lineWidth = w
+                                     c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke() }
+                if (gl !== "off") {
+                    var big = gl === "strong" ? 5 : 3
+                    for (var i = 4; i >= 1; --i) seg(lw * (1 + i * big / 4), (gl === "strong" ? 0.10 : 0.07) * (5 - i) / 2)
+                }
+                seg(lw, 1)
+            }
+        }
+    }
 
     // ---------------------------------------------------------------- edit layer
     Item {

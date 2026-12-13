@@ -77,7 +77,8 @@ const RoleDef kRoles[] = {
     { "road_marks", nullptr },
 };
 // settings that live in the theme's "look" object
-const char *kLookKeys[] = { "radius", "outlines", "shift_light", "clock_style", "obc_style", "light", "night_theme", "icon_pack" };   // icon_pack: S2
+const char *kLookKeys[] = { "radius", "outlines", "shift_light", "clock_style", "obc_style", "light", "night_theme", "icon_pack",   // icon_pack: S2
+                             "bg_picture", "bg_pic_place" };   // S3g: a picture behind everything (Colours > Background) and how it sits
 
 struct EditDef { const char *key; const char *label; const char *group; QColor ThemeManager::Look::*col; };
 // flat key (old key where the role has one), name shown in the menu, group heading
@@ -180,8 +181,7 @@ void ThemeManager::seedDefaults()
         const QString folder = root + "/" + b.file;
         if (QFile::exists(folder + "/theme.json") || QFile::exists(folder + ".json"))
             continue;                                    // already there (yours wins)
-        QDir().mkpath(folder + "/dials");
-        QDir().mkpath(folder + "/needles");
+        QDir().mkpath(folder);                           // S3g: just the palette file (its dials / needles folders are optional)
         QFile f(folder + "/theme.json");
         if (f.open(QIODevice::WriteOnly))
             f.write(QJsonDocument(QJsonDocument::fromJson(b.json).object()).toJson(QJsonDocument::Indented));
@@ -207,8 +207,14 @@ QJsonObject ThemeManager::info(const QString &key)
         return obj;
     };
     QString folder;
-    QJsonObject o = readFile(root + "/" + key + "/theme.json");
-    if (!o.isEmpty())
+    QJsonObject o;
+    if (key.startsWith(QStringLiteral("packages/"))) {   // S3g: an installed theme's pictures live under the data folder
+        o = readFile(m_cfg->packagesRoot() + "/" + key + "/theme.json");
+        if (!o.isEmpty())
+            folder = m_cfg->packagesRoot() + "/" + key;
+    }
+    if (o.isEmpty()) o = readFile(root + "/" + key + "/theme.json");
+    if (!o.isEmpty() && folder.isEmpty())
         folder = root + "/" + key;
     else
         o = readFile(root + "/" + key + ".json");
@@ -232,6 +238,13 @@ QVariantMap ThemeManager::scanGraphics(const QString &folder, const QString &sub
         const QString path = folder + "/" + sub + "/" + g + ".svg";
         if (QFileInfo::exists(path))
             found.insert(g, QString::fromUtf8(QUrl::fromLocalFile(path).toEncoded()));
+    }
+    // S3g: pictures for one item (item_<id>.svg / .png) and any other named picture, by file name without its ending
+    const QStringList exts{ "svg", "png", "jpg", "jpeg" };
+    for (const QFileInfo &fi : QDir(folder + "/" + sub).entryInfoList(QDir::Files, QDir::Name)) {
+        if (!exts.contains(fi.suffix().toLower()) || found.contains(fi.completeBaseName()))
+            continue;
+        found.insert(fi.completeBaseName(), QString::fromUtf8(QUrl::fromLocalFile(fi.absoluteFilePath()).toEncoded()));
     }
     return found;
 }
@@ -423,11 +436,14 @@ ThemeManager::Look ThemeManager::lookFrom(const QJsonObject &o, const QString &n
     L.radius = qBound(0.0, o.value("radius").toDouble(1.0), 3.0);
     L.shift = o.value("shift_light").toBool(false);
     L.dials = scanGraphics(folder, "dials");
+    L.pictures = scanGraphics(folder, "pictures");            // S3g: Picture items
     L.needles = scanGraphics(folder, "needles");
     L.infoArt = scanInfo(folder);
     L.dialText = col("text_on_gauges", "dial_text", L.needle);
     L.outlines = o.value("outlines").toBool(true);
     {
+        L.bgPicture = o.value("bg_picture").toString();                  // S3g
+        L.bgPicPlace = o.value("bg_pic_place").toObject().toVariantMap();
         const QString cs = o.value("clock_style").toString("stacked");
         L.clockStyle = (cs == "big" || cs == "inline") ? cs : QString("stacked");
         const QString os = o.value("obc_style").toString("list");
@@ -539,6 +555,8 @@ QJsonObject ThemeManager::blockFromLook(const Look &L) const
     look.insert("outlines", L.outlines);
     look.insert("shift_light", L.shift);
     look.insert("clock_style", L.clockStyle);
+    if (!L.bgPicture.isEmpty()) look.insert("bg_picture", L.bgPicture);       // S3g
+    if (!L.bgPicPlace.isEmpty()) look.insert("bg_pic_place", QJsonObject::fromVariantMap(L.bgPicPlace));
     look.insert("obc_style", L.obcStyle);
     look.insert("light", L.light);
     look.insert("night_theme", L.nightTheme);
@@ -894,6 +912,20 @@ void ThemeManager::setEditClockStyle(const QString &style)
     refreshDraft();
 }
 
+// S3g: the screen's background picture (a picture the theme carries, by name; "" = none) and its placement
+void ThemeManager::setEditBgPicture(const QString &name, const QVariantMap &place)
+{
+    if (!m_editing)
+        return;
+    if (name.isEmpty()) { m_draft.remove("bg_picture"); m_draft.remove("bg_pic_place"); }
+    else {
+        m_draft.insert("bg_picture", name);
+        if (place.isEmpty()) m_draft.remove("bg_pic_place");
+        else m_draft.insert("bg_pic_place", QJsonObject::fromVariantMap(place));
+    }
+    refreshDraft();
+}
+
 void ThemeManager::setEditObcStyle(const QString &style)
 {
     if (!m_editing || (style != "list" && style != "columns"))
@@ -1098,7 +1130,8 @@ const std::vector<PartCat> &partCats()
         { "bg", "Face pattern", {
             { "plain", "No pattern", "classic" }, { "grid", "Grid", "retro80" }, { "dots", "Dot matrix", "jdm" }, { "lines", "Horizontal lines", "cockpit" },
             { "diag", "Diagonal hatch", "race" }, { "cross", "Crosses", "future" }, { "checker", "Checker", "headunit" },
-            { "carbon", "Carbon weave", "race" }, { "brushed", "Brushed metal", "classic" }, { "hex", "Hex mesh", "future" } } },
+            { "carbon", "Carbon weave", "race" }, { "brushed", "Brushed metal", "classic" }, { "hex", "Hex mesh", "future" },
+            { "persp", "Perspective grid", "retro80" }, { "sunset", "Sunset", "retro80" } } },          // S3g
         { "bglayer", "Pattern layer", {
             { "std", "Standard", "classic" }, { "top", "On top of everything", "cockpit" }, { "under", "Behind the dial", "future" } } },
         { "texture", "Screen effect", {

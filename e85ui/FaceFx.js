@@ -42,10 +42,53 @@ function arcBand(c, w, h, rev) {
     c.closePath()
 }
 
-function pattern(c, k, w, h, col, st, rgba) {
+// S3g: opt = { horizon: 0..1 (how far down the horizon sits), col2: the second colour (sky) } for persp / sunset
+function perspGrid(c, w, h, hy, st, stroke) {
+    var vx = w / 2, n = Math.ceil(w / st) + 4, rows = Math.max(4, Math.round((h - hy) / st * 1.6))
+    c.strokeStyle = stroke
+    for (var i = -n; i <= n; ++i) {                      // lines running to the vanishing point on the horizon
+        c.beginPath(); c.moveTo(vx + i * st * 0.35, hy); c.lineTo(vx + i * st * 2.4, h); c.stroke()
+    }
+    for (var j = 1; j <= rows; ++j) {                    // cross lines, closer together towards the horizon
+        var yy = hy + (h - hy) * Math.pow(j / rows, 2)
+        c.beginPath(); c.moveTo(0, yy); c.lineTo(w, yy); c.stroke()
+    }
+    c.beginPath(); c.moveTo(0, hy); c.lineTo(w, hy); c.stroke()
+}
+function pattern(c, k, w, h, col, st, rgba, opt) {
     c.strokeStyle = rgba(col.r, col.g, col.b, col.a * 0.9); c.fillStyle = c.strokeStyle
     c.lineWidth = Math.max(1, st * 0.05)
     var x, y, r = Math.max(1.6, st * 0.11)
+    var hz = opt && opt.horizon !== undefined ? Math.max(0.05, Math.min(0.95, opt.horizon)) : 0.55, c2 = opt && opt.col2 ? opt.col2 : null
+    if (k === "persp") {                                 // S3g: a perspective grid running to the horizon, faint sky above
+        var hyP = h * hz
+        if (c2) { var sk = c.createLinearGradient(0, 0, 0, hyP); sk.addColorStop(0, rgba(c2.r, c2.g, c2.b, 0)); sk.addColorStop(1, rgba(c2.r, c2.g, c2.b, c2.a * col.a * 0.6))
+                  c.fillStyle = sk; c.fillRect(0, 0, w, hyP) }
+        perspGrid(c, w, h, hyP, st, rgba(col.r, col.g, col.b, col.a * 0.9))
+        return
+    }
+    if (k === "sunset") {                                // S3g: sky, a striped setting sun on the horizon, grid below
+        var hyS = h * hz, sky = c2 || { r: 0.55, g: 0.1, b: 0.55, a: 1 }
+        var gs = c.createLinearGradient(0, 0, 0, hyS)
+        gs.addColorStop(0, rgba(sky.r * 0.25, sky.g * 0.25, sky.b * 0.25, col.a * sky.a)); gs.addColorStop(1, rgba(sky.r, sky.g, sky.b, col.a * sky.a))   // S3g: the sky's own see-through
+        c.fillStyle = gs; c.fillRect(0, 0, w, hyS)
+        var sr = Math.min(w, hyS * 1.6) * 0.32, scx = w / 2
+        // S3g: no clipping (a clip set inside a scaled canvas could shift the dial's own outline): the sun is a half
+        // disc above the horizon, and its stripes are drawn in the sky's colour, each only as wide as the sun there
+        var gsun = c.createLinearGradient(0, hyS - sr, 0, hyS), sun = opt && opt.sun ? opt.sun : { r: 1, g: 0.78, b: 0.3, a: 1 }
+        gsun.addColorStop(0, rgba(Math.min(1, sun.r * 1.15 + 0.1), Math.min(1, sun.g * 1.15 + 0.1), Math.min(1, sun.b * 1.15 + 0.1), col.a * sun.a))
+        gsun.addColorStop(1, rgba(sun.r * 0.85, sun.g * 0.6, sun.b * 0.7, col.a * sun.a))      // S3g: the sun's own see-through
+        c.fillStyle = gsun; c.beginPath(); c.moveTo(scx - sr, hyS); c.arc(scx, hyS, sr, Math.PI, 0); c.closePath(); c.fill()
+        c.fillStyle = gs
+        for (var si = 0; si < 5; ++si) {
+            var sy = hyS - sr * (0.08 + si * 0.11), sh = sr * (0.025 + si * 0.012), dy = hyS - (sy - sh)
+            var hw = Math.sqrt(Math.max(0, sr * sr - dy * dy))
+            c.fillRect(scx - hw, sy - sh, hw * 2, sh)
+        }
+        c.lineWidth = Math.max(1, st * 0.05)
+        perspGrid(c, w, h, hyS, st, rgba(col.r, col.g, col.b, col.a * 0.8))
+        return
+    }
     if (k === "grid") {
         for (x = st; x < w; x += st) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke() }
         for (y = st; y < h; y += st) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke() }

@@ -27,7 +27,16 @@ Column {
         function h2(x) { var t = Math.round(x * 255).toString(16); return t.length < 2 ? "0" + t : t }
         return "#" + (alphaOn && c.a < 0.999 ? h2(c.a) : "") + h2(c.r) + h2(c.g) + h2(c.b)
     }
-    function emitNow(done) { var c = now(); hex.text = hexOf(c); if (done) cp.picked(c); else cp.changing(c) }
+    // S3g: while dragging, the picker's own square, slider and box follow the mouse at once, but the colour is only
+    // sent to the screen about 12 times a second (redrawing the screen on every mouse move made the picker lag and
+    // freeze without a graphics card). Letting go always sends the final colour.
+    function emitNow(done) {
+        var c = now(); hex.text = hexOf(c)
+        if (done) { live.stop(); live.pending = false; cp.picked(c); return }
+        if (!live.running) { cp.changing(c); live.start() } else live.pending = true
+    }
+    Timer { id: live; interval: 85; property bool pending: false
+            onTriggered: if (pending) { pending = false; cp.changing(cp.now()); live.start() } }
 
     Rectangle {                               // saturation (x) and brightness (y)
         id: sq

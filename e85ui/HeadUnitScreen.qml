@@ -70,6 +70,24 @@ Item {
         }
     }
 
+    // S3g: the theme's background picture (Colours > Background), over the background colours and under everything
+    Image {
+        id: bgPic
+        anchors.fill: parent
+        z: -1
+        visible: Theme.bgPictureUrl !== ""
+        source: Theme.bgPictureUrl
+        sourceSize.width: width; sourceSize.height: height
+        fillMode: Image.PreserveAspectCrop
+        clip: true; smooth: true; cache: false
+        readonly property var pl: Theme.bgPicPlace || ({})
+        function pv(k, d) { var n = Number(pl[k]); return pl[k] !== undefined && isFinite(n) ? n : d }
+        opacity: pv("a", 1)
+        transform: [ Scale { origin.x: bgPic.width / 2; origin.y: bgPic.height / 2; xScale: bgPic.pv("s", 1); yScale: bgPic.pv("s", 1) },
+                     Rotation { origin.x: bgPic.width / 2; origin.y: bgPic.height / 2; angle: bgPic.pv("r", 0) },
+                     Translate { x: bgPic.pv("x", 0) * bgPic.width; y: bgPic.pv("y", 0) * bgPic.height } ]
+    }
+
     // ---- edge volume strip (Sound > Edge strip) ----
     VolumeStrip { z: 43 }
 

@@ -1,0 +1,19 @@
+FACES (dial face pictures)
+==========================
+A face is the picture behind a round gauge's needle: the dial plate with its own scale, numbers and artwork.
+Any SVG, PNG or JPG in this folder can be put on a gauge: select the gauge, Style tab > Pictures > Face.
+
+Making your own
+- Size: a SQUARE picture. SVG is best (sharp at any size). For PNG, 1024 x 1024 pixels or more.
+- Centre: the needle turns around the exact middle of the picture, so draw the dial centred.
+- The scale: the needle starts at the lower left (pointing to 7:30 on a clock, 135 degrees left of straight up)
+  and ends at the lower right (4:30, 135 degrees right of straight up): a 270 degree sweep. Put your first number
+  at the lower left and your last at the lower right, with the rest evenly between.
+- The gauge's own range (Data tab) decides what the needle shows, so match your numbers to it (for example
+  0 to 8 for an rpm dial set to 0 to 8000 rpm).
+- Leave the corners see-through (PNG with transparency, or no background in the SVG) if the gauge is round.
+- Keep the middle fairly plain: the needle and the digital readout sit there.
+
+Good to know
+- The picture is copied into the theme when you use it, so the theme still works without this folder.
+- File name = the name shown in the Studio (for example "carbon_dial.svg" shows as carbon_dial).

@@ -87,7 +87,7 @@ QString ThemeImporter::importFile(const QString &path)
         if (!QFile::copy(path, copy))
             return QStringLiteral("cannot copy it to ") + store;
     }
-    if (!ThemePackage::install(doc, key, m_layouts->layoutsDir(), m_cfg->themesDir(), &err))
+    if (!ThemePackage::install(doc, key, m_layouts->layoutsDir(), m_cfg->packagesRoot(), &err))
         return err;
     // check it loads: the unpacked layout file must have items the Head Unit knows
     int shown = 0;

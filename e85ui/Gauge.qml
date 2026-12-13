@@ -64,6 +64,10 @@ WidgetBase {
     // which outline the face pattern follows: a round dial / open arc / twin arcs / wing use a circle, the angled path uses its line
     readonly property string bgShape: {
         if (style === "arc") return "arc"                   // S3: the arc gauge is its band, not a box
+        // S3g: the bars are their own shape too, so effects (sheen, pattern, glow ...) form to the bar, not a box
+        if (style === "vbar") return "vbar"
+        if (style === "segments" || (style === "bar" && pBar === "blocks")) return "segrow"
+        if (style === "bar" && (pBar === "" || pBar === "flat")) return "bartrack"
         if (style !== "dial") return "box"
         if (pArt !== "" && dialSrc === "" && artShape !== "")
             return artShape === "step" ? "step" : (artShape === "wing" ? "wing" : (["prog", "arcbar", "dots"].indexOf(artShape) >= 0 ? "semi"
@@ -88,13 +92,27 @@ WidgetBase {
     function regionPathPlain(c, w, h, outside) {
         var s = g.bgShape, cx = w / 2, cy = h / 2, r = 0, TP = Math.PI * 2
         c.beginPath()
+        function rrect(x, y, rw, rh, rr) {                   // S3g: a rounded rectangle
+            rr = Math.max(0, Math.min(rr, rw / 2, rh / 2))
+            c.moveTo(x + rr, y); c.lineTo(x + rw - rr, y); c.arcTo(x + rw, y, x + rw, y + rr, rr)
+            c.lineTo(x + rw, y + rh - rr); c.arcTo(x + rw, y + rh, x + rw - rr, y + rh, rr)
+            c.lineTo(x + rr, y + rh); c.arcTo(x, y + rh, x, y + rh - rr, rr)
+            c.lineTo(x, y + rr); c.arcTo(x, y, x + rr, y, rr); c.closePath()
+        }
+        if (s === "vbar") {                                  // as vbarC draws its track
+            var tw = Math.min(w * 0.4, h * 0.14); rrect(cx - tw / 2, h * 0.21, tw, h * 0.59, tw / 2); return
+        }
+        if (s === "bartrack") { rrect(0, h * 0.7, w, h * 0.3, h * 0.15); return }          // as barC draws its track
+        if (s === "segrow") { var sh = h * 0.5 * Math.min(1.8, g.segW); rrect(0, h - sh, w, sh, 2); return }   // the segment row
         if (s === "step") {
             if (!outside) {                                   // inside: only the pocket under the path, stopping at the bar's own ends
-                var slw = Math.max(3, h * 0.07), yb = h * 0.92 + slw / 2, xr = w * 0.95 + slw / 2
-                c.moveTo(w * 0.06, h * 0.92); c.lineTo(w * 0.38, h * 0.2); c.lineTo(xr, h * 0.2); c.lineTo(xr, yb); c.lineTo(w * 0.06, yb)
+                // S3g: the same path as stepC draws (right into the corners)
+                var slw = Math.max(3, h * 0.07), sp0 = slw * 0.7, sTop = slw * 2.3 + h * 0.05, yb = h, xr = w
+                c.moveTo(sp0, h - sp0); c.lineTo(w * 0.34, sTop); c.lineTo(xr, sTop); c.lineTo(xr, yb); c.lineTo(sp0, yb)
                 c.closePath(); return
             }
-            var C = [[0, h * 0.92], [w * 0.06, h * 0.92], [w * 0.38, h * 0.2], [w * 0.95, h * 0.2], [w, h * 0.2]], i
+            var op0 = Math.max(3, h * 0.07) * 0.7, oTop = Math.max(3, h * 0.07) * 2.3 + h * 0.05
+            var C = [[0, h - op0], [op0, h - op0], [w * 0.34, oTop], [w - op0, oTop], [w, oTop]], i
             c.moveTo(C[0][0], C[0][1])
             for (i = 1; i < C.length; ++i) c.lineTo(C[i][0], C[i][1])
             c.lineTo(w, 0); c.lineTo(0, 0)
@@ -144,7 +162,43 @@ WidgetBase {
         var pc0 = g.patColor, col = Qt.rgba(pc0.r, pc0.g, pc0.b, pc0.a * g.pBgAmt)      // the strength slider on top of the colour's own see-through
         c.save()
         regionPath(c, w, h, false); c.clip()
-        FX.pattern(c, g.pBg, w, h, col, st, function (r, gg, b, a) { return Qt.rgba(r, gg, b, a) })   // the SEE-THRU slider is the colour's own alpha
+        if (g.pBg === "picture") {                   // S3g: a picture from the patterns folder, repeated across the face
+            var cv = c.canvas
+            if (g.patSrc !== "" && cv) {
+                if (cv.isImageError(g.patSrc)) {}                            // a picture that cannot be read: nothing
+                else if (!cv.isImageLoaded(g.patSrc)) cv.loadImage(g.patSrc)      // painted again once it has loaded
+                else {
+                    // S3g: size, place and turn the picture around the face's centre; repeated, or shown once
+                    var ps = g.pv("pattern", "s", 1), px = g.pv("pattern", "x", 0) * w, py = g.pv("pattern", "y", 0) * h
+                    c.globalAlpha = g.pBgAmt
+                    c.translate(w / 2 + px, h / 2 + py); c.rotate(g.pv("pattern", "r", 0) * Math.PI / 180); c.scale(ps, ps)
+                    if (true) {                      // S3g: the picture once, keeping its own shape, covering the face at 100 %
+                        var pw = Math.max(1, patProbe.implicitWidth), ph = Math.max(1, patProbe.implicitHeight)
+                        var cover = Math.max(w / pw, h / ph)
+                        c.drawImage(g.patSrc, -pw * cover / 2, -ph * cover / 2, pw * cover, ph * cover)
+                    } else {
+                        // the tiles are sized to the face, not to the picture's own pixels, so the canvas and the small
+                        // preview show the same number of them; one tile sits on the centre
+                        var iw = Math.max(1, patProbe.implicitWidth), ih = Math.max(1, patProbe.implicitHeight)
+                        var fit = Math.min(w, h) * 0.34 / Math.max(iw, ih)
+                        c.scale(fit, fit); c.translate(-iw / 2, -ih / 2)
+                        try { var pat = c.createPattern(g.patSrc, "repeat")
+                              if (pat) { var R = Math.sqrt(w * w + h * h) / ps / fit + Math.max(iw, ih); c.fillStyle = pat; c.fillRect(-R, -R, R * 2, R * 2) } } catch (e) {}
+                    }
+                }
+            }
+        } else {
+            // S3g: Pattern size zooms the whole pattern in or out around the face's centre (lines and cells keep their
+            // shape and the middle stays put): drawn on a bigger or smaller sheet, centred, then scaled to fit
+            var k = g.bgScale, W = w, H = h, st2 = st
+            if (g.pBg === "persp" || g.pBg === "sunset") st2 = st * k     // these keep their horizon and centre: only the grid spacing changes
+            else {                                       // repeating patterns: zoom around the centre, a line / cell on the centre
+                W = Math.ceil(w / k / 2 / st) * st * 2; H = Math.ceil(h / k / 2 / st) * st * 2
+                c.translate(w / 2, h / 2); c.scale(k, k); c.translate(-W / 2, -H / 2)
+            }
+            FX.pattern(c, g.pBg, W, H, col, st2, function (r, gg, b, a) { return Qt.rgba(r, gg, b, a) },   // the SEE-THRU slider is the colour's own alpha
+                       { horizon: g.horizon, col2: g.patColor2, sun: g.patSun })
+        }
         c.restore()
     }
     // Angled path artwork: a colour run along the path (start colour -> end colour), each end recolourable in "This item's colours"
@@ -187,8 +241,32 @@ WidgetBase {
     readonly property real markFrac: markV < 0 ? -1 : Math.max(0, Math.min(1, (markV - spec.min) / (maxV - spec.min)))
     function nLab(d) { return lv("divs", d) > 0 ? Math.round(lv("divs", d)) : d }
     readonly property string style: cfg.style || "digital"
-    readonly property string dialSrc: Theme.dials[cfg.type] || Theme.dials["default"] || ""
-    readonly property string needleSrc: Theme.needles[cfg.type] || Theme.needles["default"] || ""
+    // S3g: pictures for this one gauge (Style tab > Pictures) come first: item_<id>, item_<id>_ring, item_<id>_pattern
+    readonly property string artKey: { var k = ("" + (cfg.artId || cfg.id || "")).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40)
+                                       return "item_" + (k === "" ? "theme" : k) }
+    readonly property string dialSrc: Theme.dials[artKey] || Theme.dials[cfg.type] || Theme.dials["default"] || ""
+    readonly property string needleSrc: Theme.needles[artKey] || Theme.needles[cfg.type] || Theme.needles["default"] || ""
+    readonly property string ringSrc: Theme.dials[artKey + "_ring"] || ""
+    readonly property string patSrc: Theme.dials[artKey + "_pattern"] || ""
+    property int patReady: 0
+    Image { id: patProbe; visible: false; source: g.patSrc; asynchronous: false; onStatusChanged: g.patReady++ }      // S3g: the pattern picture's own size
+    // S3g: how each picture sits: size (s, 1 = fitted), across / down (x, y, share of the face), turn (r, degrees);
+    // the ring can go under the needle; the pattern picture can be repeated or shown once
+    readonly property var pics: cl.pics || ({})
+    function pv(kind, k, d) { var o = pics[kind] || {}; return num(o[k], d) }
+    readonly property bool ringUnder: (pics.ring || {}).under === true
+    readonly property bool patOnce: (pics.pattern || {}).once === true
+    readonly property string picKey: JSON.stringify(pics)
+    // S3g: dial layout (plain round dial): numbers inside or outside the ticks; where the drawn needle starts and ends
+    readonly property bool numOut: (cl.numpos || "") === "outside"
+    // S3g: segmented ring / bar: how many segments (0 = one continuous band on the ring), the gap between them,
+    // the band's thickness, and the colour of the segments in the red zone
+    readonly property int segN: Math.max(0, Math.min(120, Math.round(num(cl.seg_n, 0))))
+    readonly property real segGap: Math.max(0, Math.min(0.8, num(cl.seg_gap, 0.25)))
+    readonly property real segW: Math.max(0.3, Math.min(3, num(cl.seg_w, 1)))
+    readonly property color segRed: ("" + (cl.seg_red || "")).charAt(0) === "#" ? cl.seg_red : redZone
+    readonly property real needleIn: cl.needle_in !== undefined && cl.needle_in !== "" ? Math.max(0, Math.min(0.45, Number(cl.needle_in))) : 0
+    readonly property real needleOut: cl.needle_out !== undefined && cl.needle_out !== "" ? Math.max(0.05, Math.min(0.5, Number(cl.needle_out))) : 0.36
     readonly property bool useKmh: cfg.type === "speed" && Config.speedUnit === "kmh"
     readonly property string unitText: useKmh ? "km/h" : spec.unit
     readonly property real maxV: Math.max(spec.min + 1, spec.max)
@@ -223,6 +301,18 @@ WidgetBase {
     readonly property string pStartup: cl.startup || "off"
     readonly property string pEase: "smooth"     // gauge movement follows the car data; no bounce / floaty styles
     readonly property string pBg: cl.bg || "plain"
+    // S3g: perspective grid / sunset: the sky and the sun are colours of their own (the item's Colours tab)
+    readonly property color patColor2: pc("patSky", Theme.secondary !== undefined ? Theme.secondary : Theme.accent)
+    readonly property color patSun: pc("patSun", Qt.rgba(1, 0.78, 0.3, 1))
+    function num(v, d) { var n = Number(v); return v !== undefined && v !== null && v !== "" && isFinite(n) ? n : d }   // S3g: never NaN
+    readonly property real bgScale: Math.max(0.3, Math.min(3, num(cl.bg_scale, 1)))
+    readonly property real horizon: Math.max(0.05, Math.min(0.95, num(cl.horizon, 0.55)))
+    // S3g: repaint keys made of values. The item's settings object is rebuilt on every edit anywhere on the screen,
+    // so repainting "when the settings change" redrew every gauge on every drag step; these only change when the
+    // drawing really would.
+    readonly property string patKey: [pBg, bgScale, horizon, "" + patColor2, "" + patSun, pBgAmt, patReady].join("|")
+    readonly property string segKey: [segN, segGap, segW, "" + segRed].join("|")
+    readonly property string stepKey: JSON.stringify([pStepBar, pStepFill, pShiftMode, cShift])
     readonly property string pBgLayer: cl.bglayer || "std"      // std | top (over everything) | under (behind the dial)
     readonly property string pTexture: cl.texture || "none"
     readonly property string pBezel: cl.bezel || "none"
@@ -255,6 +345,9 @@ WidgetBase {
     // glass sheen, gloss on bar fills. No theme setting = soft.
     readonly property string pArt: cl.art || ""        // rendered artwork pack for round dials ("" = drawn shapes)
     readonly property string artShape: pArt.indexOf("_") > 0 ? pArt.split("_")[0] : ""   // wing_bmw -> wing
+    // S3g: the angled path (drawn by stepC) is in use
+    readonly property bool stepShape: style === "dial" && !vecArt && ((pArt !== "" && dialSrc === "" && artShape === "step")
+                                      || (pDial === "step" && !(pArt !== "" && dialSrc === "" && artShape !== "") && !(pArt !== "" && pDial === "round" && dialSrc === "")))
     // image-space geometry of the shape artwork (art/<shape>_<palette>_face_* / _lit_*): size, progress mask, text boxes
     readonly property var artShapes: ({
         wing:   { iw: 800, ih: 500, ang: [400, 485, 201.6, 136.8], face: ["speed", "rpm"], lit: ["speed", "rpm"], tx: [0.3, 0.46, 0.4, 0.26], lb: [0.3, 0.74, 0.4, 0.08] },
@@ -319,6 +412,17 @@ WidgetBase {
         demoAnim.start()
     }
     property bool clReady: false
+    // S3g: a Style tab thumbnail of a part that moves (start-up sweep, glow, light sweep, shift lights ...) plays it
+    // over and over (cfg.loopdemo). Thumbnails only exist while their section is open, so only those play.
+    Timer {
+        interval: 4200 + Math.floor(Math.random() * 1200); repeat: true; triggeredOnStart: false     // staggered, not all at once
+        running: g.cfg.loopdemo === true && g.visible && !Config.reduceMotion && g.clReady
+        onTriggered: {
+            if (g.pStartup === "fade") { g.boosting = false; fadeIn.restart() }
+            else if (g.pStartup !== "off") g.playSweep()
+            else g.playDemo()
+        }
+    }
     // explicit play token from the menu ("<n>:run" / "<n>:sweep"): plays even when the same choice is tapped again
     readonly property string demoStr: cfg.demo || ""
     onDemoStrChanged: {
@@ -329,7 +433,7 @@ WidgetBase {
     Component.onCompleted: {
         clReady = true
         if (!Config.reduceMotion && g.pStartup === "fade") fadeIn.start()
-        else if (!Config.reduceMotion && g.pStartup !== "off" && g.style === "dial") bootSweep.start()
+        else if (!Config.reduceMotion && g.pStartup !== "off") bootSweep.start()      // S3g: every gauge type
     }
     readonly property bool danger: !stale && ((spec.red >= 0 && value > spec.red)
                                               || (cfg.type === "coolant" && Vehicle.overheat))
@@ -347,10 +451,20 @@ WidgetBase {
     property real fxGlow: 0
     opacity: fxO
     scale: fxS
-    transform: Translate { x: g.fxX }
+    // S3g: 3D tilt turns the whole gauge, every layer together. When tilted, the gauge is first drawn flat into one
+    // picture (layer) and that one picture is tilted: one cheap step, instead of tilting each of a dozen layers
+    // (which is very slow, and could crash, when drawing without a graphics card). Not tilted: no layer, no 3D at all.
+    transform: g.tiltA !== 0 ? [tiltRot, fxShift] : [fxShift]
+    Translate { id: fxShift; x: g.fxX }
+    Rotation { id: tiltRot; origin.x: g.width / 2; origin.y: g.height / 2; axis.x: 0; axis.y: 1; axis.z: 0; angle: g.tiltA }
+    layer.enabled: g.tiltA !== 0
+    layer.smooth: true
+    readonly property real tiltPad: Math.max(4, Math.min(width, height) * 0.16) + Math.abs(bodyX) + Math.abs(bodyY)
+    layer.sourceRect: Qt.rect(-tiltPad, -tiltPad, width + 2 * tiltPad, height + 2 * tiltPad)   // keeps an outward glow
     function fxReset() { fxO = 1; fxS = 1; fxX = 0; fxGlow = 0 }
     onFxNowChanged: fxReset()
     GlowFx {                                    // warning glow (S3: follows the element's outline, in the chosen direction)
+        id: warnGlow
         z: g.glowDir === "out" ? -1 : 15          // inside glows sit on the face, under the value text
         visible: g.fxGlow > 0.01
         faceW: g.width; faceH: g.height
@@ -363,8 +477,10 @@ WidgetBase {
         opacity: g.fxGlow
     }
     GlowFx {                                    // glow part: brighter as the value rises (S3: follows the outline)
-        z: g.glowDir === "out" ? -1 : 15          // inside glows sit on the face, under the value text
-        visible: g.glowOn && (g.style === "dial" || g.style === "arc")
+        id: glowPart
+        z: g.layerZ("glow", g.glowDir === "out" ? -1 : 15)          // inside glows sit on the face, under the value text
+        // S3g: the angled path draws its glow along the bar itself (in stepC), not around the face
+        visible: g.glowOn && !g.stepShape && (g.style === "dial" || g.style === "arc" || g.bgShape !== "box")   // S3g: dials and the shaped bars
         transform: Translate { x: g.bodyX; y: g.bodyY }
         faceW: g.width; faceH: g.height
         faceShape: g.bgShape
@@ -373,7 +489,7 @@ WidgetBase {
         colour: g.mainColor
         strength: g.pGlow === "strong" ? 0.42 : 0.22
         dir: g.glowDir
-        opacity: 0.45 + 0.55 * g.dfrac
+        opacity: 0.45 + 0.55 * Math.round(g.dfrac * 10) / 10        // S3g: steps of 10 %, not every frame
     }
     SequentialAnimation {
         running: g.fxNow === "flash" && g.visible; loops: Animation.Infinite
@@ -442,7 +558,6 @@ WidgetBase {
         anchors.fill: parent
         transform: [
             Scale { origin.x: shapeLoader.width / 2; origin.y: shapeLoader.height / 2; xScale: g.mirrorX; yScale: g.mirrorY },
-            Rotation { origin.x: shapeLoader.width / 2; origin.y: shapeLoader.height / 2; axis.x: 0; axis.y: 1; axis.z: 0; angle: g.pTilt === "left" ? -16 : (g.pTilt === "right" ? 16 : 0) },
             Translate { x: g.bodyX; y: g.bodyY }
         ]
         sourceComponent: {
@@ -480,12 +595,14 @@ WidgetBase {
     }
     // Background pattern, glow bloom and scan lines for every dial shape that does not draw its own (arc, wing, twin, stepped, artwork).
     // The plain round drawn dial has its own versions inside dialC.
-    readonly property bool dialOverlay: style === "dial" && !(pArt === "" && pDial === "round" && dialSrc === "")
+    // S3g: every gauge type (not only dials) gets the face overlays (pattern, scan lines), cut to its own shape
+    readonly property bool dialOverlay: style !== "dial" || !(pArt === "" && pDial === "round" && dialSrc === "")
     Item {
         id: ovl
         anchors.fill: parent
+        z: g.layerZ("texture", 0)
         transform: Translate { x: g.bodyX; y: g.bodyY }
-        visible: g.dialOverlay
+        visible: g.dialOverlay && g.pTexture === "scan"       // S3g: only when there are scan lines to show
         Canvas {                          // scan lines (S3: inside the element's own outline)
             id: scanCv
             anchors.fill: parent
@@ -507,7 +624,7 @@ WidgetBase {
     Canvas {                          // face pattern (its own layer: over everything or behind the dial)
         id: pcv1
         anchors.fill: parent
-        transform: Translate { x: g.bodyX; y: g.bodyY }
+        transform: Translate { x: g.bodyX; y: g.bodyY }   // S3g: tilts with the gauge
         z: g.pBgLayer === "under" ? -1 : 45
         visible: g.dialOverlay && g.pBg !== "plain"
         onPaint: {
@@ -518,11 +635,15 @@ WidgetBase {
         Component.onCompleted: requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
+        onImageLoaded: requestPaint()
+        Connections { target: g; function onPatSrcChanged() { pcv1.requestPaint() } function onPatKeyChanged() { pcv1.requestPaint() }
+                                   function onPicKeyChanged() { pcv1.requestPaint() } }
         Connections { target: g; function onPBgChanged() { pcv1.requestPaint() } function onPatColorChanged() { pcv1.requestPaint() } function onPBgFitChanged() { pcv1.requestPaint() } function onPBgAmtChanged() { pcv1.requestPaint() } function onMirrorXChanged() { pcv1.requestPaint() } function onMirrorYChanged() { pcv1.requestPaint() } function onBgShapeChanged() { pcv1.requestPaint() } }
     }
     Canvas {                          // glass sheen (depth soft / rich), S3: inside the element's outline, only on shaped faces
         id: sheenCv
         anchors.fill: parent
+        transform: Translate { x: g.bodyX; y: g.bodyY }
         visible: g.lit3d && ["bar", "vbar", "segments", "arc"].indexOf(g.style) >= 0
         readonly property var key: [g.rich, g.bgShape, g.mirrorX, g.mirrorY, width, height, visible]
         onKeyChanged: requestPaint()
@@ -543,6 +664,13 @@ WidgetBase {
     readonly property string pVig: cl.vignette || "off"
     readonly property string pShim: cl.shimmer || "off"
     readonly property string pTilt: cl.tilt || "off"
+    readonly property real tiltA: pTilt === "left" ? -16 : (pTilt === "right" ? 16 : 0)     // S3g: every layer of the gauge tilts together
+    // S3g: each effect has its own layer: "under" (below the gauge's own drawing) or "over" (above it); "" keeps its usual place
+    function layerZ(part, usual) {
+        var v = cl["layer_" + part]
+        if (v === undefined || v === "") v = (part === "glass" || part === "vignette" || part === "shimmer") ? (cl.fxlayer || "") : ""
+        return v === "under" ? -1 : (v === "over" ? 46 : usual)
+    }
     readonly property string pTrail: cl.trail || "off"
     readonly property string pPeak: cl.peak || "off"
     readonly property string pShift: cl.shift || "off"
@@ -573,13 +701,15 @@ WidgetBase {
     readonly property real shiftFrac: shiftPoint > 0 ? Math.max(0.2, Math.min(1, (shiftPoint - spec.min) / (spec.max - spec.min))) : 1
     readonly property bool atLimit: cfg.type === "rpm" && !stale && shiftPoint > 0 && value >= shiftPoint
     Timer { interval: 110; repeat: true; running: g.atLimit && g.pShift !== "off" && !Config.reduceMotion; onTriggered: g.shiftBlink = !g.shiftBlink; onRunningChanged: if (!running) g.shiftBlink = false }
+    // S3g: glass and edge shading each have their own layer (they shared one before)
     Item {
-        id: fxLayer
+        id: glassLayer
         anchors.fill: parent
-        z: g.zFx
+        z: g.layerZ("glass", 40)
         enabled: false
         clip: true
-        visible: g.pGlass !== "off" || g.pVig !== "off" || g.pShim !== "off"
+        visible: g.pGlass !== "off"
+        transform: Translate { x: g.bodyX; y: g.bodyY }
         Canvas {                                      // glass reflection, S3: inside the element's own outline
             id: glassCv
             visible: g.pGlass !== "off"
@@ -598,6 +728,15 @@ WidgetBase {
                 c.restore()
             }
         }
+    }
+    Item {
+        id: vigLayer
+        anchors.fill: parent
+        z: g.layerZ("vignette", 40)
+        enabled: false
+        clip: true
+        visible: g.pVig !== "off"
+        transform: Translate { x: g.bodyX; y: g.bodyY }
         EdgeShade {                                   // edge shading: soft / strong vignette, or a curved-screen look
             id: fxVig
             anchors.fill: parent
@@ -618,6 +757,15 @@ WidgetBase {
                                    : Qt.rgba(Theme.bg.r * (1 - behind.a) + behind.r * behind.a, Theme.bg.g * (1 - behind.a) + behind.g * behind.a,
                                              Theme.bg.b * (1 - behind.a) + behind.b * behind.a, 1))      // a see-through card seen over the screen
         }
+    }
+    Item {
+        id: fxLayer                                   // the light sweep
+        anchors.fill: parent
+        z: g.layerZ("shimmer", 40)
+        enabled: false
+        clip: true
+        visible: g.pShim !== "off"
+        transform: Translate { x: g.bodyX; y: g.bodyY }
         Item {                                        // S3: holds the sweep so it can be cut to the outline
             id: shimHost
             anchors.fill: parent
@@ -664,9 +812,10 @@ WidgetBase {
         }
     }
     Item {                                            // needle trail: faded copies of the needle that follow it a moment later (plain round dial)
+        id: trailLayer
         anchors.centerIn: parent
         width: Math.min(parent.width, parent.height); height: width
-        z: 39
+        z: g.layerZ("trail", 39)
         visible: g.pTrail !== "off" && g.roundShape
         Repeater {
             model: 3
@@ -685,9 +834,10 @@ WidgetBase {
         }
     }
     Item {                                            // peak marker (plain round dial)
+        id: peakLayer
         anchors.centerIn: parent
         width: Math.min(parent.width, parent.height); height: width
-        z: 39
+        z: g.layerZ("peak", 39)
         visible: g.pPeak === "on" && g.roundShape
         rotation: g.mirrorX < 0 ? 135 - 270 * g.peakF : -135 + 270 * g.peakF
         Rectangle {
@@ -720,7 +870,8 @@ WidgetBase {
         var w = width, h = height, sz = Math.max(4, Math.min(w, h) * (pShift === "leds" ? 0.036 : 0.032)), x, y, rot, a, r, cx, cy
         var k = shiftShape
         if (k === "step") {
-            var P = [[w * 0.06, h * 0.92], [w * 0.38, h * 0.2], [w * 0.95, h * 0.2]]
+            var pad0 = Math.max(3, h * 0.07) * 0.7, topY = Math.max(3, h * 0.07) * 2.3 + h * 0.05     // S3g: as stepC draws it
+            var P = [[pad0, h - pad0], [w * 0.34, topY], [w - pad0, topY]]
             var dx = P[1][0] - P[0][0], dy = P[1][1] - P[0][1], l1 = Math.sqrt(dx * dx + dy * dy), l2 = P[2][0] - P[1][0], d = t * (l1 + l2)
             var lw = Math.max(3, h * 0.07), off = (shOuter ? -1 : 1) * lw * 1.5, ux, uy, bx, by
             if (d <= l1) { ux = dx / l1; uy = dy / l1; bx = P[0][0] + ux * d; by = P[0][1] + uy * d }
@@ -930,8 +1081,12 @@ WidgetBase {
                 height: dialRoot.d
 
                 Image {                       // dial face from the theme folder (if any)
+                    id: faceImg
                     anchors.fill: parent
                     visible: g.dialSrc !== ""
+                    transform: [ Scale { origin.x: faceImg.width / 2; origin.y: faceImg.height / 2; xScale: g.pv("face", "s", 1); yScale: g.pv("face", "s", 1) },
+                                 Rotation { origin.x: faceImg.width / 2; origin.y: faceImg.height / 2; angle: g.pv("face", "r", 0) },
+                                 Translate { x: g.pv("face", "x", 0) * faceImg.width; y: g.pv("face", "y", 0) * faceImg.height } ]   // S3g
                     source: g.dialSrc
                     sourceSize.width: width
                     sourceSize.height: height
@@ -940,10 +1095,33 @@ WidgetBase {
                     cache: false
                 }
 
+                Canvas {                      // S3g: the dial centre filled with your own gradient (Style tab > Dial centre gradient)
+                    id: faceGradCv
+                    anchors.fill: parent
+                    readonly property var fg: g.cl.face_grad || null
+                    readonly property string fgKey: JSON.stringify(fg)
+                    visible: g.dialSrc === "" && fg !== null && fg.stops !== undefined && fg.stops.length >= 2
+                    onFgKeyChanged: requestPaint()
+                    onVisibleChanged: requestPaint()
+                    onPaint: {
+                        var c = getContext("2d"); c.reset()
+                        if (!visible) return
+                        var w = width, r = w * 0.5, gr
+                        if (fg.radial === true) gr = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, r)
+                        else {
+                            var a = (Number(fg.angle) || 0) * Math.PI / 180, dx = Math.sin(a) * r, dy = Math.cos(a) * r
+                            gr = c.createLinearGradient(w / 2 - dx, w / 2 - dy, w / 2 + dx, w / 2 + dy)
+                        }
+                        for (var i = 0; i < fg.stops.length; ++i) gr.addColorStop(Math.max(0, Math.min(1, Number(fg.stops[i][0]))), "" + fg.stops[i][1])
+                        c.fillStyle = gr; c.beginPath(); c.arc(w / 2, w / 2, r * 0.985, 0, Math.PI * 2); c.fill()
+                    }
+                    Component.onCompleted: requestPaint()
+                    onWidthChanged: requestPaint()
+                }
                 Canvas {                      // lit dial face: lighter in the middle, dark rim, inner shadow under the bezel
                     id: pcv3
                     anchors.fill: parent
-                    visible: g.dialSrc === "" && g.lit3d
+                    visible: g.dialSrc === "" && g.lit3d && !faceGradCv.visible
                     onPaint: {
                         var c = getContext("2d"); c.reset()
                         var w = width, r = w * 0.5
@@ -978,8 +1156,12 @@ WidgetBase {
                         }
                         Component.onCompleted: requestPaint()
                         onWidthChanged: requestPaint()
+                        onImageLoaded: requestPaint()                 // S3g: a picture pattern has loaded
                         Connections {
                             target: g
+                            function onPatSrcChanged() { pcv4.requestPaint() }
+                            function onPatKeyChanged() { pcv4.requestPaint() }
+                            function onPicKeyChanged() { pcv4.requestPaint() }
                             function onPBgChanged() { pcv4.requestPaint() }
                             function onPatColorChanged() { pcv4.requestPaint() }
                             function onPBgFitChanged() { pcv4.requestPaint() }
@@ -1048,7 +1230,7 @@ WidgetBase {
                         height: g.pScale === "dots" ? width
                                 : face.width * (g.pScale === "bars" ? (major ? 0.11 : 0.07) : (major ? 0.085 : 0.05))
                         x: face.width / 2 - width / 2
-                        y: face.width * 0.02
+                        y: face.width * (g.numOut ? 0.11 : 0.02)        // S3g: the ticks move in when the numbers sit outside them
                         radius: g.pScale === "bars" ? width * 0.15 : width / 2
                         color: lit ? (inRed ? g.redZone : g.tickColor)
                                    : (inRed ? Qt.tint(Theme.light ? "#FFFFFF" : "#000000", Qt.rgba(g.redZone.r, g.redZone.g, g.redZone.b, Theme.light ? 0.28 : 0.35)) : g.dimColor)
@@ -1064,7 +1246,7 @@ WidgetBase {
                     visible: g.dialSrc === "" && g.markFrac >= 0
                     width: face.width * 0.03; height: face.width * 0.13
                     x: face.width / 2 - width / 2
-                    y: face.width * 0.01
+                    y: face.width * (g.numOut ? 0.1 : 0.01)
                     radius: width / 2
                     color: g.markColor
                     transform: Rotation {
@@ -1097,8 +1279,8 @@ WidgetBase {
                         readonly property real a: (-135 + 270 * index / g.nLab(6)) * Math.PI / 180
                         readonly property real v: g.spec.min + index * (g.maxV - g.spec.min) / g.nLab(6)
                         width: face.width * 0.16; height: face.width * 0.1
-                        x: face.width / 2 + Math.sin(a) * face.width * 0.33 - width / 2
-                        y: face.width / 2 - Math.cos(a) * face.width * 0.33 - height / 2
+                        x: face.width / 2 + Math.sin(a) * face.width * (g.numOut ? 0.455 : 0.33) - width / 2      // S3g: outside the ticks
+                        y: face.width / 2 - Math.cos(a) * face.width * (g.numOut ? 0.455 : 0.33) - height / 2
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         font.pixelSize: Math.max(6, face.width * (g.pScale === "wedge" ? 0.1 : 0.07))
@@ -1119,11 +1301,12 @@ WidgetBase {
                     smooth: true
                     cache: false
                     opacity: g.flash
-                    transform: Rotation {
-                        origin.x: needleImg.width / 2
-                        origin.y: needleImg.height / 2
-                        angle: -135 + 270 * g.dfrac
-                    }
+                    // S3g: size and pivot offset (Style tab > Pictures > Needle), then the turn with the value
+                    transform: [ Scale { origin.x: needleImg.width / 2; origin.y: needleImg.height / 2; xScale: g.pv("needle", "s", 1); yScale: g.pv("needle", "s", 1) },
+                                 Translate { x: g.pv("needle", "x", 0) * needleImg.width; y: g.pv("needle", "y", 0) * needleImg.height },
+                                 Rotation { origin.x: needleImg.width / 2 + g.pv("needle", "x", 0) * needleImg.width
+                                            origin.y: needleImg.height / 2 + g.pv("needle", "y", 0) * needleImg.height
+                                            angle: -135 + 270 * g.dfrac + g.pv("needle", "r", 0) } ]
                 }
 
                 Canvas {                      // built-in needle (shape from the "needle" part, glow from the "glow" part)
@@ -1133,10 +1316,10 @@ WidgetBase {
                     opacity: g.flash
                     onPaint: {
                         var c = getContext("2d"); c.reset()
-                        var w = width, cx = w / 2, cy = w / 2, L = w * 0.36, k = g.pNeedle
+                        var w = width, cx = w / 2, cy = w / 2, L = w * Math.max(g.needleOut, g.needleIn + 0.03), k = g.pNeedle
                         var col = g.mainColor
                         var lw = k === "bar" ? w * 0.04 : (k === "line" ? w * 0.014 : w * 0.02)
-                        var tail = w * 0.04
+                        var tail = g.needleIn > 0 ? -w * g.needleIn : w * 0.04       // S3g: a needle that starts away from the centre has no tail
                         function body(width_, a) {
                             c.strokeStyle = Qt.rgba(col.r, col.g, col.b, a)
                             c.lineWidth = width_
@@ -1169,13 +1352,13 @@ WidgetBase {
                             body(lw * 2.2, 0.35)
                             body(lw, 1)
                             c.strokeStyle = Qt.rgba(1, 1, 1, 0.55); c.lineWidth = Math.max(1, lw * 0.35); c.lineCap = "round"
-                            c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx, cy - L * 0.97); c.stroke()
+                            c.beginPath(); c.moveTo(cx, cy + (g.needleIn > 0 ? tail : 0)); c.lineTo(cx, cy - L * 0.97); c.stroke()
                         } else {
                             body(lw, 1)
                         }
                         if (g.rich && k !== "glow") {                   // specular highlight along the needle
                             c.strokeStyle = Qt.rgba(1, 1, 1, 0.35); c.lineWidth = Math.max(1, lw * 0.3); c.lineCap = "round"
-                            c.beginPath(); c.moveTo(cx - lw * 0.15, cy); c.lineTo(cx - lw * 0.15, cy - L * 0.95); c.stroke()
+                            c.beginPath(); c.moveTo(cx - lw * 0.15, cy + (g.needleIn > 0 ? tail : 0)); c.lineTo(cx - lw * 0.15, cy - L * 0.95); c.stroke()
                         }
                     }
                     Component.onCompleted: requestPaint()
@@ -1186,12 +1369,26 @@ WidgetBase {
                         function onPNeedleChanged() { needleCv.requestPaint() }
                         function onPGlowChanged() { needleCv.requestPaint() }
                         function onPDepthChanged() { needleCv.requestPaint() }
+                        function onNeedleInChanged() { needleCv.requestPaint() } function onNeedleOutChanged() { needleCv.requestPaint() }
                     }
                     transform: Rotation {
                         origin.x: needleCv.width / 2
                         origin.y: needleCv.height / 2
                         angle: -135 + 270 * g.dfrac
                     }
+                }
+                Image {                       // S3g: a ring picture (bezel / scale ring) over the face and needle; it does not turn
+                    id: ringImg
+                    anchors.fill: parent
+                    visible: g.ringSrc !== ""
+                    source: g.ringSrc
+                    sourceSize.width: width; sourceSize.height: height
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true; cache: false
+                    z: g.ringUnder ? -1 : 2
+                    transform: [ Scale { origin.x: ringImg.width / 2; origin.y: ringImg.height / 2; xScale: g.pv("ring", "s", 1); yScale: g.pv("ring", "s", 1) },
+                                 Rotation { origin.x: ringImg.width / 2; origin.y: ringImg.height / 2; angle: g.pv("ring", "r", 0) },
+                                 Translate { x: g.pv("ring", "x", 0) * ringImg.width; y: g.pv("ring", "y", 0) * ringImg.height } ]
                 }
                 Canvas {                      // domed hub cap (depth soft / rich)
                     id: pcv7
@@ -1287,10 +1484,27 @@ WidgetBase {
                 id: cv
                 anchors.centerIn: parent
                 width: arcRoot.d; height: arcRoot.d
+                property int litN: -1
                 onPaint: {
                     var c = getContext("2d"); c.reset()
-                    var r = width * 0.43, lw = width * 0.085, cx = width / 2, cy = height / 2
+                    var lw = width * 0.085 * g.segW, r = Math.max(lw, width * 0.5 - lw / 2 - width * 0.03), cx = width / 2, cy = height / 2
                     var a0 = Math.PI * 0.75, sweep = Math.PI * 1.5
+                    if (g.segN > 0) {                              // S3g: a segmented ring
+                        var nS = g.segN, rsS = g.spec.red >= 0 ? (g.spec.red - g.spec.min) / (g.maxV - g.spec.min) : 2
+                        c.lineCap = "butt"; c.lineWidth = lw
+                        for (var si = 0; si < nS; ++si) {
+                            var t0 = si / nS, t1 = (si + 1) / nS, half = g.segGap / nS / 2
+                            var inR = t1 > rsS + 1e-6, lit = !g.stale && t1 - 0.5 / nS <= g.dfrac
+                            c.strokeStyle = lit ? "" + (inR ? g.segRed : g.mainColor)
+                                                : (inR ? Qt.rgba(g.segRed.r, g.segRed.g, g.segRed.b, 0.35) : "" + g.dimColor)
+                            c.beginPath(); c.arc(cx, cy, r, a0 + sweep * (t0 + half), a0 + sweep * (t1 - half)); c.stroke()
+                        }
+                        if (g.markFrac >= 0) {
+                            c.strokeStyle = "" + g.markColor; c.lineWidth = lw * 1.5
+                            c.beginPath(); c.arc(cx, cy, r, a0 + sweep * g.markFrac - 0.03, a0 + sweep * g.markFrac + 0.03); c.stroke()
+                        }
+                        return
+                    }
                     c.lineCap = "round"; c.lineWidth = lw
                     c.strokeStyle = "" + g.dimColor
                     c.beginPath(); c.arc(cx, cy, r, a0, a0 + sweep); c.stroke()
@@ -1313,9 +1527,13 @@ WidgetBase {
                 onWidthChanged: requestPaint()
                 Connections {
                     target: g
-                    function onDfracChanged() { cv.requestPaint() } function onLimKeyChanged() { cv.requestPaint() }
+                    // S3g: a segmented ring only repaints when a segment lights or goes out
+                    function onDfracChanged() { var k = g.segN > 0 ? Math.floor(g.dfrac * g.segN + 0.5) : -1
+                                                if (g.segN <= 0 || k !== cv.litN) { cv.litN = k; cv.requestPaint() } }
+                    function onLimKeyChanged() { cv.requestPaint() }
                     function onMainColorChanged() { cv.requestPaint() }
                     function onStaleChanged() { cv.requestPaint() }
+                    function onSegKeyChanged() { cv.litN = -1; cv.requestPaint() }              // S3g: segments
                 }
             }
             FitText {
@@ -1349,7 +1567,7 @@ WidgetBase {
         id: segC
         Item {
             id: segRoot
-            readonly property int n: 24
+            readonly property int n: g.segN > 0 ? g.segN : 24                 // S3g: the segment settings apply here too
             FitText {
                 isLabel: true
                 visible: g.tLab
@@ -1373,8 +1591,8 @@ WidgetBase {
             }
             Row {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: parent.height * 0.5
-                spacing: width * 0.012
+                height: parent.height * 0.5 * Math.min(1.8, g.segW)
+                spacing: width * 0.012 * (g.segGap / 0.25)
                 Repeater {
                     model: segRoot.n
                     delegate: Rectangle {
@@ -1382,10 +1600,10 @@ WidgetBase {
                         readonly property real pos: (index + 1) / segRoot.n
                         readonly property bool inRed: g.spec.red >= 0 && pos > (g.spec.red - g.spec.min) / (g.maxV - g.spec.min)
                         readonly property bool lit: !g.stale && pos - 0.5 / segRoot.n <= g.dfrac
-                        width: (segRoot.width - (segRoot.n - 1) * segRoot.width * 0.012) / segRoot.n
+                        width: (segRoot.width - (segRoot.n - 1) * segRoot.width * 0.012 * (g.segGap / 0.25)) / segRoot.n
                         height: parent.height
                         radius: width * 0.25
-                        color: lit ? (inRed ? g.redZone : g.tickColor)
+                        color: lit ? (inRed ? g.segRed : g.tickColor)
                                    : Qt.tint(Theme.light ? "#FFFFFF" : "#000000", Qt.rgba(g.dimColor.r, g.dimColor.g, g.dimColor.b, 0.9))
                         opacity: lit ? g.flash : 1
                     }
@@ -1673,7 +1891,10 @@ WidgetBase {
                 onPaint: {
                     var c = getContext("2d"); c.reset()
                     var w = width, h = height
-                    var P = [[w * 0.06, h * 0.92], [w * 0.38, h * 0.2], [w * 0.95, h * 0.2]]
+                    // S3g: the path runs right into the item's corners (just the bar's own half-width in), so stretching
+                    // the item to the screen edge takes the bar to the edge; the top leaves room for the numbers above it
+                    var pad0 = Math.max(3, h * 0.07) * 0.7, topY = Math.max(3, h * 0.07) * 2.3 + h * 0.05
+                    var P = [[pad0, h - pad0], [w * 0.34, topY], [w - pad0, topY]]
                     var l1 = Math.sqrt(Math.pow(P[1][0] - P[0][0], 2) + Math.pow(P[1][1] - P[0][1], 2)), l2 = P[2][0] - P[1][0], L = l1 + l2
                     function at(t) {                       // point at fraction t along the path
                         var d = t * L
@@ -1753,7 +1974,13 @@ WidgetBase {
                         c.beginPath(); c.arc(qm[0], qm[1], lw * 0.75, 0, Math.PI * 2); c.fill()
                     }
                     if (g.dfrac > 0.004) {
-                        if (g.glowOn && bar !== "dots") stroke(g.dfrac, Qt.rgba(g.mainColor.r, g.mainColor.g, g.mainColor.b, 0.2), lw * 2)
+                        if (g.glowOn) {                            // S3g: the glow is part of the bar: soft wider strokes along the lit part
+                            var gs = g.pGlow === "strong" ? 1 : 0.6, gm = g.mainColor
+                            c.save(); c.lineCap = "round"
+                            for (var gi = 2; gi >= 1; --gi)               // two strokes: light enough to draw on every value change
+                                stroke(g.dfrac, Qt.rgba(gm.r, gm.g, gm.b, gs * (0.08 + 0.08 * (2 - gi)) * (0.5 + 0.5 * g.dfrac)), lw * (1 + gi * (g.pGlow === "strong" ? 1.0 : 0.65)))
+                            c.restore()
+                        }
                         drawBar(g.dfrac, litStyle(), lw)
                         if (g.lit3d && bar === "solid") {                                     // glass highlight along the lit part
                             c.save(); c.translate(0, -lw * 0.2)
@@ -1794,7 +2021,7 @@ WidgetBase {
                     function onPDepthChanged() { stcv.requestPaint() } function onPArtChanged() { stcv.requestPaint() }
                     function onStaleChanged() { stcv.requestPaint() }
                     function onPGlowChanged() { stcv.requestPaint() }
-                    function onClChanged() { stcv.requestPaint() }              // S3e: bar artwork, colour shift
+                    function onStepKeyChanged() { stcv.requestPaint() }          // S3e: bar artwork, colour shift
                 }
             }
             FitText {

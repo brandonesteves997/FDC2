@@ -17,7 +17,8 @@ var singleTypes = ["zcar", "carplay", "roof", "clock", "obc", "volume", "gforce"
 
 // S3: Designs left the gallery (Layout and Style do that job); Shapes are their own group
 var categories = [ { k: "all", n: "All" }, { k: "gauges", n: "Gauges" }, { k: "lamps", n: "Lamps" }, { k: "car", n: "Car" },
-                   { k: "info", n: "Info" }, { k: "media", n: "Media" }, { k: "controls", n: "Controls" }, { k: "shapes", n: "Shapes" } ]
+                   { k: "info", n: "Info" }, { k: "media", n: "Media" }, { k: "controls", n: "Controls" }, { k: "shapes", n: "Shapes" },
+                   { k: "pictures", n: "Pictures" } ]       // S3g: Pictures come from the pictures folder
 
 // every card in the parts gallery: what it adds (type + starting settings) and the words search matches
 var parts = [
@@ -53,6 +54,22 @@ var parts = [
 ]
 // S3: plain shapes (a card on its own, no gauge in it), one card each in the Shapes group
 var shapeParts = []
+// S3g: a Line item (start and end points, thickness, colour, glow) sits with the shapes
+var lineParts = [
+    { id: "line_h", type: "line", cat: "shapes", n: "Line", h: "A straight line: horizon, bracket, frame", kw: "line rule horizon bracket frame stroke",
+      cluster: { x0: 0, y0: 0.5, x1: 1, y1: 0.5, lw: 4, col: "accent", glow: "off" } },
+    { id: "line_glow", type: "line", cat: "shapes", n: "Glowing line", h: "A line with a soft glow", kw: "line neon glow horizon laser",
+      cluster: { x0: 0, y0: 0.5, x1: 1, y1: 0.5, lw: 4, col: "accent", glow: "soft" } } ]
+// S3g: one card for each picture in the pictures folder (pics: Studio.assets.pictures)
+function pictureParts(pics, q) {
+    var out = []
+    for (var i = 0; i < (pics || []).length; ++i) {
+        var p = { id: "pic_" + pics[i].name, type: "picture", cat: "pictures", n: pics[i].name, h: "From your pictures folder",
+                  kw: "picture image logo " + pics[i].name, file: pics[i].file, url: pics[i].url }
+        if (partMatches(p, "pictures", q)) out.push(p)
+    }
+    return out
+}
 function buildShapeParts() {
     for (var i = 0; i < shapeList.length; ++i) {
         var k = shapeList[i].k === "" ? "rect" : shapeList[i].k
@@ -62,13 +79,20 @@ function buildShapeParts() {
 }
 // the gallery: in All, the shapes are one card that opens the Shapes group
 var shapesGroupCard = { id: "shapes_group", type: "shape", cat: "all", group: true, n: "Shapes", h: "Plain shapes and cards", kw: "shape card panel", shape: "pod" }
-function galleryParts(cat, q) {
+function galleryParts(cat, q, pics) {
     var out = [], i
-    if (cat === "shapes") { for (i = 0; i < shapeParts.length; ++i) if (partMatches(shapeParts[i], "shapes", q)) out.push(shapeParts[i]); return out }
+    if (cat === "pictures") return pictureParts(pics, q)
+    if (cat === "shapes") {
+        for (i = 0; i < lineParts.length; ++i) if (partMatches(lineParts[i], "shapes", q)) out.push(lineParts[i])
+        for (i = 0; i < shapeParts.length; ++i) if (partMatches(shapeParts[i], "shapes", q)) out.push(shapeParts[i]); return out }
     for (i = 0; i < parts.length; ++i) if (partMatches(parts[i], cat, q)) out.push(parts[i])
     if (cat === "all") {
         if (q === "") out.push(shapesGroupCard)
-        else for (i = 0; i < shapeParts.length; ++i) if (partMatches(shapeParts[i], "shapes", q)) out.push(shapeParts[i])
+        else {
+            for (i = 0; i < lineParts.length; ++i) if (partMatches(lineParts[i], "shapes", q)) out.push(lineParts[i])
+            for (i = 0; i < shapeParts.length; ++i) if (partMatches(shapeParts[i], "shapes", q)) out.push(shapeParts[i])
+            out = out.concat(pictureParts(pics, q))
+        }
     }
     return out
 }
@@ -85,6 +109,7 @@ function partMatches(p, cat, q) {
 function newItemProps(p) {
     var t = p.type
     if (t === "shape") return { type: t, style: "", bare: false, shape: p.shape || "rect", clip: false, fade: 0, cluster: ({}), fx: { card: "gradient" } }
+    if (t === "picture" || t === "line") return { type: t, style: "", bare: true, shape: "", clip: false, fade: 0, cluster: p.cluster ? copy(p.cluster) : ({}) }   // S3g
     var bare = ["carplay", "obc", "roof", "volume", "controls", "camera"].indexOf(t) < 0
     return { type: t, style: (t === "rpm" || t === "speed") ? "dial" : "bar", bare: bare, shape: bare ? "" : (t === "camera" ? "" : "slant"),
              clip: t === "carplay" || t === "camera", fade: t === "carplay" ? 0.15 : 0, cluster: p.cluster ? copy(p.cluster) : ({}) }
@@ -94,7 +119,8 @@ function defaultRect(t, aspect) {
     var z = zones(aspect), pick
     function zi(g, n) { for (var i = 0; i < z.length; ++i) if (z[i].g === g && z[i].n === n) return z[i]; return z[0] }
     if (t === "zcar" || t === "carplay") pick = zi("Centre", "Centre stage")
-    else if (t === "shape") pick = zi("Inner top", "Middle")
+    else if (t === "shape" || t === "picture") pick = zi("Inner top", "Middle")
+    else if (t === "line") { var lz = zi("Inner top", "Middle"); return { x: lz.x, y: lz.y + lz.h * 0.4, w: lz.w, h: Math.max(0.02, lz.h * 0.2) } }   // S3g
     else if (t === "camera") pick = zi("Right side", "Top")
     else if (t === "lamps" || t === "volume") pick = zi("Outer bottom", "Middle")
     else if (t === "controls") pick = zi("Right side", "Bottom")
@@ -148,6 +174,12 @@ var lmpLamps = [ { k: "left", n: "Left indicator" }, { k: "right", n: "Right ind
                  { k: "engine", n: "Engine" }, { k: "dsc", n: "DSC active" }, { k: "dscoff", n: "DSC off" }, { k: "sport", n: "Sport" },
                  { k: "cruise", n: "Cruise control" }, { k: "doorR", n: "Door driver" }, { k: "doorL", n: "Door passenger" },
                  { k: "lock", n: "Locked" }, { k: "rev", n: "Reverse" } ]
+// S3g: the lamps in their lists (the same groups the car uses), for picking a Single lamp
+var lmpLists = [ { k: "signals", n: "Indicators", lamps: ["left", "hazard", "right"] },
+                 { k: "lights", n: "Lights", lamps: ["beam", "high", "fog"] },
+                 { k: "warn", n: "Warnings", lamps: ["hand", "brake", "engine", "dsc", "dscoff"] },
+                 { k: "status", n: "Status", lamps: ["sport", "cruise", "doorR", "doorL", "lock", "rev"] } ]
+function lampListOf(lamp) { for (var i = 0; i < lmpLists.length; ++i) if (lmpLists[i].lamps.indexOf(lamp) >= 0) return lmpLists[i].k; return "signals" }
 var lmpLooks = [ { k: "oem", n: "OEM", h: "Symbols, faint until lit" }, { k: "glow", n: "Glow", h: "A soft halo when lit" },
                  { k: "chip", n: "Tile", h: "A tile that fills when lit" }, { k: "led", n: "LED bar", h: "A small bar under the symbol" } ]
 var lmpShows = [ { k: "always", n: "Always visible", h: "Dim when off" }, { k: "lit", n: "Only when lit", h: "Hidden until on" } ]
@@ -155,6 +187,14 @@ var ctlGroups = [ { k: "roof", n: "Roof" }, { k: "window", n: "Windows" }, { k: 
                   { k: "camera", n: "Camera" } ]
 var ctlVariants = [ { k: "full", n: "Full set", h: "Every button of the set" }, { k: "single", n: "Single button", h: "One button for the main action" },
                     { k: "menu", n: "Sub menu", h: "One button that opens the full set" } ]
+// S3g: the buttons each set has, for "Single button" (the first is the set's main action)
+var ctlButtons = {
+    roof: [ { k: "rtoggle", n: "Open / close" }, { k: "ropen", n: "Open" }, { k: "rclose", n: "Close" } ],
+    window: [ { k: "wtoggle", n: "Both windows up / down" }, { k: "wdu", n: "Driver up" }, { k: "wdd", n: "Driver down" }, { k: "wpu", n: "Passenger up" }, { k: "wpd", n: "Passenger down" } ],
+    volume: [ { k: "vvol", n: "Volume" }, { k: "vmute", n: "Mute" }, { k: "vsrc", n: "Source" } ],
+    bright: [ { k: "bri", n: "Brightness" }, { k: "bday", n: "Day" }, { k: "bnight", n: "Night" } ],
+    climate: [ { k: "ctemp", n: "Temperature" }, { k: "cfan", n: "Fan" }, { k: "cac", n: "A/C" }, { k: "crecirc", n: "Recirculation" }, { k: "cdef", n: "Defrost" } ],
+    camera: [ { k: "cam", n: "Rear camera" } ] }
 var ctlLooks = [ { k: "oem", n: "OEM iDrive", h: "Notched buttons, slider beside" }, { k: "glass", n: "Round glass", h: "Round buttons grow into a slider" },
                  { k: "pill", n: "Flat pill", h: "Flat pills, slider beside" }, { k: "retro", n: "Retro hardware", h: "Chunky buttons grow into a fader" } ]
 function nameIn(list, k, d) { for (var i = 0; i < list.length; ++i) if (list[i].k === k) return list[i].n; return d }
@@ -164,6 +204,8 @@ function itemName(o) {
     var cl = o.cluster || {}
     if (o.type === "controls") return (cl.group === "camera" ? "Camera button" : nameIn(ctlGroups, cl.group || "roof", "Roof") + " controls")
     if (o.type === "shape") return nameIn(shapeList, o.shape || "", "Shape") + " shape"
+    if (o.type === "picture") return "Picture" + (cl.pic ? ": " + cl.pic : "")       // S3g
+    if (o.type === "line") return "Line"
     if (o.type === "lamps") {
         var g = cl.group || "all"
         if (g === "one") return nameIn(lmpLamps, cl.lamp || "left", "Lamp") + " lamp"
@@ -240,6 +282,8 @@ function relevant(o, cat) {
     if (cat === "bglayer") return relevant(o, "bg") && !!cl.bg && cl.bg !== "plain"
     var r = renderer(o), list = (caps[r] || ["depth"]).slice()
     if (isDialRenderer(r)) list = list.concat(["glass", "vignette", "shimmer", "tilt"])
+    // S3g: every other gauge type gets the same effects, each cut to the gauge's own shape (bar, upright bar ...)
+    else if (r !== "gforce") list = list.concat(["glow", "startup", "bg", "texture", "glass", "vignette", "shimmer", "tilt", "depth"]).filter(function (x, i, a) { return a.indexOf(x) === i })
     if (r === "dial") list = list.concat(["trail", "peak"])
     if ((isDialRenderer(r) || r === "barflat" || r === "bar") && o.type === "rpm") list.push("shift")
     return list.indexOf(cat) >= 0
@@ -416,7 +460,17 @@ function edgeIndex(o) {
 // S3: where a glow goes, for the gauge's Glow part and warning glow, and for a card's glow
 // S3: patterns a card can have (the same set as a gauge face)
 var cardPatterns = [ { k: "", n: "None" }, { k: "grid", n: "Grid" }, { k: "dots", n: "Dot matrix" }, { k: "lines", n: "Lines" }, { k: "diag", n: "Diagonal" },
-                     { k: "cross", n: "Crosses" }, { k: "checker", n: "Checker" }, { k: "carbon", n: "Carbon" }, { k: "brushed", n: "Brushed metal" }, { k: "hex", n: "Hex mesh" } ]
+                     { k: "cross", n: "Crosses" }, { k: "checker", n: "Checker" }, { k: "carbon", n: "Carbon" }, { k: "brushed", n: "Brushed metal" }, { k: "hex", n: "Hex mesh" },
+                     { k: "persp", n: "Perspective grid" }, { k: "sunset", n: "Sunset" } ]
+// S3g: how a card comes in when the screen starts
+var cardStarts = [ { k: "", n: "None" }, { k: "fade", n: "Fade in" }, { k: "grow", n: "Grow in" }, { k: "drop", n: "Drop in" } ]
+var cardTilts = [ { k: "", n: "Off" }, { k: "left", n: "Tilt left" }, { k: "right", n: "Tilt right" } ]
+var cardGlows = [ { k: "", n: "Off" }, { k: "soft", n: "Soft" }, { k: "strong", n: "Strong" } ]
+var cardScreens = [ { k: "", n: "None" }, { k: "scan", n: "Scan lines" } ]
+var cardSheens = [ { k: "", n: "Off" }, { k: "soft", n: "Soft sheen" }, { k: "rich", n: "Rich sheen" } ]
+var cardGlass = [ { k: "", n: "Off" }, { k: "soft", n: "Soft" }, { k: "strong", n: "Strong" } ]
+var cardShades = [ { k: "", n: "Off" }, { k: "soft", n: "Soft" }, { k: "strong", n: "Strong" } ]
+var cardSweeps = [ { k: "", n: "Off" }, { k: "soft", n: "Soft" }, { k: "bright", n: "Bright" } ]
 var glowDirs = [ { k: "", n: "Inside" }, { k: "out", n: "Outside" }, { k: "both", n: "Both" }, { k: "centre", n: "From the centre" } ]
 var alignList = [ { k: "", n: "Auto" }, { k: "left", n: "Left" }, { k: "centre", n: "Centre" }, { k: "right", n: "Right" } ]
 function isInfoType(t) { return t === "clock" || t === "obc" }
@@ -533,6 +587,8 @@ function gaugeRoleName(r, c) {
     case "artFrom": return "Start colour"
     case "artTo": return "End colour"
     case "pattern": return "Face pattern"
+    case "patSky": return "Pattern sky"
+    case "patSun": return "Sunset sun"
     case "needleHub": return "Needle cap"
     case "infill": return c === "seg" ? "Lit segments" : (c === "textRule" ? "Rule" : "Lit marks")
     case "dialText": return dig ? "Digits" : "Big number"
@@ -552,7 +608,9 @@ function colourRoles(o) {
         var stepArt = cl.art && cl.art.indexOf("step_") === 0
         if (stepArt) keys.push("artFrom", "artTo")
         for (var i = 0; i < order.length; ++i) if (have.indexOf(order[i]) >= 0 && !(stepArt && order[i] === "needle")) keys.push(order[i])
-        if ((o.style || "dial") === "dial" && cl.bg && cl.bg !== "plain") keys.push("pattern")
+        if (cl.bg && cl.bg !== "plain" && cl.bg !== "picture") keys.push("pattern")      // S3g: every gauge type has patterns
+        if (cl.bg === "persp" || cl.bg === "sunset") keys.push("patSky")
+        if (cl.bg === "sunset") keys.push("patSun")
         keys.push("warningZone", "redZone")
     } else {
         switch (t) {
@@ -566,7 +624,7 @@ function colourRoles(o) {
         case "carplay": keys = ["accent"]; break
         case "zcar": keys = ["carLines", "carRoof", "carWheels", "carGlass", "carPaint", "roadMarks", "carHighlight", "carFault", "carHeadlights", "carHighbeam", "carTaillights", "carSignal", "carReverse"]; break
         case "lamps": keys = cl.show === "lit" ? [] : ["lampOff"]; break
-        case "shape": case "camera": keys = []; break
+        case "shape": case "camera": case "picture": case "line": keys = []; break
         }
     }
     if (o.bare !== true) keys = keys.concat(["card", "cardBorder"])

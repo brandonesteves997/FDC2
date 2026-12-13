@@ -102,10 +102,15 @@ class ThemeManager : public QObject
     Q_PROPERTY(bool sportPreview READ sportPreview NOTIFY changed)   // menu "Preview Sport" is on
     Q_PROPERTY(QVariantMap dials READ dials NOTIFY changed)        // gauge name or "default" -> SVG url
     Q_PROPERTY(QVariantMap needles READ needles NOTIFY changed)
+    Q_PROPERTY(QVariantMap pictures READ pictures NOTIFY changed)  // S3g: Picture items' files (pictures/ folder), by name
     Q_PROPERTY(QColor dialText READ dialText NOTIFY changed)       // the numbers on gauges (own colour, default = needle)
     Q_PROPERTY(bool outlines READ outlines NOTIFY changed)         // thin line round cards / centre viewport
     Q_PROPERTY(QVariantMap infoArt READ infoArt NOTIFY changed)    // "clock" / "obc" / "default" -> picture url (info/ folder)
     Q_PROPERTY(QString clockStyle READ clockStyle NOTIFY changed)  // stacked | big | inline
+    // S3g: a picture behind the whole screen (Colours > Background): its name, its file and how it sits
+    Q_PROPERTY(QString bgPicture READ bgPicture NOTIFY changed)
+    Q_PROPERTY(QString bgPictureUrl READ bgPictureUrl NOTIFY changed)
+    Q_PROPERTY(QVariantMap bgPicPlace READ bgPicPlace NOTIFY changed)
     Q_PROPERTY(QString obcStyle READ obcStyle NOTIFY changed)      // list | columns
     Q_PROPERTY(bool editing READ editing NOTIFY editingChanged)           // colour editor is open
     Q_PROPERTY(bool editIsSaved READ editIsSaved NOTIFY editingChanged)   // editing a preset that can be overwritten
@@ -133,10 +138,13 @@ public:
         qreal radius = 1.0;
         bool light = false, shift = false;
         QVariantMap dials, needles;                   // graphics found in the theme folder
+        QVariantMap pictures;                         // S3g: pictures/ (Picture items)
         QVariantMap infoArt;                          // pictures from the theme's info/ folder
         QColor dialText;                              // invalid = same as needle
         bool outlines = true;
         QString clockStyle = "stacked", obcStyle = "list";
+        QString bgPicture;                            // S3g
+        QVariantMap bgPicPlace;
         QColor carPaint, carInk, roadMarks;
     };
 
@@ -209,12 +217,16 @@ public:
     qreal sweep() const { return m_sweep; }
     QVariantMap dials() const { return m.dials; }
     QVariantMap needles() const { return m.needles; }
+    QVariantMap pictures() const { return m.pictures; }
 
     Q_INVOKABLE void cycle();                         // next theme in the list (quick tap-through)
     QColor dialText() const { return m.dialText; }
     bool outlines() const { return m.outlines; }
     QVariantMap infoArt() const { return m.infoArt; }
     QString clockStyle() const { return m.clockStyle; }
+    QString bgPicture() const { return m.bgPicture; }
+    QString bgPictureUrl() const { return m.bgPicture.isEmpty() ? QString() : m.pictures.value(m.bgPicture).toString(); }
+    QVariantMap bgPicPlace() const { return m.bgPicPlace; }
     QString obcStyle() const { return m.obcStyle; }
     bool editing() const { return m_editing; }
     bool editIsSaved() const { return m_editing && !m_editNew; }   // SAVE works on every preset, built-in ones too; a NEW preset only has SAVE NEW
@@ -228,6 +240,7 @@ public:
     Q_INVOKABLE void setEditOutlines(bool on);
     Q_INVOKABLE void setEditClockStyle(const QString &style);       // stacked | big | inline
     Q_INVOKABLE void setEditObcStyle(const QString &style);         // list | columns
+    Q_INVOKABLE void setEditBgPicture(const QString &name, const QVariantMap &place);   // S3g
     Q_INVOKABLE bool saveEdit();                                    // overwrite (only for "saved themes")
     Q_INVOKABLE QVariantList editRows() const;                      // every editable colour: key, label, group
     Q_INVOKABLE QColor editValue(const QString &key) const;         // its colour as shown now
