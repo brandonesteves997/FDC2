@@ -230,6 +230,7 @@ void StudioBackend::ensureLibraryFolders()
         writeGuide("scene_" + k, m_libRoot + "/models/" + k + "/README.txt");
     writeGuide("top", m_libRoot + "/README.txt");
     writeGuide("build_spec", m_libRoot + "/BUILD_SPEC.txt");
+    writeGuide("start_up", m_libRoot + "/START_UP.txt");   // how to start FDC2 on Ubuntu, until there is an app
 }
 
 QString StudioBackend::libraryRootFor(const QString &studioDir)

@@ -20,4 +20,4 @@ endif()
 qt_add_resources(e85-studio "studio-tools" PREFIX "/tools" BASE ../tools/blender FILES ../tools/blender/glb_to_car_mesh.py)
 qt_add_resources(e85-studio "studio-readmes" PREFIX "/readmes" BASE readmes
     FILES readmes/themes.txt readmes/colour_palettes.txt readmes/faces.txt readmes/needles.txt readmes/rings.txt readmes/patterns.txt readmes/pictures.txt readmes/shapes.txt readmes/models.txt
-          readmes/artwork.txt readmes/top.txt readmes/build_spec.txt readmes/scene_model.txt readmes/scene_ground.txt readmes/scene_edging.txt readmes/scene_prop.txt)
+          readmes/artwork.txt readmes/top.txt readmes/build_spec.txt readmes/start_up.txt readmes/scene_model.txt readmes/scene_ground.txt readmes/scene_edging.txt readmes/scene_prop.txt)

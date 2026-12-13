@@ -22,11 +22,17 @@ The full specification, build phases and progress checklist:
 | `tools/blender/` | Blender scripts for the Z4 wireframe model |
 | `docs/` | Project brief, hand-over notes |
 
-## Build (Ubuntu / WSL2)
+## Getting started (Ubuntu / WSL2)
+
+New here? **[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)** goes from a fresh Windows PC to FDC2 Studio running,
+one command at a time. In short:
 
 ```
-./build.sh
+git clone https://github.com/brandonesteves997/FDC2.git && cd FDC2 && ./build.sh
+./run.sh            # FDC2 Studio
+./run.sh os         # FDC2 OS, the head unit
 ```
 
-Run the head unit with `./build/headunit/e85-headunit` and the FDC2 Studio with
-`./build/studio/e85-studio`. Start the simulated car first with `scripts/sim-up.sh` and `python3 sim/e85_sim.py`.
+`./build.sh` builds (`./build.sh clean` from scratch). To drive FDC2 OS from a simulated car, run
+`scripts/sim-up.sh` and `python3 sim/e85_sim.py` first. Making your own themes and parts: `BUILD_SPEC.txt` in
+the Downloads\FDC2 folder (from `studio/readmes/build_spec.txt`).
