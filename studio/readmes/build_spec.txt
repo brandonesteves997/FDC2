@@ -1,0 +1,121 @@
+E85 Theme Studio | BUILD SPEC: MAKING YOUR OWN THEMES AND PARTS | edition 2
+=========================================================================
+
+This guide is for anyone, with no experience needed. It takes you from nothing to your own theme in the car,
+and points you to the guide for each kind of part. Take it one step at a time.
+
+
+1. WHAT YOU CAN BUILD
+---------------------
+  A theme        a whole screen: which gauges, where, in what style and colours. Made in the Theme Studio.
+  A colour set   a palette of colours a theme starts from. Made in the Studio, or by hand (a small text file).
+  A dial face    a picture behind a gauge's needle.             -> faces/README.txt
+  A needle       a picture that turns on a gauge.                -> needles/README.txt
+  A ring         a bezel or scale ring round a gauge.            -> rings/README.txt
+  A face pattern a picture that fills a gauge's face.            -> patterns/README.txt
+  A picture      anything you place on the screen.               -> pictures/README.txt
+  A card shape   the outline of a card or panel.                 -> shapes/README.txt
+  Artwork        the pictures of a built-in Artwork design.      -> artwork/README.txt
+  A 3D model     what drives along in the Model widget.          -> models/model/README.txt
+  A ground       the road it drives on.                          -> models/ground/README.txt
+  An edging      kerbs or a verge down the road's sides.         -> models/edging/README.txt
+  A prop         lamp posts, trees, signs beside the road.       -> models/prop/README.txt
+
+
+2. WHAT YOU NEED
+----------------
+  - The E85 Theme Studio (it made this folder).
+  - For pictures, any of these free programs:
+      Inkscape (inkscape.org)  for SVG drawings: sharp at any size, best for faces, needles and rings
+      GIMP (gimp.org), Krita (krita.org) or Paint.NET  for PNG and JPG pictures and photos
+  - For 3D models: Blender (blender.org), free.
+  - To upload a 3D model from the Studio: python3 with numpy. On Ubuntu (or WSL on Windows) type:
+      sudo apt install python3-numpy
+
+
+3. HOW THE STUDIO FINDS YOUR FILES
+----------------------------------
+  - Put a file in the right folder here, and it shows in the Studio. If the Studio is already open, restart it
+    (or File > Themes and parts folder > Look again for themes).
+  - Most lists in the Studio also have "Add from your computer ..." or "Upload from your computer ...": that
+    copies or converts your file into the right folder for you.
+  - When you use a picture in a theme, it is copied INTO the theme. So a saved theme always works on its own,
+    even on another computer without your folders.
+  - The file name is the name you see in the Studio (my_dial.svg shows as my_dial).
+
+
+4. BUILD A THEME, STEP BY STEP
+------------------------------
+  1. Open the Theme Studio.
+  2. File > New theme. Pick the screen it is for, the car, and the starting colours.
+  3. Parts (left): click a part to add it in its usual place, or drag it onto the screen.
+  4. Click a part to select it. On the right:
+       Layout   where it sits and how big it is
+       Style    its design (gauge type, artwork, glow, pictures ...)
+       Card     the panel behind it and its shape
+       Colours  its own colours (or leave it on the theme's)
+       Data     its ranges and limits (rev counter red line, speed range ...)
+  5. Nothing selected: the right side changes the whole theme's colours and look.
+  6. Test Drive (top bar): drive it with the sliders (speed, revs, steering, lights) and see it move.
+     It also checks the theme against the standards (warning lamps visible, text readable) and says what to fix.
+  7. Save (top bar). You name it, and it goes in the themes folder.
+  8. To put it in the car: File > Export to USB, then in the car's menu: Themes > Import from USB.
+
+  Undo (top bar) takes back any change. Help (left, or the ? in the top bar) explains every button; hover
+  over any control for a short tip.
+
+
+5. BUILD A PART, IN SHORT
+-------------------------
+  Pictures (faces, needles, rings)
+    - Square, centred, see-through where the gauge should show (SVG, or PNG 1024 x 1024).
+    - Gauges sweep 270 degrees: from lower left (7:30 on a clock) to lower right (4:30).
+    - A needle is drawn pointing straight up from the exact centre.
+  Face patterns and pictures
+    - Any shape; at least as big as it will be shown. PNG for see-through, JPG for photos.
+  Card shapes
+    - Draw it with the Studio's shape points (Card tab > Shape points > Save as custom shape),
+      or write the small text file by hand (see shapes/README.txt).
+  Colour sets
+    - Change the theme's colours (nothing selected > Colours), or write theme.json by hand
+      (see colour palettes/README.txt).
+  3D models and scenery (in Blender)
+    - Metres. Front facing -Y, the model's left is +X, standing on Z = 0.
+    - Name the materials (MAT_Body, MAT_Glass, MAT_Lines ...) to choose which theme colour each part takes.
+    - File > Export > glTF 2.0, format glTF Binary (.glb), +Y Up, Normals ticked.
+    - In the Studio, select the Model widget, Style tab: pick Upload from your computer in Model, Ground,
+      Edging or Prop. Each can be drawn Solid, as an Outline or as a Mesh.
+    - The road, kerbs, lamp post and tree that come with the Studio each have their .glb in their folder:
+      open one in Blender to see how it is made.
+
+
+6. SIZES AND RULES AT A GLANCE
+------------------------------
+  Faces, needles, rings     square; SVG, or PNG 1024 x 1024 or more; centred; see-through outside the dial
+  Built-in artwork          round designs 560 x 560, bar designs 640 x 400 (keep the size you replace)
+  Full-width picture        3840 pixels wide on the 14 inch screen
+  Gauge sweep               270 degrees, lower left to lower right
+  3D units                  metres; road 4.8 m wide, kerbs from its edge outwards
+  Colours in text files     #RRGGBB, or #AARRGGBB for see-through
+
+
+7. SHARING
+----------
+  - A theme is one file (.e85theme) with everything inside: share the file.
+  - A colour set, shape or picture is the file (or folder) in here: share it, and the other person drops it
+    into the same folder.
+  - A 3D model or scenery item is its folder: share the whole folder.
+  - Only share pictures and models you made or are allowed to share.
+
+
+8. WHEN SOMETHING GOES WRONG
+---------------------------
+  - Not in the list: is it in the right folder, with the right ending (.svg .png .jpg .e85theme .json)?
+    Restart the Studio.
+  - A picture looks off-centre or turns oddly: it is not square, or not centred.
+  - A gauge's numbers do not match the needle: set the gauge's range in its Data tab to match your face.
+  - A 3D upload is refused: the message at the bottom of the Studio says why (often: python3-numpy is
+    missing, or only some of the four tyres are named).
+  - A theme will not open: the Library shows the reason under its name.
+  - Deleted something that came with the Studio? It is not put back (on purpose). The theme that used it
+    still works, because it carries its own copy.

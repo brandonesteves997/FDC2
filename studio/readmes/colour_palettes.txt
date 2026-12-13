@@ -1,44 +1,45 @@
-COLOUR PALETTES
-===============
-The colour sets you can start a theme from (File > New theme > Starting colours) and pick on the Colours tab.
-Each palette is a folder here with one file inside it, theme.json. The palettes that come with the Studio
-are put here when they are missing; your own saved palettes go in "saved themes".
+E85 Theme Studio | COLOUR PALETTES | edition 2
+==============================================
 
-Adding a palette
-- Copy its folder (with its theme.json inside) into this folder, then restart the Studio.
+WHAT THIS FOLDER IS
+Colour sets a theme can start from (File > New theme > Starting colours) and that you can pick on the Colours tab.
+Each palette is a folder with one text file in it called theme.json. The palettes that come with the Studio are put
+here when they are missing.
 
-Making your own by hand
-- Make a new folder, for example "my_blue", and in it a text file called theme.json like this:
+WHAT YOU NEED
+The Studio, or for making one by hand, any plain text editor (Notepad is fine).
 
-  {
-      "name": "My blue",
-      "bg": "#05080C",        the screen's background
-      "bg2": "#0C1420",       second background (panels, gradients)
-      "card": "#0E1724",      card fill
-      "card_border": "#2A3A52",
-      "panel": "#F20B1018",   menu panel (the first two digits after # are see-through: F2 = nearly solid)
-      "accent": "#3D8BFD",    the main colour: needles' lit parts, selected things
-      "on_accent": "#00101F", text on top of the accent colour
-      "secondary": "#7FD4FF", second highlight (and the sky of a Sunset pattern)
-      "text": "#F2F6FA",
-      "dim_text": "#8FA3B8",
-      "track": "#1C2A3A",     the unlit part of bars and arcs
-      "needle": "#FF5A3C",
-      "red_zone": "#FF3B30",
-      "warning_zone": "#FFB000",
-      "good": "#4CD964",
-      "backlight": "#3D8BFD",
-      "button": "#121C2A",
-      "viewport": "#05080C",  behind CarPlay
-      "radius": 1             how round corners are (0 = square, 3 = very round)
-  }
+CHANGING A THEME'S COLOURS IN THE STUDIO
+Click an empty part of the screen (nothing selected), then change them on the right under Colours. Those colours
+belong to that theme. To have a set of colours ready for new themes, make a palette by hand as below.
 
-  (Leave out the words after each colour: JSON files cannot hold notes. Colours are #RRGGBB, or #AARRGGBB
-  for see-through.)
-- Any colour you leave out uses the Studio's normal one.
-- Keep text readable: the Studio's checks warn when text and its background are too close.
+HOW TO MAKE ONE BY HAND, STEP BY STEP
+1. Make a new folder in here, for example my_blue.
+2. In it make a text file called theme.json (check it does not end up as theme.json.txt).
+3. Put this in it, with your own colours:
 
-Good to know
-- A theme keeps its own copy of its colours, so changing a palette here never changes a saved theme.
-- Optional: a "dials" and a "needles" folder inside a palette folder can hold rpm.svg, speed.svg ...
-  pictures that themes using this palette show (see faces/README.txt and needles/README.txt).
+  { "name": "My blue",
+    "bg": "#05080C", "bg2": "#0C1420", "card": "#0E1724", "card_border": "#2A3A52", "panel": "#F20B1018",
+    "accent": "#3D8BFD", "on_accent": "#00101F", "secondary": "#7FD4FF", "text": "#F2F6FA", "dim_text": "#8FA3B8",
+    "track": "#1C2A3A", "needle": "#FF5A3C", "red_zone": "#FF3B30", "warning_zone": "#FFB000", "good": "#4CD964",
+    "backlight": "#3D8BFD", "button": "#121C2A", "viewport": "#05080C", "radius": 1 }
+
+4. Restart the Studio. Your palette shows in the lists.
+
+WHAT EACH COLOUR IS
+  bg, bg2       the screen's background, and a second one for panels and gradients
+  card          the fill of cards (panels behind parts); card_border their edge
+  panel         the menu panel
+  accent        the main colour: lit parts of gauges, selected things; on_accent is text on top of it
+  secondary     a second highlight (also the sky of a Sunset pattern)
+  text, dim_text  main and quieter text
+  track         the unlit part of bars and arcs
+  needle, red_zone, warning_zone, good   needles, danger, caution and OK colours
+  backlight, button, viewport   button lighting, buttons, the area behind CarPlay
+  radius        how round corners are: 0 square to 3 very round
+
+GOOD TO KNOW
+- Colours are #RRGGBB, or #AARRGGBB to be see-through (the first two after # are how solid: F2 is nearly solid).
+- Leave a colour out and the Studio uses its normal one.
+- A theme keeps its own copy of its colours, so changing a palette never changes a saved theme.
+- Keep text readable: Test Drive warns when text and its background are too close.

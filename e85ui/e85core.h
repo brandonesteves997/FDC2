@@ -54,6 +54,10 @@ public:
     // older layouts there). Each is given once only (listed in that folder's .defaults_given), so one the owner
     // deletes does not come back.
     static void seedSceneFolders(const QString &root);
+    // Copies the built-in dial artwork sets (e85ui/art) into <root>/artwork/<set>/ once each (listed in
+    // artwork/.defaults_given), and publishes ArtFiles: "<set>_<file>" -> the folder's picture, used before the built-in one.
+    static void seedArtwork(const QString &root);
+    void publishArtwork(QQmlContext *ctx, const QString &root);
     void publish(QQmlContext *ctx, bool editorEnabled, const QString &modelsDir = QString());
 
     Config &config() { return *m_config; }

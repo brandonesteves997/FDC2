@@ -1,17 +1,26 @@
-PICTURES (Picture items)
-========================
-A Picture item is any picture placed on the screen like any other part: moved, resized, rotated,
-put in front of or behind other items. Use it for a sunset, a logo you made, a grid, a badge, a frame.
-Any SVG, PNG or JPG in this folder shows in the Parts panel under Pictures.
+E85 Theme Studio | PICTURES | edition 2
+=======================================
 
-Making your own
-- SVG is best: it stays sharp at any size. PNG works too; make it at least as big as it will be shown
-  (for a full-width picture on the 14 inch screen, 3840 pixels wide).
-- Use transparency for anything that should not be a rectangle.
-- Keep text out of pictures where you can: Text items stay sharp, can be changed, and pass the
-  readability checks.
+WHAT THIS FOLDER IS
+Pictures you can place anywhere on the screen as a Picture item (moved, resized, turned, in front of or behind
+other parts), and use on cards and as the screen's background. Any SVG, PNG or JPG in here shows in the Parts
+panel under Pictures.
 
-Good to know
-- When you add a Picture item, the picture is copied into the theme, so the theme works on its own.
-- File name = the name shown in the Parts panel.
-- Do not use pictures you do not have the rights to share if you plan to share the theme.
+WHAT YOU NEED
+Inkscape (free) for SVG drawings, or GIMP, Krita or Paint.NET for PNG and photos.
+
+HOW TO MAKE ONE, STEP BY STEP
+1. Make the picture. SVG stays sharp at any size; a PNG should be at least as big as it will be shown
+   (3840 pixels wide for the full width of the 14 inch screen).
+2. Use see-through for anything that should not be a rectangle.
+3. Save it in this folder.
+
+HOW TO USE IT
+- As an item: Parts panel > Pictures, click or drag it onto the screen.
+- On a card: select an item > Card tab > Picture.
+- Behind the whole screen: nothing selected > Colours > Background > Background picture.
+
+GOOD TO KNOW
+- Keep words out of pictures where you can: Text items stay sharp and pass the readability checks.
+- The picture is copied into the theme when you use it.
+- Only use pictures you are allowed to share if you plan to share the theme.

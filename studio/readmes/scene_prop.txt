@@ -1,20 +1,26 @@
-PROPS: things repeated beside the road
-======================================
+E85 Theme Studio | PROPS: THINGS BESIDE THE ROAD | edition 2
+============================================================
 
-Each folder in here is one prop: a lamp post, a tree, a sign, a cactus. Two props can be used at once (Prop 1 and
-Prop 2), each on the left, the right or both, every so many metres (Spacing). A lamp post and a tree come with the
-build, each with its .glb to open in Blender.
+WHAT THIS FOLDER IS
+Each folder in here is one prop: a lamp post, a tree, a sign, a cactus. Two can be used at once (Prop 1 and
+Prop 2), each on the left, the right or both, every so many metres. A lamp post and a tree come with the Studio,
+each with its .glb to open in Blender as an example.
 
-1. Model it in Blender, standing on the LEFT side of the road
-- Units are metres. It stands on Z = 0 at the origin; the road is towards -X (a lamp's arm reaches that way).
-- On the right side it is mirrored for you.
+WHAT YOU NEED
+Blender (free, blender.org), and python3 with numpy to upload.
 
-2. Name the materials (these set the colours)
-MAT_Lamp glows with the car's headlight colour when the lights are on. Any other material has its own colour, set
-in the Colours tab or fixed in model.json: "colours": { "leaves": "#2f6b2f" }.
+HOW TO MAKE ONE, STEP BY STEP (in Blender)
+1. Work in metres at real size. Stand it on Z = 0 at the origin, as it would stand on the LEFT side of the road:
+   the road is towards -X (a lamp's arm reaches that way).
+2. Name the materials: MAT_Lamp glows in the headlight colour when the car's lights are on. Any other material has
+   its own colour (set in model.json).
+3. File > Export > glTF 2.0: glTF Binary (.glb), +Y Up and Normals ticked.
 
-3. Export and add
-Export as glTF Binary (.glb) with +Y Up and Normals ticked. In the Studio: Prop 1 or Prop 2 > Upload from your
-computer. In model.json, "spacing" is metres between copies and "offset" metres out from the ground's edge.
+HOW TO ADD IT
+In the Studio: Model widget > Style tab > Prop 1 or Prop 2 > Upload from your computer. Then pick its Look, Side
+and Spacing. The right side is mirrored for you.
+By hand:  python3 tools/blender/glb_to_car_mesh.py sign.glb "<this folder>/sign" --kind prop --model "Sign" --spacing 12 --offset 1
 
-By hand: python3 tools/blender/glb_to_car_mesh.py sign.glb "<this folder>/sign" --kind prop --model "Sign" --spacing 12 --offset 1
+GOOD TO KNOW
+- In its model.json: "spacing" is metres between copies, "offset" metres out from the ground's edge,
+  "colours": { "leaves": "#2f6b2f" } fixes a colour.

@@ -1,0 +1,30 @@
+E85 Theme Studio | ARTWORK | edition 2
+======================================
+
+WHAT THIS FOLDER IS
+The pictures behind the built-in Artwork designs (a gauge's Style tab > Artwork): one folder per design, for
+example classic, cockpit, future, jdm, arcbar_bmw. They came with the Studio and were copied here once. Change a
+picture, or replace it with your own, and every gauge using that design shows yours. Delete a picture and the
+built-in one is used again, so a gauge never goes blank. A design folder you delete is not copied again.
+
+WHAT YOU NEED
+A picture program that keeps see-through: GIMP, Krita or Paint.NET (all free).
+
+WHAT IS IN A DESIGN'S FOLDER (only the ones that design uses)
+  face_rpm.png    the dial face for the rev counter
+  face_speed.png  the dial face for the speedo
+  face_gen.png    the dial face for any other gauge, and the picture in the menus
+  needle.png      the needle, pointing straight up, turning about the picture's centre
+  arc.png         the lit arc that grows round a round dial
+  lit_gen.png     the lit version of a bar design's face, shown as the value rises
+
+HOW TO RESTYLE A DESIGN, STEP BY STEP
+1. Pick the design's folder and copy the picture somewhere safe first, so you can go back.
+2. Open the picture, change it, and save it over the one here with the SAME name and the SAME size
+   (round designs 560 x 560, bar designs 640 x 400), as PNG, keeping see-through where the gauge shows through.
+3. Restart the Studio. Every gauge using that design now shows your picture.
+
+GOOD TO KNOW
+- You can change the designs that are here; a new design folder does not add a new design to the list.
+- The car has its own copy in its data folder (artwork): copy a design's folder there to see your pictures
+  in the car.

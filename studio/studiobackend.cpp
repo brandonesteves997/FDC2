@@ -40,7 +40,8 @@ QJsonObject readJson(const QString &path, bool *ok)
     *ok = d.isObject();
     return d.object();
 }
-const QStringList kPartFolders{ "themes", "colour palettes", "faces", "needles", "rings", "patterns", "pictures", "shapes", "models" };
+const QStringList kPartFolders{ "themes", "colour palettes", "faces", "needles", "rings", "patterns", "pictures", "shapes", "models",
+                                "artwork" };
 const QStringList kSceneFolders{ "model", "ground", "edging", "prop" };   // inside models
 QJsonObject readSettings(const QString &dir)
 {
@@ -192,35 +193,40 @@ QString StudioBackend::defaultLibraryRoot()
     return QDir::homePath() + "/E85 Studio";
 }
 
-// every folder exists and has its README (how to make your own); a README is only written when missing
+// A guide from the Studio (:/readmes/<name>.txt) written to a file in the folder: when it is missing, or when it is
+// an older edition (its first line differs from the Studio's). The first line names the folder and the edition.
+static void writeGuide(const QString &resName, const QString &dst)
+{
+    QFile src(":/readmes/" + resName + ".txt");
+    if (!src.open(QIODevice::ReadOnly))
+        return;
+    const QByteArray want = src.readAll();
+    QFile cur(dst);
+    if (cur.open(QIODevice::ReadOnly)) {
+        const QByteArray have = cur.readLine();
+        cur.close();
+        if (have.trimmed() == want.left(want.indexOf('\n')).trimmed())
+            return;                                  // already this edition
+    }
+    QFile out(dst);
+    if (out.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        out.write(want);
+}
+
+// every folder exists and has its README (what it is and how to make your own), the top of the folder has a README
+// on what each folder is and BUILD_SPEC.txt (making your own themes and parts, step by step)
 void StudioBackend::ensureLibraryFolders()
 {
     for (const QString &k : kPartFolders) {
-        const QString d = m_libRoot + "/" + k;
-        QDir().mkpath(d);
-        const QString rm = d + "/README.txt";
-        if (!QFileInfo::exists(rm)) {
-            QFile src(":/readmes/" + QString(k).replace(' ', '_') + ".txt");
-            QFile out(rm);
-            if (src.open(QIODevice::ReadOnly) && out.open(QIODevice::WriteOnly))
-                out.write(src.readAll());
-        }
+        QDir().mkpath(m_libRoot + "/" + k);
+        writeGuide(QString(k).replace(' ', '_'), m_libRoot + "/" + k + "/README.txt");
     }
     E85Core::seedSceneFolders(m_libRoot);          // the road, kerbs, lamp post, tree and the solid Z4, given once
-    for (const QString &k : kSceneFolders) {        // models/model, ground, edging, prop: each with its own README
-        QFile src(":/readmes/scene_" + k + ".txt");
-        QFile out(m_libRoot + "/models/" + k + "/README.txt");
-        if (!out.exists() && src.open(QIODevice::ReadOnly) && out.open(QIODevice::WriteOnly))
-            out.write(src.readAll());
-    }
-    {   // the models folder's own README is the overview now: replace the older one about cars
-        QFile top(m_libRoot + "/models/README.txt");
-        QByteArray old;
-        if (top.open(QIODevice::ReadOnly)) { old = top.readAll(); top.close(); }
-        QFile src(":/readmes/models.txt");
-        if (!old.startsWith("THE 3D SCENE") && src.open(QIODevice::ReadOnly) && top.open(QIODevice::WriteOnly | QIODevice::Truncate))
-            top.write(src.readAll());
-    }
+    E85Core::seedArtwork(m_libRoot);               // the built-in dial artwork sets, given once
+    for (const QString &k : kSceneFolders)          // models/model, ground, edging, prop: each with its own README
+        writeGuide("scene_" + k, m_libRoot + "/models/" + k + "/README.txt");
+    writeGuide("top", m_libRoot + "/README.txt");
+    writeGuide("build_spec", m_libRoot + "/BUILD_SPEC.txt");
 }
 
 QString StudioBackend::libraryRootFor(const QString &studioDir)

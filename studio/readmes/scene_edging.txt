@@ -1,20 +1,25 @@
-EDGINGS: the strip along the side of the ground
-===============================================
+E85 Theme Studio | EDGING: THE STRIP DOWN THE SIDES | edition 2
+===============================================================
 
+WHAT THIS FOLDER IS
 Each folder in here is one edging: kerbs, a verge, a barrier, a fence. It repeats along the ground's edge, on the
-left, the right or both (Edging > Side). Kerbs come with the build (kerbs, with kerbs.glb to open in Blender).
+left, the right or both. Kerbs come with the Studio (kerbs, with kerbs.glb to open in Blender as an example).
 
-1. Model one piece in Blender, for the LEFT side of the road
-- Units are metres. Forward is Blender's -Y; the piece is copied end to end, so make its two ends meet.
-- X = 0 is the edge of the ground, and it reaches outwards towards +X. Its bottom is at Z = 0.
-- On the right side it is mirrored for you.
+WHAT YOU NEED
+Blender (free, blender.org), and python3 with numpy to upload.
 
-2. Name the materials (these set the colours)
-MAT_Stripe (follows the theme's Edging stripe colour), MAT_Lines (Road lines colour). Any other material has its own
-colour, set in the Colours tab or fixed in model.json: "colours": { "verge": "#1d3b1d" }.
+HOW TO MAKE ONE, STEP BY STEP (in Blender)
+1. Work in metres. Model one piece for the LEFT side of the road: it runs along -Y and its two ends meet the next
+   copy (the kerbs are 1 m long).
+2. X = 0 is the edge of the ground; build outwards towards +X. Its bottom is at Z = 0.
+3. Name the materials: MAT_Stripe takes the theme's Edging stripe colour, MAT_Lines its Road lines colour. Any
+   other material has its own colour (set in model.json).
+4. File > Export > glTF 2.0: glTF Binary (.glb), +Y Up and Normals ticked.
 
-3. Export and add
-Export as glTF Binary (.glb) with +Y Up and Normals ticked. In the Studio: Edging > Upload from your computer.
-Its length is measured for you and written to model.json ("length").
+HOW TO ADD IT
+In the Studio: Model widget > Style tab > Edging > Upload from your computer. Then pick its Look and Side.
+The right side is mirrored for you.
+By hand:  python3 tools/blender/glb_to_car_mesh.py fence.glb "<this folder>/fence" --kind edging --model "Fence"
 
-By hand: python3 tools/blender/glb_to_car_mesh.py fence.glb "<this folder>/fence" --kind edging --model "Fence"
+GOOD TO KNOW
+- Colours: in its model.json, "colours": { "verge": "#1d3b1d" }. "length" sets how far apart the copies are.

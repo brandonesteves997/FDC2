@@ -1,21 +1,28 @@
-SHAPES (custom card shapes)
-===========================
-Custom shapes for cards and items. "Save as custom shape" in the Studio (Card tab > Shape points)
-saves one here, and every .json file here shows in the Card tab > Shape list.
+E85 Theme Studio | SHAPES | edition 2
+=====================================
 
-Making your own by hand
-A shape file is a small text file ending in .json, for example:
+WHAT THIS FOLDER IS
+Your own shapes for cards and items. Every .json file in here shows in Card tab > Shape.
+(The built-in shapes are part of the Studio and are not files.)
 
-  { "name": "My wedge", "smooth": false,
-    "pts": [0, 0,  1, 0,  1, 1,  0.2, 1] }
+WHAT YOU NEED
+The Studio, or for making one by hand, any plain text editor.
 
-- "pts" are corner points, in order around the shape, as x, y pairs.
-- Each number is a fraction of the item's box: 0 is the left (or top) edge, 1 the right (or bottom) edge.
-  So 0, 0 is the top-left corner and 1, 1 the bottom-right.
-- At least 3 points (6 numbers). The shape closes itself (the last point joins the first).
-- "smooth": true rounds the shape through the points instead of straight lines between them.
-- "name" is what the Studio shows.
+HOW TO MAKE ONE IN THE STUDIO, STEP BY STEP
+1. Select an item with a card > Card tab > Shape: pick the nearest shape.
+2. Shape points: drag the dots to reshape it (More points adds dots, Smooth rounds it).
+3. Save as custom shape, and name it. It is saved in this folder.
 
-Good to know
+HOW TO MAKE ONE BY HAND
+Make a text file ending in .json, for example my_wedge.json:
+
+  { "name": "My wedge", "smooth": false, "pts": [0, 0,  1, 0,  1, 1,  0.2, 1] }
+
+- "pts" are the corners in order round the shape, as x, y pairs (at least 3 corners).
+- Each number is a fraction of the item's box: 0 is the left or top edge, 1 the right or bottom edge.
+- "smooth": true rounds the shape through the points instead of straight lines.
+- The shape closes itself; "name" is what the Studio shows.
+
+GOOD TO KNOW
 - Deleting a custom shape in the Studio (right-click it) deletes its file here.
-- A shape used in a theme is stored in the theme, so the theme still works without this file.
+- A shape used in a theme is stored in the theme, so the theme works without this file.

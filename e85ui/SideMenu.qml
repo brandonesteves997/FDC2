@@ -2464,7 +2464,7 @@ Item {
                                 fillMode: Image.PreserveAspectFit
                                 asynchronous: true
                                 source: row.kind === "cpart" && model.arg.indexOf("art|") === 0 && model.arg.length > 4
-                                        ? Qt.resolvedUrl("art/" + model.arg.substring(4) + "_face_gen.png") : ""
+                                        ? ((typeof ArtFiles !== "undefined" && ArtFiles[model.arg.substring(4) + "_face_gen"]) || Qt.resolvedUrl("art/" + model.arg.substring(4) + "_face_gen.png")) : ""
                             }
                         }
                         FitText {

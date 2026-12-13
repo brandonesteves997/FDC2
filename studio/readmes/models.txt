@@ -1,17 +1,23 @@
-THE 3D SCENE: models, grounds, edgings and props
-================================================
+E85 Theme Studio | MODELS: THE 3D SCENE | edition 2
+===================================================
 
-Everything the 3D scene is built from lives in here, one folder for each part of the scene:
+WHAT THIS FOLDER IS
+Everything the Model widget's 3D scene is built from, one folder for each part of the scene:
+  model    what drives along: a car, a bike, a dinosaur (the solid Z4 comes with the Studio)
+  ground   what it drives on: a tile that repeats along the way (a road comes with the Studio)
+  edging   the strip along the ground's edge: kerbs, a verge, a barrier (kerbs come with the Studio)
+  prop     things repeated beside the road: lamp posts, trees, signs (a lamp post and a tree come with it)
+Each item is a folder of parts (.bin files) and a model.json, made from a Blender .glb. Each of the four folders
+has its own README.txt on making one.
 
-  model    what drives along: a car, a bike, a dinosaur (the solid Z4 comes with the build)
-  ground   what it drives on: a tile that repeats along the way (a road comes with the build)
-  edging   the strip along the ground's edge: kerbs, a verge, a barrier (kerbs come with the build)
-  prop     things repeated beside the road: lamp posts, trees, signs (a lamp post and a tree come with the build)
+WHAT YOU NEED
+Blender (free, blender.org), and python3 with numpy for uploading (on Ubuntu or WSL: sudo apt install python3-numpy).
 
-Each of those folders has its own README on making your own in Blender and adding it. In the Studio each one has
-its own drop-down with "Upload from your computer ...". Converting an upload needs python3 with numpy
-(on Ubuntu: sudo apt install python3-numpy).
+HOW TO USE THEM
+Select the Model widget > Style tab: Model, Ground, Edging, Prop 1 and Prop 2 each have a drop-down to pick an
+item, or Upload from your computer to add your own .glb. Each can be drawn Solid, as an Outline or as a Mesh.
 
-Things that came with the build are given once: delete one and it stays deleted.
-The head unit reads the same layout from its own data folder (models/model, models/ground ...): copy a folder there
-to use it in the car.
+GOOD TO KNOW
+- Things that came with the Studio are given once: delete one and it stays deleted.
+- The car reads the same layout from its own data folder (models/model, models/ground ...): copy an item's folder
+  there to use it in the car.

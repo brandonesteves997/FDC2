@@ -1,22 +1,33 @@
-THEMES
-======
-Every .e85theme file in this folder shows in the Theme Studio's Library (File > Library).
-Nothing is built into the Studio any more: if a theme is here, you can use it; if not, it isn't there.
+E85 Theme Studio | THEMES | edition 2
+=====================================
 
-Adding a theme
-- Copy the .e85theme file into this folder (from a USB stick, an email, another PC ...).
-- Open the Theme Studio (or, if it is already open, go to File > Themes and parts folder > Look again).
-- It shows in File > Library. Click it once to preview, double-click to open it.
+WHAT THIS FOLDER IS
+Your themes. A theme is a whole screen: which gauges and parts, where, their styles and colours, and the car it is
+made for. Each theme is one file ending in .e85theme, and every one in here shows in the Studio's Library
+(File > Library). standard.e85theme comes with the Studio and is put back whenever it is missing.
 
-Making your own
-- In the Theme Studio: File > New theme, add parts, then Save. You name it when you save, and it is saved here.
-- A theme carries everything it needs inside the one file: its layout, colours, the car it is made for, and any
-  pictures you put in it (faces, needles, rings, patterns, Picture items). So the file alone is enough to share.
+WHAT YOU NEED
+Just the Theme Studio.
 
-Good to know
-- "standard.e85theme" comes with the Studio and is put back here whenever it is missing. Make a copy
-  (Duplicate in the Library) to change it.
-- Colour palettes have their own folder next to this one: colour palettes.
-- Keep one theme per file. The file name does not matter; the name shown is the one inside the theme.
-- A theme the Studio cannot read shows in the Library with the reason, so you can tell what is wrong.
-- To put a theme in the car: open it, then File > Export to USB.
+HOW TO MAKE ONE, STEP BY STEP
+1. In the Studio: File > New theme. Pick the screen, the car and the starting colours.
+2. Add parts from the Parts panel on the left (click to add, or drag onto the screen).
+3. Select a part and change it on the right (Layout, Style, Card, Colours, Data tabs).
+4. Try it in Test Drive (top bar): it also checks the theme is safe and readable.
+5. Save (top bar) and give it a name. It is saved in this folder.
+(The full walk-through is in BUILD_SPEC.txt, one folder up.)
+
+HOW TO ADD ONE SOMEONE GAVE YOU
+1. Copy the .e85theme file into this folder.
+2. In the Studio: File > Themes and parts folder > Look again (or restart the Studio).
+3. File > Library: click it once to preview, double-click to open it.
+
+PUTTING A THEME IN THE CAR
+Open it, then File > Export to USB. In the car: Themes > Import from USB.
+
+GOOD TO KNOW
+- A theme carries everything it needs inside its one file (layout, colours, car, and every picture you used),
+  so the file alone is enough to share.
+- To change the Standard theme, make a copy first (Duplicate in the Library).
+- The name shown is the one inside the theme, not the file name.
+- A theme the Studio cannot read shows in the Library with the reason.

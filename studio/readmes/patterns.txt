@@ -1,21 +1,25 @@
-PATTERNS (face pattern pictures)
-================================
-A face pattern picture fills a gauge's face behind the needle and numbers: a sunset photo, a carbon
-texture, a logo. It is shown once, keeping its own shape, and stays inside the gauge's own outline.
-Any SVG, PNG or JPG here can be used: select the gauge, Style tab > Pictures > Face pattern picture
-(or Add from your computer there).
+E85 Theme Studio | PATTERNS | edition 2
+=======================================
 
-Making your own
-- Any shape works: the picture keeps its proportions and covers the face at 100 % size. Square
-  pictures fit round dials best; for a wide bar gauge, use a wide picture.
-- Size: at least as big as it will be shown. 1024 x 1024 pixels is plenty for a dial on the 14 inch screen.
-- Keep the middle calm: the needle and the big number sit there.
-- See-through parts let the face colour show through.
+WHAT THIS FOLDER IS
+Face pattern pictures: a photo, texture or logo that fills a gauge's face behind the needle and numbers. It is
+shown once, keeps its own shape, and stays inside the gauge's outline. Any SVG, PNG or JPG in here can be used.
+(The drawn patterns, like carbon, grid or sunset, are part of the Studio and are not files.)
 
-Placing it
-- Under the list: Size, Left / right, Up / down and Rotation move it about, and Put it back as it was resets them.
-- Face pattern > Strength makes it fainter; Face pattern > Layer puts it above or below the needle.
+WHAT YOU NEED
+Any picture program (GIMP, Krita, Paint.NET), or a photo.
 
-Good to know
-- The picture is copied into the theme when you use it, so the theme works on its own.
-- File name = the name shown in the list (for example "ocean_sunset.jpg" shows as ocean_sunset).
+HOW TO MAKE ONE, STEP BY STEP
+1. Pick or make a picture the shape of the gauge: square for round dials, wide for wide bar gauges.
+2. Make it at least as big as it will be shown: 1024 x 1024 is plenty for a dial on the 14 inch screen.
+3. Keep the middle calm: the needle and the big number sit there.
+4. Save it in this folder (PNG if it has see-through parts, JPG for photos).
+
+HOW TO USE IT
+Select a gauge > Style tab > Pictures > Face pattern picture (or Add from your computer there).
+Size, Left / right, Up / down and Rotation move it; Put it back as it was resets them.
+Face pattern > Strength makes it fainter; Face pattern > Layer puts it above or below the needle.
+
+GOOD TO KNOW
+- The picture is copied into the theme when you use it.
+- The file name is the name shown in the list.

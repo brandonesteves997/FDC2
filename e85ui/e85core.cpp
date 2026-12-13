@@ -9,6 +9,8 @@
 #include <QJsonArray>
 #include <QFile>
 #include <QQmlContext>
+#include <QRegularExpression>
+#include <QUrl>
 
 #include "audio.h"
 #ifdef E85_QUICK3D
@@ -206,6 +208,59 @@ void E85Core::seedSceneFolders(const QString &root)
     }
 }
 
+// Built-in artwork is named <set>_<face|lit|arc|needle>[_...].png; in the folder it is <set>/<face|lit|arc|needle>[_...].png
+static bool splitArt(const QString &file, QString &set, QString &rest)
+{
+    static const QRegularExpression re(QStringLiteral("^(.*?)_((?:face|lit|arc|needle)(?:_.*)?\\.png)$"));
+    const QRegularExpressionMatch m = re.match(file);
+    if (!m.hasMatch())
+        return false;
+    set = m.captured(1);
+    rest = m.captured(2);
+    return true;
+}
+
+void E85Core::seedArtwork(const QString &root)
+{
+    const QString dir = root + "/artwork";
+    QDir().mkpath(dir);
+    QFile mark(dir + "/.defaults_given");
+    QStringList given;
+    if (mark.open(QIODevice::ReadOnly)) {
+        given = QString::fromUtf8(mark.readAll()).split('\n', Qt::SkipEmptyParts);
+        mark.close();
+    }
+    QStringList added;
+    const QDir res(QStringLiteral(":/E85/art"));
+    for (const QString &f : res.entryList({ "*.png" }, QDir::Files, QDir::Name)) {
+        QString set, rest;
+        if (!splitArt(f, set, rest) || given.contains(set))
+            continue;
+        if (!added.contains(set))
+            added << set;
+        const QString to = dir + "/" + set;
+        QDir().mkpath(to);
+        const QString out = to + "/" + rest;
+        if (!QFileInfo::exists(out) && QFile::copy(res.filePath(f), out))
+            QFile::setPermissions(out, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
+    }
+    if (!added.isEmpty()) {
+        qInfo("Artwork: added %lld sets to %s", qlonglong(added.size()), qPrintable(dir));
+        if (mark.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            mark.write((given + added).join('\n').toUtf8() + '\n');
+    }
+}
+
+void E85Core::publishArtwork(QQmlContext *ctx, const QString &root)
+{
+    QVariantMap files;
+    const QDir dir(root + "/artwork");
+    for (const QString &set : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name))
+        for (const QFileInfo &fi : QDir(dir.filePath(set)).entryInfoList({ "*.png" }, QDir::Files))
+            files.insert(set + "_" + fi.completeBaseName(), QString::fromUtf8(QUrl::fromLocalFile(fi.absoluteFilePath()).toEncoded()));
+    ctx->setContextProperty("ArtFiles", files);
+}
+
 void E85Core::publishModels(QQmlContext *ctx, const QString &modelsDir)
 {
     ctx->setContextProperty("CarModels", sceneItems(modelsDir, "model"));       // what drives along
@@ -220,8 +275,11 @@ void E85Core::publish(QQmlContext *ctx, bool editorEnabled, const QString &model
     qmlRegisterType<CarMesh>("E85Car3D", 1, 0, "CarMesh");
 #endif
     ctx->setContextProperty("Vehicle", m_vehicle.get());
-    if (modelsDir.isEmpty())                       // the head unit: its own data folder gets the scene items that come with the build
+    if (modelsDir.isEmpty()) {                     // the head unit: its own data folder gets the scene items and artwork that come with the build
         seedSceneFolders(m_config->dataDir());
+        seedArtwork(m_config->dataDir());
+    }
+    publishArtwork(ctx, modelsDir.isEmpty() ? m_config->dataDir() : QFileInfo(modelsDir).absolutePath());
     publishModels(ctx, modelsDir.isEmpty() ? m_config->dataDir() + "/models" : modelsDir);
     ctx->setContextProperty("Power", m_power.get());
     ctx->setContextProperty("Config", m_config.get());

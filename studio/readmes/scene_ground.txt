@@ -1,21 +1,26 @@
-GROUNDS: what the model drives on
-=================================
+E85 Theme Studio | GROUND: WHAT IT DRIVES ON | edition 2
+========================================================
 
-Each folder in here is one ground: a tile that repeats along the way (a road, a track, sand, a runway).
-It appears in the Studio under Ground. The road comes with the build (road, with road.glb to open in Blender).
+WHAT THIS FOLDER IS
+Each folder in here is one ground: a tile that repeats along the way (a road, a track, sand, a runway). It bends
+with the steering. A road comes with the Studio (road, with road.glb to open in Blender as an example).
 
-1. Model one tile in Blender
-- Units are metres. Forward along the road is Blender's -Y; the tile is copied end to end along it, so make its
-  two ends meet (the road is 2 m long).
-- Centre it across the road on X = 0 (the road is 4.8 m wide, X from -2.4 to 2.4), with its top at Z = 0.
-- Keep it light: a few hundred triangles is plenty, it is drawn many times.
+WHAT YOU NEED
+Blender (free, blender.org), and python3 with numpy to upload.
 
-2. Name the materials (these set the colours)
-MAT_Lines (road markings: follows the theme's Road lines colour). Any other material has its own colour, set in
-the theme's Colours tab or fixed in model.json: "colours": { "surface": "#202226" }.
+HOW TO MAKE ONE, STEP BY STEP (in Blender)
+1. Work in metres. The road runs along Blender's -Y: model one tile, whose two ends will meet the next copy
+   (the road is 2 m long).
+2. Centre it across on X = 0 (the road is 4.8 m wide, from X -2.4 to 2.4), with its top at Z = 0.
+3. Keep it light: a few hundred triangles at most, it is drawn many times. Add a few extra cuts along its
+   length if you want it to bend smoothly.
+4. Name the materials: MAT_Lines for road markings (they take the theme's Road lines colour). Any other material
+   has its own colour (set in model.json, see below).
+5. File > Export > glTF 2.0: glTF Binary (.glb), +Y Up and Normals ticked.
 
-3. Export and add
-Export as glTF Binary (.glb) with +Y Up and Normals ticked. In the Studio: Ground > Upload from your computer.
-The tile's length is measured for you and written to model.json ("length"); change it there to overlap tiles.
+HOW TO ADD IT
+In the Studio: Model widget > Style tab > Ground > Upload from your computer. Its length is measured for you.
+By hand:  python3 tools/blender/glb_to_car_mesh.py myroad.glb "<this folder>/myroad" --kind ground --model "My road"
 
-By hand: python3 tools/blender/glb_to_car_mesh.py road.glb "<this folder>/myroad" --kind ground --model "My road"
+GOOD TO KNOW
+- Colours: in its model.json, "colours": { "surface": "#202226" }. "length" sets how far apart the copies are.

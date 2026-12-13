@@ -202,6 +202,8 @@ WidgetBase {
         c.restore()
     }
     // Angled path artwork: a colour run along the path (start colour -> end colour), each end recolourable in "This item's colours"
+    // S3h: dial artwork: the artwork folder's picture (ArtFiles, edited or replaced by the owner) before the built-in one
+    function artUrl(name) { return (typeof ArtFiles !== "undefined" && ArtFiles[name]) ? ArtFiles[name] : Qt.resolvedUrl("art/" + name + ".png") }
     readonly property bool stepArt: pArt.indexOf("step_") === 0
     readonly property var stepPresets: ({
         step_bmw:  ["#2F7BFF", "#FF2A2A"], step_ice:  ["#D6F6FF", "#3AA4FF"],
@@ -2494,12 +2496,12 @@ WidgetBase {
             readonly property string kind: g.cfg.type === "speed" ? "speed" : (g.cfg.type === "rpm" ? "rpm" : "gen")
             readonly property bool hasArc: g.pArt !== "cockpit" && g.pArt !== "classic"
             readonly property bool hasNeedle: g.pArt !== "curved"
-            readonly property url arcUrl: Qt.resolvedUrl("art/" + g.pArt + "_arc.png")
+            readonly property url arcUrl: g.artUrl(g.pArt + "_arc")
             readonly property color tx: g.pArt === "classic" ? "#1d1d1d" : g.valueColor
             Image {
                 anchors.centerIn: parent
                 width: aRoot.d; height: aRoot.d
-                source: Qt.resolvedUrl("art/" + g.pArt + "_face_" + aRoot.kind + (g.cleanFace ? "_clean" : "") + ".png")
+                source: g.artUrl(g.pArt + "_face_" + aRoot.kind + (g.cleanFace ? "_clean" : ""))
                 sourceSize.width: 560; sourceSize.height: 560
                 smooth: true
             }
@@ -2530,7 +2532,7 @@ WidgetBase {
                 visible: aRoot.hasNeedle
                 anchors.centerIn: parent
                 width: aRoot.d; height: aRoot.d
-                source: Qt.resolvedUrl("art/" + g.pArt + "_needle.png")
+                source: g.artUrl(g.pArt + "_needle")
                 sourceSize.width: 560; sourceSize.height: 560
                 smooth: true
                 opacity: g.flash
@@ -2791,12 +2793,12 @@ WidgetBase {
             readonly property string litKind: sh.lit.length === 0 ? "gen" : (sh.lit.indexOf(kind) >= 0 ? kind : sh.lit[0])
             readonly property bool mirror: g.artShape === "wing" && kind === "rpm"
             readonly property real sc: Math.min(width / sh.iw, height / sh.ih)
-            readonly property url litUrl: Qt.resolvedUrl("art/" + g.pArt + "_lit_" + litKind + ".png")
+            readonly property url litUrl: g.artUrl(g.pArt + "_lit_" + litKind)
             Image {
                 id: faceImg
                 anchors.centerIn: parent
                 width: sRoot.sh.iw * sRoot.sc; height: sRoot.sh.ih * sRoot.sc
-                source: Qt.resolvedUrl("art/" + g.pArt + "_face_" + sRoot.faceKind + ".png")
+                source: g.artUrl(g.pArt + "_face_" + sRoot.faceKind)
                 smooth: true
             }
             Canvas {
