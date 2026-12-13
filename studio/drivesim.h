@@ -1,5 +1,5 @@
 #pragma once
-// S3: the Theme Studio's built-in car simulator (spec "Test Drive tab" and "Simulation inside the Studio").
+// S3: the FDC2 Studio's built-in car simulator (spec "Test Drive tab" and "Simulation inside the Studio").
 // Exposed to QML as "Drive".
 //
 // It drives the shared VehicleState with real PT-CAN frames and I-Bus telegrams, encoded exactly as

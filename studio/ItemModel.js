@@ -1,6 +1,6 @@
 .pragma library
 .import "qrc:/E85/ZcSlots.js" as Z
-// Theme Studio item model (S2): what can be placed, which settings each item has, and the rules that keep
+// FDC2 Studio item model (S2): what can be placed, which settings each item has, and the rules that keep
 // every option relevant to the item being edited. Pure functions over an item's settings
 // ({ type, style, cluster, lim, txt, shape, ... } as LayoutManager.currentShapes() returns them), so the
 // Studio's panels never show an option that changes nothing.

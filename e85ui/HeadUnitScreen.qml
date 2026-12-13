@@ -1,25 +1,25 @@
 import QtQuick
 import QtQuick.Window
 
-// The head-unit screen itself (moved out of Main.qml in phase S1 so the Theme Studio can show the very
+// The head-unit screen itself (moved out of Main.qml in phase S1 so the FDC2 Studio can show the very
 // same screen on its canvas). Step 6 widget engine: the screen is built from the active layout preset
 // (Layouts): header, top strip, left wing, centre viewport, right wing, bottom strip. Nothing is sized
 // in pixels - everything is a fraction of this item.
 Item {
     id: win
     clip: true
-    // Theme Studio canvas: allowEditor false = the car's own view (no editor taps), previewOnly true =
+    // FDC2 Studio canvas: allowEditor false = the car's own view (no editor taps), previewOnly true =
     // no mode chimes and no second cluster window
     property bool allowEditor: true
     property bool previewOnly: false
-    // S2: the Theme Studio canvas has its own Edit panel, so the screen's own side menu and its hints are hidden there
+    // S2: the FDC2 Studio canvas has its own Edit panel, so the screen's own side menu and its hints are hidden there
     property bool showMenu: true
     // drive-mode tone (menu: Sport > Mode sound): plays when Comfort / Eco / Sport changes
     readonly property string modeNow: Vehicle.sport ? "sport" : Config.driveMode
     property string modePrev: ""
     onModeNowChanged: { if (!previewOnly && modePrev !== "" && Config.modeSound && modeNow !== "off") Audio.chime(modeNow); modePrev = modeNow }
     Timer { interval: 500; running: true; onTriggered: win.modePrev = win.modeNow }
-    readonly property bool editorOn: allowEditor && typeof EditorEnabled !== "undefined" && EditorEnabled === true   // false in the head unit (themes are designed in the Theme Studio)
+    readonly property bool editorOn: allowEditor && typeof EditorEnabled !== "undefined" && EditorEnabled === true   // false in the head unit (themes are designed in the FDC2 Studio)
 
     readonly property real u: Math.min(width, height)
     property bool clusterTestOn: false        // SETTINGS > CLUSTER TEST: show the cluster as an ordinary window

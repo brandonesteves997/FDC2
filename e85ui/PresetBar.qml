@@ -4,7 +4,7 @@ import QtQuick
 // bus health on the right.
 Item {
     id: bar
-    readonly property bool editorOn: typeof EditorEnabled !== "undefined" && EditorEnabled === true   // false in the head unit (themes are designed in the Theme Studio)
+    readonly property bool editorOn: typeof EditorEnabled !== "undefined" && EditorEnabled === true   // false in the head unit (themes are designed in the FDC2 Studio)
     signal themeClicked()
     signal settingsClicked()
     signal installerRequested()             // Settings held for 5 seconds: hidden installer page
@@ -40,7 +40,7 @@ Item {
                 MouseArea { anchors.fill: parent; enabled: !Layouts.editing && !Theme.editing; onClicked: Layouts.select(chip.modelData.key) }
             }
         }
-        Rectangle {                                   // EDIT LAYOUT button (Theme Studio only)
+        Rectangle {                                   // EDIT LAYOUT button (FDC2 Studio only)
             visible: bar.editorOn
             height: bar.height
             width: editLabel.implicitWidth + bar.height * 0.9

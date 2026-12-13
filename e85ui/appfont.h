@@ -1,4 +1,4 @@
-// plugin trial: one typeface for both apps. The car image ships DejaVu Sans (BR2_PACKAGE_DEJAVU); the Theme Studio
+// plugin trial: one typeface for both apps. The car image ships DejaVu Sans (BR2_PACKAGE_DEJAVU); the FDC2 Studio
 // used whatever the computer had (DejaVu under WSL2, Segoe UI on Windows), so text widths could differ between the
 // Studio canvas and the car. Both apps now load the same font files from the e85ui library and use them by default.
 #pragma once

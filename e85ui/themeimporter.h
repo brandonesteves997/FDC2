@@ -4,7 +4,7 @@
 // theme loader and checks it loads. Exposed to QML as "Packages".
 //
 // Where it looks for a stick: every folder in E85_USB (separated by ':'), ~/e85os/usb (a pretend stick
-// for PC testing, the Theme Studio's default export folder), /media/*, /media/*/*, /run/media/*/*, /mnt/*.
+// for PC testing, the FDC2 Studio's default export folder), /media/*, /media/*/*, /run/media/*/*, /mnt/*.
 
 #include <QObject>
 #include <QStringList>

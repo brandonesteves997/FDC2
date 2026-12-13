@@ -15,7 +15,7 @@ Item {
     property bool suppressed: false            // true while Edit Layout / colour editor is open
     signal clusterTest(bool on)
     property bool clusterTestOn: false
-    readonly property bool editorOn: typeof EditorEnabled !== "undefined" && EditorEnabled === true   // false in the head unit (themes are designed in the Theme Studio)
+    readonly property bool editorOn: typeof EditorEnabled !== "undefined" && EditorEnabled === true   // false in the head unit (themes are designed in the FDC2 Studio)
     readonly property bool onRight: Config.menuSide === "right"
 
     readonly property real u: Math.max(1, Math.min(width, height))
@@ -1133,7 +1133,7 @@ Item {
             }
             if (Layouts.hiddenCount() > 0)
                 add("action", "Bring back deleted themes", "plus", "restorethemes", "Shows the built-in themes you removed")
-            if (!editorOn && typeof Packages !== "undefined") {   // car: themes made in the Theme Studio arrive by USB stick
+            if (!editorOn && typeof Packages !== "undefined") {   // car: themes made in the FDC2 Studio arrive by USB stick
                 var nu = Packages.scanUsb()
                 add("page", "Import from USB", "plus", "usbimport",
                     nu > 0 ? nu + " theme" + (nu === 1 ? "" : "s") + " on the stick: pick one" : "No themes found on a USB stick")
@@ -1171,7 +1171,7 @@ Item {
             fi = 1
         } else if (page === "sport") {
             spPreviewRow()
-            if (editorOn) {                     // Sport look, transition and drive modes are part of the theme (Theme Studio)
+            if (editorOn) {                     // Sport look, transition and drive modes are part of the theme (FDC2 Studio)
             add("page", "Sport colours", "theme", "o_smode", "Now: " + optLabel("smode"))
             if (Config.sportThemeMode === "preset")
                 add("page", "Sport colour set", "theme", "o_stheme", "Now: " + optLabel("stheme"))
@@ -1202,7 +1202,7 @@ Item {
             add("page", "Tone", "music", "tone", toneLabel())
             add("page", "Speed volume", "speed", "o_aboost", "Now: " + optLabel("aboost"))
             add("page", "Wheel keys", "settings", "o_awheel", "Now: " + optLabel("awheel"))
-            if (editorOn) add("page", "Edge strip", "display", "o_astrip", "Now: " + optLabel("astrip"))      // a theme look: Theme Studio
+            if (editorOn) add("page", "Edge strip", "display", "o_astrip", "Now: " + optLabel("astrip"))      // a theme look: FDC2 Studio
             add("action", "Reset tone", "back", "atonereset", "Back to flat and centred")
         } else if (page === "tone") {
             add("head", "BASS, TREBLE, BALANCE AND FADE ARE ON THE RIGHT", "", "", "")
@@ -1226,7 +1226,7 @@ Item {
                       ["Cluster test", "window", "cluster"],
                       ["Menu style", "menu", "mlayout"], ["Reduce motion", "active", "reduce"], ["Icons and buttons", "widgets", "iconpack"]]
             } else {
-                // car: only what a driver changes; menu placement and icons are part of the theme (Theme Studio),
+                // car: only what a driver changes; menu placement and icons are part of the theme (FDC2 Studio),
                 // screen fitting is on the hidden installer page (hold Settings for 5 seconds)
                 st = [["Speed unit", "unit", "unit"], ["Reverse camera", "camera", "reverse"], ["Camera guides", "camera", "guides"],
                       ["Reduce motion", "active", "reduce"]]
@@ -1926,7 +1926,7 @@ Item {
         toastShow("Theme removed")
     }
     function doAction(a) {
-        // head unit: the theme editor actions do nothing (they live in the Theme Studio)
+        // head unit: the theme editor actions do nothing (they live in the FDC2 Studio)
         if (!editorOn && ["create", "editstyle", "colours", "newpreset", "discard", "savecurrent", "namesave"].indexOf(a) >= 0) return
         if (a === "wgreset") { Config.clearWidgetOverrides(Layouts.activeKey); fill(); toastShow("Back to the theme's own settings"); return }
         if (a === "restorethemes") { Layouts.restoreHidden(); fill(); toastShow("Built-in themes are back"); return }

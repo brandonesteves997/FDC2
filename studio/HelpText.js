@@ -1,5 +1,5 @@
 .pragma library
-// Theme Studio help (S2; S3 adds Test Drive and the checks): the short hover tips (tip) and the Help tab entries (what it is for, how to use it,
+// FDC2 Studio help (S2; S3 adds Test Drive and the checks): the short hover tips (tip) and the Help tab entries (what it is for, how to use it,
 // what it shows). One place for every tool, so a tip and its help page always agree.
 
 var groups = [ { k: "start", n: "Getting started" }, { k: "canvas", n: "Canvas" }, { k: "parts", n: "Parts" },

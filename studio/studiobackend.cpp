@@ -178,19 +178,22 @@ QString StudioBackend::libraryDir() const { return m_libRoot + "/themes"; }     
 
 // ------------------------------------------------------------------ S3g: themes and parts folder
 
-// Where the folder is when none was chosen: E85_LIBRARY, else the owner's "Downloads/z4 headunit" folder on the
-// Windows side of WSL, else "E85 Studio" in the home folder
+// Where the folder is when none was chosen: E85_LIBRARY, else the owner's "Downloads/FDC2" folder on the Windows
+// side of WSL, else "FDC2" in the home folder. A "Downloads/z4 headunit" folder (its name before FDC2) is renamed.
 QString StudioBackend::defaultLibraryRoot()
 {
     const QString env = qEnvironmentVariable("E85_LIBRARY");
     if (!env.isEmpty())
         return env;
     for (const QFileInfo &u : QDir("/mnt/c/Users").entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
-        const QString p = u.absoluteFilePath() + "/Downloads/z4 headunit";
+        const QString p = u.absoluteFilePath() + "/Downloads/FDC2";
         if (QFileInfo(p).isDir())
             return p;
+        const QString old = u.absoluteFilePath() + "/Downloads/z4 headunit";
+        if (QFileInfo(old).isDir())
+            return QDir().rename(old, p) ? p : old;
     }
-    return QDir::homePath() + "/E85 Studio";
+    return QDir::homePath() + "/FDC2";
 }
 
 // A guide from the Studio (:/readmes/<name>.txt) written to a file in the folder: when it is missing, or when it is
@@ -232,6 +235,11 @@ void StudioBackend::ensureLibraryFolders()
 QString StudioBackend::libraryRootFor(const QString &studioDir)
 {
     const QString r = readSettings(studioDir).value("library_root").toString();
+    if (!r.isEmpty() && !QFileInfo(r).isDir() && r.endsWith(QLatin1String("/z4 headunit"))) {   // renamed to FDC2
+        const QString renamed = QFileInfo(r).absolutePath() + "/FDC2";
+        if (QFileInfo(renamed).isDir())
+            return renamed;
+    }
     return r.isEmpty() ? defaultLibraryRoot() : r;
 }
 

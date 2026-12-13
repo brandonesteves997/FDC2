@@ -20,7 +20,7 @@ WidgetBase {
         lights: ["beam", "high", "fog"],
         warn: ["hand", "brake", "engine", "dsc", "dscoff"],
         status: ["sport", "cruise", "doorR", "doorL", "lock", "rev"] })
-    // plugin trial: read by the Theme Studio's lamp contrast check
+    // plugin trial: read by the FDC2 Studio's lamp contrast check
     readonly property bool plated: Theme.light                      // lit lamps sit on a dark plate (see below)
     readonly property color plateColour: "#14181E"
     readonly property var lampColours: [TA.colours.white, TA.colours.amber, TA.colours.green, TA.colours.red, TA.colours.blue]

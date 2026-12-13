@@ -1,5 +1,5 @@
 .pragma library
-// Theme Studio look (S2; S3: more contrast). A desktop design-tool style, separate from the car's iDrive menus.
+// FDC2 Studio look (S2; S3: more contrast). A desktop design-tool style, separate from the car's iDrive menus.
 // Plugin trial: flat panels and buttons (the theme on the canvas is the only colour in the window), a three-step
 // type scale, a 4 px spacing scale and one control height. Every Studio file takes its values from here.
 var bg = "#0D1015"

@@ -320,7 +320,7 @@ QString VehicleProfiles::saveCustom(const QVariantMap &car)
     o["name"] = name;
     o["engine"] = car.value("engine").toString().trimmed();
     o["redline_rpm"] = redline;
-    o["note"] = QStringLiteral("Made in the Theme Studio");
+    o["note"] = QStringLiteral("Made in the FDC2 Studio");
     o["gauges"] = QJsonObject::fromVariantMap(gauges);
     QDir().mkpath(m_dir);
     QSaveFile f(m_dir + "/" + id + ".json");

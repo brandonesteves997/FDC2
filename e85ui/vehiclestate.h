@@ -112,7 +112,7 @@ public:
 
     void handleFrame(quint32 id, const QByteArray &data);          // one PT-CAN frame from the bus (ignored while muted)
     void handleTelegram(const QByteArray &pkt);                    // one valid I-Bus telegram from the bus (ignored while muted)
-    // S3 (Theme Studio Test Drive): the built-in simulator feeds frames and telegrams straight in, decoded by the
+    // S3 (FDC2 Studio Test Drive): the built-in simulator feeds frames and telegrams straight in, decoded by the
     // same code as the bus, while the real buses (vcan0 / e85_sim.py) are muted so the two never mix.
     void injectFrame(quint32 id, const QByteArray &data) { processFrame(id, data); }
     void injectTelegram(const QByteArray &pkt) { processTelegram(pkt); }

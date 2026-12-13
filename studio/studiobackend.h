@@ -1,5 +1,5 @@
 #pragma once
-// Theme Studio document and files (S1: canvas, screens and files; S2: layout and items). Exposed to QML as "Studio".
+// FDC2 Studio document and files (S1: canvas, screens and files; S2: layout and items). Exposed to QML as "Studio".
 //
 // - The open theme is a ThemeDoc (theme package v2). Every change goes through here, so undo / redo
 //   (50 steps) and autosave cover everything; later phases add their edits the same way.

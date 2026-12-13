@@ -10,7 +10,7 @@ find_package(Qt6 6.4 QUIET OPTIONAL_COMPONENTS Widgets)      # S3g: the Studio's
 qt_standard_project_setup()
 
 # The Buildroot image builds the head unit only (-DE85_BUILD_STUDIO=OFF).
-option(E85_BUILD_STUDIO "Build the Theme Studio desktop app" ON)
+option(E85_BUILD_STUDIO "Build the FDC2 Studio desktop app" ON)
 
 find_package(Qt6 6.4 QUIET OPTIONAL_COMPONENTS Quick3D)
 add_subdirectory(e85ui)      # shared library: car services, gauges, widgets, themes (QML module "E85")

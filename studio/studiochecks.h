@@ -1,5 +1,5 @@
 #pragma once
-// S3: the standards checks of the Theme Studio (spec "Standards checks" and "Automotive UI/UX standards").
+// S3: the standards checks of the FDC2 Studio (spec "Standards checks" and "Automotive UI/UX standards").
 // Exposed to QML as "Checks".
 //
 // Two kinds of check:

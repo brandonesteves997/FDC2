@@ -1,4 +1,4 @@
-E85 Theme Studio | THEMES | edition 2
+FDC2 Studio | THEMES | edition 2
 =====================================
 
 WHAT THIS FOLDER IS
@@ -7,7 +7,7 @@ made for. Each theme is one file ending in .e85theme, and every one in here show
 (File > Library). standard.e85theme comes with the Studio and is put back whenever it is missing.
 
 WHAT YOU NEED
-Just the Theme Studio.
+Just the FDC2 Studio.
 
 HOW TO MAKE ONE, STEP BY STEP
 1. In the Studio: File > New theme. Pick the screen, the car and the starting colours.

@@ -1,5 +1,5 @@
 #pragma once
-// Theme package format version 2 (<name>.e85theme), the contract between the Theme Studio and the
+// Theme package format version 2 (<name>.e85theme), the contract between the FDC2 Studio and the
 // Head Unit (spec section "Theme package and USB transfer"; full description in themes/THEME_SPEC.txt).
 //
 // A package is a zip (stored, see e85zip.h) holding:
@@ -51,7 +51,7 @@ QByteArray toBytes(const ThemeDoc &doc);
 bool write(const QString &path, const ThemeDoc &doc, QString *error);
 
 // Problems that stop the Head Unit from using the package (empty = fine).
-// allowEmpty: a theme with no items yet is fine (the Theme Studio while a new theme is being built).
+// allowEmpty: a theme with no items yet is fine (the FDC2 Studio while a new theme is being built).
 QStringList problems(const ThemeDoc &doc, bool allowEmpty = false);
 
 // Theme modes (manifest "theme_mode"): head_unit (centre screen, factory cluster kept) or cluster
@@ -64,7 +64,7 @@ QStringList clusterMissing(const ThemeDoc &doc);
 // S3: the standards checks that only need the theme file (spec "Standards checks"): required items, warning lamps
 // and speed never covered by another item. Each entry: { level: block | warn | pass, check: group name,
 // text: one line for the owner, item: item id or "" }. "block" stops Save and Export.
-// The checks that need the rendered screen (text size, contrast, night glare, touch size) are in the Theme Studio.
+// The checks that need the rendered screen (text size, contrast, night glare, touch size) are in the FDC2 Studio.
 QVariantList standardsIssues(const ThemeDoc &doc);
 
 // --- converting the step 18/19 layout files (<data>/layouts/<key>.json) ---
@@ -77,11 +77,11 @@ struct LegacySources {
 ThemeDoc fromLegacy(const QJsonObject &v1, const QString &key, const LegacySources &src,
                     const QVariantMap &profile, const QString &vehicleId, const QString &author);
 
-// S2 (Theme Studio): a new, empty theme for a screen profile and car. dayBlock = the starting colour set
+// S2 (FDC2 Studio): a new, empty theme for a screen profile and car. dayBlock = the starting colour set
 // (a theme block); the night palette starts as the Head Unit's amber-backlight night look of it.
 ThemeDoc newBlank(const QString &name, const QVariantMap &profile, const QString &vehicleId, const QJsonObject &dayBlock);
 
-// S2 (Theme Studio): folds what the shared library's editor did on the canvas back into the package.
+// S2 (FDC2 Studio): folds what the shared library's editor did on the canvas back into the package.
 // v1 = the canvas theme as the Head Unit holds it (LayoutManager::liveJson), base = the package it was made from.
 // Layout, items and their looks come from v1; the manifest, the other files and unknown fields come from base.
 // nightView false: v1's colours are the day palette (a derived night look follows it).

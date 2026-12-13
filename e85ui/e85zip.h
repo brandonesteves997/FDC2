@@ -2,7 +2,7 @@
 // Minimal ZIP reader/writer for .e85theme packages (phase S1).
 // Writes "stored" (uncompressed) entries only: theme files are small and the PNG art inside is
 // already compressed. Reads stored entries; a zip re-packed by another tool with compression is
-// refused with a clear message (re-save it in the Theme Studio).
+// refused with a clear message (re-save it in the FDC2 Studio).
 // The core uses only the C++ standard library so it can be unit-tested without Qt.
 
 #include <cstdint>

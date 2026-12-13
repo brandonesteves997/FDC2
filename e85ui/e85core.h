@@ -1,5 +1,5 @@
 #pragma once
-// E85Core: every car-side service the head unit and the Theme Studio share.
+// E85Core: every car-side service the head unit and the FDC2 Studio share.
 // Both apps build one of these, publish it to their QML engine, then load their own window.
 
 #include <QString>
@@ -46,7 +46,7 @@ public:
     ~E85Core();
 
     // Puts every service on the QML context under its usual name (Vehicle, Theme, Layouts, Profiles,
-    // Vehicles, Packages ...), plus EditorEnabled (false in the head unit, true in the Theme Studio),
+    // Vehicles, Packages ...), plus EditorEnabled (false in the head unit, true in the FDC2 Studio),
     // SimW / SimH (E85_PROFILE=<profile id> or E85_SCREEN=WxH) and ScreenProfileId.
     // modelsDir: where added car models live (empty = <dataDir>/models)
     void publishModels(QQmlContext *ctx, const QString &modelsDir);

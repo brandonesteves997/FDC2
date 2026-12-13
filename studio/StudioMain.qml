@@ -6,7 +6,7 @@ import "CarList.js" as CL
 import "UiStyle.js" as S
 import "HelpText.js" as H
 
-// E85 Theme Studio. S1: canvas, screens and files. S2: layout and items. S3: Test Drive tab and standards checks.
+// FDC2 Studio. S1: canvas, screens and files. S2: layout and items. S3: Test Drive tab and standards checks.
 // A desktop design tool (not the car's iDrive menus):
 //   left   PARTS: gallery of everything that can be placed, with live previews, categories, search and the
 //          ready-made gauge designs (PartsPanel.qml). FILE: Library, screen, car, details, save, export.
@@ -19,7 +19,7 @@ Window {
     visible: true
     width: Math.min(1680, Screen.width * 0.92)
     height: Math.min(980, Screen.height * 0.9)
-    title: "E85 Theme Studio" + (Studio.hasDoc ? " - " + Studio.docName + (Studio.dirty ? " *" : "") : "")
+    title: "FDC2 Studio" + (Studio.hasDoc ? " - " + Studio.docName + (Studio.dirty ? " *" : "") : "")
     color: S.bg
 
     // ---- look ----
@@ -200,7 +200,7 @@ Window {
             id: appName
             x: 20; anchors.verticalCenter: parent.verticalCenter
             visible: barRow.x > x + implicitWidth + S.sp4
-            text: "E85 Theme Studio"; color: cText; font.pixelSize: S.fs; font.bold: true
+            text: "FDC2 Studio"; color: cText; font.pixelSize: S.fs; font.bold: true
         }
         Text {
             x: appName.visible ? appName.x + appName.implicitWidth + S.sp6 : 20

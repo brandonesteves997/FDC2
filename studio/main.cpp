@@ -1,4 +1,4 @@
-// E85 Theme Studio: the theme design app.
+// FDC2 Studio: the theme design app.
 // Phase S1: canvas at the true shape of the chosen screen profile, screen picker and new profiles,
 // Fit / Real size, Car setting, theme package v2 open / save, converter for old themes, export to a
 // USB folder, undo / redo and autosave.

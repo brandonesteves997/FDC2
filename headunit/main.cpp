@@ -1,5 +1,5 @@
 // E85 head unit: the in-car app. Theme editing is switched off here (EditorEnabled = false);
-// themes are designed in the Theme Studio and copied in by USB.
+// themes are designed in the FDC2 Studio and copied in by USB.
 #include <QGuiApplication>
 #include "appfont.h"
 #include <QQmlApplicationEngine>

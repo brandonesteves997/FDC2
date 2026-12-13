@@ -1,14 +1,14 @@
 ==========================================================================
- E85 THEME PACKAGES - FORMAT VERSION 2  (the Theme Studio <-> Head Unit contract)
+ E85 THEME PACKAGES - FORMAT VERSION 2  (the FDC2 Studio <-> Head Unit contract)
 ==========================================================================
-Added in phase S1 (11 Dec 2026). Themes are now made in the Theme Studio and
+Added in phase S1 (11 Dec 2026). Themes are now made in the FDC2 Studio and
 travel to the car as ONE file:  <name>.e85theme
 The colour-preset folders described further down (version 1) still exist:
 they supply colour sets and dial / needle / info pictures to the Studio.
 
 A .e85theme file is a zip with no compression ("stored"). The Head Unit
 refuses a zip that another program re-packed with compression; open and
-save it in the Theme Studio again.
+save it in the FDC2 Studio again.
 
   manifest.json      format_version   2
                      id               file-safe key (small letters, digits, _)

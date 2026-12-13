@@ -4,7 +4,7 @@ import QtQuick
 // tap a tile to choose it. Opened by the THEME button in the header.
 Item {
     id: tp
-    readonly property bool editorOn: typeof EditorEnabled !== "undefined" && EditorEnabled === true   // false in the head unit (themes are designed in the Theme Studio)
+    readonly property bool editorOn: typeof EditorEnabled !== "undefined" && EditorEnabled === true   // false in the head unit (themes are designed in the FDC2 Studio)
     signal closed()
     signal editColours()
     property bool forSport: false          // true = choosing the theme Sport mode switches to

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the head unit and the Theme Studio from this folder.
+# Builds the head unit and the FDC2 Studio from this folder.
 #   ./build.sh          normal build (only changed files)
 #   ./build.sh clean    removes old build files first
 set -e
@@ -9,4 +9,4 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j4
 echo "--- built OK ---"
 echo "Head unit:    $(pwd)/build/headunit/e85-headunit"
-echo "Theme Studio: $(pwd)/build/studio/e85-studio"
+echo "FDC2 Studio: $(pwd)/build/studio/e85-studio"

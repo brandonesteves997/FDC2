@@ -144,7 +144,7 @@ bool read(const Bytes &zip, Entries *out, std::string *error)
         if (!safeName(name))
             return fail("unsafe file name inside the theme: " + name);
         if (method != 0)
-            return fail("compressed theme file (re-save it in the Theme Studio): " + name);
+            return fail("compressed theme file (re-save it in the FDC2 Studio): " + name);
         if (size_t(local) + 30 > zip.size() || get32(zip, local) != kLocalSig)
             return fail("damaged theme file (bad file header): " + name);
         const size_t data = size_t(local) + 30 + get16(zip, local + 26) + get16(zip, local + 28);

@@ -1,6 +1,6 @@
 .pragma library
 // The model widget's settings, read the same way by the widget (ZCar.qml), the car's own menu (SideMenu.qml) and the
-// Theme Studio. Stored in the item's cluster as zc_<key>; the car's Widgets menu can override some for one theme
+// FDC2 Studio. Stored in the item's cluster as zc_<key>; the car's Widgets menu can override some for one theme
 // without changing the theme (Config.widgetOverrides: the same keys without "zc_").
 //
 // Five slots, each an item from the models folder (models/<kind>/<folder>, id "folder:<folder>"):

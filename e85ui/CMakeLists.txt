@@ -1,4 +1,4 @@
-# e85ui: everything the head unit and the Theme Studio share.
+# e85ui: everything the head unit and the FDC2 Studio share.
 # A static library that also holds the QML module "E85" (loaded as qrc:/E85/...).
 qt_add_library(e85ui STATIC
     e85core.cpp e85core.h

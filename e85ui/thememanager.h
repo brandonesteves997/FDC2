@@ -281,7 +281,7 @@ public:
     //                  "colours": { role: "#RRGGBB", ... }, "look": { radius, outlines, shift_light, ... } }
     void setLayoutTheme(const QJsonObject &block, const QString &name);   // LayoutManager calls this
     QJsonObject presetTheme(const QString &key);                          // a colour preset as a theme block
-    // S2 (Theme Studio): change one look setting of the active theme (e.g. "icon_pack"); stored like a colour edit
+    // S2 (FDC2 Studio): change one look setting of the active theme (e.g. "icon_pack"); stored like a colour edit
     Q_INVOKABLE void setLookValue(const QString &key, const QVariant &value);
     Q_INVOKABLE QVariantList themeList();             // pick list: key, name, accent, bg, saved, current
     Q_INVOKABLE QVariantMap presetColors(const QString &key);   // a preset's main colours, for per-widget colours

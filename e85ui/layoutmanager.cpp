@@ -691,7 +691,7 @@ QJsonObject LayoutManager::builtinLayout(const QString &key)
     return QJsonObject();
 }
 
-// S1: the list of theme files changed on disk (USB import, Theme Studio preview)
+// S1: the list of theme files changed on disk (USB import, FDC2 Studio preview)
 void LayoutManager::rescan()
 {
     refreshPresets();

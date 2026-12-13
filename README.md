@@ -1,10 +1,10 @@
-# E85 head unit and Theme Studio
+# FDC2
 
-A custom infotainment system for a 2003 BMW Z4 (E85): an in-car **head unit** app and a
-**Theme Studio** desktop app for designing its themes. Built with Qt 6 (QML) and Buildroot.
+A custom infotainment system for a 2003 BMW Z4 (E85): **FDC2 OS**, the in-car head unit, and
+**FDC2 Studio**, the desktop app for designing its themes. Built with Qt 6 (QML) and Buildroot.
 
 The full specification, build phases and progress checklist:
-[E85 Head Unit and Theme Studio spec](https://claude.ai/artifact/N1JYv1p4q13fySg3PoQytj)
+[FDC2 OS and FDC2 Studio spec](https://claude.ai/artifact/N1JYv1p4q13fySg3PoQytj)
 
 ## Folders
 
@@ -12,7 +12,7 @@ The full specification, build phases and progress checklist:
 | --- | --- |
 | `e85ui/` | Shared library: car data (CAN, I-Bus), themes, layouts, gauges, widgets, art (QML module `E85`) |
 | `headunit/` | The in-car app (theme editing switched off) |
-| `studio/` | The Theme Studio app |
+| `studio/` | The FDC2 Studio app |
 | `sim/` | `e85_sim.py`, the simulated car (CAN and I-Bus) |
 | `scripts/` | Simulator start-up (`sim-up.sh`), Buildroot and QEMU helpers |
 | `br2-external-e85os/` | Buildroot external tree for the car image |
@@ -28,5 +28,5 @@ The full specification, build phases and progress checklist:
 ./build.sh
 ```
 
-Run the head unit with `./build/headunit/e85-headunit` and the Theme Studio with
+Run the head unit with `./build/headunit/e85-headunit` and the FDC2 Studio with
 `./build/studio/e85-studio`. Start the simulated car first with `scripts/sim-up.sh` and `python3 sim/e85_sim.py`.

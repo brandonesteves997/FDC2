@@ -13,7 +13,7 @@ Window {
     property int pxW: 3840
     property int pxH: 1100
     property bool menuFolded: false
-    title: "E85 head unit preview - " + (prof.name || "")
+    title: "FDC2 OS preview - " + (prof.name || "")
     color: S.black
     visible: false
     function show() {
