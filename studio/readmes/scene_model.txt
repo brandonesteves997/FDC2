@@ -1,4 +1,4 @@
-FDC2 Studio | MODEL: WHAT DRIVES ALONG | edition 5
+FDC2 Studio | MODEL: WHAT DRIVES ALONG | edition 6
 =======================================================
 
 WHAT THIS FOLDER IS
@@ -23,30 +23,52 @@ HOW TO MAKE ONE, STEP BY STEP (in Blender)
 
 TIE A PART TO THE CAR (optional)
 Any part can move with one of the car's values: a thruster flame that grows with speed, a fan that spins with the
-revs, a light bar that glows when braking. Name the object in Blender:
+revs, a light bar that glows when braking, a door that opens. Name the object in Blender:
 
     Tie_<value>_<action>          for example  Tie_speed_stretch,  Tie_rpm_spin,  Tie_brake_glow
 
 Anything after a third _ is just a name for you (Tie_speed_stretch_left). Objects with the same name, as Blender
-makes with Tie_speed_stretch.001, move together.
+makes with Tie_speed_stretch.001, move together. A part can follow one value with one action; for two, split it
+into two objects. Every value runs from 0 to full; the four marked "both ways" also go below 0, so a part that
+turns, tilts or leans with them swings either way.
 
   value       what it follows
+  Driving
   speed       road speed: 0 standing, full at 120 mph
   rpm         engine revs: full at 7000 rpm
   throttle    the accelerator: 0 to full
-  steer       the steering: full left to full right (turn and tilt swing both ways)
+  steer       the steering: full left to full right (both ways)
   brake       how hard it is braking
   handbrake   the handbrake
+  reverse     in reverse
+  dsc         DSC is working (sliding)
+  dscoff      DSC switched off
+  sport       Sport mode on
+  cruise      cruise control on
+  running     the engine is running
+  Movement (worked out from speed and steering)
+  yaw         how fast it is turning into a bend: full in a tight bend at 40 mph or more (both ways)
+  lean        the sideways push in a bend, growing fast with speed (both ways)
+  pitch       speeding up (to full at about half a g) or slowing down (below 0) (both ways)
+  Engine and tank
+  boost       boost pressure: full at 1.5 bar (stays 0 without a boost sensor)
+  coolant     engine temperature: 0 at 40 C, full at 120 C
+  oil         oil temperature: 0 at 40 C, full at 140 C
+  fuel        fuel in the tank: 0 empty, full when full
+  Lights and signals
   lights      headlights on
   highbeam    high beam on
+  fog         fog light on
   left        left indicator on
   right       right indicator on
-  reverse     in reverse
+  night       the dash lights are dimmed for night
+  Body
   roof        the roof: 0 up, full when folded away
   doors       either door is open
   doorleft    the left door is open (the passenger's in a right-hand-drive car)
   doorright   the right door is open (the driver's in a right-hand-drive car)
-  dsc         DSC is working (sliding)
+  locked      the car is locked
+  parking     the nearest parking sensor: 0 clear (1.5 m or more), full when touching
 
   action      what the part does
   stretch     gets longer backwards from its front end: a third of its length at 0, longer than modelled at full.
@@ -57,11 +79,41 @@ makes with Tie_speed_stretch.001, move together.
   hide        disappears when the value is past half way
   spin        turns round like a propeller (about the front-to-back line), faster with the value: speed or rpm only
   roll        turns over like a wheel, faster with the value: speed or rpm only
-  turn        swings left and right, up to 30 degrees each way (steer swings both ways)
-  tilt        leans forwards and back, up to 30 degrees
+  turn        swings left and right about an upright line, up to 30 degrees each way
+  tilt        leans forwards (nose down) as the value rises, back below 0, up to 30 degrees
+  lean        leans side to side (about the front-to-back line), to the right as the value rises, up to 30 degrees
 
 Each tied part moves about its own middle (stretch: about its front end), so model it where it sits on the model.
 A wrong name is refused when you upload, with the list of names it can take.
+
+HOW TO MAP IT: EXAMPLES
+  A thruster flame that grows with speed    a cone behind the model pointing backwards: Tie_speed_stretch
+  A fan or propeller that spins with revs   the blades, centred on their hub: Tie_rpm_spin
+  A light bar that lights when braking      the bar, with a lamp material: Tie_brake_glow
+  A spoiler that rises with speed           the wing: Tie_speed_show (or two copies, Tie_speed_hide down and
+                                            Tie_speed_show up, for a wing that changes position)
+  A door that opens                         two copies of the door, shut and open: Tie_doorleft_hide (shut)
+                                            and Tie_doorleft_show (swung open). Do the same with doorright.
+                                            Indicators on a tied part: use MAT_IndicatorsL or MAT_IndicatorsR.
+  A fin that leans into bends               the fin: Tie_lean_lean
+  Wings that swing with the steering        each wing: Tie_steer_turn
+  A canopy that rocks as it speeds up       the canopy: Tie_pitch_tilt (tips forward speeding up, back
+                                            when slowing)
+  A boost gauge needle on the model         the needle, centred on its pivot: Tie_boost_turn
+  A warning light when it runs hot          a small lamp: Tie_coolant_show (shows past 80 C)
+  A shield that appears when locked         the shield: Tie_locked_show
+
+MOVE THE WHOLE MODEL (optional)
+For things that fly or hover, the whole model can move with the bends and the speed. Add an Empty (Add > Empty >
+Plain Axes) anywhere and name it:
+
+  Move_yaw      swings its nose into the bend, up to 20 degrees, following yaw
+  Move_tilt     leans into the bend like a bike or a hover craft, up to 25 degrees, following lean
+  Move_pitch    lifts its nose when speeding up and dips it when slowing, up to 8 degrees, following pitch
+
+A number after them sets how strongly, in percent (Move_tilt_50 leans half as far, up to 200). The model turns about
+a point 0.5 m up in its middle. A Move_ object is only a marker and is not drawn. Leave them off a car: real cars
+barely move like this.
 
 FOR AN AGENT OR HELPER: EXACT RULES
   Deliver      one .glb file (glTF 2.0 binary): meshes with POSITION, NORMAL and indices, materials named as below.
@@ -70,16 +122,19 @@ FOR AN AGENT OR HELPER: EXACT RULES
                up +Z, exported with +Y Up). Stands on height 0, centred front-to-back and side-to-side on the origin.
   Size         real size; the Z4 is 4.1 m long, 1.8 m wide, 1.3 m high. Keep under 100,000 triangles.
   Names        Tyre_FL Tyre_FR Tyre_RL Tyre_RR (all four or none), Rim_<corner>, Brake_<corner>,
-               Roof_Fabric..., Door_Glass..., Tie_<value>_<action>... (see TIE A PART), Logo_... (left out).
+               Roof_Fabric..., Door_Glass..., Tie_<value>_<action>... (see TIE A PART), Move_yaw / Move_tilt /
+               Move_pitch [_<percent>] (markers, see MOVE THE WHOLE MODEL), Logo_... (left out).
                Everything else is the body.
   Materials    MAT_Body MAT_Roof MAT_Wheels MAT_Tyres MAT_Brakes MAT_Glass MAT_Interior MAT_Seats MAT_Trim
                MAT_Chrome MAT_Exhaust MAT_Mirror MAT_Headlights MAT_Taillights MAT_Indicators MAT_ReverseLamps.
+               On a Tie_ part, indicators must be MAT_IndicatorsL or MAT_IndicatorsR (the side that blinks).
                Any other material is coloured like trim.
   Check before handing it back:
     [ ] one .glb, Normals included, no Draco compression
     [ ] front towards +Z in the file, standing on 0, real size in metres
     [ ] four tyres named, or none
     [ ] every Tie_ name uses a value and an action from the tables above
+    [ ] every Move_ name is Move_yaw, Move_tilt or Move_pitch
     [ ] materials named from the list above
 
 HOW TO ADD IT

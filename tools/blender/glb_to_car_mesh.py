@@ -60,8 +60,19 @@ def matname(pr):
 
 
 meshes = []
+moves = {}                                          # Move_yaw, Move_tilt, Move_pitch [_<percent>]: the whole model moves
 def walk(i, P):
     nd = g['nodes'][i]; M = P @ local(nd)
+    nm = nd.get('name', '')
+    if nm.lower().startswith('move_'):
+        bits = nm.split('.')[0].split('_')
+        if len(bits) < 2 or bits[1].lower() not in ('yaw', 'tilt', 'pitch'):
+            sys.exit('Cannot read "' + nm + '": name it Move_yaw, Move_tilt or Move_pitch (an Empty is best)')
+        pct = 100
+        if len(bits) > 2 and bits[2].isdigit(): pct = min(200, int(bits[2]))
+        moves[bits[1].lower()] = round(pct / 100, 2)
+        for c in nd.get('children', []): walk(c, M)
+        return                                      # a Move_ object is only a marker: it is not drawn
     if 'mesh' in nd:
         A = M[:3, :3]
         for pr in g['meshes'][nd['mesh']]['primitives']:
@@ -93,8 +104,9 @@ if kind == 'model':
     # README). Each is its own group (tie0, tie1 ...), kept apart and measured from its pivot: the end nearest the front
     # for stretch, its middle for everything else.
     VALUES = ('speed', 'rpm', 'throttle', 'steer', 'brake', 'handbrake', 'lights', 'highbeam', 'left', 'right',
-              'reverse', 'roof', 'doors', 'doorleft', 'doorright', 'dsc')
-    ACTIONS = ('stretch', 'grow', 'glow', 'show', 'hide', 'spin', 'roll', 'turn', 'tilt')
+              'reverse', 'roof', 'doors', 'doorleft', 'doorright', 'dsc', 'yaw', 'lean', 'pitch', 'boost', 'coolant',
+              'oil', 'fuel', 'sport', 'fog', 'cruise', 'locked', 'running', 'night', 'parking', 'dscoff')
+    ACTIONS = ('stretch', 'grow', 'glow', 'show', 'hide', 'spin', 'roll', 'turn', 'tilt', 'lean')
     ties = []
     tieOf = {}
     for nm, mat, V, N, F in meshes:
@@ -118,6 +130,9 @@ if kind == 'model':
         print(key, '->', t['value'], t['action'], t['at'])
     if ties:
         info['ties'] = ties
+    if moves:
+        info['move'] = moves
+        print('whole model moves:', moves)
     for nm, mat, V, N, F in meshes:
         if nm.startswith('Logo_'): continue          # textured roundels: not used
         if nm.lower().startswith('tie_'):

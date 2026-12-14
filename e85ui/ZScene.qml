@@ -187,7 +187,8 @@ View3D {
     }
     // A part tied to one of the car's values (model.json "ties", from objects named Tie_<value>_<action>): it moves
     // about its pivot as the value changes. stretch: longer backwards; grow: bigger; spin: turns like a propeller;
-    // roll: turns like a wheel; turn: swings left and right; tilt: leans; glow: lights up; show / hide: appears or goes.
+    // roll: turns like a wheel; turn: swings left and right; tilt: leans forwards and back; lean: leans side to side;
+    // glow: lights up; show / hide: appears or goes.
     component TiePart: Node {
         id: tp
         property var tie
@@ -201,7 +202,8 @@ View3D {
         eulerRotation: tie.action === "spin" ? Qt.vector3d(0, 0, angle)
                      : tie.action === "roll" ? Qt.vector3d(angle, 0, 0)
                      : tie.action === "turn" ? Qt.vector3d(0, -30 * v, 0)
-                     : tie.action === "tilt" ? Qt.vector3d(30 * v, 0, 0) : Qt.vector3d(0, 0, 0)
+                     : tie.action === "tilt" ? Qt.vector3d(30 * v, 0, 0)
+                     : tie.action === "lean" ? Qt.vector3d(0, 0, 30 * v) : Qt.vector3d(0, 0, 0)
         Group { name: tp.tie.group; glow: tp.tie.action === "glow" ? tp.a : -1 }
     }
     component Wheel: Node {
@@ -254,6 +256,16 @@ View3D {
                     eulerRotation.y: -view.car.slide * 180 / Math.PI
                     Node {
                         z: -1.35
+                      Node {
+                        // the whole model swinging into bends (move.yaw), leaning into them (move.tilt) and lifting or
+                        // dipping its nose as it speeds up or slows (move.pitch): model.json "move", from Move_ objects.
+                        // It turns about a point 0.5 m up in the middle of the model.
+                        readonly property var mv: view.car.modelItem && view.car.modelItem.move ? view.car.modelItem.move : ({})
+                        y: 0.5
+                        eulerRotation: Qt.vector3d(-8 * (mv.pitch || 0) * view.car.pitchK, -20 * (mv.yaw || 0) * view.car.yawK,
+                                                   25 * (mv.tilt || 0) * view.car.leanK)
+                       Node {
+                        y: -0.5
                         Group { name: "body" }
                         Node {                          // soft top folds down and back
                             visible: view.car.fold < 0.98
@@ -273,6 +285,8 @@ View3D {
                             Wheel { corner: "rl" }
                             Wheel { corner: "rr" }
                         }
+                       }
+                      }
                         Model {                         // hologram scan: a bright slice sweeping nose to tail
                             visible: view.car.fxScan
                             source: "#Rectangle"

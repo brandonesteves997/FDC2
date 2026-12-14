@@ -3,8 +3,9 @@ import "ZcSlots.js" as Z
 
 // Model widget: a model (the Z4 as standard) driving along a ground with an edging and props beside it, all from the
 // models folder and drawn by ZScene.qml (Qt Quick 3D). This item works out the motion (chase camera, folding roof,
-// DSC slide, brakes) and draws the effects behind the scene (speed lines, tyre smoke, ground ring). Drag to orbit,
-// double-tap to reset.
+// DSC slide, brakes) and draws the effects behind the scene (speed lines, tyre smoke, ground ring). Drag to orbit (the
+// follow camera takes over again after 5 s); press and hold still for 3 s to lock the view where it is; double-tap to
+// unlock and go back to following.
 WidgetBase {
     id: zc
     property real steerSign: 1          // set to -1 if left/right come out mirrored
@@ -17,6 +18,8 @@ WidgetBase {
     property real slideV: 0
     property real fold: Vehicle.top === 1 ? 1 : 0   // 0 roof up .. 1 stowed
     property real held: 0               // ticks left before the camera takes over again
+    property bool camLock: false        // the view stays where it was left until a double-tap (press and hold 3 s)
+    property real holdK: 0              // 0 .. 1 while a finger is held still on the scene (locks at 1)
     property var smoke: []
     property real t: 0                  // animation clock
     property real bkI: 0                // brake intensity 0..1 (smoothed, from pedal + how hard speed is falling)
@@ -27,6 +30,9 @@ WidgetBase {
     property real dist: 0               // distance driven (for lamp posts, trees, speed lines)
     property real speedK: 0             // 0 standing .. 1 at 120 mph (smoothed)
     property real rpmSpin: 0            // turns with the engine's revs (a model's Tie_rpm_spin parts)
+    property real yawK: 0               // how fast it is turning: -1 hard left .. +1 hard right (from speed and steering)
+    property real leanK: 0              // sideways force in a bend: -1 .. +1 (grows with speed squared)
+    property real pitchK: 0             // +1 speeding up hard .. -1 slowing hard (from the change in speed)
     // A model part named Tie_<value>_<action> follows one of these (see the model README): 0 .. 1, steer -1 .. 1
     function tieValue(v) {
         switch (v) {
@@ -45,6 +51,25 @@ WidgetBase {
         case "doors": return (Vehicle.doorDriver || Vehicle.doorPass) ? 1 : 0
         case "doorleft": return Vehicle.doorPass ? 1 : 0      // right-hand drive: the left door is the passenger's
         case "doorright": return Vehicle.doorDriver ? 1 : 0
+        case "yaw": return yawK
+        case "lean": return leanK
+        case "pitch": return pitchK
+        case "boost": return Vehicle.boostFitted ? Math.min(1, Math.max(0, Vehicle.boost / 1.5)) : 0
+        case "coolant": return Math.min(1, Math.max(0, (Vehicle.coolant - 40) / 80))
+        case "oil": return Math.min(1, Math.max(0, (Vehicle.oil - 40) / 100))
+        case "fuel": return Math.min(1, Math.max(0, Vehicle.fuel / 100))
+        case "sport": return Vehicle.sport ? 1 : 0
+        case "fog": return Vehicle.fogLight ? 1 : 0
+        case "cruise": return Vehicle.cruise ? 1 : 0
+        case "locked": return Vehicle.locked ? 1 : 0
+        case "running": return Vehicle.ignition === 2 || Vehicle.rpm > 300 ? 1 : 0
+        case "night": return Vehicle.dimmer > 0 ? 1 : 0
+        case "parking": {                                  // the nearest parking sensor: 0 clear (1.5 m or more) .. 1 touching
+            var near = 255
+            for (var i = 0; i < (Vehicle.pdc || []).length; ++i) near = Math.min(near, Number(Vehicle.pdc[i]))
+            return near >= 150 ? 0 : 1 - near / 150
+        }
+        case "dscoff": return Vehicle.dscOff ? 1 : 0
         case "dsc": return Vehicle.dscActive ? 1 : 0
         }
         return 0
@@ -116,7 +141,8 @@ WidgetBase {
             zc.road = ((zc.road + dir * v * 0.006) % 1 + 1) % 1
             zc.t += 0.033
             // brake model: deceleration from the speed drop (1 g is about 22 mph/s)
-            var dec = Math.max(0, (zc.lastV - v) / 0.033); zc.lastV = v
+            var dv = (v - zc.lastV) / 0.033
+            var dec = Math.max(0, -dv); zc.lastV = v
             var sharp = Math.min(1, dec / 18)
             zc.bkSharp += (sharp - zc.bkSharp) * 0.25
             var want_b = zc.vBrake() ? Math.min(1, Math.max(0.3, zc.bkSharp) * zc.kI) : 0
@@ -128,6 +154,10 @@ WidgetBase {
             zc.dist = ((zc.dist + dir * v * 0.006) % 100000 + 100000) % 100000   // wraps rarely: props and road pieces jump when it does
             var t = Math.max(-1, Math.min(1, zc.steerSign * zc.vSteer() / 360 * zc.kI))
             zc.turn += (t - zc.turn) * 0.15
+            // motion a model can follow (Tie_yaw_..., Tie_lean_..., Tie_pitch_... and Move_yaw / Move_tilt / Move_pitch)
+            zc.yawK += (zc.turn * Math.min(v / 40, 1) - zc.yawK) * 0.1
+            zc.leanK += (Math.max(-1, Math.min(1, zc.turn * 2 * Math.min(1, (v / 70) * (v / 70)))) - zc.leanK) * 0.1
+            zc.pitchK += (Math.max(-1, Math.min(1, dv / 12)) - zc.pitchK) * 0.1      // 12 mph each second is about half a g
             var pace = Math.min(v / 70, 1.4)
             var want = zc.turn * Math.min(pace, 1) * 0.18
             if (Vehicle.dscActive)
@@ -139,7 +169,8 @@ WidgetBase {
             var goal = (Vehicle.top === 1 || Vehicle.top === 2) ? 1 : 0
             zc.fold += Math.max(-0.0055, Math.min(0.0055, goal - zc.fold))
             // camera
-            if (zc.held > 0) zc.held--
+            if (zc.camLock) {}
+            else if (zc.held > 0) zc.held--
             else {
                 var moving = v > 3
                 var roofBusy = Vehicle.top >= 2
@@ -264,12 +295,40 @@ WidgetBase {
         preventStealing: true
         property real px
         property real py
-        onPressed: (m) => { px = m.x; py = m.y; zc.held = 150 }
+        property real sx
+        property real sy
+        onPressed: (m) => { px = sx = m.x; py = sy = m.y; zc.held = 150; zc.holdK = 0; if (!zc.camLock) holdClock.start() }
         onPositionChanged: (m) => {
+            if (Math.abs(m.x - sx) + Math.abs(m.y - sy) > 16) { holdClock.stop(); zc.holdK = 0 }   // a drag, not a hold
             zc.yaw += (m.x - px) * 0.01
             zc.pitch = Math.max(0.05, Math.min(1.5, zc.pitch + (m.y - py) * 0.008))
             px = m.x; py = m.y; zc.held = 150
         }
-        onDoubleClicked: zc.held = 0
+        onReleased: { holdClock.stop(); zc.holdK = 0 }
+        onCanceled: { holdClock.stop(); zc.holdK = 0 }
+        onDoubleClicked: { zc.camLock = false; zc.held = 0 }
+        Timer {
+            id: holdClock
+            interval: 50; repeat: true
+            onTriggered: {
+                zc.holdK = Math.min(1, zc.holdK + 1 / 60)        // 60 steps of 50 ms: 3 s
+                if (zc.holdK >= 1) { stop(); zc.camLock = true; zc.holdK = 0 }
+            }
+        }
+        // while holding: a ring filling round the finger (from 1 s, so a normal tap shows nothing)
+        Canvas {
+            id: holdRing
+            width: 64; height: 64
+            x: parent.sx - 32; y: parent.sy - 32
+            visible: zc.holdK > 1 / 3
+            readonly property real k: zc.holdK
+            onKChanged: requestPaint()
+            onPaint: {
+                var c = getContext("2d"); c.reset()
+                c.lineWidth = 5; c.strokeStyle = zc.carHighlight
+                c.globalAlpha = 0.25; c.beginPath(); c.arc(32, 32, 26, 0, 2 * Math.PI); c.stroke()
+                c.globalAlpha = 1; c.beginPath(); c.arc(32, 32, 26, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * (k - 1 / 3) / (2 / 3)); c.stroke()
+            }
+        }
     }
 }
