@@ -43,6 +43,8 @@ WidgetBase {
         case "reverse": return reverseOn ? 1 : 0
         case "roof": return fold
         case "doors": return (Vehicle.doorDriver || Vehicle.doorPass) ? 1 : 0
+        case "doorleft": return Vehicle.doorPass ? 1 : 0      // right-hand drive: the left door is the passenger's
+        case "doorright": return Vehicle.doorDriver ? 1 : 0
         case "dsc": return Vehicle.dscActive ? 1 : 0
         }
         return 0

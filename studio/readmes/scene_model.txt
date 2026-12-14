@@ -1,4 +1,4 @@
-FDC2 Studio | MODEL: WHAT DRIVES ALONG | edition 4
+FDC2 Studio | MODEL: WHAT DRIVES ALONG | edition 5
 =======================================================
 
 WHAT THIS FOLDER IS
@@ -43,7 +43,9 @@ makes with Tie_speed_stretch.001, move together.
   right       right indicator on
   reverse     in reverse
   roof        the roof: 0 up, full when folded away
-  doors       a door is open
+  doors       either door is open
+  doorleft    the left door is open (the passenger's in a right-hand-drive car)
+  doorright   the right door is open (the driver's in a right-hand-drive car)
   dsc         DSC is working (sliding)
 
   action      what the part does

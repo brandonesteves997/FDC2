@@ -21,5 +21,48 @@
       0.345,
       -1.247
     ]
-  }
+  },
+  "kind": "model",
+  "ties": [
+    {
+      "group": "tie0",
+      "value": "doorleft",
+      "action": "hide",
+      "at": [
+        0.837,
+        0.675,
+        -0.224
+      ]
+    },
+    {
+      "group": "tie1",
+      "value": "doorleft",
+      "action": "show",
+      "at": [
+        1.346,
+        0.675,
+        -0.002
+      ]
+    },
+    {
+      "group": "tie2",
+      "value": "doorright",
+      "action": "hide",
+      "at": [
+        -0.837,
+        0.675,
+        -0.224
+      ]
+    },
+    {
+      "group": "tie3",
+      "value": "doorright",
+      "action": "show",
+      "at": [
+        -1.349,
+        0.675,
+        -0.002
+      ]
+    }
+  ]
 }

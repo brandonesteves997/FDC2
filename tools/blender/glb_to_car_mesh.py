@@ -93,7 +93,7 @@ if kind == 'model':
     # README). Each is its own group (tie0, tie1 ...), kept apart and measured from its pivot: the end nearest the front
     # for stretch, its middle for everything else.
     VALUES = ('speed', 'rpm', 'throttle', 'steer', 'brake', 'handbrake', 'lights', 'highbeam', 'left', 'right',
-              'reverse', 'roof', 'doors', 'dsc')
+              'reverse', 'roof', 'doors', 'doorleft', 'doorright', 'dsc')
     ACTIONS = ('stretch', 'grow', 'glow', 'show', 'hide', 'spin', 'roll', 'turn', 'tilt')
     ties = []
     tieOf = {}
