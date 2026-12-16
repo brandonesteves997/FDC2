@@ -1,0 +1,25 @@
+{
+  "name": "Grandstand",
+  "kind": "prop",
+  "spacing": 12.0,
+  "offset": 4.0,
+  "colours": {
+    "concrete": "#7b7f87",
+    "seats": "#2458c4",
+    "steel": "#9aa1ab",
+    "roof": "#d9dce2"
+  },
+  "place": {
+    "pos": [
+      0,
+      0,
+      0
+    ],
+    "rot": [
+      0,
+      0,
+      0
+    ],
+    "scale": 1
+  }
+}

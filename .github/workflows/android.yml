@@ -1,0 +1,76 @@
+# Builds the FDC2 Android app (a debug APK) for arm64 (phones, most head units) and x86_64 (BlueStacks, emulators).
+# Run it from GitHub: Actions > "Android APK" > Run workflow. The APKs are under "Artifacts" when it finishes.
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['android/**', 'e85ui/**', 'headunit/**', 'themes/**', 'defaults/**', 'CMakeLists.txt', '.github/workflows/android.yml']
+
+env:
+  QT_VERSION: 6.5.3
+  NDK_VERSION: 25.1.8937393
+
+jobs:
+  apk:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64_v8a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+
+      - name: Qt for the build machine (its tools run here)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: gcc_64
+          modules: qtquick3d qtshadertools
+          dir: ${{ github.workspace }}/qt-host
+          cache: true
+
+      - name: Qt for Android
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: android
+          arch: android_${{ matrix.abi }}
+          modules: qtquick3d qtshadertools
+          dir: ${{ github.workspace }}/qt-android
+          cache: true
+
+      - name: Android SDK and NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-33" "build-tools;33.0.2" "ndk;${NDK_VERSION}"
+
+      - name: Configure
+        run: |
+          QT_HOST="${{ github.workspace }}/qt-host/Qt/${QT_VERSION}/gcc_64"
+          QT_ANDROID="${{ github.workspace }}/qt-android/Qt/${QT_VERSION}/android_${{ matrix.abi }}"
+          "$QT_ANDROID/bin/qt-cmake" -S . -B build -G Ninja \
+            -DQT_HOST_PATH="$QT_HOST" \
+            -DANDROID_SDK_ROOT="$ANDROID_HOME" \
+            -DANDROID_NDK_ROOT="$ANDROID_HOME/ndk/${NDK_VERSION}" \
+            -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Build the APK
+        run: cmake --build build --target apk
+
+      - name: Collect
+        run: |
+          mkdir -p out
+          find build -name '*.apk' -print -exec cp {} out/fdc2-${{ matrix.abi }}.apk \; | head -1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fdc2-${{ matrix.abi }}
+          path: out/*.apk
+          if-no-files-found: error

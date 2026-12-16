@@ -1,0 +1,23 @@
+{
+  "name": "Race track",
+  "kind": "ground",
+  "length": 4.0,
+  "width": 9.6,
+  "colours": {
+    "surface": "#26282d",
+    "rubber": "#17181b"
+  },
+  "place": {
+    "pos": [
+      0,
+      0,
+      0
+    ],
+    "rot": [
+      0,
+      0,
+      0
+    ],
+    "scale": 1
+  }
+}

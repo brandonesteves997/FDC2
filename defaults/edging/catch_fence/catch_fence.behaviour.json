@@ -1,0 +1,10 @@
+{
+  "colours": {
+    "steel": "#9aa1ab",
+    "mesh": "#d6dae0",
+    "verge": "#25512a"
+  },
+  "alpha": {
+    "mesh": 0.22
+  }
+}

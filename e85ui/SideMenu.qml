@@ -635,7 +635,7 @@ Item {
             carGlass: ["Glass lines", "The windows' lines."],
             carPaint: ["Edging stripe", "The stripe on the kerbs (or any edging's stripe)."],
             roadMarks: ["Road lines", "The road lines, and the scenery when it is drawn as lines."],
-            carHighlight: ["Scan line", "The slice that sweeps through the model when Scan line is on."],
+            carHighlight: ["Highlight", "The colour of the scan line and any effect or part that uses MAT_Highlight."],
             carFault: ["Brake glow", "The glow on the brakes when you slow down."],
             carHeadlights: ["Headlights", "The headlights and the lamps on the lamp posts."],
             carHighbeam: ["High beam", "The long beam when the high beam is on."],
@@ -1152,7 +1152,7 @@ Item {
             }
             add("action", "Look again", "back", "usbrescan", "Checks the stick again")
         } else if (page === "cwidgets") {           // S2 car Widgets menu: saved in the car's settings for this theme, never in the theme
-            var zw = carWidgets(), zkeys = [["ground_on", "Ground"], ["edging_on", "Edging"], ["prop1_on", "Prop 1"], ["prop2_on", "Prop 2"], ["speed_lines", "Speed lines"], ["glow", "Glow"]]
+            var zw = carWidgets(), zkeys = [["ground_on", "Ground"], ["edging_on", "Edging"], ["prop1_on", "Prop 1"], ["prop2_on", "Prop 2"], ["fx1_on", "FX 1"], ["fx2_on", "FX 2"], ["glow", "Glow"]]
             for (i = 0; i < zw.length; ++i) {
                 add("head", zw.length > 1 ? "MODEL " + (i + 1) : "MODEL", "", "", "")
                 for (var zj = 0; zj < zkeys.length; ++zj)
@@ -1689,6 +1689,7 @@ Item {
         if (n === "CarModels") return typeof CarModels !== "undefined" ? CarModels : []
         if (n === "SceneGrounds") return typeof SceneGrounds !== "undefined" ? SceneGrounds : []
         if (n === "SceneEdgings") return typeof SceneEdgings !== "undefined" ? SceneEdgings : []
+        if (n === "SceneFx") return typeof SceneFx !== "undefined" ? SceneFx : []
         return typeof SceneProps !== "undefined" ? SceneProps : []
     }
     // S2: car Widgets menu - the current theme's animated widgets, changed for this theme in the car's own settings

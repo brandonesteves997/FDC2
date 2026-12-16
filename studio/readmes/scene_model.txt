@@ -1,4 +1,4 @@
-FDC2 Studio | MODEL: WHAT DRIVES ALONG | edition 6
+FDC2 Studio | MODEL: WHAT DRIVES ALONG | edition 8
 =======================================================
 
 WHAT THIS FOLDER IS
@@ -28,9 +28,11 @@ revs, a light bar that glows when braking, a door that opens. Name the object in
     Tie_<value>_<action>          for example  Tie_speed_stretch,  Tie_rpm_spin,  Tie_brake_glow
 
 Anything after a third _ is just a name for you (Tie_speed_stretch_left). Objects with the same name, as Blender
-makes with Tie_speed_stretch.001, move together. A part can follow one value with one action; for two, split it
-into two objects. Every value runs from 0 to full; the four marked "both ways" also go below 0, so a part that
-turns, tilts or leans with them swings either way.
+makes with Tie_speed_stretch.001, move together. ANY value can drive ANY action: Tie_rpm_stretch, Tie_fuel_spin,
+Tie_coolant_colour all work. A part can do more than one thing: join them with a + (Tie_speed_grow+rpm_glow grows
+with the speed and glows with the revs). Only the last one can have a name of your own after it.
+Every value runs from 0 to full; the four marked "both ways" also go below 0, so a part that turns, tilts or leans
+with them swings either way. "Full" is set by the value's RANGE (below).
 
   value       what it follows
   Driving
@@ -77,11 +79,16 @@ turns, tilts or leans with them swings either way.
   glow        lights up in its own colour
   show        appears when the value is past half way (and is hidden below it)
   hide        disappears when the value is past half way
-  spin        turns round like a propeller (about the front-to-back line), faster with the value: speed or rpm only
-  roll        turns over like a wheel, faster with the value: speed or rpm only
+  spin        turns round like a propeller (about the front-to-back line), faster with the value
+  roll        turns over like a wheel, faster with the value
   turn        swings left and right about an upright line, up to 30 degrees each way
   tilt        leans forwards (nose down) as the value rises, back below 0, up to 30 degrees
   lean        leans side to side (about the front-to-back line), to the right as the value rises, up to 30 degrees
+  lift        moves up as the value rises (down below 0): 1 m at full
+  slide       moves to the left as the value rises: 1 m at full
+  push        moves forwards as the value rises (backwards below 0): 1 m at full
+  colour      shifts its colour towards the theme's highlight colour as the value rises
+              (how far lift, slide and push go is the "amount" of the range, in metres)
 
 Each tied part moves about its own middle (stretch: about its front end), so model it where it sits on the model.
 A wrong name is refused when you upload, with the list of names it can take.
@@ -103,6 +110,28 @@ HOW TO MAP IT: EXAMPLES
   A warning light when it runs hot          a small lamp: Tie_coolant_show (shows past 80 C)
   A shield that appears when locked         the shield: Tie_locked_show
 
+RANGES: WHERE A VALUE STARTS AND FINISHES (optional)
+Without a range every value runs over its standard span: speed 0 to 120 mph, rpm 0 to 7000, throttle 0 to 100 %,
+boost 0 to 1.5 bar, coolant 40 to 120 C, oil 40 to 140 C, fuel 0 to 100 %; the rest are 0 or 1 (or 0 to 1, or
+-1 to 1 for the both-ways ones). To change it, write <name>.behaviour.json beside the .glb, in the value's own units:
+
+  { "ranges": {
+      "Tie_speed_grow+rpm_glow": { "speed_grow": { "from": 60, "to": 120 },      grows only from 60 mph
+                                   "rpm_glow":   { "from": 3000, "to": 6000 } }, glows from 3000 to 6000 rpm
+      "Tie_throttle_lift":       { "throttle": { "from": 20, "to": 100, "amount": 0.4 } },
+      "*":                       { "speed": { "from": 0, "to": 80 } } } }         every part with no range of its own
+
+Each key is a part's name (the part's whole Blender name without the .001), or * for all. Use <value>_<action> to
+give one action of a stacked part its own range, or just <value> for all its actions. For the both-ways values "to" is
+how much of the value counts as full: a smaller number makes a part swing further. show and hide switch at half way.
+
+DEFAULT PLACE (optional)
+Every item sits on the Model widget at a default place, which the Studio's Position and size sliders move from.
+Add an Empty named Anchor where the item should stand by default (its position is the default, its size the default
+size), or write it in the .behaviour.json:  "place": { "pos": [0, 0, 0], "rot": [0, 0, 0], "scale": 1 }.
+Position is in metres from the centre point of the widget: the ground under the middle of the car. Across is +X
+(to the right of the screen), up is +Y, towards you is +Z. Rotations are in degrees. Standard: 0, 0, 0 and size 1.
+
 MOVE THE WHOLE MODEL (optional)
 For things that fly or hover, the whole model can move with the bends and the speed. Add an Empty (Add > Empty >
 Plain Axes) anywhere and name it:
@@ -122,7 +151,7 @@ FOR AN AGENT OR HELPER: EXACT RULES
                up +Z, exported with +Y Up). Stands on height 0, centred front-to-back and side-to-side on the origin.
   Size         real size; the Z4 is 4.1 m long, 1.8 m wide, 1.3 m high. Keep under 100,000 triangles.
   Names        Tyre_FL Tyre_FR Tyre_RL Tyre_RR (all four or none), Rim_<corner>, Brake_<corner>,
-               Roof_Fabric..., Door_Glass..., Tie_<value>_<action>... (see TIE A PART), Move_yaw / Move_tilt /
+               Roof_Fabric..., Door_Glass..., Tie_<value>_<action>[+<value>_<action>...] (see TIE A PART), Anchor (see DEFAULT PLACE), Move_yaw / Move_tilt /
                Move_pitch [_<percent>] (markers, see MOVE THE WHOLE MODEL), Logo_... (left out).
                Everything else is the body.
   Materials    MAT_Body MAT_Roof MAT_Wheels MAT_Tyres MAT_Brakes MAT_Glass MAT_Interior MAT_Seats MAT_Trim
@@ -133,7 +162,8 @@ FOR AN AGENT OR HELPER: EXACT RULES
     [ ] one .glb, Normals included, no Draco compression
     [ ] front towards +Z in the file, standing on 0, real size in metres
     [ ] four tyres named, or none
-    [ ] every Tie_ name uses a value and an action from the tables above
+    [ ] every Tie_ name uses a value and an action from the tables above (joined with + for more than one)
+    [ ] ranges and the default place, if any, are in the .behaviour.json beside the .glb
     [ ] every Move_ name is Move_yaw, Move_tilt or Move_pitch
     [ ] materials named from the list above
 
@@ -146,3 +176,42 @@ By hand, from the project folder:
 GOOD TO KNOW
 - Fixed colours (optional): add to its model.json  "colours": { "paint": "#b00020", "wheels": "#101010" }
 - Sharing a model is copying its folder. Copy it into the car's data folder (models/model) to use it there.
+
+JOINTED MODELS: STANDING, RUNNING, FLYING, ROLLING
+Use this when limbs or parts must move together, or a model changes pose with speed. Iron Man works this way.
+
+FROM A .blend TO A MODEL FOLDER (give an agent or helper the .blend and this file)
+  1. Look at the model. Ask the owner what it should do standing, moving, fast, turning and when DSC works.
+     If a part's purpose, a speed, or which action wins is unclear, ask. Do not guess.
+  2. Prepare it: metres, real size, facing -Y, standing on Z = 0, under 100,000 triangles. Delete extras.
+     Colour it with the MAT_ materials above.
+  3. Cut it at the joints. Name each piece Part_<name> (Part_thigh_l, Part_thigh_l.001 ...).
+     Objects not named Part_ (or Tie_, wheels, roof) stay still.
+  4. Export <name>.glb and write <name>.behaviour.json beside it.
+  5. Convert (Studio upload, or tools/blender/glb_to_car_mesh.py). The result is one folder:
+       <name>/   model.json   the .bin parts   <name>.glb   <name>.behaviour.json
+     Put it in models/model and pick it in the Model widget. No upload is needed for a ready-made folder.
+  6. Check it in Test Drive at each change of speed, going up and down, then steering and DSC.
+
+THE BEHAVIOUR FILE (axes of the .glb: +Y up, front +Z, left +X; angles in degrees [x, y, z])
+  centre    [x, y, z] the whole model turns about (standard [0, 1, 0])
+  colours   fixed colours, e.g. { "paint": "#9b111e", "wheels": "#d4a531" }
+  parts     list of: name, pivot [x, y, z] (the joint), parent (must be listed first), only (["fly"]: the
+            states it is seen in)
+  states    list in rising order of speed: name, from (mph), pose, cadence [slow, fast] cycles a second,
+            full (mph where the cycle is fastest). A state is left 0.5 mph below its "from".
+            pose: for each part, or "model": rot, swing (repeats each cycle), offset (degrees into the cycle),
+            lift (metres, "model" only)
+  rules     layers on top of the pose: when (any value in the table above), part (a part, or "model")
+              rotate [x, y, z]   degrees at full, follows the value
+              spin [x, y, z]     plays once each time the value passes half; seconds; by (value giving direction)
+              glow true          lights with the value (parts only)
+              show true          seen only past half (parts only)
+              grow [at0, atFull] size (parts only)
+  In rules, speed is 0 to full at 120 mph. In states, "from" and "full" are plain mph.
+
+Iron Man: stand from 0, run from 5, fly from 15; lean into bends; head turns with steer; barrel roll on dsc
+  (still flying); reactor glows with running; palm jets grow with throttle; back flaps open on brake;
+  shoulder pods show in sport.
+
+Limits: states change with speed only; parts turn, grow, glow, show and spin but do not slide.

@@ -602,7 +602,7 @@ function gaugeRoleName(r, c) {
     return r
 }
 // The model widget's colours: the model's (only those of parts it has, solid colours or line colours by its look),
-// the scan line's when it is on, and the scenery's line and stripe colours. models = the CarModels list; leave it out
+// the highlight colour when an effect is on, and the scenery's line and stripe colours. models = the CarModels list; leave it out
 // to get every colour the widget could use.
 var zcLineKeys = { carLines: [], carRoof: ["roof"], carWheels: ["wheels", "rims", "tyres", "brakes"], carGlass: ["glass"] }
 var zcSolidKeys = { solidPaint: ["paint"], solidRoof: ["roof"], solidWheels: ["wheels", "rims"], solidTyres: ["tyres"], solidBrakes: ["brakes"],
@@ -611,18 +611,24 @@ var zcSolidKeys = { solidPaint: ["paint"], solidRoof: ["roof"], solidWheels: ["w
 var zcLampKeys = { carHeadlights: ["headlights"], carTaillights: ["taillights", "brakes"], carSignal: ["indicatorsl", "indicatorsr"], carReverse: ["reverselamps"] }
 function zcarColourKeys(cl, models) {
     if (!models) return Object.keys(zcSolidKeys).concat(Object.keys(zcLineKeys), Object.keys(zcLampKeys), ["carHighlight", "roadMarks", "carPaint"])
-    var id = Z.get(cl, {}, "model"), info = null
-    for (var i = 0; i < models.length; ++i) if (models[i].id === id) info = models[i]
-    var have = {}
-    ;((info && info.parts) || []).forEach(function (f) { have[f.slice(f.indexOf("_") + 1, -4)] = true })
-    function has(list) { return list.length === 0 || list.some(function (p) { return have[p] }) }
-    var out = [], set = Z.get(cl, {}, "model_look") === "solid" ? zcSolidKeys : zcLineKeys
-    if (info) {
-        Object.keys(set).forEach(function (k) { if (has(set[k])) out.push(k) })
-        Object.keys(zcLampKeys).forEach(function (k) { if (zcLampKeys[k].some(function (p) { return have[p] })) out.push(k) })
-    }
-    if (Z.get(cl, {}, "scan") === true) out.push("carHighlight")
-    return out.concat(["roadMarks", "carPaint"])
+    var out = []
+    function add(k) { if (out.indexOf(k) < 0) out.push(k) }
+    // every model in the stack (Model, and the copies added under it) contributes the colours of the parts it has
+    Z.stackKeys(cl, {}, "model").forEach(function (mk) {
+        var id = Z.get(cl, {}, mk), info = null
+        for (var i = 0; i < models.length; ++i) if (models[i].id === id) info = models[i]
+        var have = {}
+        ;((info && info.parts) || []).forEach(function (f) { have[f.slice(f.indexOf("_") + 1, -4)] = true })
+        function has(list) { return list.length === 0 || list.some(function (p) { return have[p] }) }
+        var set = Z.get(cl, {}, mk + "_look") === "solid" ? zcSolidKeys : zcLineKeys
+        if (info) {
+            Object.keys(set).forEach(function (k) { if (has(set[k])) add(k) })
+            Object.keys(zcLampKeys).forEach(function (k) { if (zcLampKeys[k].some(function (p) { return have[p] })) add(k) })
+        }
+    })
+    if (Z.get(cl, {}, "fx1_on") === true || Z.get(cl, {}, "fx2_on") === true) add("carHighlight")      // the scan line and other effects
+    ;["roadMarks", "carPaint"].forEach(add)
+    return out
 }
 // (warning lamps are the fixed e85-telltales set: their colours are locked, only the unlit look can change)
 function colourRoles(o, models) {

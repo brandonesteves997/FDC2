@@ -1,0 +1,24 @@
+{
+  "name": "Race kerbs",
+  "kind": "edging",
+  "length": 2.0,
+  "colours": {
+    "kerbred": "#c8102e",
+    "kerbwhite": "#ececf0",
+    "gravel": "#b3a688",
+    "verge": "#25512a"
+  },
+  "place": {
+    "pos": [
+      0,
+      0,
+      0
+    ],
+    "rot": [
+      0,
+      0,
+      0
+    ],
+    "scale": 1
+  }
+}

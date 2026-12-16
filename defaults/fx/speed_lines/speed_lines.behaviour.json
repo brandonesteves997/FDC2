@@ -1,0 +1,20 @@
+{
+  "alpha": {
+    "lines": 0.6
+  },
+  "motion": {
+    "length": 14
+  },
+  "ranges": {
+    "*": {
+      "speed_stretch": {
+        "from": 0,
+        "to": 80
+      },
+      "speed_show": {
+        "from": 6,
+        "to": 10
+      }
+    }
+  }
+}

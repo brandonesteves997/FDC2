@@ -1,4 +1,4 @@
-FDC2 Studio | MODELS: THE 3D SCENE | edition 2
+FDC2 Studio | MODELS: THE 3D SCENE | edition 4
 ===================================================
 
 WHAT THIS FOLDER IS
@@ -7,15 +7,25 @@ Everything the Model widget's 3D scene is built from, one folder for each part o
   ground   what it drives on: a tile that repeats along the way (a road comes with the Studio)
   edging   the strip along the ground's edge: kerbs, a verge, a barrier (kerbs come with the Studio)
   prop     things repeated beside the road: lamp posts, trees, signs (a lamp post and a tree come with it)
-Each item is a folder of parts (.bin files) and a model.json, made from a Blender .glb. Each of the four folders
+  fx       effects: a scan line, speed lines, sparks (a scan line and speed lines come with the Studio)
+Each item is a folder of parts (.bin files) and a model.json, made from a Blender .glb. Each of the five folders
 has its own README.txt on making one.
 
 WHAT YOU NEED
 Blender (free, blender.org), and python3 with numpy for uploading (on Ubuntu or WSL: sudo apt install python3-numpy).
 
 HOW TO USE THEM
-Select the Model widget > Style tab: Model, Ground, Edging, Prop 1 and Prop 2 each have a drop-down to pick an
-item, or Upload from your computer to add your own .glb. Each can be drawn Solid, as an Outline or as a Mesh.
+Select the Model widget > Style tab: Model, Ground, Edging, Prop 1, Prop 2, FX 1 and FX 2 each have a drop-down to
+pick an item, or Upload from your computer to add your own .glb. Each can be drawn Solid, as an Outline or as a Mesh, and
+each has Position and size sliders to move, turn and resize it on the widget. Anything in any folder can follow any of the
+car's values (see the README in each folder).
+
+STACKING: MORE THAN ONE OF EACH
+Every section (Model, Ground, Edging, Prop 1, Prop 2, FX 1, FX 2) can be used up to 5 times. At the bottom of a section
+switch on "Add a second one": a new set of settings appears (its own item, Look, Position and size, and for a prop its
+own Left and Right side), with its own switch for a third, and so on up to a fifth. A new copy of the Model stands beside
+the one before it until you move it. Switching a copy's "Add" off takes the copies after it off the screen; their
+settings are kept. In a theme file the copies are zc_<section>-2 ... zc_<section>-5 (for example zc_model-2, zc_prop1-3_left_x).
 
 GOOD TO KNOW
 - Things that came with the Studio are given once: delete one and it stays deleted.

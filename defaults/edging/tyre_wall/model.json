@@ -1,0 +1,23 @@
+{
+  "name": "Tyre wall",
+  "kind": "edging",
+  "length": 2.1,
+  "colours": {
+    "tyre": "#141416",
+    "tyrewhite": "#ececf0",
+    "verge": "#25512a"
+  },
+  "place": {
+    "pos": [
+      0,
+      0,
+      0
+    ],
+    "rot": [
+      0,
+      0,
+      0
+    ],
+    "scale": 1
+  }
+}

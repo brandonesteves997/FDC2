@@ -1,0 +1,24 @@
+{
+  "name": "Start gantry",
+  "kind": "prop",
+  "spacing": 30.0,
+  "offset": 3.6,
+  "colours": {
+    "steel": "#9aa1ab",
+    "board": "#101114"
+  },
+  "place": {
+    "pos": [
+      0,
+      0,
+      0
+    ],
+    "rot": [
+      0,
+      0,
+      0
+    ],
+    "scale": 1
+  },
+  "repeat": false
+}

@@ -282,6 +282,7 @@ Rectangle {
         if (n === "CarModels") return typeof CarModels !== "undefined" ? CarModels : []
         if (n === "SceneGrounds") return typeof SceneGrounds !== "undefined" ? SceneGrounds : []
         if (n === "SceneEdgings") return typeof SceneEdgings !== "undefined" ? SceneEdgings : []
+        if (n === "SceneFx") return typeof SceneFx !== "undefined" ? SceneFx : []
         return typeof SceneProps !== "undefined" ? SceneProps : []
     }
     function zcOptions(k) { return zcList(k).map(function (m) { return { k: m.id, n: m.name } }).concat([{ k: "@add", n: "Upload from your computer ..." }]) }
@@ -297,9 +298,11 @@ Rectangle {
         if (id === "@add") id = Studio.addSceneModel(s.kind)
         if (id === "") return
         var o = {}; o[k] = id
-        if (Z.oldWire(cl(), ({})))               // an older theme: keep its wireframe look when the model changes
+        if (Z.oldWire(cl(), ({}))) {             // an older theme: keep its wireframe look when the model changes
             Z.slots.forEach(function (q) { o[q.k + "_look"] = zcGet(q.k + "_look") })
-        if (k !== "model") o[k + "_on"] = true
+            o[k + "_look"] = zcGet(k + "_look")
+        }
+        if (Z.baseOf(k) !== "model" && Z.depthOf(k) === 1) o[k + "_on"] = true
         zcSet(o)
     }
     function setTxt(k, v) { clearTry(); put({ txt: M.with1((item && item.txt) || ({}), k, v) }) }
@@ -1301,47 +1304,27 @@ Rectangle {
                            onMoved: (v) => ins.tryProps = { cluster: M.with1(ins.cl(), "zc_intensity", Math.round(v * 40) / 20) }
                            onReleased: (v) => { var x = Math.round(v * 40) / 20; ins.tryProps = null; ins.setCl("zc_intensity", Math.abs(x - 1) < 0.01 ? "" : x) } }
             }
-            UiSection {
-                title: "Model"
-                tip: H.tip("zcmodel")
-                shown: ins.isTab("style") && ins.type === "zcar"
-                note: (Z.name(ins.zcList("model"), ins.zcGet("model")) || "Missing") + ", " + Z.lookName(ins.zcGet("model_look"))
-                UiDropdown { tip: H.tip("zcmodel"); label: "Model"; width: parent.width
-                             options: ins.type === "zcar" ? ins.zcOptions("model") : []
-                             current: ins.zcGet("model"); onPicked: (k) => ins.zcPick("model", k) }
-                UiChoice { tip: H.tip("zclook"); label: "Look"; options: Z.looks
-                           current: ins.zcGet("model_look"); onPicked: (k) => ins.zcSet1("model_look", k) }
-            }
+            // one section for each of Model, Ground, Edging, Prop 1, Prop 2, FX 1 and FX 2; each can be stacked up to 5 times
             Repeater {
-                model: ins.type === "zcar" ? Z.slots.slice(1) : []
+                model: ins.type === "zcar" ? Z.slots : []
                 UiSection {
                     id: zsec
                     required property var modelData
                     readonly property string k: modelData.k
-                    readonly property bool isOn: ins.zcGet(k + "_on") === true
+                    readonly property var keys: ins.type === "zcar" ? Z.stackKeys(ins.cl(), ({}), k) : [k]
+                    readonly property bool isOn: k === "model" || ins.zcGet(k + "_on") === true
                     title: modelData.n
                     tip: H.tip("zc" + modelData.kind)
                     shown: ins.isTab("style") && ins.type === "zcar"
-                    note: !isOn ? "Off" : (Z.name(ins.zcList(k), ins.zcGet(k)) || "Missing") + ", " + Z.lookName(ins.zcGet(k + "_look"))
-                    UiSwitch { label: zsec.modelData.n; hint: checked ? "On: pick it below" : "Off"; tip: H.tip("zc" + zsec.modelData.kind)
-                               checked: zsec.isOn; onToggled: (on) => ins.zcSet1(zsec.k + "_on", on) }
-                    UiDropdown { visible: zsec.isOn; tip: H.tip("zc" + zsec.modelData.kind); label: zsec.modelData.n; width: parent.width
-                                 options: zsec.isOn ? ins.zcOptions(zsec.k) : []
-                                 current: ins.zcGet(zsec.k); onPicked: (k) => ins.zcPick(zsec.k, k) }
-                    UiChoice { visible: zsec.isOn; tip: H.tip("zclook"); label: "Look"; options: Z.looks
-                               current: ins.zcGet(zsec.k + "_look"); onPicked: (k) => ins.zcSet1(zsec.k + "_look", k) }
-                    UiChoice { visible: zsec.isOn && zsec.modelData.side === true; tip: H.tip("zcside"); label: "Side"; options: Z.sideList
-                               current: ins.zcGet(zsec.k + "_side"); onPicked: (k) => ins.zcSet1(zsec.k + "_side", k === "both" ? "" : k) }
-                    UiSlider {
-                        visible: zsec.isOn && zsec.modelData.spacing === true
-                        label: "Spacing"; tip: H.tip("zcspacing")
-                        readonly property var it: (ins.zcList(zsec.k) || []).find(function (m) { return m.id === ins.zcGet(zsec.k) }) || null
-                        readonly property real cur: ins.zcGet(zsec.k + "_spacing") !== "" ? Number(ins.zcGet(zsec.k + "_spacing"))
-                                                    : (it && it.spacing !== undefined ? Number(it.spacing) : 10)
-                        value: (cur - 1) / 29; valueText: cur.toFixed(1) + " m"
-                        function at(v) { return Math.round((1 + v * 29) * 2) / 2 }
-                        onMoved: (v) => ins.tryProps = { cluster: M.with1(ins.cl(), "zc_" + zsec.k + "_spacing", at(v)) }
-                        onReleased: (v) => { ins.tryProps = null; ins.zcSet1(zsec.k + "_spacing", at(v)) }
+                    note: (!isOn ? "Off" : (Z.name(ins.zcList(k), ins.zcGet(k)) || "Missing") + ", " + Z.lookName(ins.zcGet(k + "_look")))
+                          + (isOn && keys.length > 1 ? "  +" + (keys.length - 1) : "")
+                    Repeater {
+                        model: zsec.keys
+                        SlotControls {
+                            required property string modelData
+                            insp: ins
+                            key: modelData
+                        }
                     }
                 }
             }
@@ -1724,9 +1707,24 @@ Rectangle {
                 }
             }
 
+            // ================================================================ ITEM: the model widget's models, each with its own colours
+            UiSection {
+                title: "Model colours"
+                tip: H.tip("zcmodelcolours")
+                shown: ins.isTab("colours") && ins.type === "zcar"
+                flat: true
+                Repeater {
+                    model: ins.type === "zcar" ? Z.stackKeys(ins.cl(), ({}), "model") : []
+                    ModelColours {
+                        required property string modelData
+                        insp: ins
+                        key: modelData
+                    }
+                }
+            }
             // ================================================================ ITEM: own colours
             UiSection {
-                title: "Colours"
+                title: ins.type === "zcar" ? "Widget colours" : "Colours"
                 tip: H.tip("tab_colours")
                 shown: ins.isTab("colours")
                 flat: true

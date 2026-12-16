@@ -1,0 +1,291 @@
+{
+  "name": "Speed lines",
+  "kind": "fx",
+  "length": 14.0,
+  "motion": {
+    "type": "scroll",
+    "rate": 4.0
+  },
+  "ties": [
+    {
+      "group": "tie0",
+      "name": "Tie_speed_stretch+speed_show_a",
+      "drivers": [
+        {
+          "value": "speed",
+          "action": "stretch"
+        },
+        {
+          "value": "speed",
+          "action": "show"
+        }
+      ],
+      "value": "speed",
+      "action": "stretch",
+      "at": [
+        -4.0,
+        0.1,
+        2.1
+      ]
+    },
+    {
+      "group": "tie1",
+      "name": "Tie_speed_stretch+speed_show_b",
+      "drivers": [
+        {
+          "value": "speed",
+          "action": "stretch"
+        },
+        {
+          "value": "speed",
+          "action": "show"
+        }
+      ],
+      "value": "speed",
+      "action": "stretch",
+      "at": [
+        2.24,
+        0.803,
+        4.0
+      ]
+    },
+    {
+      "group": "tie2",
+      "name": "Tie_speed_stretch+speed_show_c",
+      "drivers": [
+        {
+          "value": "speed",
+          "action": "stretch"
+        },
+        {
+          "value": "speed",
+          "action": "show"
+        }
+      ],
+      "value": "speed",
+      "action": "stretch",
+      "at": [
+        -3.52,
+        1.506,
+        5.9
+      ]
+    },
+    {
+      "group": "tie3",
+      "name": "Tie_speed_stretch+speed_show_d",
+      "drivers": [
+        {
+          "value": "speed",
+          "action": "stretch"
+        },
+        {
+          "value": "speed",
+          "action": "show"
+        }
+      ],
+      "value": "speed",
+      "action": "stretch",
+      "at": [
+        2.72,
+        0.309,
+        7.8
+      ]
+    },
+    {
+      "group": "tie4",
+      "name": "Tie_speed_stretch+speed_show_e",
+      "drivers": [
+        {
+          "value": "speed",
+          "action": "stretch"
+        },
+        {
+          "value": "speed",
+          "action": "show"
+        }
+      ],
+      "value": "speed",
+      "action": "stretch",
+      "at": [
+        -3.04,
+        1.012,
+        9.7
+      ]
+    },
+    {
+      "group": "tie5",
+      "name": "Tie_speed_stretch+speed_show_f",
+      "drivers": [
+        {
+          "value": "speed",
+          "action": "stretch"
+        },
+        {
+          "value": "speed",
+          "action": "show"
+        }
+      ],
+      "value": "speed",
+      "action": "stretch",
+      "at": [
+        1.2,
+        1.715,
+        11.6
+      ]
+    },
+    {
+      "group": "tie6",
+      "name": "Tie_speed_stretch+speed_show_g",
+      "drivers": [
+        {
+          "value": "speed",
+          "action": "stretch"
+        },
+        {
+          "value": "speed",
+          "action": "show"
+        }
+      ],
+      "value": "speed",
+      "action": "stretch",
+      "at": [
+        -2.56,
+        0.518,
+        13.5
+      ]
+    },
+    {
+      "group": "tie7",
+      "name": "Tie_speed_stretch+speed_show_h",
+      "drivers": [
+        {
+          "value": "speed",
+          "action": "stretch"
+        },
+        {
+          "value": "speed",
+          "action": "show"
+        }
+      ],
+      "value": "speed",
+      "action": "stretch",
+      "at": [
+        1.68,
+        1.221,
+        15.4
+      ]
+    },
+    {
+      "group": "tie8",
+      "name": "Tie_speed_stretch+speed_show_i",
+      "drivers": [
+        {
+          "value": "speed",
+          "action": "stretch"
+        },
+        {
+          "value": "speed",
+          "action": "show"
+        }
+      ],
+      "value": "speed",
+      "action": "stretch",
+      "at": [
+        -2.08,
+        1.924,
+        3.3
+      ]
+    },
+    {
+      "group": "tie9",
+      "name": "Tie_speed_stretch+speed_show_j",
+      "drivers": [
+        {
+          "value": "speed",
+          "action": "stretch"
+        },
+        {
+          "value": "speed",
+          "action": "show"
+        }
+      ],
+      "value": "speed",
+      "action": "stretch",
+      "at": [
+        2.16,
+        0.727,
+        5.2
+      ]
+    },
+    {
+      "group": "tie10",
+      "name": "Tie_speed_stretch+speed_show_k",
+      "drivers": [
+        {
+          "value": "speed",
+          "action": "stretch"
+        },
+        {
+          "value": "speed",
+          "action": "show"
+        }
+      ],
+      "value": "speed",
+      "action": "stretch",
+      "at": [
+        -1.6,
+        1.43,
+        7.1
+      ]
+    },
+    {
+      "group": "tie11",
+      "name": "Tie_speed_stretch+speed_show_l",
+      "drivers": [
+        {
+          "value": "speed",
+          "action": "stretch"
+        },
+        {
+          "value": "speed",
+          "action": "show"
+        }
+      ],
+      "value": "speed",
+      "action": "stretch",
+      "at": [
+        2.64,
+        0.233,
+        9.0
+      ]
+    }
+  ],
+  "ranges": {
+    "*": {
+      "speed_stretch": {
+        "from": 0,
+        "to": 80
+      },
+      "speed_show": {
+        "from": 6,
+        "to": 10
+      }
+    }
+  },
+  "alpha": {
+    "lines": 0.6
+  },
+  "place": {
+    "pos": [
+      0,
+      0,
+      0
+    ],
+    "rot": [
+      0,
+      0,
+      0
+    ],
+    "scale": 1
+  }
+}

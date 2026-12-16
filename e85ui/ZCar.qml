@@ -33,12 +33,18 @@ WidgetBase {
     property real yawK: 0               // how fast it is turning: -1 hard left .. +1 hard right (from speed and steering)
     property real leanK: 0              // sideways force in a bend: -1 .. +1 (grows with speed squared)
     property real pitchK: 0             // +1 speeding up hard .. -1 slowing hard (from the change in speed)
-    // A model part named Tie_<value>_<action> follows one of these (see the model README): 0 .. 1, steer -1 .. 1
-    function tieValue(v) {
+    // ---- DRIVERS: what a part, a scroll or a whole item can follow (see the README tables) ----
+    // rawValue gives a driver in its own units (mph, rpm, bar, degrees C, per cent; the rest 0 .. 1, or -1 .. 1 for the
+    // four that go both ways). driveValue turns that into 0 .. 1 (-1 .. 1) over a range { from, to } in the same units:
+    // the item's own range from its behaviour.json, else the standard one below. Any driver can drive any action.
+    readonly property var driverUnits: ({ speed: [0, 120], rpm: [0, 7000], throttle: [0, 100], boost: [0, 1.5],
+                                          coolant: [40, 120], oil: [40, 140], fuel: [0, 100] })
+    readonly property var signedDrivers: ({ steer: true, yaw: true, lean: true, pitch: true })
+    function rawValue(v) {
         switch (v) {
-        case "speed": return speedK
-        case "rpm": return Math.min(1, Math.max(0, Vehicle.rpm / 7000))
-        case "throttle": return Math.min(1, Math.max(0, Vehicle.throttle / 100))
+        case "speed": return speedK * 120                  // smoothed
+        case "rpm": return Vehicle.rpm
+        case "throttle": return Vehicle.throttle
         case "steer": return turn
         case "brake": return bkI
         case "handbrake": return hb
@@ -54,10 +60,10 @@ WidgetBase {
         case "yaw": return yawK
         case "lean": return leanK
         case "pitch": return pitchK
-        case "boost": return Vehicle.boostFitted ? Math.min(1, Math.max(0, Vehicle.boost / 1.5)) : 0
-        case "coolant": return Math.min(1, Math.max(0, (Vehicle.coolant - 40) / 80))
-        case "oil": return Math.min(1, Math.max(0, (Vehicle.oil - 40) / 100))
-        case "fuel": return Math.min(1, Math.max(0, Vehicle.fuel / 100))
+        case "boost": return Vehicle.boostFitted ? Vehicle.boost : 0
+        case "coolant": return Vehicle.coolant
+        case "oil": return Vehicle.oil
+        case "fuel": return Vehicle.fuel
         case "sport": return Vehicle.sport ? 1 : 0
         case "fog": return Vehicle.fogLight ? 1 : 0
         case "cruise": return Vehicle.cruise ? 1 : 0
@@ -74,17 +80,50 @@ WidgetBase {
         }
         return 0
     }
-    // S2: the road and glow settings belong to the theme (this item's cluster: zc_speed_lines, zc_lamp_posts,
-    // zc_trees, zc_kerbs, zc_scan, zc_glow). The car's Widgets menu can change them for this theme without
-    // touching the theme file (Config.widgetOverrides).
+    // r: { from, to } in the driver's own units, or null for the standard range. For the four both-ways drivers "to"
+    // is the value (0 .. 1) that counts as full, so a smaller one makes the part swing further.
+    function driveValue(v, r) {
+        var raw = rawValue(v)
+        if (signedDrivers[v]) {
+            var full = (r && r.to !== undefined && Number(r.to) !== 0) ? Math.abs(Number(r.to)) : 1
+            return Math.max(-1, Math.min(1, raw / full))
+        }
+        var u = driverUnits[v] || [0, 1]
+        var from = (r && r.from !== undefined) ? Number(r.from) : u[0]
+        var to = (r && r.to !== undefined) ? Number(r.to) : u[1]
+        if (to === from) return raw >= to ? 1 : 0
+        return Math.max(0, Math.min(1, (raw - from) / (to - from)))
+    }
+    function tieValue(v) { return driveValue(v, null) }    // the standard range (kept for older callers)
+
+    // Running totals of drivers that turn a part or scroll an item (key: driver | from | to | wrap). Speed and rpm on
+    // their standard ranges keep the old totals (spin, rpmSpin, dist); any other driver or range is totalled here.
+    property var integ: ({})
+    property var wantInteg: ({})                           // asked for by the scene; totalled from the next tick
+    readonly property real turnWrap: 628.3185307179587     // 100 turns: a rotation that wraps here does not jump
+    function integral(v, r, wrap) {
+        var k = v + "|" + (r && r.from !== undefined ? r.from : "") + "|" + (r && r.to !== undefined ? r.to : "") + "|" + wrap
+        if (wantInteg[k] === undefined) wantInteg[k] = { v: v, r: r || null, wrap: wrap }
+        var x = integ[k]
+        return x === undefined ? 0 : x
+    }
+    function spinAngle(v, r) {                             // radians
+        if (!r && v === "speed") return spin
+        if (!r && v === "rpm") return rpmSpin
+        return integral(v, r, turnWrap)
+    }
+    function scrollDist(v, r) {                            // metres along the road
+        if (!v || (v === "speed" && !r)) return dist
+        return integral(v, r, 100000)
+    }
+    // S2: the road and glow settings belong to the theme (this item's cluster: zc_glow and the slots, see ZcSlots.js).
+    // The car's Widgets menu can change them for this theme without touching the theme file (Config.widgetOverrides).
     readonly property var zcl: (cfg && cfg.cluster) ? cfg.cluster : ({})
     readonly property var zov: {
         var all = Config.widgetOverrides, th = all ? all[Layouts.activeKey] : undefined
         return (th && cfg && th[cfg.id]) ? th[cfg.id] : ({})
     }
     function zfx(k, def) { return Z.get(zcl, zov, k) === true }
-    readonly property bool fxSpeed: zfx("speed_lines", false)
-    readonly property bool fxScan: zfx("scan", false) && !Config.reduceMotion
     readonly property bool fxGlow: zfx("glow", true)
     // S3: Intensity (zc_intensity, 0..2, standard 1) scales how far the car reacts: how much it turns and slides,
     // how hard the brakes glow and how far the camera swings. How it works does not change.
@@ -111,13 +150,74 @@ WidgetBase {
     readonly property bool prop1On: zget("prop1_on") === true
     readonly property var prop1Item: findItem(typeof SceneProps !== "undefined" ? SceneProps : [], zget("prop1"))
     readonly property int prop1Look: Z.lookIndex(zget("prop1_look"))
-    readonly property string prop1Side: zget("prop1_side")
+    readonly property bool prop1Left: zget("prop1_left") === true
+    readonly property bool prop1Right: zget("prop1_right") === true
+    readonly property bool prop1Repeat: zget("prop1_repeat") !== "" ? zget("prop1_repeat") === true : !(prop1Item && prop1Item.repeat === false)
     readonly property real prop1Spacing: zget("prop1_spacing") !== "" ? Number(zget("prop1_spacing")) : (prop1Item && prop1Item.spacing !== undefined ? Number(prop1Item.spacing) : 10)
     readonly property bool prop2On: zget("prop2_on") === true
     readonly property var prop2Item: findItem(typeof SceneProps !== "undefined" ? SceneProps : [], zget("prop2"))
     readonly property int prop2Look: Z.lookIndex(zget("prop2_look"))
-    readonly property string prop2Side: zget("prop2_side")
+    readonly property bool prop2Left: zget("prop2_left") === true
+    readonly property bool prop2Right: zget("prop2_right") === true
+    readonly property bool prop2Repeat: zget("prop2_repeat") !== "" ? zget("prop2_repeat") === true : !(prop2Item && prop2Item.repeat === false)
     readonly property real prop2Spacing: zget("prop2_spacing") !== "" ? Number(zget("prop2_spacing")) : (prop2Item && prop2Item.spacing !== undefined ? Number(prop2Item.spacing) : 10)
+    readonly property bool fx1On: zget("fx1_on") === true
+    readonly property var fx1Item: findItem(typeof SceneFx !== "undefined" ? SceneFx : [], zget("fx1"))
+    readonly property int fx1Look: Z.lookIndex(zget("fx1_look"))
+    readonly property real fx1Spacing: zget("fx1_spacing") !== "" ? Number(zget("fx1_spacing")) : (fx1Item && fx1Item.length !== undefined ? Number(fx1Item.length) : 14)
+    readonly property bool fx2On: zget("fx2_on") === true
+    readonly property var fx2Item: findItem(typeof SceneFx !== "undefined" ? SceneFx : [], zget("fx2"))
+    readonly property int fx2Look: Z.lookIndex(zget("fx2_look"))
+    readonly property real fx2Spacing: zget("fx2_spacing") !== "" ? Number(zget("fx2_spacing")) : (fx2Item && fx2Item.length !== undefined ? Number(fx2Item.length) : 14)
+    // Placement: every slot can be moved, turned and resized on the widget, from the widget's centre point (the ground
+    // under the middle of the car). The theme's values first, else the item's own default (its model.json "place").
+    readonly property var placeModel: Z.place(zcl, zov, "model", modelItem)
+    readonly property var placeGround: Z.place(zcl, zov, "ground", groundItem)
+    readonly property var placeEdging: Z.place(zcl, zov, "edging", edgingItem)
+    readonly property var placeProp1Left: Z.place(zcl, zov, "prop1_left", prop1Item)
+    readonly property var placeProp1Right: Z.place(zcl, zov, "prop1_right", prop1Item)
+    readonly property var placeProp2Left: Z.place(zcl, zov, "prop2_left", prop2Item)
+    readonly property var placeProp2Right: Z.place(zcl, zov, "prop2_right", prop2Item)
+    readonly property var placeFx1: Z.place(zcl, zov, "fx1", fx1Item)
+    readonly property var placeFx2: Z.place(zcl, zov, "fx2", fx2Item)
+    // Stacked copies (ZcSlots.js "Stacking"): stackOf gives the keys of a slot's copies ("ground", "ground-2" ...), and
+    // slotState everything the scene needs to draw one copy: its item, look, on, side(s), repeat, spacing and placement.
+    function stackOf(base) { return Z.stackKeys(zcl, zov, base) }
+    function listOf(s) {
+        switch (s ? s.list : "") {
+        case "CarModels": return typeof CarModels !== "undefined" ? CarModels : []
+        case "SceneGrounds": return typeof SceneGrounds !== "undefined" ? SceneGrounds : []
+        case "SceneEdgings": return typeof SceneEdgings !== "undefined" ? SceneEdgings : []
+        case "SceneFx": return typeof SceneFx !== "undefined" ? SceneFx : []
+        }
+        return typeof SceneProps !== "undefined" ? SceneProps : []
+    }
+    // the colours this copy of a model has of its own: { paint: "#rrggbb", ... } (empty: the model's or the theme's)
+    function colsOf(key, item) {
+        var out = {}
+        Z.materials(item).forEach(function (m) { var v = zget(key + "_col_" + m.k); if (v !== "" && v !== undefined) out[m.k] = v })
+        return out
+    }
+    function slotState(key) {
+        var base = Z.baseOf(key), s = Z.slot(base)
+        var item = findItem(listOf(s), zget(key))
+        var rep = zget(key + "_repeat")
+        var sp = zget(key + "_spacing")
+        return {
+            key: key, item: item,
+            on: base === "model" ? item !== null : zget(key + "_on") === true,
+            look: Z.lookIndex(zget(key + "_look")),
+            side: zget(key + "_side"),
+            left: zget(key + "_left") === true, right: zget(key + "_right") === true,
+            repeat: rep !== "" ? rep === true : !(item && item.repeat === false),
+            spacing: sp !== "" ? Number(sp) : (item && item.spacing !== undefined ? Number(item.spacing)
+                     : (s && s.kind === "fx" ? (item && item.length !== undefined ? Number(item.length) : 14) : 10)),
+            cols: item ? colsOf(key, item) : ({}),
+            place: Z.place(zcl, zov, key, item),
+            placeL: Z.place(zcl, zov, key + "_left", item),
+            placeR: Z.place(zcl, zov, key + "_right", item)
+        }
+    }
     readonly property real spinDeg: spin * 180 / Math.PI
     readonly property real steerDeg: -turn * 0.5 * 180 / Math.PI
     readonly property bool headOn: Vehicle.lowBeam || Vehicle.highBeam
@@ -154,6 +254,17 @@ WidgetBase {
             zc.dist = ((zc.dist + dir * v * 0.006) % 100000 + 100000) % 100000   // wraps rarely: props and road pieces jump when it does
             var t = Math.max(-1, Math.min(1, zc.steerSign * zc.vSteer() / 360 * zc.kI))
             zc.turn += (t - zc.turn) * 0.15
+            // running totals for what the scene asked for (a part that spins with a driver, an item that scrolls with one)
+            var ni = {}, hasI = false
+            for (var ik in zc.wantInteg) {
+                var w = zc.wantInteg[ik], inc
+                if (!w.r && w.v === "speed") inc = dir * v * 0.006
+                else if (!w.r && w.v === "rpm") inc = Vehicle.rpm * 0.0009
+                else inc = zc.driveValue(w.v, w.r) * (w.v === "rpm" ? 6.3 : 0.72) * (w.v === "speed" ? dir : 1)
+                ni[ik] = (((zc.integ[ik] || 0) + inc) % w.wrap + w.wrap) % w.wrap
+                hasI = true
+            }
+            if (hasI) zc.integ = ni
             // motion a model can follow (Tie_yaw_..., Tie_lean_..., Tie_pitch_... and Move_yaw / Move_tilt / Move_pitch)
             zc.yawK += (zc.turn * Math.min(v / 40, 1) - zc.yawK) * 0.1
             zc.leanK += (Math.max(-1, Math.min(1, zc.turn * 2 * Math.min(1, (v / 70) * (v / 70)))) - zc.leanK) * 0.1
@@ -252,18 +363,6 @@ WidgetBase {
 
             // ------------------------------------------------------------ effects (the road and scenery are 3D now: ZScene.qml)
             function bend(z) { return z > 0 ? -zc.turn * z * z * 0.035 : 0 }
-            var hl = []
-            for (i = -10; i <= 10; i++) hl.push([i * 1.1 + bend(13) * 0.5, .25 + .35 * Math.sin(i * 1.3 + 1) * Math.cos(i * .7), 13.5])
-            L(hl, .28, 1.2, marks)
-            if (zc.fxSpeed && v > 8) {
-                var sl = Math.min(3.2, v / 25), sa2 = Math.min(1, v / 60)
-                for (i = 0; i < 18; i++) {
-                    var lx = (((i * 53) % 100) / 100 - .5) * 8, ly = .1 + ((i * 37) % 100) / 100 * 1.9
-                    if (Math.abs(lx) < 1.5 && ly < 1.4) lx += lx < 0 ? -2 : 2
-                    var lz = ((i * 1.9 - zc.dist * 4) % 14 + 14) % 14 - 2
-                    L([[lx + bend(lz), ly, lz], [lx + bend(lz), ly, lz + sl]], .6 * sa2 * (1 - lz / 15), 1.4, marks)
-                }
-            }
             zc.smoke.forEach(function(q) {
                 var p = P(q.x, .15 + q.age * .02, q.z - q.age * .09)
                 c.fillStyle = "#c8c8d0"; c.globalAlpha = .22 * (1 - q.age / 22)

@@ -155,7 +155,7 @@ public:
     // patterns, pictures). Returns the copy's path, or "" (cancelled, or no file picker: the status says what to do).
     Q_INVOKABLE QString addFromComputer(const QString &folder);
     Q_INVOKABLE QString addCarModel();          // converts a .glb into models/<name>; returns its id
-    Q_INVOKABLE QString addSceneModel(const QString &kind);   // model | ground | edging | prop: the same, into its own folder
+    Q_INVOKABLE QString addSceneModel(const QString &kind);   // model | ground | edging | prop | fx: the same, into its own folder
     Q_PROPERTY(bool canBrowse READ canBrowse CONSTANT)
     bool canBrowse() const;
     Q_INVOKABLE void clearAsset(const QString &kind, const QString &itemId);

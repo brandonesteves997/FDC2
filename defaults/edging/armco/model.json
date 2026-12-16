@@ -1,0 +1,22 @@
+{
+  "name": "Armco barrier",
+  "kind": "edging",
+  "length": 4.0,
+  "colours": {
+    "steel": "#9aa1ab",
+    "verge": "#25512a"
+  },
+  "place": {
+    "pos": [
+      0,
+      0,
+      0
+    ],
+    "rot": [
+      0,
+      0,
+      0
+    ],
+    "scale": 1
+  }
+}

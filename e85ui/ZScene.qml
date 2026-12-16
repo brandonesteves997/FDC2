@@ -1,11 +1,15 @@
 import QtQuick
 import QtQuick3D
 import E85Car3D
+import "ZcBehaviour.js" as Behaviour
 
-// The model widget's 3D scene: the Model driving along on a Ground, with an Edging down the sides and two Props
-// repeated beside the road. Every item comes from the models folder (models/model, ground, edging, prop; see the
-// README in each) and is drawn Solid, as an Outline or as a Mesh. ZCar.qml works out the motion (speed, steering,
-// slide, roof, brakes, camera) and the settings, and draws the effects (speed lines, smoke, ground ring) behind it.
+// The model widget's 3D scene: the Model driving along on a Ground, with an Edging down the sides, two Props
+// repeated beside the road and two FX (scan line, speed lines ...). Every item comes from the models folder
+// (models/model, ground, edging, prop, fx; see the README in each) and is drawn Solid, as an Outline or as a Mesh.
+// ZCar.qml works out the motion (speed, steering, slide, roof, brakes, camera), the drivers and the settings, and
+// draws the smoke and ground ring behind it. Every slot sits in a Placed wrapper: the sliders in the Studio move,
+// turn and resize it on the widget from the centre point (the ground under the car), and it stays put on screen
+// while the camera orbits. Every kind of item can carry Tie_ parts, a Scroll_ driver and a Drive_ driver.
 // Loaded only in builds that have Qt Quick 3D.
 View3D {
     id: view
@@ -19,7 +23,57 @@ View3D {
     function bendX(z) { return z > 0 ? -car.turn * z * z * 0.035 : 0 }
     function bendA(z) { return z > 0 ? Math.atan(-car.turn * 0.07 * z) * 180 / Math.PI : 0 }
     function tail(name) { return name.slice(name.indexOf("_") + 1, -4) }     // body_paint.bin -> paint
+    function sidesOf(left, right) { var a = []; if (left) a.push(1); if (right) a.push(-1); return a }     // 1 left, -1 right
     function sides(s) { return s === "left" ? [1] : (s === "right" ? [-1] : [1, -1]) }
+
+    // ---- drivers (README: DRIVERS) ----
+    // a tie or drive is { drivers: [{ value, action }, ...], name }; older files have one value and one action
+    function driversOf(t) { return t && t.drivers ? t.drivers : (t && t.value ? [{ value: t.value, action: t.action }] : []) }
+    // the range an item gives a driver (its behaviour.json "ranges", by the tie's name, "Drive" or "*"), or null
+    function rangeFor(info, name, value, action) {
+        var rg = info && info.ranges ? info.ranges : null
+        if (!rg) return null
+        var names = [name, "*"]
+        for (var i = 0; i < names.length; ++i) {
+            var e = rg[names[i]]
+            if (!e) continue
+            var r = e[value + "_" + action] || e[value]
+            if (r) return r
+        }
+        return null
+    }
+    // what a list of drivers does to a part: all of them together (bigger multiplies, turns and moves add, glow and
+    // colour are the strongest, it is seen only when every show/hide agrees)
+    function evalDrivers(drv, info, name) {
+        var sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0, gl = -1, vis = true, px = 0, py = 0, pz = 0, tn = -1
+        for (var i = 0; i < drv.length; ++i) {
+            var d = drv[i], r = rangeFor(info, name, d.value, d.action)
+            var v = car.driveValue(d.value, r), a = Math.min(1, Math.abs(v))
+            var amt = r && r.amount !== undefined ? Number(r.amount) : 1      // how far a lift, slide or push goes at full (metres)
+            switch (d.action) {
+            case "lift": py += amt * v; break
+            case "slide": px += amt * v; break
+            case "push": pz += amt * v; break
+            case "colour": tn = Math.max(tn, a); break
+            case "show": if (!(a > 0.5)) vis = false; break
+            case "hide": if (a > 0.5) vis = false; break
+            case "stretch": sz *= 0.3 + 1.2 * a; break
+            case "grow": { var g = 0.3 + 1.2 * a; sx *= g; sy *= g; sz *= g; break }
+            case "glow": gl = Math.max(gl, a); break
+            case "spin": rz += car.spinAngle(d.value, r) * 180 / Math.PI; break
+            case "roll": rx += car.spinAngle(d.value, r) * 180 / Math.PI; break
+            case "turn": ry += -30 * v; break
+            case "tilt": rx += 30 * v; break
+            case "lean": rz += 30 * v; break
+            }
+        }
+        return { scale: Qt.vector3d(sx, sy, sz), rot: Qt.vector3d(rx, ry, rz), move: Qt.vector3d(px, py, pz), glow: gl, tint: tn, visible: vis }
+    }
+    // how far an item has scrolled: its own driver (Scroll_<value> in Blender), else the road (speed)
+    function scrollOf(info) {
+        var sc = info ? info.scroll : null
+        return sc && sc.value ? car.scrollDist(sc.value, (sc.from !== undefined || sc.to !== undefined) ? sc : null) : car.dist
+    }
 
     // the model's parts: material -> [solid colour, line colour, metalness, roughness]
     readonly property var modelLooks: ({
@@ -81,7 +135,47 @@ View3D {
         materials: [pt.look === 0 ? solidMat : lineMat]
     }
 
-    // one copy of a scenery item (ground tile, edging piece, prop)
+    // one part of a scenery item, coloured by its material: MAT_Lines the road lines, MAT_Stripe the edging stripe,
+    // MAT_Highlight the theme's highlight colour, MAT_Lamp the headlights; any other name has its own colour (model.json
+    // "colours"). model.json "alpha" gives a material an opacity, e.g. { "highlight": 0.35 }.
+    component SPart: Part {
+        required property string modelData
+        property var info
+        property real driveGlow: -1                   // a tie or drive that glows: how brightly (0 .. 1), else -1
+        property real driveTint: -1                   // a tie or drive that changes colour: how far to the highlight colour (0 .. 1), else -1
+        readonly property string key: view.tail(modelData)
+        file: info.dir + "/" + modelData
+        solidColor: driveTint >= 0 ? Qt.tint(baseSolid, Qt.rgba(view.car.carHighlight.r, view.car.carHighlight.g, view.car.carHighlight.b, driveTint)) : baseSolid
+        lineColor: driveTint >= 0 ? Qt.tint(baseLine, Qt.rgba(view.car.carHighlight.r, view.car.carHighlight.g, view.car.carHighlight.b, driveTint)) : baseLine
+        readonly property color baseSolid: key === "lines" ? view.car.roadMarks : key === "stripe" ? view.car.carPaint
+                  : key === "lamp" ? view.car.carHeadlights : key === "highlight" ? view.car.carHighlight
+                  : ((info.colours || {})[key] || view.sceneryColours[key] || view.car.roadMarks)
+        readonly property color baseLine: key === "stripe" ? view.car.carPaint : key === "highlight" ? view.car.carHighlight : view.car.roadMarks
+        rough: 0.8
+        alpha: (info.alpha || {})[key] !== undefined ? Number(info.alpha[key]) : 1
+        glow: driveGlow >= 0 ? driveGlow : (key === "lamp" && view.car.headOn ? 1 : 0)
+        glowColor: key === "lamp" ? view.car.carHeadlights : baseSolid
+    }
+
+    // A part tied to the car (model.json "ties", from objects named Tie_<value>_<action>[+<value>_<action>...]): it
+    // moves about its pivot as its drivers change, on any kind of item. stretch: longer backwards; grow: bigger; spin:
+    // turns like a propeller; roll: turns like a wheel; turn: swings left and right; tilt: leans forwards and back;
+    // lean: leans side to side; glow: lights up; show / hide: appears or goes. More than one action together: sizes
+    // multiply, turns add, glow is the brightest, and it is seen only while every show and hide agrees.
+    component TieXform: Node {
+        id: tx
+        property var tie
+        property var info
+        readonly property var st: view.evalDrivers(view.driversOf(tx.tie), tx.info, tx.tie.name || "")
+        readonly property real glow: tx.st.glow
+        readonly property real tint: tx.st.tint
+        position: Qt.vector3d(tie.at[0] + tx.st.move.x, tie.at[1] + tx.st.move.y, tie.at[2] + tx.st.move.z)
+        visible: tx.st.visible
+        scale: tx.st.scale
+        eulerRotation: tx.st.rot
+    }
+
+    // one copy of a scenery item (ground tile, edging piece, prop, effect)
     component Scenery: Node {
         id: sc
         property var info
@@ -90,27 +184,53 @@ View3D {
         property real originX: 0
         property real originZ: 0
         property bool mirrorX: false
+        // the whole item driven (an Empty named Drive_<value>_<action> in Blender): it grows, glows, turns, shows ...
+        readonly property var dr: sc.info && sc.info.drive ? view.evalDrivers(view.driversOf(sc.info.drive), sc.info, "Drive") : null
+        readonly property real dglow: sc.dr ? sc.dr.glow : -1
+        readonly property real dtint: sc.dr ? sc.dr.tint : -1
+        // this Node keeps no position of its own: a Strip sets its y and z, and a binding here would override them
+        Node {
+        visible: sc.dr ? sc.dr.visible : true
+        scale: sc.dr ? sc.dr.scale : Qt.vector3d(1, 1, 1)
+        eulerRotation: sc.dr ? sc.dr.rot : Qt.vector3d(0, 0, 0)
+        position: sc.dr ? sc.dr.move : Qt.vector3d(0, 0, 0)
         Repeater3D {
-            model: sc.info ? sc.info.parts : []
+            model: sc.info ? sc.info.parts.filter(p => !p.startsWith("tie")) : []
             delegate: Component {
-                Part {
-                    readonly property string key: view.tail(modelData)
-                    file: sc.info.dir + "/" + modelData
+                SPart {
+                    info: sc.info
                     look: sc.look
+                    driveGlow: sc.dglow; driveTint: sc.dtint
                     placed: sc.placed; originX: sc.originX; originZ: sc.originZ; mirrorX: sc.mirrorX
-                    solidColor: key === "lines" ? view.car.roadMarks : key === "stripe" ? view.car.carPaint
-                              : key === "lamp" ? view.car.carHeadlights
-                              : ((sc.info.colours || {})[key] || view.sceneryColours[key] || view.car.roadMarks)
-                    lineColor: key === "stripe" ? view.car.carPaint : view.car.roadMarks
-                    rough: 0.8
-                    glow: key === "lamp" && view.car.headOn ? 1 : 0
-                    glowColor: view.car.carHeadlights
                 }
             }
         }
+        Node {                                    // the tied parts stand where the piece stands (ground and edging bend with the road)
+            position: !sc.placed ? Qt.vector3d(0, 0, 0)
+                    : (view.straight ? Qt.vector3d(sc.originX, 0, 0) : Qt.vector3d(sc.originX + view.bendX(sc.originZ), 0, sc.originZ))
+            eulerRotation.y: sc.placed && !view.straight ? view.bendA(sc.originZ) : 0
+            scale: Qt.vector3d(sc.mirrorX ? -1 : 1, 1, 1)
+            Repeater3D {
+                model: sc.info && sc.info.ties ? sc.info.ties : []
+                delegate: Component {
+                    TieXform {
+                        id: stx
+                        required property var modelData
+                        tie: modelData
+                        info: sc.info
+                        Repeater3D {
+                            model: sc.info.parts.filter(p => p.startsWith(stx.tie.group + "_"))
+                            delegate: Component { SPart { info: sc.info; look: sc.look; driveGlow: stx.glow >= 0 ? stx.glow : sc.dglow; driveTint: stx.tint >= 0 ? stx.tint : sc.dtint } }
+                        }
+                    }
+                }
+            }
+        }
+        }
     }
 
-    // a ground (side 0) or edging (side 1 left, -1 right, mirrored) repeated along the road, scrolling as the model drives
+    // a ground (side 0) or edging (side 1 left, -1 right, mirrored) repeated along the road, scrolling with the item's
+    // own driver (the road's speed unless the item names another).
     component Strip: Node {
         id: st
         property var info
@@ -125,7 +245,7 @@ View3D {
                     // neighbouring pieces share their ends exactly however sharp the bend (see CarMesh)
                     info: st.info; look: st.look
                     placed: true
-                    readonly property real at: -4 + index * st.len - ((view.car.dist % st.len) + st.len) % st.len
+                    readonly property real at: -4 + index * st.len - ((view.scrollOf(st.info) % st.len) + st.len) % st.len
                     z: view.straight ? at : 0                   // straight: move the piece; bending: place its points
                     originZ: view.straight ? 0 : at
                     originX: st.side * view.half
@@ -142,25 +262,72 @@ View3D {
         property int look: 0
         property real side: 1
         property real spacing: 10
+        property bool repeat: true                // false: one prop standing still beside the car
+        property var place                        // this side's turn and size, applied to each prop about its own foot
         readonly property real gap: Math.max(1, pr.spacing)
         readonly property real out: Number(pr.info && pr.info.offset !== undefined ? pr.info.offset : 1)
         Repeater3D {
-            model: pr.info ? Math.ceil(22 / pr.gap) + 1 : 0
+            model: pr.info ? (pr.repeat ? Math.ceil(22 / pr.gap) + 1 : 1) : 0
             delegate: Component {
                 Node {
-                    readonly property real z: -4 + index * pr.gap - ((view.car.dist % pr.gap) + pr.gap) % pr.gap
-                    position: Qt.vector3d(pr.side * (view.half + pr.out) + view.bendX(z), 0, z)
-                    eulerRotation.y: view.bendA(z)
-                    scale: Qt.vector3d(pr.side < 0 ? -1 : 1, 1, 1)
-                    Scenery { info: pr.info; look: pr.look }
+                    readonly property real pz: pr.repeat ? -4 + index * pr.gap - ((view.scrollOf(pr.info) % pr.gap) + pr.gap) % pr.gap : 0
+                    position: Qt.vector3d(pr.side * (view.half + pr.out) + view.bendX(pz), 0, pz)
+                    eulerRotation.y: view.bendA(pz)
+                    Node {
+                        eulerRotation: pr.place ? Qt.vector3d(-pr.place.rx, pr.place.ry, -pr.place.rz) : Qt.vector3d(0, 0, 0)
+                        scale: pr.place ? Qt.vector3d(pr.place.scale, pr.place.scale, pr.place.scale) : Qt.vector3d(1, 1, 1)
+                        Node {
+                            scale: Qt.vector3d(pr.side < 0 ? -1 : 1, 1, 1)
+                            Scenery { info: pr.info; look: pr.look }
+                        }
+                    }
                 }
             }
         }
     }
 
-    // the Model: body, folding roof and (if it has them) wheels that turn, steer and glow when braking
+    // an effect (models/fx). Its model.json "motion" says how it moves by itself:
+    //   scroll  repeats every "length" metres along the road and scrolls with its driver (the speed lines)
+    //   sweep   one copy slides from "from" to "to" at "rate" metres a second, then starts again (the scan line)
+    //   none    stands still (it can still be tied to the car's values)
+    component FxItem: Node {
+        id: fx
+        property var info
+        property int look: 0
+        property real spacing: 14
+        readonly property var mo: fx.info && fx.info.motion ? fx.info.motion : ({})
+        readonly property string mtype: fx.mo.type || "none"
+        readonly property real rate: fx.mo.rate !== undefined ? Number(fx.mo.rate) : 1
+        readonly property real len: Math.max(1, fx.spacing)
+        Repeater3D {
+            model: fx.info && fx.mtype === "scroll" ? Math.ceil(22 / fx.len) + 1 : 0
+            delegate: Component {
+                Node {
+                    position: Qt.vector3d(0, 0, Number(fx.mo.start !== undefined ? fx.mo.start : -2) + index * fx.len
+                                                - (((view.scrollOf(fx.info) * fx.rate) % fx.len) + fx.len) % fx.len)
+                    Scenery { info: fx.info; look: fx.look }
+                }
+            }
+        }
+        Node {
+            visible: !(fx.mtype === "sweep" && Config.reduceMotion)
+            readonly property var a: fx.mo.from || [0, 0, 0]
+            readonly property var b: fx.mo.to || [0, 0, 0]
+            readonly property real dl: Math.max(0.001, Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]) + (b[2] - a[2]) * (b[2] - a[2])))
+            readonly property real f: fx.mtype === "sweep" ? (((fx.info && fx.info.scroll ? view.scrollOf(fx.info) : view.car.t) * fx.rate) % dl) / dl : 0
+            position: fx.mtype === "sweep" ? Qt.vector3d(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f) : Qt.vector3d(0, 0, 0)
+            Repeater3D {
+                model: fx.info && (fx.mtype === "sweep" || fx.mtype === "none") ? 1 : 0
+                delegate: Component { Scenery { info: fx.info; look: fx.look } }
+            }
+        }
+    }
+
+    // the Model: body, folding roof and (if it has them) wheels that turn, steer and glow when braking. Each part is
+    // told which model item it belongs to (item) and how it is drawn (look), so several models can stand in the scene.
     component ModelPart: Part {
         required property string modelData
+        property var item
         readonly property string group: modelData.split("_")[0]
         readonly property string key: view.tail(modelData)
         readonly property var lk: view.modelLooks[key] || view.modelLooks.trim
@@ -168,10 +335,13 @@ View3D {
             || (key === "indicatorsl" && view.car.leftOn) || (key === "indicatorsr" && view.car.rightOn)
             || (key === "reverselamps" && view.car.reverseOn)
         property real tieGlow: -1                 // a Tie_<value>_glow part: how brightly it glows (0 .. 1)
-        file: view.car.modelItem.dir + "/" + modelData
-        look: view.car.modelLook
-        solidColor: (view.car.modelItem.colours || {})[key] || view.car[lk[0]]
-        lineColor: view.car[lk[1]]
+        property real tieTint: -1                 // a Tie_<value>_colour part: how far it shifts to the highlight colour (0 .. 1)
+        file: item.dir + "/" + modelData
+        property var cols: ({})                   // this model's own colours (Studio: Colours under the model), by material
+        readonly property color baseSolid: cols[key] || (item.colours || {})[key] || view.car[lk[0]]
+        readonly property color baseLine: cols[key] || view.car[lk[1]]
+        solidColor: tieTint >= 0 ? Qt.tint(baseSolid, Qt.rgba(view.car.carHighlight.r, view.car.carHighlight.g, view.car.carHighlight.b, tieTint)) : baseSolid
+        lineColor: tieTint >= 0 ? Qt.tint(baseLine, Qt.rgba(view.car.carHighlight.r, view.car.carHighlight.g, view.car.carHighlight.b, tieTint)) : baseLine
         metal: lk[2]
         rough: lk[3]
         alpha: key === "glass" ? 0.35 : key === "headlights" ? 0.55 : 1
@@ -181,40 +351,104 @@ View3D {
     component Group: Repeater3D {
         id: grp
         property string name
+        property var item                                // the model item this group belongs to
+        property int look: 0                             // how it is drawn: 0 solid, 1 outline, 2 mesh
+        property var cols: ({})                          // the model's own colours by material
         property real glow: -1                           // tied parts that glow: how brightly
-        model: view.car.modelItem ? view.car.modelItem.parts.filter(p => p.startsWith(name + "_")) : []
-        delegate: Component { ModelPart { tieGlow: grp.glow } }   // Qt 6.4 needs the explicit Component for an inline component type
-    }
-    // A part tied to one of the car's values (model.json "ties", from objects named Tie_<value>_<action>): it moves
-    // about its pivot as the value changes. stretch: longer backwards; grow: bigger; spin: turns like a propeller;
-    // roll: turns like a wheel; turn: swings left and right; tilt: leans forwards and back; lean: leans side to side;
-    // glow: lights up; show / hide: appears or goes.
-    component TiePart: Node {
-        id: tp
-        property var tie
-        readonly property real v: view.car.tieValue(tie.value)
-        readonly property real a: Math.min(1, Math.abs(v))
-        readonly property real angle: (tie.value === "rpm" ? view.car.rpmSpin : view.car.spin) * 180 / Math.PI
-        position: Qt.vector3d(tie.at[0], tie.at[1], tie.at[2])
-        visible: tie.action === "show" ? a > 0.5 : tie.action === "hide" ? a <= 0.5 : true
-        scale: tie.action === "stretch" ? Qt.vector3d(1, 1, 0.3 + 1.2 * a)
-             : tie.action === "grow" ? Qt.vector3d(0.3 + 1.2 * a, 0.3 + 1.2 * a, 0.3 + 1.2 * a) : Qt.vector3d(1, 1, 1)
-        eulerRotation: tie.action === "spin" ? Qt.vector3d(0, 0, angle)
-                     : tie.action === "roll" ? Qt.vector3d(angle, 0, 0)
-                     : tie.action === "turn" ? Qt.vector3d(0, -30 * v, 0)
-                     : tie.action === "tilt" ? Qt.vector3d(30 * v, 0, 0)
-                     : tie.action === "lean" ? Qt.vector3d(0, 0, 30 * v) : Qt.vector3d(0, 0, 0)
-        Group { name: tp.tie.group; glow: tp.tie.action === "glow" ? tp.a : -1 }
+        property real tint: -1                           // tied parts that change colour: how far
+        model: grp.item ? grp.item.parts.filter(p => p.startsWith(name + "_")) : []
+        delegate: Component { ModelPart { item: grp.item; look: grp.look; cols: grp.cols; tieGlow: grp.glow; tieTint: grp.tint } }   // Qt 6.4 needs the explicit Component for an inline component type
     }
     component Wheel: Node {
         id: wheel
         property string corner
-        readonly property var at: (view.car.modelItem && view.car.modelItem.wheels || {})[corner] || [0, 0, 0]
+        property var item
+        property int look: 0
+        property var cols: ({})
+        readonly property var at: (wheel.item && wheel.item.wheels || {})[corner] || [0, 0, 0]
         position: Qt.vector3d(at[0], at[1], at[2])
         eulerRotation.y: corner[0] === "f" ? view.car.steerDeg : 0
         Node {
             eulerRotation.x: view.car.spinDeg
-            Group { name: "wheel" + wheel.corner }
+            Group { name: "wheel" + wheel.corner; item: wheel.item; look: wheel.look; cols: wheel.cols }
+        }
+    }
+    // one whole model: slides on the front axle in a DSC slide, swings into bends, folds its roof, follows the car's
+    // values (ties), runs its jointed parts (behaviour) and turns its wheels. item is a model from the models folder.
+    component CarModel: Node {
+        id: cm
+        property var item
+        property int look: 0
+        property var cols: ({})                  // this copy's own colours by material
+        visible: cm.item !== null && cm.item !== undefined
+        z: 1.35
+        eulerRotation.y: -view.car.slide * 180 / Math.PI
+        Node {
+            z: -1.35
+          Node {
+            // the whole model swinging into bends (move.yaw), leaning into them (move.tilt) and lifting or
+            // dipping its nose as it speeds up or slows (move.pitch): model.json "move", from Move_ objects.
+            // It turns about a point 0.5 m up in the middle of the model.
+            readonly property var mv: cm.item && cm.item.move ? cm.item.move : ({})
+            y: 0.5
+            eulerRotation: Qt.vector3d(-8 * (mv.pitch || 0) * view.car.pitchK, -20 * (mv.yaw || 0) * view.car.yawK,
+                                       25 * (mv.tilt || 0) * view.car.leanK)
+           Node {
+            y: -0.5
+            Group { name: "body"; item: cm.item; look: cm.look; cols: cm.cols }
+            Node {                          // soft top folds down and back
+                visible: view.car.fold < 0.98
+                readonly property real e: view.car.fold * view.car.fold * (3 - 2 * view.car.fold)
+                position: Qt.vector3d(0, 0.84 * e, -0.84 * e)
+                scale: Qt.vector3d(1, Math.max(0.02, 1 - e), 1 - 0.7 * e)
+                Group { name: "roof"; item: cm.item; look: cm.look; cols: cm.cols }
+            }
+            Repeater3D {                    // parts tied to the car's values (Tie_<value>_<action>)
+                model: cm.item && cm.item.ties ? cm.item.ties : []
+                delegate: Component {
+                    TieXform {
+                        id: mtx
+                        required property var modelData
+                        tie: modelData
+                        info: cm.item
+                        Group { name: mtx.tie.group; item: cm.item; look: cm.look; cols: cm.cols; glow: mtx.glow; tint: mtx.tint }
+                    }
+                }
+            }
+            Node {                          // jointed parts run by model.json "behaviour"
+                id: rig
+                readonly property var spec: cm.item && cm.item.behaviour ? cm.item.behaviour : null
+                property var memory: ({})
+                property var frame: []
+                function tick() {
+                    if (spec) frame = Behaviour.step(spec, memory, view.car.vSpeed(), function(n) { return view.car.tieValue(n) }, 0.033)
+                }
+                onSpecChanged: { memory = ({}); frame = []; tick() }
+                Component.onCompleted: tick()
+                Timer { interval: 33; repeat: true; running: rig.spec !== null && view.car.visible && !view.car.still; onTriggered: rig.tick() }
+                Repeater3D {
+                    model: rig.spec ? rig.spec.parts : []
+                    delegate: Component {
+                        Node {
+                            readonly property var f: rig.frame[index]
+                            visible: f ? f.visible : false
+                            position: f ? Qt.vector3d(f.p[0], f.p[1], f.p[2]) : Qt.vector3d(0, 0, 0)
+                            rotation: f ? Qt.quaternion(f.q[0], f.q[1], f.q[2], f.q[3]) : Qt.quaternion(1, 0, 0, 0)
+                            scale: f ? Qt.vector3d(f.scale, f.scale, f.scale) : Qt.vector3d(1, 1, 1)
+                            Group { name: modelData.group; item: cm.item; look: cm.look; cols: cm.cols; glow: f ? f.glow : -1 }
+                        }
+                    }
+                }
+            }
+            Node {
+                visible: cm.item !== null && cm.item !== undefined && cm.item.wheels !== undefined
+                Wheel { corner: "fl"; item: cm.item; look: cm.look; cols: cm.cols }
+                Wheel { corner: "fr"; item: cm.item; look: cm.look; cols: cm.cols }
+                Wheel { corner: "rl"; item: cm.item; look: cm.look; cols: cm.cols }
+                Wheel { corner: "rr"; item: cm.item; look: cm.look; cols: cm.cols }
+            }
+           }
+          }
         }
     }
 
@@ -229,76 +463,80 @@ View3D {
     DirectionalLight { eulerRotation.x: -50; eulerRotation.y: 30; brightness: 1.3; ambientColor: Qt.rgba(0.35, 0.35, 0.38, 1) }
     DirectionalLight { eulerRotation.x: -20; eulerRotation.y: -140; brightness: 0.6 }
 
-    Node {
-        eulerRotation.x: view.car.pitch * 180 / Math.PI
+    // Every slot sits in one of these. The sliders in the Studio move it (metres), turn it (degrees) and resize it from
+    // the ground point under the middle of the car. It is fixed to the road, so it keeps its place as the camera orbits.
+    // A repeating item moves as a whole row. moveOnly (props): only move it here; each prop is turned and resized about
+    // its own foot by its PropRow.
+    component Placed: Node {
+        id: pl
+        property var place
+        default property alias content: leaf.data
+        property bool moveOnly: false
         Node {
-            eulerRotation.y: view.car.yaw * 180 / Math.PI
+            eulerRotation.x: view.car.pitch * 180 / Math.PI
             Node {
-                y: -0.6
-                // the scenery
-                Strip { visible: view.car.groundOn; info: view.car.groundItem; look: view.car.groundLook; side: 0 }
-                Repeater3D {
-                    model: view.car.edgingOn && view.car.edgingItem ? view.sides(view.car.edgingSide) : []
-                    delegate: Component { Strip { info: view.car.edgingItem; look: view.car.edgingLook; side: modelData } }
-                }
-                Repeater3D {
-                    model: view.car.prop1On && view.car.prop1Item ? view.sides(view.car.prop1Side) : []
-                    delegate: Component { PropRow { info: view.car.prop1Item; look: view.car.prop1Look; side: modelData; spacing: view.car.prop1Spacing } }
-                }
-                Repeater3D {
-                    model: view.car.prop2On && view.car.prop2Item ? view.sides(view.car.prop2Side) : []
-                    delegate: Component { PropRow { info: view.car.prop2Item; look: view.car.prop2Look; side: modelData; spacing: view.car.prop2Spacing } }
-                }
-                // the model
-                Node {                                  // DSC slide, pivoting on the front axle
-                    visible: view.car.modelItem !== null
-                    z: 1.35
-                    eulerRotation.y: -view.car.slide * 180 / Math.PI
+                eulerRotation.y: view.car.yaw * 180 / Math.PI
+                Node {
+                    y: -0.6                           // the ground under the middle of the car
+                    // fixed to the road, so it keeps its place from every camera angle. x is right and z is back as
+                    // seen from behind the car (the model's front is +z), hence the minus signs
                     Node {
-                        z: -1.35
-                      Node {
-                        // the whole model swinging into bends (move.yaw), leaning into them (move.tilt) and lifting or
-                        // dipping its nose as it speeds up or slows (move.pitch): model.json "move", from Move_ objects.
-                        // It turns about a point 0.5 m up in the middle of the model.
-                        readonly property var mv: view.car.modelItem && view.car.modelItem.move ? view.car.modelItem.move : ({})
-                        y: 0.5
-                        eulerRotation: Qt.vector3d(-8 * (mv.pitch || 0) * view.car.pitchK, -20 * (mv.yaw || 0) * view.car.yawK,
-                                                   25 * (mv.tilt || 0) * view.car.leanK)
-                       Node {
-                        y: -0.5
-                        Group { name: "body" }
-                        Node {                          // soft top folds down and back
-                            visible: view.car.fold < 0.98
-                            readonly property real e: view.car.fold * view.car.fold * (3 - 2 * view.car.fold)
-                            position: Qt.vector3d(0, 0.84 * e, -0.84 * e)
-                            scale: Qt.vector3d(1, Math.max(0.02, 1 - e), 1 - 0.7 * e)
-                            Group { name: "roof" }
-                        }
-                        Repeater3D {                    // parts tied to the car's values (Tie_<value>_<action>)
-                            model: view.car.modelItem && view.car.modelItem.ties ? view.car.modelItem.ties : []
-                            delegate: Component { TiePart { tie: modelData } }
-                        }
-                        Node {
-                            visible: view.car.modelItem !== null && view.car.modelItem.wheels !== undefined
-                            Wheel { corner: "fl" }
-                            Wheel { corner: "fr" }
-                            Wheel { corner: "rl" }
-                            Wheel { corner: "rr" }
-                        }
-                       }
-                      }
-                        Model {                         // hologram scan: a bright slice sweeping nose to tail
-                            visible: view.car.fxScan
-                            source: "#Rectangle"
-                            readonly property real span: 4.4
-                            z: 2.2 - ((view.car.t * 1.6) % span)
-                            y: 0.65
-                            scale: Qt.vector3d(0.019, 0.013, 1)
-                            materials: DefaultMaterial {
-                                lighting: DefaultMaterial.NoLighting
-                                cullMode: Material.NoCulling
-                                diffuseColor: view.car.carHighlight
-                                opacity: 0.35
+                        position: pl.place ? Qt.vector3d(-pl.place.x, pl.place.y, -pl.place.z) : Qt.vector3d(0, 0, 0)
+                        eulerRotation: !pl.moveOnly && pl.place ? Qt.vector3d(-pl.place.rx, pl.place.ry, -pl.place.rz) : Qt.vector3d(0, 0, 0)
+                        scale: !pl.moveOnly && pl.place ? Qt.vector3d(pl.place.scale, pl.place.scale, pl.place.scale) : Qt.vector3d(1, 1, 1)
+                        Node { id: leaf }
+                    }
+                }
+            }
+        }
+    }
+
+    // Each section can be stacked up to 5 times (ZcSlots.js "Stacking"): view.car.stackOf gives the copies that exist
+    // ("ground", "ground-2" ...) and view.car.slotState what each one is set to. Every copy has its own item, look and place.
+    Repeater3D {                                        // the ground
+        model: view.car.stackOf("ground")
+        delegate: Component {
+            Placed {
+                id: gr
+                readonly property var s: view.car.slotState(modelData)
+                place: gr.s.place
+                Strip { visible: gr.s.on; info: gr.s.item; look: gr.s.look; side: 0 }
+            }
+        }
+    }
+    Repeater3D {                                        // the edging
+        model: view.car.stackOf("edging")
+        delegate: Component {
+            Placed {
+                id: eg
+                readonly property var s: view.car.slotState(modelData)
+                place: eg.s.place
+                Repeater3D {
+                    model: eg.s.on && eg.s.item ? view.sides(eg.s.side) : []
+                    delegate: Component { Strip { info: eg.s.item; look: eg.s.look; side: modelData } }
+                }
+            }
+        }
+    }
+    // Props: each side that is switched on has its own position, turn and size
+    component PropStack: Node {
+        id: ps
+        property string base
+        Repeater3D {
+            model: view.car.stackOf(ps.base)
+            delegate: Component {
+                Node {
+                    id: pw
+                    readonly property var s: view.car.slotState(modelData)
+                    Repeater3D {
+                        model: pw.s.on && pw.s.item ? view.sidesOf(pw.s.left, pw.s.right) : []
+                        delegate: Component {
+                            Placed {
+                                id: sd
+                                moveOnly: true
+                                place: modelData > 0 ? pw.s.placeL : pw.s.placeR
+                                PropRow { info: pw.s.item; look: pw.s.look; side: modelData; place: sd.place
+                                          spacing: pw.s.spacing; repeat: pw.s.repeat }
                             }
                         }
                     }
@@ -306,4 +544,38 @@ View3D {
             }
         }
     }
+    PropStack { base: "prop1" }
+    PropStack { base: "prop2" }
+    Repeater3D {                                        // the models
+        model: view.car.stackOf("model")
+        delegate: Component {
+            Placed {
+                id: mp
+                readonly property var s: view.car.slotState(modelData)
+                place: mp.s.place
+                CarModel { item: mp.s.item; look: mp.s.look; cols: mp.s.cols }
+            }
+        }
+    }
+    // the effects
+    component FxStack: Node {
+        id: fs
+        property string base
+        Repeater3D {
+            model: view.car.stackOf(fs.base)
+            delegate: Component {
+                Placed {
+                    id: fp
+                    readonly property var s: view.car.slotState(modelData)
+                    place: fp.s.place
+                    Node {
+                        visible: fp.s.on && fp.s.item !== null
+                        FxItem { info: fp.s.item; look: fp.s.look; spacing: fp.s.spacing }
+                    }
+                }
+            }
+        }
+    }
+    FxStack { base: "fx1" }
+    FxStack { base: "fx2" }
 }

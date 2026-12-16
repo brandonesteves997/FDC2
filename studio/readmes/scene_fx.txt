@@ -1,0 +1,74 @@
+FDC2 Studio | FX: EFFECTS IN THE SCENE | edition 1
+====================================================
+
+WHAT THIS FOLDER IS
+Each folder in here is one effect: a scan line, speed lines, sparks, a glow ring, a shock wave. Two can be used at once
+(FX 1 and FX 2). A scan line and speed lines come with the Studio, each with its .glb to open in Blender as an example.
+Each effect says how it moves by itself, and can follow any of the car's values.
+
+WHAT YOU NEED
+Blender (free, blender.org), and python3 with numpy to upload.
+
+HOW TO MAKE ONE, STEP BY STEP (in Blender)
+1. Work in metres at real size, around the car: the middle of the car is X = 0, Z = 0, standing on Z = 0 in Blender
+   (the ground under the car). The car's front is towards Blender's -Y.
+2. Model the effect from simple flat shapes or thin boxes. Keep it under 2,000 triangles.
+3. Name the materials: MAT_Highlight takes the theme's Highlight colour, MAT_Lines its Road lines colour, MAT_Stripe its
+   Edging stripe colour. Any other material has its own colour (set in the .behaviour.json "colours").
+   An opacity goes in the .behaviour.json too:  "alpha": { "highlight": 0.35 }
+4. Say how it moves by itself with an Empty named Motion_<type>[_<rate>]:
+     Motion_scroll_4     it repeats every "length" metres along the road and runs past (the speed lines): the number is
+                         how fast, 4 = four times the road's speed. Its length is set in the .behaviour.json:
+                         "motion": { "length": 14 }, or by the size of what you modelled. Scroll_<value> says what
+                         it runs with (the road's speed unless you name another).
+     Motion_sweep_1.6    one copy slides from an Empty named Sweep_from to an Empty named Sweep_to, 1.6 metres every
+                         second, then starts again (the scan line)
+     Motion_none         it stands still (it can still follow the car)
+5. File > Export > glTF 2.0: glTF Binary (.glb), +Y Up and Normals ticked.
+
+MAKE PARTS OF IT FOLLOW THE CAR
+Exactly as for every other item: Tie_<value>_<action> on a part (Tie_speed_stretch makes a streak longer with speed,
+Tie_speed_show makes it appear above a speed), more than one joined with + (Tie_speed_stretch+speed_show), and
+Drive_<value>_<action> on the whole effect. ANY value can drive ANY action. The values are the car's: speed rpm throttle
+steer brake handbrake lights highbeam left right reverse roof doors doorleft doorright dsc dscoff yaw lean pitch boost
+coolant oil fuel sport fog cruise locked running night parking. The actions are: stretch grow glow show hide spin roll
+turn tilt lean lift slide push colour (see the model README, models/model, for what each does).
+Where a value starts and finishes goes in <name>.behaviour.json beside the .glb, in the value's own units:
+  { "ranges": { "*": { "speed_stretch": { "from": 0, "to": 80 }, "speed_show": { "from": 6, "to": 10 } } },
+    "motion": { "length": 14 }, "alpha": { "lines": 0.6 }, "place": { "pos": [0, 0, 0], "rot": [0, 0, 0], "scale": 1 } }
+Each key under "ranges" is a part's name (or * for all); use <value>_<action> for one action of a part that does several.
+
+DEFAULT PLACE AND MOVING IT IN THE STUDIO
+Add an Empty named Anchor where the effect should stand by default, or write "place" in the .behaviour.json. Standard:
+0, 0, 0 and size 1, measured in metres from the centre point of the widget: the ground under the middle of the car
+(across +X to the right of the screen, up +Y, towards you +Z).
+In the Studio, the FX drop-down has Position and size: Across, Up, Towards you, three turns, Size and Reset to default.
+The effect is fixed to the road, so it keeps its place as the camera orbits. A scrolling effect moves as a whole row.
+
+FOR AN AGENT OR HELPER: EXACT RULES
+  Deliver      one .glb file (glTF 2.0 binary): meshes with POSITION, NORMAL and indices, materials named as above,
+               Empties for the markers. A <name>.behaviour.json beside it is optional.
+  Units, axes  metres. In the .glb: +Y up, the car's front facing +Z, the middle of the car at the origin standing on
+               height 0 (Blender: front -Y, left +X, up +Z, exported with +Y Up).
+  Size         keep under 2,000 triangles; a scrolling effect is drawn about two times (22 m / its length).
+  Names        Tie_<value>_<action>[+<value>_<action>...][_name], Scroll_<value>, Drive_<value>_<action>[+...],
+               Motion_<scroll|sweep|none>[_<rate>], Sweep_from, Sweep_to, Anchor. Markers are Empties: they are not drawn.
+  Motion       scroll: the tile (the model, from its lowest Z) repeats every "length" metres and runs past at "rate" times
+               the scroll value's speed. sweep: from the Sweep_from point to the Sweep_to point at "rate" metres a second.
+  Check before handing it back:
+    [ ] one .glb, Normals included, no Draco compression
+    [ ] front towards +Z in the file, standing on 0, real size in metres
+    [ ] a Motion_ Empty (a sweep also has Sweep_from and Sweep_to)
+    [ ] every Tie_, Scroll_ and Drive_ name uses a value and an action from the lists above
+    [ ] materials named from the list above
+
+HOW TO ADD IT
+In the Studio: Model widget > Style tab > FX 1 or FX 2 > Upload from your computer. Then pick its Look and move it with
+Position and size.
+By hand:  python3 tools/blender/glb_to_car_mesh.py glow.glb "<this folder>/glow" --kind fx --model "Glow"
+          (add --behaviour glow.behaviour.json for ranges, --place x,y,z --rot x,y,z --scale s for the default place)
+
+GOOD TO KNOW
+- The effect's .behaviour.json is read when you upload. To change it later, edit "ranges", "motion" or "place" in its
+  model.json (the same keys).
+- Things that came with the Studio are given once: delete one and it stays deleted.

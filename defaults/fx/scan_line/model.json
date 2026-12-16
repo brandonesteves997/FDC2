@@ -1,0 +1,34 @@
+{
+  "name": "Scan line",
+  "kind": "fx",
+  "motion": {
+    "type": "sweep",
+    "rate": 1.0,
+    "from": [
+      0.0,
+      0.0,
+      2.2
+    ],
+    "to": [
+      0.0,
+      0.0,
+      -2.2
+    ]
+  },
+  "alpha": {
+    "highlight": 0.35
+  },
+  "place": {
+    "pos": [
+      0,
+      0,
+      0
+    ],
+    "rot": [
+      0,
+      0,
+      0
+    ],
+    "scale": 1
+  }
+}

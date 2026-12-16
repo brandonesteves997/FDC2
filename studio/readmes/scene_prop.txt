@@ -1,4 +1,4 @@
-FDC2 Studio | PROPS: THINGS BESIDE THE ROAD | edition 3
+FDC2 Studio | PROPS: THINGS BESIDE THE ROAD | edition 4
 ============================================================
 
 WHAT THIS FOLDER IS
@@ -15,6 +15,37 @@ HOW TO MAKE ONE, STEP BY STEP (in Blender)
 2. Name the materials: MAT_Lamp glows in the headlight colour when the car's lights are on. Any other material has
    its own colour (set in model.json).
 3. File > Export > glTF 2.0: glTF Binary (.glb), +Y Up and Normals ticked.
+
+MAKE PARTS OF IT FOLLOW THE CAR (optional)
+Anything can follow anything. Name an object Tie_<value>_<action> and that part moves with the car's value:
+Tie_rpm_grow, Tie_speed_spin, Tie_brake_glow, Tie_fuel_colour ... Join more than one with a +:
+Tie_speed_grow+rpm_glow. The values are the car's: speed rpm throttle steer brake handbrake lights highbeam left right
+reverse roof doors doorleft doorright dsc dscoff yaw lean pitch boost coolant oil fuel sport fog cruise locked running
+night parking. The actions are: stretch grow glow show hide spin roll turn tilt lean lift slide push colour.
+(The model README, models/model, has the full tables of what each value and action does.)
+Two Empties (Add > Empty > Plain Axes) work on the whole item:
+  Scroll_<value>             what moves it along the road: Scroll_rpm makes it run with the revs. Without one it
+                             moves with the road's speed.
+  Drive_<value>_<action>     the whole item follows a value, e.g. Drive_boost_glow. More than one: join with +.
+Where a value starts and finishes (for instance "only above 60 mph") goes in <name>.behaviour.json beside the .glb:
+  { "ranges": { "Tie_speed_grow": { "speed": { "from": 60, "to": 120 } }, "Scroll": { "rpm": { "from": 1000, "to": 7000 } },
+                "Drive": { "boost": { "from": 0, "to": 1 } }, "*": { } } }
+in the value's own units (mph, rpm, bar, degrees C, per cent). Without it, today's standard ranges apply (speed full at
+120 mph, rpm at 7000). A wrong name is refused when you upload, with the list of names it can take.
+
+REPEATING OR STANDING STILL, AND SIDES
+A prop repeats along the road and moves with the car's speed. To make one stand still, add  "repeat": false  to its
+.behaviour.json (or model.json), or switch off Repeat along the road in the Studio. The Studio also has a Left side and a
+Right side switch, each with its own position, turn and size.
+
+DEFAULT PLACE AND MOVING IT IN THE STUDIO
+Every item has a default place on the Model widget: add an Empty named Anchor where it should stand by default, or write
+"place": { "pos": [0, 0, 0], "rot": [0, 0, 0], "scale": 1 } in the .behaviour.json. Standard: 0, 0, 0 and size 1. It is
+measured in metres from the centre point of the widget: the ground under the middle of the car (across +X to the right of
+the screen, up +Y, towards you +Z).
+In the Studio, every drop-down has Position and size: Across, Up, Towards you, three turns and Size, and Reset to default.
+The item is fixed to the road, so it keeps its place as the camera orbits. A repeating item (ground, edging, props, scrolling
+effects) moves as a whole row.
 
 FOR AN AGENT OR HELPER: EXACT RULES
   Deliver      one .glb file (glTF 2.0 binary) holding ONE prop as it stands on the LEFT side of the road.

@@ -1,0 +1,26 @@
+{
+  "name": "Catch fence",
+  "kind": "edging",
+  "length": 4.0,
+  "colours": {
+    "steel": "#9aa1ab",
+    "mesh": "#d6dae0",
+    "verge": "#25512a"
+  },
+  "alpha": {
+    "mesh": 0.22
+  },
+  "place": {
+    "pos": [
+      0,
+      0,
+      0
+    ],
+    "rot": [
+      0,
+      0,
+      0
+    ],
+    "scale": 1
+  }
+}

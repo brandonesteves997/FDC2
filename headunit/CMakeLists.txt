@@ -2,3 +2,14 @@ qt_add_executable(e85-headunit main.cpp)
 # e85uiplugin carries the QML module; e85ui the C++ services
 target_link_libraries(e85-headunit PRIVATE e85ui e85uiplugin)
 install(TARGETS e85-headunit RUNTIME DESTINATION bin)
+
+# Android: qt_add_executable makes a shared library; the APK is built from the files in android/ (the manifest)
+if(ANDROID)
+    set_target_properties(e85-headunit PROPERTIES
+        QT_ANDROID_PACKAGE_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../android
+        QT_ANDROID_PACKAGE_NAME com.fdc2.cluster
+        QT_ANDROID_MIN_SDK_VERSION 29
+        QT_ANDROID_TARGET_SDK_VERSION 33
+        QT_ANDROID_VERSION_NAME "0.1"
+        QT_ANDROID_VERSION_CODE 1)
+endif()

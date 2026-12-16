@@ -1,0 +1,26 @@
+{
+  "name": "Marshal post",
+  "kind": "prop",
+  "spacing": 20.0,
+  "offset": 3.6,
+  "colours": {
+    "hut": "#ececf0",
+    "glassdark": "#1c2a3a",
+    "hutroof": "#c8102e",
+    "steel": "#9aa1ab",
+    "flag": "#ff8a00"
+  },
+  "place": {
+    "pos": [
+      0,
+      0,
+      0
+    ],
+    "rot": [
+      0,
+      0,
+      0
+    ],
+    "scale": 1
+  }
+}

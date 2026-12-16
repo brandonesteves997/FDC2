@@ -14,11 +14,17 @@ file(GLOB E85_PROFILE_FILES ${CMAKE_CURRENT_SOURCE_DIR}/../profiles/*.json ${CMA
 qt_add_resources(e85ui "e85-data" PREFIX "/e85data" BASE ${CMAKE_CURRENT_SOURCE_DIR}/.. FILES ${E85_PROFILE_FILES})
 # plugin trial: the one typeface both apps use (see appfont.h), read as :/e85fonts/fonts/...
 qt_add_resources(e85ui "e85-fonts" PREFIX "/e85fonts" FILES fonts/DejaVuSans.ttf fonts/DejaVuSans-Bold.ttf)
-# The scene items that come with the build (models, grounds, edgings, props): copied once into the data or library
+# The scene items that come with the build (models, grounds, edgings, props, fx): copied once into the data or library
 # folder (E85Core::seedSceneFolders). Made by tools/blender/make_default_scenery.py and glb_to_car_mesh.py.
 file(GLOB_RECURSE E85_SCENE_FILES ${CMAKE_CURRENT_SOURCE_DIR}/../defaults/*.bin ${CMAKE_CURRENT_SOURCE_DIR}/../defaults/*.json
                                   ${CMAKE_CURRENT_SOURCE_DIR}/../defaults/*.glb)
 qt_add_resources(e85ui "e85-scene" PREFIX "/scene" BASE ${CMAKE_CURRENT_SOURCE_DIR}/../defaults FILES ${E85_SCENE_FILES})
+
+# Android: the themes that come with the app are built into the APK (copied out on first run: E85Core, seedBuiltinThemes)
+if(ANDROID)
+    file(GLOB_RECURSE E85_BUILTIN_THEMES ${CMAKE_CURRENT_SOURCE_DIR}/../themes/*/*.json)
+    qt_add_resources(e85ui "e85-themes" PREFIX "/themes-builtin" BASE ${CMAKE_CURRENT_SOURCE_DIR}/../themes FILES ${E85_BUILTIN_THEMES})
+endif()
 
 target_include_directories(e85ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(e85ui PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
@@ -42,7 +48,7 @@ qt_add_qml_module(e85ui
     QML_FILES Main.qml HeadUnitScreen.qml FitText.qml WidgetBase.qml WidgetHost.qml WidgetRegion.qml Gauge.qml
               TellTales.qml TelltaleArt.js RoofPanel.qml InfoText.qml PresetBar.qml PdcPanel.qml
               ActionButton.qml EditPanel.qml WidgetPicker.qml ThemePicker.qml SettingsPanel.qml ThemeEditor.qml TouchSlider.qml ClusterWindow.qml ZCar.qml
-              MenuIcon.qml ShapeCard.qml EdgeShade.qml GlowFx.qml FaceFx.js ZcSlots.js CarPlayPanel.qml MiniScreen.qml SideMenu.qml OSK.qml StyleGlyph.qml Controls.qml ItemColours.qml
+              MenuIcon.qml ShapeCard.qml EdgeShade.qml GlowFx.qml FaceFx.js ZcSlots.js ZcBehaviour.js CarPlayPanel.qml MiniScreen.qml SideMenu.qml OSK.qml StyleGlyph.qml Controls.qml ItemColours.qml
               VolumeBar.qml VolumeWidget.qml VolumeStrip.qml CameraView.qml GForce.qml LapTimer.qml GearIndicator.qml
               ${E85_QML_3D}
 )

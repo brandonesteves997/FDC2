@@ -42,7 +42,7 @@ QJsonObject readJson(const QString &path, bool *ok)
 }
 const QStringList kPartFolders{ "themes", "colour palettes", "faces", "needles", "rings", "patterns", "pictures", "shapes", "models",
                                 "artwork" };
-const QStringList kSceneFolders{ "model", "ground", "edging", "prop" };   // inside models
+const QStringList kSceneFolders{ "model", "ground", "edging", "prop", "fx" };   // inside models
 QJsonObject readSettings(const QString &dir)
 {
     QFile f(dir + "/settings.json");
@@ -334,13 +334,13 @@ QString StudioBackend::addCarModel()
     return addSceneModel(QStringLiteral("model"));
 }
 
-// Upload a Blender .glb as a model, ground, edging or prop: converted into its folder (needs python3 with numpy).
+// Upload a Blender .glb as a model, ground, edging, prop or fx: converted into its folder (needs python3 with numpy).
 // Returns the new item's id ("folder:<name>"), or "" when nothing was added.
 QString StudioBackend::addSceneModel(const QString &kind)
 {
 #ifdef E85_HAVE_WIDGETS
-    static const QMap<QString, QString> folders{ { "model", "models/model" }, { "ground", "models/ground" }, { "edging", "models/edging" }, { "prop", "models/prop" } };
-    static const QMap<QString, QString> words{ { "model", "model" }, { "ground", "ground" }, { "edging", "edging" }, { "prop", "prop" } };
+    static const QMap<QString, QString> folders{ { "model", "models/model" }, { "ground", "models/ground" }, { "edging", "models/edging" }, { "prop", "models/prop" }, { "fx", "models/fx" } };
+    static const QMap<QString, QString> words{ { "model", "model" }, { "ground", "ground" }, { "edging", "edging" }, { "prop", "prop" }, { "fx", "effect" } };
     if (!folders.contains(kind))
         return QString();
     const QString f = QFileDialog::getOpenFileName(nullptr, QStringLiteral("Upload a ") + words.value(kind),

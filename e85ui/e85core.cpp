@@ -10,6 +10,7 @@
 #include <QFile>
 #include <QQmlContext>
 #include <QRegularExpression>
+#include <QStandardPaths>
 #include <QUrl>
 
 #include "audio.h"
@@ -50,18 +51,48 @@ E85Options e85ParseOptions(QCoreApplication &app, QCommandLineParser *appParser)
 
     E85Options o;
     if (parser.isSet(canOpt)) o.canIfaces << parser.value(canOpt);
-    else o.canIfaces << "can0" << "vcan0";
+#ifndef Q_OS_ANDROID
+    else o.canIfaces << "can0" << "vcan0";              // Android: no SocketCAN here, the car data comes from the Android sources
+#endif
     if (parser.isSet(ibusOpt)) o.ibusPorts << parser.value(ibusOpt);
+#ifndef Q_OS_ANDROID
     else o.ibusPorts << "/run/ibus" << "/tmp/ibus_head";
+#endif
     o.dataGiven = parser.isSet(dataOpt);
     if (parser.isSet(dataOpt)) o.dataDir = parser.value(dataOpt);
+#ifdef Q_OS_ANDROID
+    else { o.dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);   // the app's own folder: needs no permission
+           QDir().mkpath(o.dataDir); }
+#else
     else if (QFileInfo::exists("/data/config.json")) o.dataDir = "/data";
     else o.dataDir = QDir::homePath() + "/e85os/dev-data";
+#endif
     if (parser.isSet(themesOpt)) o.themesDir = parser.value(themesOpt);
     if (parser.isSet(graceOpt)) o.graceSeconds = qBound(1, parser.value(graceOpt).toInt(), 600);
     o.realPoweroff = parser.isSet(realOpt);
     return o;
 }
+
+#ifdef Q_OS_ANDROID
+// Android: the themes that come with the app (the repo's themes folder, built into the APK as :/themes-builtin) are
+// copied into the themes folder once, the first time the folder is empty. Your own themes go in the same folder.
+static void seedBuiltinThemes(const QString &themesDir)
+{
+    QDir().mkpath(themesDir);
+    if (!QDir(themesDir).entryList(QDir::Dirs | QDir::NoDotAndDotDot).isEmpty())
+        return;
+    const QDir res(":/themes-builtin");
+    for (const QString &name : res.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        QDir().mkpath(themesDir + "/" + name);
+        for (const QString &f : QDir(res.filePath(name)).entryList(QDir::Files)) {
+            const QString out = themesDir + "/" + name + "/" + f;
+            if (QFile::copy(res.filePath(name) + "/" + f, out))
+                QFile::setPermissions(out, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
+        }
+    }
+    qInfo("Android: copied the built-in themes into %s", qPrintable(themesDir));
+}
+#endif
 
 E85Core::E85Core(const E85Options &opt)
 {
@@ -69,6 +100,9 @@ E85Core::E85Core(const E85Options &opt)
     m_config = std::make_unique<Config>(opt.dataDir);
     if (!opt.themesDir.isEmpty())
         m_config->setThemesPath(opt.themesDir);
+#ifdef Q_OS_ANDROID
+    seedBuiltinThemes(m_config->themesDir());
+#endif
     const int grace = opt.graceSeconds > 0 ? opt.graceSeconds : m_config->graceSeconds();
 
     m_vehicle = std::make_unique<VehicleState>();
@@ -104,7 +138,7 @@ E85Core::E85Core(const E85Options &opt)
 
 E85Core::~E85Core() = default;
 
-// The 3D scene's items: <models folder>/<kind>/<item>/model.json with its .bin parts (kind: model, ground, edging, prop).
+// The 3D scene's items: <models folder>/<kind>/<item>/model.json with its .bin parts (kind: model, ground, edging, prop, fx).
 // Read at start, and again after an upload in the Studio.
 static QVariantList sceneItems(const QString &modelsDir, const QString &kind)
 {
@@ -144,10 +178,10 @@ static void moveInto(const QString &from, const QString &to)
 
 void E85Core::seedSceneFolders(const QString &root)
 {
-    // Everything for the 3D scene lives under <root>/models: model (what drives), ground, edging and prop.
+    // Everything for the 3D scene lives under <root>/models: model (what drives), ground, edging, prop and fx.
     const QString scene = root + "/models";
     QDir().mkpath(scene);
-    const QStringList kinds{ "model", "ground", "edging", "prop" };
+    const QStringList kinds{ "model", "ground", "edging", "prop", "fx" };
 
     // Older layouts: models straight in <root>/models, and <root>/grounds, edgings, props beside it
     for (const QString &name : QDir(scene).entryList(QDir::Dirs | QDir::NoDotAndDotDot))
@@ -267,6 +301,7 @@ void E85Core::publishModels(QQmlContext *ctx, const QString &modelsDir)
     ctx->setContextProperty("SceneGrounds", sceneItems(modelsDir, "ground"));
     ctx->setContextProperty("SceneEdgings", sceneItems(modelsDir, "edging"));
     ctx->setContextProperty("SceneProps", sceneItems(modelsDir, "prop"));
+    ctx->setContextProperty("SceneFx", sceneItems(modelsDir, "fx"));           // scan line, speed lines ...
 }
 
 void E85Core::publish(QQmlContext *ctx, bool editorEnabled, const QString &modelsDir)

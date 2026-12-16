@@ -23,6 +23,7 @@ New to this? Start with BUILD_SPEC.txt in this folder: a step-by-step guide to b
                      ground  the road it drives on
                      edging  kerbs or a verge down the sides
                      prop    lamp posts, trees and other things beside the road
+                     fx      effects: a scan line, speed lines
 
 To use another folder: in the Studio, File > Themes and parts folder.
 The car (head unit) keeps its own copy of models and artwork in its data folder; themes reach it by USB
