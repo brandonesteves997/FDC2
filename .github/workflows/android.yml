@@ -50,6 +50,11 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-33" "build-tools;33.0.2" "ndk;${NDK_VERSION}"
+          # Qt 6.5 old Gradle plugin cannot read newest platforms; keep android-33 only.
+          for p in "$ANDROID_HOME"/platforms/*; do
+            [ "$(basename "$p")" = "android-33" ] || rm -rf "$p"
+          done
+          ls "$ANDROID_HOME/platforms"
 
       - name: Configure
         run: |
