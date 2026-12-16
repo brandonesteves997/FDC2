@@ -69,10 +69,19 @@ jobs:
       - name: Build the APK
         run: cmake --build build --target apk
 
-      - name: Collect
+      - name: Collect and sign
         run: |
           mkdir -p out
-          find build -name '*.apk' -print -exec cp {} out/fdc2-${{ matrix.abi }}.apk \; | head -1
+          SRC="build/headunit/android-build/e85-headunit.apk"
+          [ -f "$SRC" ] || SRC="$(find build -name '*.apk' | head -1)"
+          echo "Using $SRC"
+          BT="$ANDROID_HOME/build-tools/33.0.2"
+          keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
+            -alias fdc2debug -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FDC2 Debug"
+          "$BT/zipalign" -p -f 4 "$SRC" aligned.apk
+          "$BT/apksigner" sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android \
+            --out out/fdc2-${{ matrix.abi }}.apk aligned.apk
+          "$BT/apksigner" verify --verbose out/fdc2-${{ matrix.abi }}.apk
 
       - uses: actions/upload-artifact@v4
         with:
