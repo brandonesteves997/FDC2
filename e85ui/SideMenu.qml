@@ -94,7 +94,7 @@ Item {
         w_info:   { title: "Info",   types: ["clock", "obc", "laptimer", "gear"] },
         w_media:  { title: "Media",  types: ["carplay", "volume"] },
         w_ctrl:   { title: "Controls", types: ["ctl_roof", "ctl_window", "ctl_volume", "ctl_bright", "ctl_climate"] } })
-    readonly property var titles: ({ root: "MENU", o_datasrc: "CAR DATA", o_screen: "SCREEN SIZE", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", usbimport: "IMPORT FROM USB", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "MODEL GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", cwidgets: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_car: "CAR",
+    readonly property var titles: ({ root: "MENU", o_datasrc: "CAR DATA", o_obdlink: "OBD ADAPTER", o_obdusb: "USB ADAPTER", o_screen: "SCREEN SIZE", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", usbimport: "IMPORT FROM STORAGE", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "MODEL GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", cwidgets: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_car: "CAR",
                                      w_info: "INFO", w_media: "MEDIA", w_ctrl: "CONTROLS", w_lamps: "LAMPS", p_lgroup: "LAMP GROUP", p_llamp: "SINGLE LAMP", p_llook: "STYLE", p_lshow: "WHEN TO SHOW", p_cgroup: "CONTROL GROUP", p_cvar: "BUTTONS", p_clook: "STYLE", themes: "THEME COLOURS", place: "PLACE WIDGET", shapes: "SHAPE",
                                      items: "WHAT'S ON SCREEN", zones: "POSITION", scale: "WIDTH AND HEIGHT", fine: "NUDGE" })
     readonly property var sizes: [ { n: "Small", f: 0.7 }, { n: "Medium", f: 1.0 }, { n: "Large", f: 1.25 } ]
@@ -1137,24 +1137,31 @@ Item {
             }
             if (Layouts.hiddenCount() > 0)
                 add("action", "Bring back deleted themes", "plus", "restorethemes", "Shows the built-in themes you removed")
-            if (!editorOn && typeof Packages !== "undefined") {   // car: themes made in the FDC2 Studio arrive by USB stick
-                var nu = Packages.scanUsb()
-                add("page", "Import from USB", "plus", "usbimport",
-                    nu > 0 ? nu + " theme" + (nu === 1 ? "" : "s") + " on the stick: pick one" : "No themes found on a USB stick")
+            if (!editorOn && typeof Packages !== "undefined") {   // car: themes made in the FDC2 Studio arrive on a USB stick or the device's storage
+                var nu = storageOk() ? Packages.scanUsb() : 0
+                add("page", "Import from storage", "plus", "usbimport",
+                    !storageOk() ? "Allow FDC2 to read this device's storage first"
+                    : (nu > 0 ? nu + " theme" + (nu === 1 ? "" : "s") + " found: pick one" : "No theme files found on this device or a USB stick"))
             }
-        } else if (page === "usbimport") {          // S3: the themes on the stick; tap one to bring it into the car
+        } else if (page === "usbimport" && !storageOk()) {   // Android: FDC2 must be allowed to read the device's storage first
+            add("head", "FDC2 CAN'T READ THIS DEVICE'S STORAGE YET", "", "", "")
+            add("action", "Allow access to storage", "check", "storageallow", "Opens Android's permission screen for FDC2")
+            add("action", "Look again", "back", "usbrescan", "After allowing it, look again")
+        } else if (page === "usbimport") {          // S3: the theme files found; tap one to bring it into the car
             Packages.scanUsb()
             var ut = Packages.usbThemes
             for (i = 0; i < ut.length; ++i) {
                 var uh = ut[i].problem ? "Can't be used: " + ut[i].problem
                        : (ut[i].installed ? "Already in the car: tap to update it" : "Tap to import and show it")
+                var up = ("" + ut[i].file).split("/")           // the folder it is in, so two files of one name can be told apart
+                if (up.length > 2) uh += "  (in " + (up[up.length - 2] === "themes" && up.length > 3 ? up[up.length - 3] + "/" : "") + up[up.length - 2] + ")"
                 add("action", ut[i].name, "layout", "usbone|" + ut[i].file, uh)
             }
             if (ut.length === 0) {
-                add("head", "NO THEMES FOUND ON A USB STICK", "", "", "")
-                add("head", "EXPORT FROM THE THEME STUDIO TO E85/THEMES ON THE STICK", "", "", "")
+                add("head", "NO THEME FILES FOUND", "", "", "")
+                add("head", "PUT .E85THEME FILES IN E85/THEMES OR DOWNLOAD, ON THIS DEVICE OR A USB STICK", "", "", "")
             }
-            add("action", "Look again", "back", "usbrescan", "Checks the stick again")
+            add("action", "Look again", "back", "usbrescan", "Checks the storage and any USB stick again")
         } else if (page === "cwidgets") {           // S2 car Widgets menu: saved in the car's settings for this theme, never in the theme
             var zw = carWidgets(), zkeys = [["ground_on", "Ground"], ["edging_on", "Edging"], ["prop1_on", "Prop 1"], ["prop2_on", "Prop 2"], ["fx1_on", "FX 1"], ["fx2_on", "FX 2"], ["glow", "Glow"]]
             for (i = 0; i < zw.length; ++i) {
@@ -1220,6 +1227,16 @@ Item {
                 add("choice", ch[i].n, "theme", k + ":" + i, now ? "In use now" : (k === "iconpack" ? "Tap to preview, tap again to use" : "Tap to use it"), now,
                     tl[i] ? "" + tl[i].accent : "", tl[i] ? "" + tl[i].bg : "")
                 if (now) fi = lm.count - 1
+            }
+            if (onAndroid && k === "datasrc" && Apps.carData === "obd") {      // OBD-II: which adapter
+                add("head", "OBD-II ADAPTER", "", "", "")
+                add("page", "OBD adapter", "obc", "o_obdlink", "Now: " + optLabel("obdlink"))
+                if (Apps.obdLink === "usb")
+                    add("page", "USB adapter", "obc", "o_obdusb", "Now: " + optLabel("obdusb"))
+            }
+            if (onAndroid && k === "obdlink" && Apps.obdLink === "usb") {     // USB: which kind
+                add("head", "USB", "", "", "")
+                add("page", "USB adapter", "obc", "o_obdusb", "Now: " + optLabel("obdusb"))
             }
         } else if (page === "settings") {
             var st
@@ -1514,7 +1531,10 @@ Item {
         case "mlayout": return sheet ? "Bottom sheet" : "Side panel"
         case "iconpack": return packNames[Theme.iconPack] || "FDC2 OEM"
         case "reduce": return Config.reduceMotion ? "On" : "Off"
-        case "datasrc": return onAndroid && Apps.carData === "obd" ? "OBD-II" : "CAN bus"
+        case "datasrc": return !(onAndroid && Apps.carData === "obd") ? "CAN bus"
+                               : (Apps.obdLink !== "usb" ? "OBD-II, ELM327 Bluetooth" : (Apps.obdUsb === "esp32" ? "OBD-II, USB, ESP32" : "OBD-II, USB"))
+        case "obdlink": return onAndroid && Apps.obdLink === "usb" ? "USB" : "ELM327 Bluetooth"
+        case "obdusb": return onAndroid && Apps.obdUsb === "esp32" ? "ESP32 (ELM327 over USB)" : "Standard OBD USB"
         case "screen": return screenName()
         case "rotation": return Config.screenRotation + "°"
         case "dual": return Config.dualDisplay ? "On" : "Off"
@@ -1564,6 +1584,8 @@ Item {
         case "iconpack": return pairs(["oem", "cartoon", "realistic", "neon", "blueprint", "retro", "glass"], ["FDC2 OEM", "Cartoon", "Realistic", "Neon", "Blueprint", "Retro pixel", "Glass"])
         case "reduce": return onOff
         case "datasrc": return pairs(["can", "obd"], ["CAN bus", "OBD-II"])
+        case "obdlink": return pairs(["bt", "usb"], ["ELM327 Bluetooth", "USB"])
+        case "obdusb": return pairs(["std", "esp32"], ["Standard OBD USB", "ESP32 (ELM327 over USB)"])
         case "screen": return [{ v: "", n: "Fill the screen" }].concat(Profiles.list.map(function(p) { return { v: p.id, n: p.name } }))
         case "rotation": return pairs([0, 90, 180, 270], ["0°", "90°", "180°", "270°"])
         case "reverse": case "dual": case "sshift": case "guides": return onOff
@@ -1602,6 +1624,8 @@ Item {
         case "iconpack": return Theme.iconPack
         case "reduce": return Config.reduceMotion
         case "datasrc": return onAndroid ? Apps.carData : "can"
+        case "obdlink": return onAndroid ? Apps.obdLink : "bt"
+        case "obdusb": return onAndroid ? Apps.obdUsb : "std"
         case "screen": return onAndroid ? Apps.screenProfile : ""
         case "rotation": return Config.screenRotation
         case "dual": return Config.dualDisplay
@@ -1642,7 +1666,9 @@ Item {
         case "mlayout": Config.setMenuLayout(v); break
         case "iconpack": Theme.setLookValue("icon_pack", v); break     // S2: stored in the theme
         case "reduce": Config.setReduceMotion(v); break
-        case "datasrc": Apps.setCarData(v); break
+        case "datasrc": Apps.setCarData(v); Qt.callLater(refillKeep); break     // OBD shows its adapter rows
+        case "obdlink": Apps.setObdLink(v); Qt.callLater(refillKeep); break     // USB shows its own row
+        case "obdusb": Apps.setObdUsb(v); break
         case "screen": setScreen(v); break
         case "rotation": Config.setScreenRotation(v); break
         case "dual": Config.setDualDisplay(v); break
@@ -1695,6 +1721,14 @@ Item {
         case "slayout": return pc.n === 0 ? "Sport leaves your layout alone" : "Sport switches to this theme's layout and colours"
         case "sshift": return pc.n === 0 ? "RPM flashes near the limit in Sport" : "No shift flash"
         case "datasrc": return [canText, obdText][pc.n]
+        case "obdlink": return ["ELM327 Bluetooth: a small plug-in adapter in the OBD socket that talks to the head unit over "
+                                + "Bluetooth. Pair it first in Settings > Bluetooth.",
+                                "USB: the adapter is wired to the head unit's USB port. Choose the kind of USB adapter on the "
+                                + "next row."][pc.n]
+        case "obdusb": return ["Standard OBD USB: a ready-made OBD-II to USB cable (ELM327 USB). Plug it into the OBD socket "
+                               + "and the head unit's USB port.",
+                               "ESP32: your own ESP32 board connected to the ELM327 adapter, and to the head unit over USB. "
+                               + "The ESP32 passes the OBD data through."][pc.n]
         case "screen": return pc.n === 0 ? "The cluster stretches to fill the whole screen."
                                          : "The cluster keeps this screen's shape. Any space left over is black."
         }
@@ -1743,11 +1777,24 @@ Item {
                                  + "under the dashboard. Open it to see what each one gives you."
         case "o_screen": return "The shape of the screen the cluster is drawn for. On a screen of another shape the cluster keeps "
                                 + "its shape and the rest is black. \"Fill the screen\" stretches it instead."
+        case "o_obdlink": return "How the OBD-II adapter connects to the head unit: Bluetooth (ELM327) or USB."
+        case "o_obdusb": return "Which USB adapter: a standard OBD USB cable, or your ESP32 connected to the ELM327."
+        case "usbimport": return "Finds FDC2 theme files (.e85theme) on this device's own storage and on any USB stick or SD "
+                                 + "card: in E85/themes (where the FDC2 Studio exports them), Download or Documents."
+        case "storageallow": return "Android asks you to let FDC2 read files. On newer Android this is a switch called "
+                                    + "\"All files access\" (or \"Allow access to manage all files\"): turn it on, then come back."
         case "exithu": return "Opens the head unit's own home screen. Press Home to come back to FDC2."
         case "bt": return "Opens Android's Bluetooth settings in the app window. Pair your OBD adapter there, or connect a "
                           + "phone. Tap the app window afterwards to bring your app back."
         }
         return ""
+    }
+    function storageOk() { return !onAndroid || Apps.hasStorageAccess() }
+    function refillKeep() {                     // rebuild the list after a choice that adds or removes rows
+        var a = cur ? cur.arg : ""
+        fill()
+        for (var i = 0; i < lm.count; ++i) if (lm.get(i).arg === a) fi = i
+        updateCur()
     }
     function screenName() {
         if (!onAndroid || Apps.screenProfile === "") return "Fill the screen"
@@ -2005,6 +2052,7 @@ Item {
         if (a === "wgreset") { Config.clearWidgetOverrides(Layouts.activeKey); fill(); toastShow("Back to the theme's own settings"); return }
         if (a === "restorethemes") { Layouts.restoreHidden(); fill(); toastShow("Built-in themes are back"); return }
         if (a === "usbimport") { var rep = Packages.importUsb(); fill(); toastShow(rep); return }
+        if (a === "storageallow") { var se = Apps.requestStorageAccess(); if (se !== "") toastShow("Could not ask: " + se); return }
         if (a === "usbrescan") { fill(); toastShow(Packages.usbCount + " theme" + (Packages.usbCount === 1 ? "" : "s") + " found"); return }
         if (a.indexOf("usbone|") === 0) {       // S3: import the picked theme and show it at once
             var r = Packages.importTheme(a.substring(7))

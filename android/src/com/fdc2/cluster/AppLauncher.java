@@ -4,6 +4,8 @@ package com.fdc2.cluster;
 // the CarPlay widget's box. Called from C++ (e85ui/applauncher.cpp) through JNI. Every method catches its own errors,
 // so a device that refuses something never crashes the cluster.
 
+import android.Manifest;
+import android.app.Activity;
 import android.app.ActivityOptions;
 import android.content.ComponentName;
 import android.content.Context;
@@ -14,7 +16,9 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.provider.Settings;
 import android.util.Log;
 
@@ -27,6 +31,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 public class AppLauncher {
@@ -170,5 +175,77 @@ public class AppLauncher {
             Log.w(TAG, "openOtherHome: " + e);
             return e.toString();
         }
+    }
+
+    // ---- Import from storage ----
+    // True when FDC2 may read theme files anywhere on the device's storage.
+    public static boolean hasStorageAccess(Context ctx) {
+        try {
+            if (Build.VERSION.SDK_INT >= 30) return Environment.isExternalStorageManager();
+            if (Build.VERSION.SDK_INT >= 23)
+                return ctx.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+            return true;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    // Asks for that access: Android 11+ opens the "All files access" switch for FDC2, older Android shows a pop-up.
+    public static String requestStorageAccess(Context ctx) {
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                      Uri.parse("package:" + ctx.getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    ctx.startActivity(i);
+                } catch (Throwable e) {               // some devices only have the list of all apps
+                    Intent all = new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+                    all.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(all);
+                }
+                return "";
+            }
+            if (Build.VERSION.SDK_INT >= 23 && ctx instanceof Activity) {
+                ((Activity) ctx).requestPermissions(new String[] { Manifest.permission.READ_EXTERNAL_STORAGE }, 4711);
+                return "";
+            }
+            return "this device cannot ask from here";
+        } catch (Throwable e) {
+            Log.w(TAG, "requestStorageAccess: " + e);
+            return e.toString();
+        }
+    }
+
+    // The device's storage: internal storage first, then SD cards and USB sticks. One path per line.
+    public static String storageRoots(Context ctx) {
+        LinkedHashSet<String> roots = new LinkedHashSet<>();
+        try {
+            File main = Environment.getExternalStorageDirectory();
+            if (main != null) roots.add(main.getAbsolutePath());
+            File[] dirs = ctx.getExternalFilesDirs(null);         // one per volume: <volume>/Android/data/<pkg>/files
+            if (dirs != null) {
+                for (File d : dirs) {
+                    if (d == null) continue;
+                    String p = d.getAbsolutePath();
+                    int k = p.indexOf("/Android/data/");
+                    if (k > 0) roots.add(p.substring(0, k));
+                }
+            }
+            File storage = new File("/storage");                   // USB sticks some head units mount here
+            File[] vols = storage.listFiles();
+            if (vols != null) {
+                for (File v : vols) {
+                    String n = v.getName();
+                    if (v.isDirectory() && !n.equals("emulated") && !n.equals("self") && v.canRead())
+                        roots.add(v.getAbsolutePath());
+                }
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "storageRoots: " + e);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String r : roots) sb.append(r).append('\n');
+        return sb.toString();
     }
 }

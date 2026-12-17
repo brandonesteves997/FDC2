@@ -347,7 +347,7 @@ var items = [
     { id: "export", g: "files", n: "Export to USB",
       tip: "Check the saved theme, then copy it to a USB stick for the car.",
       what: "Puts the theme in E85/themes on a stick, once it has passed the standards checks.",
-      how: "Save first, then pick the stick (or the PC test folder). The checks run first (day and night, about two seconds). In Head unit mode they are advice only: the theme exports anyway and anything flagged is listed in Test Drive > Checks. In Cluster mode a theme with anything to fix is refused and the reason shows in the status line. In the car: Themes > Library > Import from USB.",
+      how: "Save first, then pick the stick (or the PC test folder). The checks run first (day and night, about two seconds). In Head unit mode they are advice only: the theme exports anyway and anything flagged is listed in Test Drive > Checks. In Cluster mode a theme with anything to fix is refused and the reason shows in the status line. In the car: Themes > Library > Import from storage.",
       shows: "The sticks and drives the Studio can see." },
     // ---- plugin trial: every tool that had a typed tip, or none, now has its entry here
     { id: "help", g: "start", n: "Help",

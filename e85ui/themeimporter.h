@@ -3,8 +3,10 @@
 // finds <stick>/E85/themes/*.e85theme, copies each package to <dataDir>/themes/, unpacks it for the
 // theme loader and checks it loads. Exposed to QML as "Packages".
 //
-// Where it looks for a stick: every folder in E85_USB (separated by ':'), ~/e85os/usb (a pretend stick
-// for PC testing, the FDC2 Studio's default export folder), /media/*, /media/*/*, /run/media/*/*, /mnt/*.
+// Where it looks ("Import from storage"): every folder in E85_USB (separated by ':'), ~/e85os/usb (a pretend
+// stick for PC testing, the FDC2 Studio's default export folder), /media/*, /media/*/*, /run/media/*/*, /mnt/*,
+// the home folder and, on Android, the device's storage, SD card and USB sticks. In each of those it reads
+// E85/themes, FDC2/themes, Download, Downloads, Download/E85/themes and Documents.
 
 #include <QObject>
 #include <QStringList>

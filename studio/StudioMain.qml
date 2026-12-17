@@ -732,7 +732,7 @@ Window {
                     InfoText { text: Studio.themeMode === "cluster"
                                         ? "Before it is written, the theme goes through the standards checks (day and night). A Cluster mode theme with anything to fix is refused; the list is in Test Drive > Checks."
                                         : "The standards checks run first (day and night) as advice. Head unit themes export however you like; anything flagged is listed in Test Drive > Checks." }
-                    InfoText { text: "In the car: Themes > Library > Import from USB." }
+                    InfoText { text: "In the car: Themes > Library > Import from storage." }
                 }
             }
         }

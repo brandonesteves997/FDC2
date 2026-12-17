@@ -7,6 +7,8 @@
 //   screen_profile, screen_w, screen_h   the shape the cluster keeps (black bars on other screens); 0 = fill the screen
 //   box_app {pkg, cls, label, icon}      the app last opened in the box
 //   car_data                             where the car data comes from: "can" (CAN bus) or "obd" (OBD-II)
+//   obd_link                             OBD adapter: "bt" (ELM327 over Bluetooth) or "usb"
+//   obd_usb                              USB adapter: "std" (standard OBD USB cable) or "esp32" (ESP32 + ELM327, over USB)
 
 #include <QObject>
 #include <QString>
@@ -25,6 +27,8 @@ class AppLauncher : public QObject
     Q_PROPERTY(int screenW READ screenW NOTIFY screenChanged)
     Q_PROPERTY(int screenH READ screenH NOTIFY screenChanged)
     Q_PROPERTY(QString carData READ carData NOTIFY carDataChanged)   // "can" | "obd"
+    Q_PROPERTY(QString obdLink READ obdLink NOTIFY carDataChanged)   // "bt" | "usb"
+    Q_PROPERTY(QString obdUsb READ obdUsb NOTIFY carDataChanged)     // "std" | "esp32"
 
 public:
     explicit AppLauncher(const QString &dataDir, QObject *parent = nullptr);
@@ -38,6 +42,8 @@ public:
     int screenW() const { return m_w; }
     int screenH() const { return m_h; }
     QString carData() const { return m_carData; }
+    QString obdLink() const { return m_obdLink; }
+    QString obdUsb() const { return m_obdUsb; }
 
     Q_INVOKABLE void refresh();                                    // re-reads the installed apps
     // Opens the app in a window at x, y, w, h (screen pixels) and remembers it as the box's app.
@@ -46,12 +52,19 @@ public:
     // id "" = fill the screen (no black bars)
     Q_INVOKABLE void setScreenShape(const QString &id, int w, int h);
     Q_INVOKABLE void setCarData(const QString &source);              // "can" | "obd"
+    Q_INVOKABLE void setObdLink(const QString &link);                // "bt" | "usb"
+    Q_INVOKABLE void setObdUsb(const QString &kind);                 // "std" | "esp32"
     // Opens the head unit's own home screen (the launcher FDC2 replaced). Returns "" or the error text.
     Q_INVOKABLE QString exitToHeadUnit();
     // The CarPlay box on screen, in screen pixels (AppBox.qml keeps it up to date). Used by openBluetooth().
     Q_INVOKABLE void setBoxRect(int x, int y, int w, int h);
     // Android's Bluetooth settings in the box (full screen when the theme has no CarPlay box). "" or the error text.
     Q_INVOKABLE QString openBluetooth();
+    // Import from storage: may FDC2 read the device's storage, and asking for it ("" or the error text)
+    Q_INVOKABLE bool hasStorageAccess() const;
+    Q_INVOKABLE QString requestStorageAccess();
+    // The device's storage folders (internal, SD card, USB). Empty on the desktop.
+    static QStringList storageRoots();
 
 signals:
     void appsChanged();
@@ -66,7 +79,7 @@ private:
     QString m_file;
     QVariantList m_apps;
     QVariantMap m_box;
-    QString m_error, m_profile, m_carData = "can";
+    QString m_error, m_profile, m_carData = "can", m_obdLink = "bt", m_obdUsb = "std";
     int m_w = 0, m_h = 0;
     int m_bx = 0, m_by = 0, m_bw = 0, m_bh = 0;   // the box on screen
     bool m_freeform = false;

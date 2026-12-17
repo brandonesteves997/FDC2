@@ -42,6 +42,9 @@
             <category android:name="android.intent.category.LAUNCHER"/>
         </intent>
     </queries>
+    <!-- Import from storage: read theme files anywhere on the device (Android 11+ asks for "All files access") -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>

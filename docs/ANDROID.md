@@ -31,8 +31,14 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
 - **Bluetooth:** Menu > Settings > **Bluetooth** opens Android's Bluetooth settings in the app window, to pair the OBD
   adapter or a phone.
 - **Exit to head unit:** Menu > **Exit to head unit** opens the head unit's own home screen. Home brings FDC2 back.
-- **Car data:** Menu > Settings > **Car data**: CAN bus or OBD-II. (The setting is stored now; reading the data comes in
+- **Car data:** Menu > Settings > **Car data**: CAN bus or OBD-II. With OBD-II picked, two more rows appear:
+  **OBD adapter** (ELM327 Bluetooth or USB) and, for USB, **USB adapter** (standard OBD USB, or ESP32: an ESP32 wired
+  to the ELM327 and connected to the head unit over USB).
+  (The setting is stored now; reading the data comes in
   the next step.)
+- **Import from storage:** Menu > Themes > Library > **Import from storage** finds FDC2 theme files (`.e85theme`) on
+  the device's own storage, an SD card or a USB stick, in `E85/themes`, `Download` or `Documents`. The first time,
+  tap **Allow access to storage**: Android opens FDC2's "All files access" switch; turn it on and come back.
 - Settings are kept in `android.json` in the app's folder.
 
 Floating windows need a device that allows them (most Android head units do; phones and BlueStacks usually don't). Where

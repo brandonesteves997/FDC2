@@ -40,6 +40,8 @@ void AppLauncher::load()
     if (m_w < 100 || m_h < 100) m_w = m_h = 0;
     m_box = o.value("box_app").toObject().toVariantMap();
     m_carData = o.value("car_data").toString() == "obd" ? "obd" : "can";
+    m_obdLink = o.value("obd_link").toString() == "usb" ? "usb" : "bt";
+    m_obdUsb = o.value("obd_usb").toString() == "esp32" ? "esp32" : "std";
 }
 
 void AppLauncher::save() const
@@ -50,6 +52,8 @@ void AppLauncher::save() const
     o.insert("screen_h", m_h);
     o.insert("box_app", QJsonObject::fromVariantMap(m_box));
     o.insert("car_data", m_carData);
+    o.insert("obd_link", m_obdLink);
+    o.insert("obd_usb", m_obdUsb);
     QSaveFile f(m_file);
     if (f.open(QIODevice::WriteOnly)) {
         f.write(QJsonDocument(o).toJson());
@@ -155,5 +159,61 @@ QString AppLauncher::openBluetooth()
     return err;
 #else
     return QStringLiteral("only on Android");
+#endif
+}
+
+void AppLauncher::setObdLink(const QString &link)
+{
+    const QString v = link == "usb" ? "usb" : "bt";
+    if (v == m_obdLink)
+        return;
+    m_obdLink = v;
+    save();
+    qInfo("Apps: OBD adapter %s", v == "usb" ? "USB" : "ELM327 Bluetooth");
+    emit carDataChanged();
+}
+
+void AppLauncher::setObdUsb(const QString &kind)
+{
+    const QString v = kind == "esp32" ? "esp32" : "std";
+    if (v == m_obdUsb)
+        return;
+    m_obdUsb = v;
+    save();
+    qInfo("Apps: USB adapter %s", v == "esp32" ? "ESP32 + ELM327" : "standard OBD USB");
+    emit carDataChanged();
+}
+
+bool AppLauncher::hasStorageAccess() const
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    return QJniObject::callStaticMethod<jboolean>(kJavaClass, "hasStorageAccess",
+        "(Landroid/content/Context;)Z", ctx.object());
+#else
+    return true;
+#endif
+}
+
+QString AppLauncher::requestStorageAccess()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    return QJniObject::callStaticObjectMethod(kJavaClass, "requestStorageAccess",
+        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
+#else
+    return QString();
+#endif
+}
+
+QStringList AppLauncher::storageRoots()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    const QString s = QJniObject::callStaticObjectMethod(kJavaClass, "storageRoots",
+        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
+    return s.split('\n', Qt::SkipEmptyParts);
+#else
+    return {};
 #endif
 }

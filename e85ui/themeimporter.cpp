@@ -1,5 +1,6 @@
 #include "themeimporter.h"
 
+#include "applauncher.h"
 #include "config.h"
 #include "layoutmanager.h"
 #include "themepackage.h"
@@ -34,15 +35,28 @@ QStringList ThemeImporter::stickRoots()
     for (const QString &u : children("/run/media"))
         roots << children(u);
     roots << children("/mnt");
+    roots << QDir::homePath();                        // this device's own storage (Downloads and so on)
+    roots << AppLauncher::storageRoots();             // Android: internal storage, SD card, USB sticks
     return roots;
+}
+
+// Where theme files may be inside one storage root: the FDC2 Studio's export folder (E85/themes), and the
+// usual places a downloaded or copied file lands.
+static QStringList themeFolders(const QString &root)
+{
+    return { root + "/E85/themes", root + "/FDC2/themes", root + "/Download", root + "/Downloads",
+             root + "/Download/E85/themes", root + "/Documents" };
 }
 
 int ThemeImporter::scanUsb()
 {
     m_found.clear();
     QSet<QString> seen;
-    for (const QString &root : stickRoots()) {
-        const QDir dir(root + "/E85/themes");
+    QStringList folders;
+    for (const QString &root : stickRoots())
+        folders << themeFolders(root);
+    for (const QString &folder : folders) {
+        const QDir dir(folder);
         if (!dir.exists())
             continue;
         for (const QFileInfo &fi : dir.entryInfoList(QStringList() << "*.e85theme", QDir::Files, QDir::Name)) {
@@ -136,7 +150,7 @@ QVariantMap ThemeImporter::importTheme(const QString &path)
 QString ThemeImporter::importUsb()
 {
     if (scanUsb() == 0)
-        return QStringLiteral("No themes found on a USB stick (E85/themes)");
+        return QStringLiteral("No theme files found on this device or a USB stick");
     int ok = 0;
     QStringList failed;
     for (const QVariant &v : std::as_const(m_found)) {
