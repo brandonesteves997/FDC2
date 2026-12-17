@@ -10,6 +10,9 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME com.fdc2.cluster
         QT_ANDROID_MIN_SDK_VERSION 28      # Android 9: the oldest Qt 6.12 supports (covers Android 13 head units)
         QT_ANDROID_TARGET_SDK_VERSION 36   # Android 16: no "built for an older version of Android" warning
+        # Libraries packed compressed and unpacked on install, so every device loads them from one place. Without this,
+        # devices that unpack them anyway (BlueStacks) loaded the app twice and crashed ("multiple registrations for E85").
+        QT_ANDROID_LEGACY_PACKAGING TRUE
         QT_ANDROID_VERSION_NAME "0.1"
         QT_ANDROID_VERSION_CODE 1
         QT_QML_ROOT_PATH ${CMAKE_CURRENT_SOURCE_DIR}/../e85ui)
