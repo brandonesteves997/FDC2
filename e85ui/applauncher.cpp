@@ -1,0 +1,114 @@
+#include "applauncher.h"
+
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
+
+#ifdef Q_OS_ANDROID
+#include <QCoreApplication>
+#include <QJniObject>
+#include <QtCore/qcoreapplication_platform.h>
+static const char *kJavaClass = "com/fdc2/cluster/AppLauncher";
+#endif
+
+AppLauncher::AppLauncher(const QString &dataDir, QObject *parent)
+    : QObject(parent), m_file(dataDir + "/android.json")
+{
+    load();
+}
+
+bool AppLauncher::available() const
+{
+#ifdef Q_OS_ANDROID
+    return true;
+#else
+    return false;
+#endif
+}
+
+void AppLauncher::load()
+{
+    QFile f(m_file);
+    if (!f.open(QIODevice::ReadOnly))
+        return;
+    const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
+    m_profile = o.value("screen_profile").toString();
+    m_w = o.value("screen_w").toInt();
+    m_h = o.value("screen_h").toInt();
+    if (m_w < 100 || m_h < 100) m_w = m_h = 0;
+    m_box = o.value("box_app").toObject().toVariantMap();
+}
+
+void AppLauncher::save() const
+{
+    QJsonObject o;
+    o.insert("screen_profile", m_profile);
+    o.insert("screen_w", m_w);
+    o.insert("screen_h", m_h);
+    o.insert("box_app", QJsonObject::fromVariantMap(m_box));
+    QSaveFile f(m_file);
+    if (f.open(QIODevice::WriteOnly)) {
+        f.write(QJsonDocument(o).toJson());
+        f.commit();
+    } else {
+        qWarning("Apps: cannot write %s", qPrintable(m_file));
+    }
+}
+
+void AppLauncher::refresh()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    const QJniObject json = QJniObject::callStaticObjectMethod(kJavaClass, "listApps",
+        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object());
+    m_apps = QJsonDocument::fromJson(json.toString().toUtf8()).array().toVariantList();
+    m_freeform = QJniObject::callStaticMethod<jboolean>(kJavaClass, "freeformSupported",
+        "(Landroid/content/Context;)Z", ctx.object());
+    qInfo("Apps: %d apps, floating windows %s", int(m_apps.size()), m_freeform ? "yes" : "no");
+    emit appsChanged();
+#endif
+}
+
+bool AppLauncher::open(const QVariantMap &app, int x, int y, int w, int h)
+{
+    const QString pkg = app.value("pkg").toString(), cls = app.value("cls").toString();
+    if (pkg.isEmpty() || cls.isEmpty())
+        return false;
+    m_error.clear();
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    const QJniObject err = QJniObject::callStaticObjectMethod(kJavaClass, "launch",
+        "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;IIII)Ljava/lang/String;",
+        ctx.object(), QJniObject::fromString(pkg).object<jstring>(), QJniObject::fromString(cls).object<jstring>(),
+        jint(x), jint(y), jint(x + w), jint(y + h));
+    m_error = err.toString();
+    qInfo("Apps: open %s at %d,%d %dx%d %s", qPrintable(pkg), x, y, w, h,
+          m_error.isEmpty() ? "ok" : qPrintable(m_error));
+#else
+    Q_UNUSED(x) Q_UNUSED(y) Q_UNUSED(w) Q_UNUSED(h)
+#endif
+    if (m_error.isEmpty()) {
+        m_box = app;
+        save();
+    }
+    emit boxAppChanged();
+    return m_error.isEmpty();
+}
+
+void AppLauncher::forgetBoxApp()
+{
+    m_box.clear();
+    save();
+    emit boxAppChanged();
+}
+
+void AppLauncher::setScreenShape(const QString &id, int w, int h)
+{
+    m_profile = id;
+    m_w = (id.isEmpty() || w < 100 || h < 100) ? 0 : w;
+    m_h = m_w ? h : 0;
+    save();
+    emit screenChanged();
+}

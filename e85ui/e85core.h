@@ -25,6 +25,7 @@ class LayoutManager;
 class BusCommands;
 class AudioState;
 class Projection;
+class AppLauncher;
 
 struct E85Options {
     QStringList canIfaces;      // tried in order
@@ -83,4 +84,5 @@ private:
     std::unique_ptr<ScreenProfiles> m_profiles;
     std::unique_ptr<VehicleProfiles> m_vehicles;
     std::unique_ptr<ThemeImporter> m_importer;
+    std::unique_ptr<AppLauncher> m_apps;        // Android step 2: apps in the CarPlay box, screen shape
 };

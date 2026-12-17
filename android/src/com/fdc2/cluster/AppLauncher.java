@@ -1,0 +1,132 @@
+package com.fdc2.cluster;
+
+// FDC2 for Android, step 2: lists the apps on the device and opens one in a floating (freeform) window placed over
+// the CarPlay widget's box. Called from C++ (e85ui/applauncher.cpp) through JNI. Every method catches its own errors,
+// so a device that refuses something never crashes the cluster.
+
+import android.app.ActivityOptions;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
+import android.os.Build;
+import android.provider.Settings;
+import android.util.Log;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+
+public class AppLauncher {
+    private static final String TAG = "FDC2";
+    private static final int ICON_PX = 128;
+    private static final int WINDOWING_MODE_FREEFORM = 5;   // hidden Android constant (WindowConfiguration)
+    private static final int FREEFORM_STACK_ID = 2;         // Android 7-8 equivalent
+
+    // Every app with a launcher icon, except FDC2 itself, sorted by name. JSON: [{pkg, cls, label, icon}], where icon
+    // is the path of a 128 px PNG in the app's cache folder (written once per app).
+    public static String listApps(Context ctx) {
+        JSONArray out = new JSONArray();
+        try {
+            PackageManager pm = ctx.getPackageManager();
+            Intent main = new Intent(Intent.ACTION_MAIN, null);
+            main.addCategory(Intent.CATEGORY_LAUNCHER);
+            List<ResolveInfo> found = pm.queryIntentActivities(main, 0);
+            File dir = new File(ctx.getCacheDir(), "appicons");
+            dir.mkdirs();
+            final String own = ctx.getPackageName();
+            List<JSONObject> rows = new ArrayList<>();
+            for (ResolveInfo r : found) {
+                if (r.activityInfo == null) continue;
+                String pkg = r.activityInfo.packageName;
+                if (own.equals(pkg)) continue;
+                String cls = r.activityInfo.name;
+                File icon = new File(dir, pkg + "_" + Integer.toHexString(cls.hashCode()) + ".png");
+                if (!icon.exists()) {
+                    try {
+                        Drawable d = r.loadIcon(pm);
+                        Bitmap b = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888);
+                        Canvas c = new Canvas(b);
+                        d.setBounds(0, 0, ICON_PX, ICON_PX);
+                        d.draw(c);
+                        FileOutputStream f = new FileOutputStream(icon);
+                        b.compress(Bitmap.CompressFormat.PNG, 100, f);
+                        f.close();
+                    } catch (Throwable e) {
+                        Log.w(TAG, "icon for " + pkg + ": " + e);
+                    }
+                }
+                JSONObject o = new JSONObject();
+                o.put("pkg", pkg);
+                o.put("cls", cls);
+                o.put("label", String.valueOf(r.loadLabel(pm)));
+                o.put("icon", icon.exists() ? icon.getAbsolutePath() : "");
+                rows.add(o);
+            }
+            Collections.sort(rows, new Comparator<JSONObject>() {
+                public int compare(JSONObject a, JSONObject b) {
+                    return a.optString("label").compareToIgnoreCase(b.optString("label"));
+                }
+            });
+            for (JSONObject o : rows) out.put(o);
+        } catch (Throwable e) {
+            Log.w(TAG, "listApps: " + e);
+        }
+        return out.toString();
+    }
+
+    // True when the device can show apps in floating windows. Without it, apps open full screen.
+    public static boolean freeformSupported(Context ctx) {
+        try {
+            if (ctx.getPackageManager().hasSystemFeature("android.software.freeform_window_management"))
+                return true;
+            return Settings.Global.getInt(ctx.getContentResolver(), "enable_freeform_support", 0) != 0;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    // Opens the app in a window at [left, top, right, bottom] (screen pixels). Returns "" or the error text.
+    public static String launch(Context ctx, String pkg, String cls, int left, int top, int right, int bottom) {
+        try {
+            Intent i = new Intent(Intent.ACTION_MAIN);
+            i.addCategory(Intent.CATEGORY_LAUNCHER);
+            i.setComponent(new ComponentName(pkg, cls));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+            ActivityOptions o = ActivityOptions.makeBasic();
+            if (Build.VERSION.SDK_INT >= 24 && right > left && bottom > top) {
+                o.setLaunchBounds(new Rect(left, top, right, bottom));
+                // Ask for a floating window. These are hidden Android calls: devices that refuse them still get the
+                // bounds above, which freeform-enabled head units honour.
+                try {
+                    Method m = ActivityOptions.class.getMethod("setLaunchWindowingMode", int.class);
+                    m.invoke(o, WINDOWING_MODE_FREEFORM);
+                } catch (Throwable e) {
+                    try {
+                        Method m = ActivityOptions.class.getMethod("setLaunchStackId", int.class);
+                        m.invoke(o, FREEFORM_STACK_ID);
+                    } catch (Throwable e2) {
+                        Log.i(TAG, "no freeform call on this device");
+                    }
+                }
+            }
+            ctx.startActivity(i, o.toBundle());
+            return "";
+        } catch (Throwable e) {
+            Log.w(TAG, "launch " + pkg + ": " + e);
+            return e.toString();
+        }
+    }
+}

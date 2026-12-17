@@ -346,7 +346,7 @@ Item {
     Component { id: gaugeC; Gauge { anchors.fill: parent; cfg: host.cfg } }
     Component { id: lampsC; TellTales { anchors.fill: parent; cfg: host.cfg } }
     Component { id: roofC; RoofPanel { anchors.fill: parent; cfg: host.cfg } }
-    Component { id: carplayC; CarPlayPanel { anchors.fill: parent; cfg: host.cfg } }
+    Component { id: carplayC; CarPlayPanel { anchors.fill: parent; cfg: host.cfg; live: host.editor !== null } }
     Component { id: zcarC; ZCar { anchors.fill: parent; cfg: host.cfg } }
     Component { id: volumeC; VolumeWidget { anchors.fill: parent; cfg: host.cfg } }
     Component { id: controlsC; Controls { anchors.fill: parent; cfg: host.cfg } }

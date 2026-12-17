@@ -1,0 +1,202 @@
+import QtQuick
+import QtQuick.Window
+
+// Android step 2: what the CarPlay widget shows on Android. The box is a window for another app (Maps, Spotify ...):
+// pick an app and it opens in a floating window placed exactly over this box. Tap the box to bring the app back,
+// hold it to pick a different one. The app last used comes back on its own when FDC2 starts.
+// Used by CarPlayPanel.qml only when Apps.available (the Android build); the desktop keeps the CarPlay placeholder.
+Item {
+    id: ab
+    property Item box: parent              // the widget whose box the app window covers
+    property real u: Math.max(1, Math.min(width, height))
+    property color accent: "#5E5CE6"
+    property bool picking: !Apps.boxApp.pkg
+    property bool restored: false          // the app last used has been brought back once
+    property bool live: true               // false = a preview in a menu: shows the box, opens nothing
+    readonly property color ink: "#C8CCD2"
+    readonly property color dim: "#7C828C"
+
+    // The box in screen pixels. For a turned widget, the middle corner values give a rectangle that stays inside it.
+    function screenRect() {
+        var dpr = Screen.devicePixelRatio
+        var pts = [box.mapToItem(null, 0, 0), box.mapToItem(null, box.width, 0),
+                   box.mapToItem(null, 0, box.height), box.mapToItem(null, box.width, box.height)]
+        var xs = pts.map(function (p) { return p.x }).sort(function (a, b) { return a - b })
+        var ys = pts.map(function (p) { return p.y }).sort(function (a, b) { return a - b })
+        var l = xs[1], r = xs[2], t = ys[1], b = ys[2]
+        if (r - l < 10) { l = xs[0]; r = xs[3] }
+        if (b - t < 10) { t = ys[0]; b = ys[3] }
+        return { x: Math.round(l * dpr), y: Math.round(t * dpr), w: Math.round((r - l) * dpr), h: Math.round((b - t) * dpr) }
+    }
+    function openApp(app) {
+        restored = true
+        if (!live) return
+        var r = screenRect()
+        if (Apps.open(app, r.x, r.y, r.w, r.h))
+            picking = false
+    }
+    function startPicking() {
+        Apps.refresh()
+        picking = true
+    }
+
+    Component.onCompleted: if (live) Apps.refresh()      // the app list, and whether floating windows work here
+    // the app last used comes back by itself once the screen has settled
+    Timer {
+        interval: 1500; running: ab.live && !ab.restored && !!Apps.boxApp.pkg; repeat: false
+        onTriggered: ab.openApp(Apps.boxApp)
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        radius: ab.u * 0.07
+        color: Theme.carplayFrame
+        border.color: Qt.darker(ab.accent, 2.2)
+        border.width: 1
+    }
+
+    // ---- the app in the box: shown behind its window, and whenever the window is closed or hidden ----
+    Item {
+        anchors.fill: parent
+        visible: !ab.picking
+        Image {
+            id: bigIcon
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: -ab.u * 0.08
+            width: ab.u * 0.32; height: width
+            source: Apps.boxApp.icon ? "file://" + Apps.boxApp.icon : ""
+            sourceSize.width: 128; sourceSize.height: 128
+            fillMode: Image.PreserveAspectFit
+        }
+        Text {
+            anchors.top: bigIcon.bottom; anchors.topMargin: ab.u * 0.04
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width * 0.9
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
+            font.pixelSize: ab.u * 0.07; font.bold: true
+            color: ab.ink
+            text: Apps.boxApp.label || ""
+        }
+        Text {
+            anchors.bottom: parent.bottom; anchors.bottomMargin: ab.u * 0.05
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width * 0.9
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            font.pixelSize: ab.u * 0.045
+            color: Apps.lastError !== "" ? "#FF6B6B" : ab.dim
+            text: Apps.lastError !== "" ? "Could not open it: " + Apps.lastError
+                  : (Apps.freeform ? "Tap to show  ·  hold to change app"
+                                   : "This device opens apps full screen. Press Home to come back.")
+        }
+        MouseArea {
+            anchors.fill: parent
+            onClicked: ab.openApp(Apps.boxApp)
+            onPressAndHold: ab.startPicking()
+        }
+    }
+
+    // ---- picking an app ----
+    Item {
+        anchors.fill: parent
+        anchors.margins: ab.u * 0.04
+        visible: ab.picking
+        Text {
+            id: head
+            width: parent.width
+            font.pixelSize: ab.u * 0.065; font.bold: true
+            color: ab.ink
+            elide: Text.ElideRight
+            text: "Choose an app for this box"
+        }
+        GridView {
+            id: grid
+            anchors.top: head.bottom; anchors.topMargin: ab.u * 0.03
+            anchors.bottom: foot.top; anchors.bottomMargin: ab.u * 0.02
+            width: parent.width
+            clip: true
+            readonly property int cols: Math.max(2, Math.floor(width / (ab.u * 0.26)))
+            cellWidth: width / cols
+            cellHeight: cellWidth * 1.15
+            model: Apps.apps
+            delegate: Item {
+                required property var modelData
+                width: grid.cellWidth; height: grid.cellHeight
+                Image {
+                    id: ic
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: parent.height * 0.06
+                    width: parent.width * 0.58; height: width
+                    source: modelData.icon ? "file://" + modelData.icon : ""
+                    sourceSize.width: 128; sourceSize.height: 128
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
+                }
+                Text {
+                    anchors.top: ic.bottom; anchors.topMargin: parent.height * 0.04
+                    width: parent.width * 0.94
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    font.pixelSize: Math.max(10, ab.u * 0.042)
+                    color: ab.ink
+                    text: modelData.label
+                }
+                MouseArea { anchors.fill: parent; onClicked: ab.openApp(modelData) }
+            }
+        }
+        Text {
+            anchors.centerIn: grid
+            visible: grid.count === 0
+            font.pixelSize: ab.u * 0.05
+            color: ab.dim
+            text: "Looking for apps ..."
+        }
+        // bottom row: the screen shape (black bars) and Back
+        Row {
+            id: foot
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: ab.u * 0.1
+            spacing: ab.u * 0.03
+            Rectangle {
+                width: (parent.width - parent.spacing) * (Apps.boxApp.pkg ? 0.7 : 1); height: parent.height
+                radius: height * 0.3
+                color: "#1C2027"
+                Text {
+                    anchors.centerIn: parent
+                    width: parent.width * 0.92
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    font.pixelSize: ab.u * 0.042
+                    color: ab.ink
+                    text: "Screen shape: " + ab.shapeName()
+                }
+                MouseArea { anchors.fill: parent; onClicked: ab.nextShape() }
+            }
+            Rectangle {
+                visible: !!Apps.boxApp.pkg
+                width: (parent.width - parent.spacing) * 0.3; height: parent.height
+                radius: height * 0.3
+                color: "#1C2027"
+                Text { anchors.centerIn: parent; font.pixelSize: ab.u * 0.042; color: ab.ink; text: "Back" }
+                MouseArea { anchors.fill: parent; onClicked: ab.picking = false }
+            }
+        }
+    }
+
+    // Screen shape: Fill (stretch to the whole screen) or a screen profile (keeps its shape, black bars around it)
+    function shapeName() {
+        if (Apps.screenProfile === "") return "Fill"
+        var p = Profiles.get(Apps.screenProfile)
+        return p.name ? p.name : Apps.screenProfile
+    }
+    function nextShape() {
+        var list = Profiles.list
+        var i = -1
+        for (var k = 0; k < list.length; ++k) if (list[k].id === Apps.screenProfile) i = k
+        if (i + 1 >= list.length) Apps.setScreenShape("", 0, 0)
+        else Apps.setScreenShape(list[i + 1].id, list[i + 1].width_px, list[i + 1].height_px)
+    }
+}

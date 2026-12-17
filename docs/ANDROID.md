@@ -1,8 +1,8 @@
 # FDC2 for Android
 
-The same cluster, themes and gauges as the head unit, running as an Android app. Step 1 (this): the app opens, shows the
-active theme and its moving parts, and keeps its themes in its own folder. Step 2: the CarPlay widget's box becomes a
-window for other apps (launcher mode). Car data (OBD2 / CAN) comes after that.
+The same cluster, themes and gauges as the head unit, running as an Android app. Step 1: the app opens, shows the
+active theme and its moving parts, and keeps its themes in its own folder. Step 2: FDC2 can be the home screen and the
+CarPlay widget's box becomes a window for other apps. Car data (OBD2 / CAN) comes after that.
 
 ## Getting the APK (no Android tools needed)
 1. Push the repo to GitHub.
@@ -18,5 +18,20 @@ window for other apps (launcher mode). Car data (OBD2 / CAN) comes after that.
 The app's own folder (no permissions needed): `Android/data/com.fdc2.cluster/files/` on shared storage for some devices, or
 its private folder on others. The themes that come with the repo are copied into `themes/` the first time it runs.
 
+## Step 2: apps in the CarPlay box
+The theme needs a CarPlay widget; on Android that widget's box is where other apps appear.
+- **First time:** the box lists your apps. Tap one (Maps, Spotify ...) and it opens in a floating window over the box.
+- **Tap the box** to bring the app back. **Press and hold** it to pick a different app.
+- The app you last used comes back by itself when FDC2 starts.
+- **Home screen:** press Home and Android asks which home app to use. Pick FDC2 and "Always". To undo it: Android
+  Settings > Apps > Default apps > Home app.
+- **Screen shape (black bars):** in the app list (hold the box), tap **Screen shape**. Each tap moves to the next screen
+  profile; the cluster keeps that shape and the rest of the screen is black. **Fill** stretches it to the whole screen.
+- Settings are kept in `android.json` in the app's folder.
+
+Floating windows need a device that allows them (most Android head units do; phones and BlueStacks usually don't). Where
+they are not allowed, the app opens full screen and Home brings you back to FDC2. The box says which one you have.
+The window is a rectangle: for a turned or curved CarPlay widget it is the biggest rectangle that fits inside it.
+
 ## What is not there yet
-Car data (the sources are switched off on Android until they are built), the CarPlay-window launcher, freeform check.
+Car data (the sources are switched off on Android until they are built).

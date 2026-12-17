@@ -13,6 +13,7 @@
 #include <QStandardPaths>
 #include <QUrl>
 
+#include "applauncher.h"
 #include "audio.h"
 #ifdef E85_QUICK3D
 #include <QtQml/qqml.h>
@@ -128,6 +129,7 @@ E85Core::E85Core(const E85Options &opt)
     m_profiles = std::make_unique<ScreenProfiles>(opt.dataDir);
     m_vehicles = std::make_unique<VehicleProfiles>(opt.dataDir);
     m_importer = std::make_unique<ThemeImporter>(m_config.get(), m_layouts.get());
+    m_apps = std::make_unique<AppLauncher>(opt.dataDir);
     // S3e: the gauges use the ranges of the car the theme on screen was made for
     VehicleProfiles *vehicles = m_vehicles.get();
     QObject::connect(layouts, &LayoutManager::changed, vehicles, [layouts, vehicles] { vehicles->setThemeCar(layouts->activeCar()); });
@@ -329,6 +331,7 @@ void E85Core::publish(QQmlContext *ctx, bool editorEnabled, const QString &model
     ctx->setContextProperty("Profiles", m_profiles.get());
     ctx->setContextProperty("Vehicles", m_vehicles.get());
     ctx->setContextProperty("Packages", m_importer.get());
+    ctx->setContextProperty("Apps", m_apps.get());           // Android step 2 (does nothing on the desktop)
 
     // E85_PROFILE=<id> opens the window with that screen profile's shape (spec: sim backend for the display);
     // E85_SCREEN=1920x720 still works. Shrunk to fit your monitor, same aspect ratio.

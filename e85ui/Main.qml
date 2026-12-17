@@ -10,9 +10,15 @@ Window {
     readonly property real simK: SimW > 0 ? Math.min(1, Screen.width * 0.95 / SimW, Screen.height * 0.88 / SimH) : 1
     width: SimW > 0 ? Math.round(SimW * simK) : Screen.width * 0.6
     height: SimH > 0 ? Math.round(SimH * simK) : Screen.height * 0.4
-    color: Theme.bg
+    // Android step 2: with a screen shape picked (CarPlay box > hold > Screen shape), the cluster keeps that shape and
+    // the rest of the screen is black. The desktop always fills the window, as before.
+    readonly property real barsAspect: (typeof Apps !== "undefined" && Apps.available && Apps.screenW > 0)
+                                       ? Apps.screenW / Apps.screenH : 0
+    color: barsAspect > 0 ? "black" : Theme.bg
 
     HeadUnitScreen {
-        anchors.fill: parent
+        anchors.centerIn: parent
+        width: huWindow.barsAspect > 0 ? Math.min(parent.width, parent.height * huWindow.barsAspect) : parent.width
+        height: huWindow.barsAspect > 0 ? width / huWindow.barsAspect : parent.height
     }
 }
