@@ -70,8 +70,9 @@ Item {
         for (i = 0; i < lmpGroups.length; ++i) if (lmpGroups[i].k === g) return g === "all" ? "All lamps" : lmpGroups[i].n + " lamps"
         return "Lamps"
     }
-    readonly property var ctlIcon: ({ roof: "roof", window: "window", volume: "speaker", bright: "sun", climate: "fan" })
-    readonly property var ctlGroups: [ { k: "roof", n: "Roof" }, { k: "window", n: "Windows" }, { k: "volume", n: "Volume" }, { k: "bright", n: "Brightness" }, { k: "climate", n: "Climate" } ]
+    readonly property var ctlIcon: ({ roof: "roof", window: "window", volume: "speaker", bright: "sun", climate: "fan", android: "home" })
+    readonly property var ctlGroups: [ { k: "roof", n: "Roof" }, { k: "window", n: "Windows" }, { k: "volume", n: "Volume" }, { k: "bright", n: "Brightness" }, { k: "climate", n: "Climate" },
+                                       { k: "android", n: "Android" } ]
     readonly property var ctlVariants: [ { k: "full", n: "Full set", h: "Every button of the set" }, { k: "single", n: "Single button", h: "One button for the main action" },
                                          { k: "menu", n: "Sub menu", h: "One button that opens the full set" } ]
     readonly property var ctlLooks: [ { k: "oem", n: "OEM iDrive", h: "Notched buttons, slider beside" },
@@ -1153,10 +1154,15 @@ Item {
         } else if (page === "appwin") {             // Android app: how apps show in the theme's app window
             Apps.updateInline()
             add("head", appWinHint().toUpperCase(), "", "", "")
-            if (Apps.inlineState === "no-permission")
-                add("action", "Allow FDC2 to use Shizuku", "check", "inlinereq", "Shizuku asks you to allow it")
-            if (Apps.inlineState !== "ready")
-                add("action", "Check again", "back", "inlinecheck", "After starting Shizuku")
+            var hs = Apps.inlineState
+            if (hs === "need-pair" || hs === "off" || hs === "starting") {
+                add("action", "Start the helper", "check", "hstart", Apps.helperStatus !== "" ? Apps.helperStatus : "Uses Wireless debugging")
+                add("action", "Pair with Wireless debugging", "settings", "hpair", "Once: a code from Developer options")
+            }
+            if (hs !== "ready" && hs !== "old-android") {
+                add("action", "Start from a computer", "display", "hpc", "One adb line")
+                add("action", "Check again", "back", "inlinecheck", "After starting the helper")
+            }
             add("action", "Choose the app", "carplay", "pickapp", Apps.boxApp.label ? "Now: " + Apps.boxApp.label : "None yet")
         } else if (page === "usbimport" && !storageOk()) {   // Android: FDC2 must be allowed to read the device's storage first
             add("head", "FDC2 CAN'T READ THIS DEVICE'S STORAGE YET", "", "", "")
@@ -1825,14 +1831,25 @@ Item {
                                     + "\"All files access\" (or \"Allow access to manage all files\"): turn it on, then come back."
         case "appwin": case "inlinecheck":
             if (Apps.inlineState === "ready")
-                return "Apps open inside the theme's app window, at exactly its size, with the cluster around them."
+                return "Apps open inside the theme's app window, at exactly its size, with the cluster around them. "
+                       + "FDC2's helper is running until the device restarts."
                        + (Apps.inlineError !== "" ? "\n\nLast problem: " + Apps.inlineError : "")
-            return "Apps can open inside the app window with Shizuku (free, no root).\n"
-                   + "1. Install Shizuku (Play Store).\n"
-                   + "2. Start it: Wireless debugging, or its adb command.\n"
-                   + "3. Tap Allow FDC2 to use Shizuku.\n"
-                   + "Start Shizuku again after each restart."
-        case "inlinereq": return "Shizuku shows a pop-up asking whether FDC2 may use it. Choose Allow all the time."
+            if (Apps.inlineState === "old-android")
+                return "Apps inside the app window need Android 10 or newer. Apps open in floating windows or full screen."
+            return "To open apps inside the app window, FDC2 starts a small helper of its own (no other app, no root).\n"
+                   + "1. Turn on Developer options (Settings > About > tap Build number 7 times).\n"
+                   + "2. Tap Pair with Wireless debugging and follow the notification.\n"
+                   + "After that FDC2 starts the helper by itself when it opens (Wi-Fi must be connected)."
+                   + (Apps.helperStatus !== "" ? "\n\nNow: " + Apps.helperStatus : "")
+                   + (Apps.inlineError !== "" ? "\n\nLast problem: " + Apps.inlineError : "")
+        case "hstart": return "Starts FDC2's helper through Wireless debugging (or adb on 127.0.0.1:5555 on emulators). "
+                              + "If FDC2 was paired before it switches Wireless debugging on and off by itself."
+                              + (Apps.helperStatus !== "" ? "\n\nNow: " + Apps.helperStatus : "")
+        case "hpair": return "Pairing, once:\n1. FDC2 opens Developer options. Turn on Wireless debugging.\n"
+                             + "2. Tap Pair device with pairing code.\n3. Pull down the notifications: in FDC2's, tap "
+                             + "Enter code and type the 6 digits.\nFDC2 then starts the helper. Wi-Fi must be connected."
+        case "hpc": return "With the device connected to a computer with adb (USB debugging on), run:\n\nadb shell sh "
+                           + Apps.helperScript + "\n\nThe helper runs until the device restarts."
         case "pickapp": return "Shows the list of apps in the app window. Tap one to put it there."
         case "avolume": case "avup": case "avdn": case "avmute": case "o_avlevel":
             return "Android's media volume: what Maps, Spotify and the other apps play at.\n\nNow: "
@@ -1847,11 +1864,11 @@ Item {
     function appWinHint() {                     // how apps show in the app window on this device
         switch (Apps.inlineState) {
         case "ready": return "Apps open inside the window"
-        case "no-permission": return "Shizuku is running: allow FDC2"
+        case "starting": return "Starting the helper ..."
+        case "need-pair": return "Pair FDC2 with Wireless debugging"
         case "old-android": return "Needs Android 10 or newer"
-        case "old-shizuku": return "Shizuku needs updating"
         }
-        return Apps.freeform ? "Floating windows (Shizuku not running)" : "Full screen (Shizuku not running)"
+        return Apps.freeform ? "Floating windows (helper not running)" : "Full screen (helper not running)"
     }
     function volHint() { return Apps.volumeMuted ? "Muted" : "Media volume " + Apps.volume + "%" }
     function volRefresh() {                     // after a volume button: new hints, Mute/Unmute label, right-hand text
@@ -2123,7 +2140,9 @@ Item {
     function doAction(a) {
         // head unit: the theme editor actions do nothing (they live in the FDC2 Studio)
         if (!editorOn && ["create", "editstyle", "colours", "newpreset", "discard", "savecurrent", "namesave"].indexOf(a) >= 0) return
-        if (a === "inlinereq") { var ie = Apps.requestInline(); if (ie !== "") toastShow(ie); return }
+        if (a === "hstart") { Apps.startHelper(); refillKeep(); return }
+        if (a === "hpair") { var pe = Apps.pairHelper(); if (pe !== "") toastShow(pe); else close(); return }
+        if (a === "hpc") return
         if (a === "inlinecheck") { Apps.updateInline(); fill(); return }
         if (a === "pickapp") { close(); Apps.requestPick(); return }
         if (a === "avup") { Apps.nudgeVolume(1); volRefresh(); return }
@@ -2411,6 +2430,16 @@ Item {
 
     Timer { id: toastTimer; interval: sm.toast !== "" && sm.toast === sm.undoText ? 6000 : 3500; onTriggered: { sm.toast = ""; sm.undoText = "" } }
     Timer { id: closeLater; interval: 650; onTriggered: sm.close() }
+    // Menu > App window: follows the helper while it starts (the rows and the right-hand text change)
+    Timer {
+        interval: 1500; repeat: true
+        running: sm.shown && sm.page === "appwin"
+        onTriggered: {
+            var before = Apps.inlineState + "|" + Apps.helperStatus + "|" + Apps.inlineError
+            Apps.updateInline()
+            if (Apps.inlineState + "|" + Apps.helperStatus + "|" + Apps.inlineError !== before) sm.refillKeep()
+        }
+    }
 
     // ---------------------------------------------------------------- scrim
     Rectangle {

@@ -1,0 +1,398 @@
+package com.fdc2.cluster;
+
+// Starts FDC2's helper (HelperServer) without Shizuku and without a computer: FDC2 talks to the device's own adb
+// over Wireless debugging (Android 11+), the way Shizuku's "Start via Wireless debugging" does, using the
+// libadb-android library (Apache-2.0). Steps:
+//   1. Pairing, once: Developer options > Wireless debugging > Pair device with pairing code. FDC2 shows a
+//      notification with a box for the 6-digit code (the pairing pop-up closes if you leave Settings).
+//   2. Start: FDC2 connects to Wireless debugging, runs the helper's start line (HelperServer.java) and lets go.
+//      The helper keeps running until the device restarts. It also allows FDC2 to switch Wireless debugging on by
+//      itself, so after a restart FDC2 starts the helper on its own: when FDC2 opens, and again whenever Wi-Fi
+//      connects (in the car the hotspot usually connects after FDC2 has opened).
+// Fallback: adb over plain TCP on 127.0.0.1:5555 (emulators like BlueStacks, some head units). And from a computer:
+//   adb shell sh /sdcard/Android/data/<package>/files/fdc2-helper.sh
+
+import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.RemoteInput;
+import android.content.BroadcastReceiver;
+import android.content.ContentResolver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.provider.Settings;
+import android.util.Log;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyFactory;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.PrivateKey;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateFactory;
+import java.security.spec.PKCS8EncodedKeySpec;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+
+import io.github.muntashirakon.adb.AbsAdbConnectionManager;
+import io.github.muntashirakon.adb.AdbPairingRequiredException;
+import io.github.muntashirakon.adb.AdbStream;
+import io.github.muntashirakon.adb.android.AdbMdns;
+
+public class HelperStarter {
+    private static final String TAG = "FDC2-HS";
+    private static final String PREFS = "fdc2_helper";
+    private static final String CHANNEL = "fdc2_pair";
+    private static final int NOTE_ID = 4714;
+    static final String ACTION_PAIR = "com.fdc2.cluster.PAIR_CODE";
+    private static final String WSS = "android.permission.WRITE_SECURE_SETTINGS";
+    private static final String NOTIFY = "android.permission.POST_NOTIFICATIONS";
+
+    private static Handler work;
+    private static volatile boolean busy;
+    private static volatile String status = "";     // the last start or pairing result, for the menu
+    private static boolean autoTried;
+    private static boolean watching;
+
+    public static boolean busy() { return busy; }
+    public static String status() { return status; }
+
+    public static boolean paired(Context ctx) {
+        return prefs(ctx).getBoolean("paired", false);
+    }
+
+    // The start line the helper runs with (also saved as a script, for starting from a computer)
+    public static String command(Context ctx) {
+        return "CLASSPATH=" + ctx.getApplicationInfo().sourceDir + " setsid app_process /system/bin --nice-name=fdc2_helper "
+                + HelperServer.class.getName() + " " + ctx.getPackageName() + " </dev/null >/dev/null 2>&1 &";
+    }
+
+    // Where the script for a computer is: adb shell sh <this>
+    public static String scriptPath(Context ctx) {
+        return "/sdcard/Android/data/" + ctx.getPackageName() + "/files/fdc2-helper.sh";
+    }
+
+    public static void writeScript(Context ctx) {
+        try {
+            File dir = ctx.getExternalFilesDir(null);
+            if (dir == null) return;
+            try (FileOutputStream o = new FileOutputStream(new File(dir, "fdc2-helper.sh"))) {
+                o.write(("#!/system/bin/sh\n# Starts FDC2's helper (apps inside the app window). Run: adb shell sh " + scriptPath(ctx)
+                        + "\n" + command(ctx) + "\necho \"FDC2 helper started\"\n").getBytes(StandardCharsets.UTF_8));
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "script: " + e);
+        }
+    }
+
+    // ---- start ----
+    // Called when FDC2 starts: if it was paired before, starts the helper with no questions
+    public static void autoStart(Context ctx) {
+        if (autoTried) return;
+        autoTried = true;
+        writeScript(ctx);
+        watchWifi(ctx);
+        if (paired(ctx) && !AppWindow.helperReady()) start(ctx);
+    }
+
+    // Wireless debugging only works on Wi-Fi: each time Wi-Fi connects, start the helper if it isn't running
+    private static void watchWifi(Context ctx) {
+        if (watching || Build.VERSION.SDK_INT < 30) return;
+        watching = true;
+        final Context app = ctx.getApplicationContext();
+        try {
+            ConnectivityManager cm = (ConnectivityManager) app.getSystemService(Context.CONNECTIVITY_SERVICE);
+            NetworkRequest req = new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build();
+            cm.registerNetworkCallback(req, new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(Network n) {
+                    Log.i(TAG, "Wi-Fi connected");
+                    work().postDelayed(() -> {
+                        if (paired(app) && !AppWindow.helperReady() && !busy) start(app);
+                    }, 4000);
+                }
+            });
+        } catch (Throwable e) {
+            Log.w(TAG, "Wi-Fi watch: " + e);
+        }
+    }
+
+    public static void start(Context ctx) {
+        final Context app = ctx.getApplicationContext();
+        if (Build.VERSION.SDK_INT < 29) { status = "Needs Android 10 or newer"; return; }
+        if (AppWindow.helperReady()) { status = ""; return; }
+        if (busy) return;
+        busy = true;
+        status = "Starting the helper...";
+        work().post(() -> {
+            try {
+                status = doStart(app);
+            } catch (Throwable e) {
+                status = "Could not start: " + e.getMessage();
+            } finally {
+                busy = false;
+            }
+            Log.i(TAG, "start: " + (status.isEmpty() ? "ok" : status));
+        });
+    }
+
+    private static String doStart(Context ctx) throws Exception {
+        writeScript(ctx);
+        boolean turnedOn = wirelessDebugging(ctx, true);
+        if (turnedOn) Thread.sleep(2500);                   // give it a moment to come up
+        Adb adb = null;
+        String why = "";
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                Adb a = new Adb(ctx);
+                try {
+                    if (a.connectTls(ctx, 7000)) adb = a;
+                } catch (AdbPairingRequiredException e) {
+                    why = "pair";
+                } catch (Throwable e) {
+                    why = "wifi";
+                }
+            }
+            if (adb == null) {                                // plain adb over TCP (emulators, some head units)
+                Adb a = new Adb(ctx);
+                try {
+                    if (a.connect("127.0.0.1", 5555)) adb = a;
+                } catch (Throwable e) {
+                    Log.i(TAG, "no adb on 127.0.0.1:5555: " + e);
+                }
+            }
+            if (adb == null) {
+                if (Build.VERSION.SDK_INT < 30) return "Android 10: start it from a computer (see the right side)";
+                if (why.equals("pair") || !paired(ctx)) { setPaired(ctx, false); return "Pair FDC2 with Wireless debugging first"; }
+                return "Turn on Wireless debugging (Wi-Fi must be connected), then Start the helper";
+            }
+            String out = shell(adb, "pm grant " + ctx.getPackageName() + " " + WSS + " 2>/dev/null; " + command(ctx) + " echo FDC2-STARTED");
+            Log.i(TAG, "shell: " + out.trim());
+            setPaired(ctx, true);
+            try { adb.disconnect(); } catch (Throwable ignored) {}
+        } finally {
+            if (turnedOn) wirelessDebugging(ctx, false);       // FDC2 switched it on: back off again
+        }
+        for (int i = 0; i < 40 && !AppWindow.helperReady(); ++i) Thread.sleep(150);
+        return AppWindow.helperReady() ? "" : "The helper started but did not answer";
+    }
+
+    private static String shell(Adb adb, String cmd) throws Exception {
+        AdbStream s = adb.openStream("shell:" + cmd);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (InputStream in = s.openInputStream()) {
+            byte[] buf = new byte[1024];
+            for (int n; out.size() < 16384 && (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+        } catch (Throwable e) {
+            Log.i(TAG, "shell ended: " + e);
+        }
+        try { s.close(); } catch (Throwable ignored) {}
+        return out.toString("UTF-8");
+    }
+
+    // Switches Wireless debugging on (when FDC2 may: the helper allowed it the first time). Returns true if it did.
+    private static boolean wirelessDebugging(Context ctx, boolean on) {
+        if (Build.VERSION.SDK_INT < 30 || ctx.checkSelfPermission(WSS) != PackageManager.PERMISSION_GRANTED) return false;
+        try {
+            ContentResolver cr = ctx.getContentResolver();
+            if (on) {
+                if (Settings.Global.getInt(cr, "adb_wifi_enabled", 0) == 1) return false;
+                if (Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0) == 0) Settings.Global.putInt(cr, Settings.Global.ADB_ENABLED, 1);
+                Settings.Global.putInt(cr, "adb_wifi_enabled", 1);
+                return true;
+            }
+            Settings.Global.putInt(cr, "adb_wifi_enabled", 0);
+        } catch (Throwable e) {
+            Log.w(TAG, "wireless debugging: " + e);
+        }
+        return false;
+    }
+
+    // ---- pairing ----
+    // Menu > App window > Pair: shows the code notification and opens Developer options. "" or why not.
+    public static String beginPairing(Context ctx) {
+        if (Build.VERSION.SDK_INT < 30) return "Wireless debugging needs Android 11; start it from a computer";
+        Activity a = AppWindow.activity(ctx);
+        if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(NOTIFY) != PackageManager.PERMISSION_GRANTED) {
+            if (a != null) a.requestPermissions(new String[] { NOTIFY }, 4713);
+            return "Allow FDC2's notifications, then tap Pair again";
+        }
+        notice(ctx, "Pair FDC2 with Wireless debugging",
+               "In Wireless debugging tap \"Pair device with pairing code\", then type the code here", true);
+        try {
+            Intent i = new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
+            i.putExtra(":settings:fragment_args_key", "toggle_adb_wireless");
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+        } catch (Throwable e) {
+            return "Open Settings > Developer options > Wireless debugging yourself";
+        }
+        status = "Waiting for the pairing code (in the notification)";
+        return "";
+    }
+
+    // The code typed into the notification (PairReceiver)
+    static void pairWithCode(Context ctx, String code) {
+        final Context app = ctx.getApplicationContext();
+        notice(app, "FDC2: pairing...", "Looking for Wireless debugging", false);
+        busy = true;
+        work().post(() -> {
+            String result;
+            try {
+                result = doPair(app, code);
+            } catch (Throwable e) {
+                result = "Pairing failed: " + e.getMessage();
+            }
+            busy = false;
+            if (result.isEmpty()) {
+                notice(app, "FDC2: paired", "Starting the helper...", false);
+                start(app);
+                for (int i = 0; i < 100 && busy; ++i) try { Thread.sleep(150); } catch (InterruptedException ignored) {}
+                result = status.isEmpty() ? "Done: apps now open inside the app window" : status;
+            }
+            status = result;
+            notice(app, "FDC2", result, !result.startsWith("Done"));
+        });
+    }
+
+    private static String doPair(Context ctx, String code) throws Exception {
+        code = code.replaceAll("[^0-9]", "");
+        if (code.length() != 6) return "The pairing code has 6 digits: tap Pair again";
+        AtomicReference<InetAddress> host = new AtomicReference<>();
+        AtomicInteger port = new AtomicInteger(-1);
+        CountDownLatch found = new CountDownLatch(1);
+        AdbMdns mdns = new AdbMdns(ctx, AdbMdns.SERVICE_TYPE_TLS_PAIRING, (h, p) -> {
+            if (h != null && p > 0) { host.set(h); port.set(p); found.countDown(); }
+        });
+        mdns.start();
+        try {
+            if (!found.await(12, TimeUnit.SECONDS)) return "Could not find the pairing screen: keep \"Pair device with pairing code\" open";
+        } finally {
+            mdns.stop();
+        }
+        new Adb(ctx).pair(host.get().getHostAddress(), port.get(), code);
+        setPaired(ctx, true);
+        return "";
+    }
+
+    // ---- the notification (with a box for the code) ----
+    static void notice(Context ctx, String title, String text, boolean askCode) {
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            Notification.Builder b = new Notification.Builder(ctx)
+                    .setSmallIcon(android.R.drawable.stat_sys_warning)
+                    .setContentTitle(title)
+                    .setContentText(text)
+                    .setStyle(new Notification.BigTextStyle().bigText(text))
+                    .setPriority(Notification.PRIORITY_HIGH)
+                    .setAutoCancel(!askCode);
+            if (Build.VERSION.SDK_INT >= 26) {               // Android 8+: notifications need a channel
+                Class<?> ch = Class.forName("android.app.NotificationChannel");
+                Object channel = ch.getConstructor(String.class, CharSequence.class, int.class)
+                        .newInstance(CHANNEL, "Pairing", 4 /* IMPORTANCE_HIGH */);
+                NotificationManager.class.getMethod("createNotificationChannel", ch).invoke(nm, channel);
+                Notification.Builder.class.getMethod("setChannelId", String.class).invoke(b, CHANNEL);
+            }
+            if (askCode) {
+                RemoteInput in = new RemoteInput.Builder("code").setLabel("Pairing code").build();
+                Intent i = new Intent(ctx, PairReceiver.class).setAction(ACTION_PAIR);
+                int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? 0x02000000 /* FLAG_MUTABLE */ : 0);
+                PendingIntent pi = PendingIntent.getBroadcast(ctx, 1, i, fl);
+                b.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_edit, "Enter code", pi).addRemoteInput(in).build());
+            }
+            nm.notify(NOTE_ID, b.build());
+        } catch (Throwable e) {
+            Log.w(TAG, "notification: " + e);
+        }
+    }
+
+    public static class PairReceiver extends BroadcastReceiver {
+        @Override public void onReceive(Context ctx, Intent intent) {
+            Bundle r = RemoteInput.getResultsFromIntent(intent);
+            CharSequence code = r != null ? r.getCharSequence("code") : null;
+            if (code != null) pairWithCode(ctx, code.toString());
+        }
+    }
+
+    // ---- helpers ----
+    private static SharedPreferences prefs(Context ctx) { return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
+    private static void setPaired(Context ctx, boolean on) { prefs(ctx).edit().putBoolean("paired", on).apply(); }
+
+    private static byte[] readAll(File f) throws java.io.IOException {
+        try (InputStream in = new java.io.FileInputStream(f)) {
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
+            return o.toByteArray();
+        }
+    }
+
+    private static void writeAll(File f, byte[] data) throws java.io.IOException {
+        try (FileOutputStream o = new FileOutputStream(f)) { o.write(data); }
+    }
+
+    private static Handler work() {
+        if (work == null) {
+            HandlerThread t = new HandlerThread("fdc2-helper-start");
+            t.start();
+            work = new Handler(t.getLooper());
+        }
+        return work;
+    }
+
+    // adb's view of FDC2: a key pair and a certificate made once and kept in FDC2's private files
+    static class Adb extends AbsAdbConnectionManager {
+        private final PrivateKey key;
+        private final Certificate cert;
+
+        Adb(Context ctx) throws Exception {
+            setApi(Build.VERSION.SDK_INT);
+            setTimeout(15, TimeUnit.SECONDS);
+            File kf = new File(ctx.getFilesDir(), "adb_key.der"), cf = new File(ctx.getFilesDir(), "adb_cert.der");
+            PrivateKey k = null;
+            Certificate c = null;
+            if (kf.exists() && cf.exists()) {
+                try {
+                    k = KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(readAll(kf)));
+                    c = CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(readAll(cf)));
+                } catch (Throwable e) {
+                    k = null;
+                }
+            }
+            if (k == null || c == null) {
+                KeyPairGenerator g = KeyPairGenerator.getInstance("RSA");
+                g.initialize(2048);
+                KeyPair kp = g.generateKeyPair();
+                byte[] der = SelfSigned.make(kp, "FDC2");
+                k = kp.getPrivate();
+                c = CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(der));
+                writeAll(kf, k.getEncoded());
+                writeAll(cf, der);
+            }
+            key = k;
+            cert = c;
+        }
+
+        @Override protected PrivateKey getPrivateKey() { return key; }
+        @Override protected Certificate getCertificate() { return cert; }
+        @Override protected String getDeviceName() { return "FDC2"; }
+    }
+}

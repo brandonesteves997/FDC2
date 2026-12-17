@@ -44,13 +44,22 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
 - **Volume:** in the Android app the menu has **Volume** instead of Sound and Phone. Louder, Quieter, Mute, a
   Volume level list (0-100%) and Android sound settings. It sets Android's own media volume, which Maps, Spotify and
   the other apps play at.
-- **Apps inside the window (Shizuku, no root):** with Shizuku running, a chosen app runs on an invisible screen exactly
-  the size of the app window and FDC2 shows it there: fixed in the cluster, the right size, touches go straight to it.
-  Needs Android 10 or newer. Set up once: install Shizuku (Play Store), start it (Wireless debugging on Android 11+, or
-  its adb command from a computer: `adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh`), then
-  Menu > **App window** > **Allow FDC2 to use Shizuku**. Without root, Shizuku has to be started again after every
-  restart; until then FDC2 falls back to floating windows or full screen. Menu > App window > **Choose the app**
-  changes the app (the app covers the window, so holding it no longer opens the list).
+- **Apps inside the window (FDC2's own helper, no root, no other apps):** a chosen app runs on an invisible screen
+  exactly the size of the app window and FDC2 shows it there: fixed in the cluster, the right size, touches go straight
+  to it. Needs Android 10 or newer. FDC2 starts a small helper of its own (`HelperServer`, running with adb's rights)
+  through the device's Wireless debugging, the same way Shizuku does, so Shizuku is not needed.
+  Set up once (Android 11+): turn on Developer options, then Menu > **App window** > **Pair with Wireless debugging**.
+  FDC2 opens Developer options and shows a notification: turn on Wireless debugging, tap **Pair device with pairing
+  code**, pull down the notifications and type the 6 digits into FDC2's **Enter code**. FDC2 then starts the helper.
+  After a restart FDC2 starts the helper by itself when it opens (it switches Wireless debugging on for a moment; Wi-Fi
+  must be connected). **Start the helper** does it by hand. From a computer instead (any Android 10+ device):
+  `adb shell sh /sdcard/Android/data/com.fdc2.cluster/files/fdc2-helper.sh`. Emulators with adb on 127.0.0.1:5555
+  (BlueStacks) are found without pairing. Until the helper runs, FDC2 falls back to floating windows or full screen.
+  Menu > App window > **Choose the app** changes the app.
+- **Android buttons for themes:** in the FDC2 Studio, Parts > Controls > **Android buttons** (Back, Home, Recent,
+  Head unit), as a full set, a single button or a sub menu, in the controls' styles. Back goes back in the app in the
+  app window, Home shows the window's app list, Recent swaps to the app before, Head unit opens the head unit's own
+  home screen. On FDC2 OS they do nothing.
   BlueStacks: use an **Android 13 (Beta)** instance (Multi-instance Manager); the Android 9 instance is too old.
 - Settings are kept in `android.json` in the app's folder.
 - **Android versions:** built with Qt 6.12. It installs on Android 9 and newer (Android 13 head units, current phones
@@ -59,6 +68,11 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
 Floating windows need a device that allows them (most Android head units do; phones and BlueStacks usually don't). Where
 they are not allowed, the app opens full screen and Home brings you back to FDC2. The app window says which one you have.
 The floating window is a rectangle: for a turned or curved app window it is the biggest rectangle that fits inside it.
+
+## Libraries in the Android app
+Downloaded by the GitHub build (`.github/workflows/android.yml`), not kept in the repository:
+libadb-android 3.1.1 (Apache-2.0, by Muntashir Al-Islam), spake2-android 2.2.1 (LGPL-3.0, unmodified),
+Bouncy Castle 1.81 (MIT-style), Conscrypt 2.5.3 (Apache-2.0).
 
 ## What is not there yet
 Car data (the sources are switched off on Android until they are built).

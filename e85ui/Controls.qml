@@ -1,7 +1,7 @@
 import QtQuick
 
-// Control sets: roof, windows, volume, brightness, climate.
-// cfg.cluster = { group: roof | window | volume | bright | climate | camera,
+// Control sets: roof, windows, volume, brightness, climate, Android.
+// cfg.cluster = { group: roof | window | volume | bright | climate | camera | android,
 //                 variant: full (every button) | single (one button) | menu (one button that opens the full set),
 //                 look: oem | glass | pill | retro }
 // Buttons that carry a value (volume, brightness, temperature, fan) open a slider when pressed.
@@ -26,10 +26,11 @@ WidgetBase {
         volume: ["vmute", "vvol", "vsrc"],
         bright: ["bday", "bri", "bnight"],
         climate: ["ctemp", "cfan", "cac", "crecirc", "cdef"],
-        camera: ["cam"] })                  // S3: show the rear camera without reverse
-    readonly property var mainKey: ({ roof: "rtoggle", window: "wtoggle", volume: "vvol", bright: "bri", climate: "ctemp", camera: "cam" })
-    readonly property var groupIcon: ({ roof: "roof", window: "window", volume: "speaker", bright: "sun", climate: "fan", camera: "camera" })
-    readonly property var groupName: ({ roof: "ROOF", window: "WINDOWS", volume: "VOLUME", bright: "BRIGHTNESS", climate: "CLIMATE", camera: "CAMERA" })
+        camera: ["cam"],                    // S3: show the rear camera without reverse
+        android: ["aback", "ahome", "arecent", "aexit"] })   // Android app: drive the theme's app window
+    readonly property var mainKey: ({ roof: "rtoggle", window: "wtoggle", volume: "vvol", bright: "bri", climate: "ctemp", camera: "cam", android: "aback" })
+    readonly property var groupIcon: ({ roof: "roof", window: "window", volume: "speaker", bright: "sun", climate: "fan", camera: "camera", android: "home" })
+    readonly property var groupName: ({ roof: "ROOF", window: "WINDOWS", volume: "VOLUME", bright: "BRIGHTNESS", climate: "CLIMATE", camera: "CAMERA", android: "ANDROID" })
     readonly property bool topOpen: Vehicle.top === 1 || Vehicle.top === 2
 
     readonly property var keys: {
@@ -59,6 +60,10 @@ WidgetBase {
         case "crecirc": return "recirc"
         case "cdef": return "defrost"
         case "cam": return "camera"
+        case "aback": return "back"
+        case "ahome": return "home"
+        case "arecent": return "recent"
+        case "aexit": return "exithu"
         case "menu": return groupIcon[group]
         case "close": return "close"
         }
@@ -86,6 +91,10 @@ WidgetBase {
         case "crecirc": return "RECIRC"
         case "cdef": return "DEFROST"
         case "cam": return Config.cameraManual ? "CAMERA OFF" : "CAMERA"
+        case "aback": return "BACK"
+        case "ahome": return "HOME"
+        case "arecent": return "RECENT"
+        case "aexit": return "HEAD UNIT"
         case "menu": return groupName[group]
         case "close": return "CLOSE"
         }
@@ -148,9 +157,20 @@ WidgetBase {
         case "crecirc": Config.setClimate("recirc", !Config.climateRecirc); Commands.climate("recirc", Config.climateRecirc); break
         case "cdef": Config.setClimate("defrost", !Config.climateDefrost); Commands.climate("defrost", Config.climateDefrost); break
         case "cam": Config.toggleCamera(); break
+        case "aback": android("back"); break
+        case "ahome": android("home"); break
+        case "arecent": android("recent"); break
+        case "aexit": android("exit"); break
         case "menu": menuOpen = true; break
         case "close": menuOpen = false; slider = ""; break
         }
+    }
+    // Android buttons: Back (the app in the app window), Home (the window's app list), Recent (the app before),
+    // Head unit (the head unit's own home screen). Only the Android app acts on them (Apps.available).
+    function android(what) {
+        if (typeof Apps === "undefined" || !Apps.available) return
+        var e = Apps.navigate(what)
+        if (e !== "") console.log("Android button " + what + ": " + e)
     }
     function press(k) {
         if (isSlider(k)) { touch(); slider = (slider === k) ? "" : k; return }

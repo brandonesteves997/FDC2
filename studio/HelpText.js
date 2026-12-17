@@ -487,7 +487,7 @@ var items = [
       shows: "The lamps on the canvas light up with the tester." },
     { id: "controlsitem", g: "settings", n: "Controls item",
       tip: "Which buttons this item holds and their style.",
-      what: "A row of touch buttons for the car (for example the roof or the camera).",
+      what: "A row of touch buttons for the car (for example the roof or the camera). The Android group (Back, Home, Recent, Head unit) drives the theme's app window in the Android app: Back goes back in the app shown there, Home shows the window's app list, Recent swaps to the app before, Head unit opens the head unit's own home screen. On FDC2 OS these buttons do nothing.",
       how: "Pick the control group, then which buttons and their style.",
       shows: "The buttons on the canvas." },
     { id: "textitem", g: "settings", n: "Text item",

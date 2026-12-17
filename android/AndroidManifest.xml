@@ -35,13 +35,16 @@
             <meta-data android:name="android.app.arguments" android:value="-- %%INSERT_APP_ARGUMENTS%% --"/>
             <meta-data android:name="android.app.extract_android_style" android:value="minimal"/>
         </activity>
-        <!-- Apps inside the app window: Shizuku hands FDC2 its connection through this (AppWindow.java) -->
-        <provider android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="${applicationId}.shizuku"
+        <!-- Apps inside the app window: FDC2's helper (HelperServer, run as the shell user) hands FDC2 its connection
+             through this. Only the shell user may call it (HelperProvider.java checks too). -->
+        <provider android:name="com.fdc2.cluster.HelperProvider"
+            android:authorities="${applicationId}.helper"
             android:multiprocess="false"
             android:enabled="true"
             android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
+        <!-- The pairing code typed into FDC2's notification (HelperStarter.java) -->
+        <receiver android:name="com.fdc2.cluster.HelperStarter$PairReceiver" android:exported="false"/>
     </application>
     <!-- Step 2: lets FDC2 see the other apps (Android 11+ hides them otherwise) -->
     <queries>
@@ -59,6 +62,10 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>
+    <!-- Apps inside the app window: the pairing notification, and switching Wireless debugging on after a restart
+         (the helper grants WRITE_SECURE_SETTINGS the first time it starts; Android never shows it as a question) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"/>
     <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
     <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
 </manifest>

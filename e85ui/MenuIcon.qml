@@ -74,6 +74,9 @@ Canvas {
                          for (i = 0; i < 8; ++i) { a = i * 0.7854; line([12 + Math.cos(a) * 7, 12 + Math.sin(a) * 7, 12 + Math.cos(a) * 10, 12 + Math.sin(a) * 10]) } break
         case "back":     line([15, 5, 8, 12, 15, 19]); break
         case "next":     line([9, 5, 16, 12, 9, 19]); break
+        case "home":     line([3, 12, 12, 4, 21, 12]); line([6, 10, 6, 20, 18, 20, 18, 10]); line([10, 20, 10, 14, 14, 14, 14, 20]); break
+        case "recent":   box(4, 8, 12, 12, 1.5); line([8, 8, 8, 4, 20, 4, 20, 16, 16, 16]); break
+        case "exithu":   line([13, 4, 5, 4, 5, 20, 13, 20]); line([10, 12, 21, 12]); line([17, 8, 21, 12, 17, 16]); break
         case "close":    line([5, 5, 19, 19]); line([19, 5, 5, 19]); break
         case "check":    line([4, 12, 10, 18, 20, 6]); break
         case "menu":     line([4, 7, 20, 7]); line([4, 12, 20, 12]); line([4, 17, 20, 17]); break

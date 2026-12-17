@@ -12,6 +12,7 @@
 #include <QtCore/qcoreapplication_platform.h>
 static const char *kJavaClass = "com/fdc2/cluster/AppLauncher";
 static const char *kWindowClass = "com/fdc2/cluster/AppWindow";
+static const char *kStarterClass = "com/fdc2/cluster/HelperStarter";
 #endif
 
 AppLauncher::AppLauncher(const QString &dataDir, QObject *parent)
@@ -40,6 +41,8 @@ void AppLauncher::load()
     m_h = o.value("screen_h").toInt();
     if (m_w < 100 || m_h < 100) m_w = m_h = 0;
     m_box = o.value("box_app").toObject().toVariantMap();
+    m_prev = o.value("prev_app").toObject().toVariantMap();
+    m_promptOff = o.value("helper_prompt_off").toBool();
     m_carData = o.value("car_data").toString() == "obd" ? "obd" : "can";
     m_obdLink = o.value("obd_link").toString() == "usb" ? "usb" : "bt";
     m_obdUsb = o.value("obd_usb").toString() == "esp32" ? "esp32" : "std";
@@ -52,6 +55,8 @@ void AppLauncher::save() const
     o.insert("screen_w", m_w);
     o.insert("screen_h", m_h);
     o.insert("box_app", QJsonObject::fromVariantMap(m_box));
+    o.insert("prev_app", QJsonObject::fromVariantMap(m_prev));
+    o.insert("helper_prompt_off", m_promptOff);
     o.insert("car_data", m_carData);
     o.insert("obd_link", m_obdLink);
     o.insert("obd_usb", m_obdUsb);
@@ -78,6 +83,12 @@ void AppLauncher::refresh()
 #endif
 }
 
+void AppLauncher::rememberPrev(const QVariantMap &app)
+{
+    if (!m_box.value("pkg").toString().isEmpty() && m_box.value("pkg") != app.value("pkg"))
+        m_prev = m_box;
+}
+
 bool AppLauncher::open(const QVariantMap &app, int x, int y, int w, int h)
 {
     const QString pkg = app.value("pkg").toString(), cls = app.value("cls").toString();
@@ -95,6 +106,7 @@ bool AppLauncher::open(const QVariantMap &app, int x, int y, int w, int h)
         qInfo("Apps: open %s inside the window at %d,%d %dx%d", qPrintable(pkg), x, y, w, h);
         m_inlineUsed = true;
         m_bx = x; m_by = y; m_bw = w; m_bh = h;
+        rememberPrev(app);
         m_box = app;
         save();
         emit boxAppChanged();
@@ -113,6 +125,7 @@ bool AppLauncher::open(const QVariantMap &app, int x, int y, int w, int h)
     Q_UNUSED(x) Q_UNUSED(y) Q_UNUSED(w) Q_UNUSED(h)
 #endif
     if (m_error.isEmpty()) {
+        rememberPrev(app);
         m_box = app;
         save();
     }
@@ -304,32 +317,83 @@ QString AppLauncher::openSoundSettings()
 
 void AppLauncher::updateInline()
 {
-    QString st = QStringLiteral("unavailable"), err;
+    QString st = QStringLiteral("unavailable"), err, hs;
 #ifdef Q_OS_ANDROID
     QJniObject ctx = QNativeInterface::QAndroidApplication::context();
     st = QJniObject::callStaticObjectMethod(kWindowClass, "state", "(Landroid/content/Context;)Ljava/lang/String;",
                                             ctx.object()).toString();
     err = QJniObject::callStaticObjectMethod(kWindowClass, "lastError", "()Ljava/lang/String;").toString();
+    hs = QJniObject::callStaticObjectMethod(kStarterClass, "status", "()Ljava/lang/String;").toString();
 #else
     if (qEnvironmentVariableIsSet("FDC2_FAKE_INLINE"))         // desktop test only
         st = qEnvironmentVariable("FDC2_FAKE_INLINE");
+    hs = qEnvironmentVariable("FDC2_FAKE_HELPER_STATUS");
 #endif
-    if (st != m_inline || err != m_inlineError) {
+    if (st != m_inline || err != m_inlineError || hs != m_helperStatus) {
         if (st != m_inline) qInfo("Apps: inside the window: %s", qPrintable(st));
         m_inline = st;
         m_inlineError = err;
+        m_helperStatus = hs;
         emit inlineChanged();
     }
 }
 
-QString AppLauncher::requestInline()
+QString AppLauncher::startHelper()
 {
 #ifdef Q_OS_ANDROID
     QJniObject ctx = QNativeInterface::QAndroidApplication::context();
-    return QJniObject::callStaticObjectMethod(kWindowClass, "requestPermission",
+    QJniObject::callStaticMethod<void>(kStarterClass, "start", "(Landroid/content/Context;)V", ctx.object());
+    updateInline();
+    return QString();
+#else
+    return QStringLiteral("only on Android");
+#endif
+}
+
+QString AppLauncher::pairHelper()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    const QString err = QJniObject::callStaticObjectMethod(kStarterClass, "beginPairing",
+        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
+    updateInline();
+    return err;
+#else
+    return QStringLiteral("only on Android");
+#endif
+}
+
+QString AppLauncher::helperScript() const
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    return QJniObject::callStaticObjectMethod(kStarterClass, "scriptPath",
         "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
 #else
-    return QString();
+    return QStringLiteral("/sdcard/Android/data/com.fdc2.cluster/files/fdc2-helper.sh");
+#endif
+}
+
+QString AppLauncher::navigate(const QString &what)
+{
+    qInfo("Apps: theme button %s", qPrintable(what));
+    if (what == "exit")
+        return exitToHeadUnit();
+    if (m_boxes > 0) {                            // the app window handles it (its list, the previous app ...)
+        emit navRequested(what);
+        return QString();
+    }
+    if (what == "back")
+        return sendBack() ? QString() : QStringLiteral("Back needs FDC2's helper: Menu > App window");
+    return QStringLiteral("This theme has no app window");
+}
+
+bool AppLauncher::sendBack()
+{
+#ifdef Q_OS_ANDROID
+    return QJniObject::callStaticMethod<jboolean>(kWindowClass, "back", "()Z");
+#else
+    return false;
 #endif
 }
 

@@ -319,6 +319,13 @@ Item {
         onShownChanged: if (typeof Apps !== "undefined" && Apps.available) Apps.menuOpen = shown
     }
 
+    // ---- Android app: first-time prompt for apps inside the app window (pairing with Wireless debugging) ----
+    HelperSetup {
+        anchors.fill: parent
+        z: 48
+        menuOpen: sideMenu.shown
+    }
+
     // ---- empty style hint ----
     FitText {
         visible: win.showMenu && win.free && Layouts.freeWidgets.length === 0 && !Layouts.editing && !sideMenu.shown

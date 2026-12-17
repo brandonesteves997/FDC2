@@ -12,7 +12,11 @@ env:
   QT_VERSION: 6.12.1
   NDK_VERSION: 30.0.16248370
   BUILD_TOOLS: 36.0.0
-  SHIZUKU_VERSION: 13.1.5
+  # Apps inside the app window: FDC2 starts its helper over Wireless debugging with libadb-android
+  LIBADB_VERSION: 3.1.1
+  SPAKE2_VERSION: 2.2.1
+  BC_VERSION: '1.81'
+  CONSCRYPT_VERSION: 2.5.3
 
 jobs:
   apk:
@@ -57,14 +61,20 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;${BUILD_TOOLS}" "ndk;${NDK_VERSION}"
           ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
 
-      - name: Shizuku libraries (apps inside the app window)
+      - name: Libraries for starting the helper (Wireless debugging)
         run: |
           mkdir -p android/libs
-          for a in api provider aidl shared; do
-            curl -fsSL -o "android/libs/shizuku-$a-${SHIZUKU_VERSION}.aar" \
-              "https://repo1.maven.org/maven2/dev/rikka/shizuku/$a/${SHIZUKU_VERSION}/$a-${SHIZUKU_VERSION}.aar"
-          done
+          get() { echo "$2"; curl -fsSL --retry 3 -o "android/libs/$1" "$2"; }
+          get libadb-android-${LIBADB_VERSION}.aar \
+            "https://jitpack.io/com/github/MuntashirAkon/libadb-android/${LIBADB_VERSION}/libadb-android-${LIBADB_VERSION}.aar"
+          get spake2-android-${SPAKE2_VERSION}.aar \
+            "https://jitpack.io/com/github/MuntashirAkon/spake2-java/spake2-android/${SPAKE2_VERSION}/spake2-android-${SPAKE2_VERSION}.aar"
+          get bcprov-jdk15to18-${BC_VERSION}.jar \
+            "https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk15to18/${BC_VERSION}/bcprov-jdk15to18-${BC_VERSION}.jar"
+          get conscrypt-android-${CONSCRYPT_VERSION}.aar \
+            "https://repo1.maven.org/maven2/org/conscrypt/conscrypt-android/${CONSCRYPT_VERSION}/conscrypt-android-${CONSCRYPT_VERSION}.aar"
           ls -l android/libs
+          unzip -l android/libs/spake2-android-${SPAKE2_VERSION}.aar | grep '\.so' || true
 
       - name: Configure
         run: |

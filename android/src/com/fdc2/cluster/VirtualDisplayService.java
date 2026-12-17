@@ -1,11 +1,11 @@
 package com.fdc2.cluster;
 
-// The app window's helper. Shizuku starts this class in its own small process that runs as Android's "shell" user
+// The app window's helper. HelperServer runs this in FDC2's own small helper process, as Android's "shell" user
 // (the same rights as adb, no root). Ordinary apps are not allowed to run other apps on a screen of their own; the
 // shell user is. So this helper:
 //   1. creates a virtual display exactly the size of the app window, drawing into the Surface FDC2 hands it,
 //   2. starts the chosen app on that display, so the app lays itself out for that size,
-//   3. passes FDC2's touches on to the display.
+//   3. passes FDC2's touches on to the display, and the theme's Back button as a Back key.
 // Same approach as scrcpy's "--new-display". Talked to through plain Binder transactions (see AppWindow.java).
 
 import android.content.Context;
@@ -35,12 +35,13 @@ public class VirtualDisplayService extends Binder {
     static final int TX_LAUNCH = 3;     // in: "pkg/cls"                     out: error text ("" = ok)
     static final int TX_TOUCH = 4;      // in: MotionEvent (one way)
     static final int TX_RELEASE = 5;    // the display is removed (its apps move back to the main screen)
-    static final int TX_DESTROY = 16777115;      // Shizuku: "stop", the process must exit (16777114 in aidl terms)
+    static final int TX_KEY = 6;        // in: key code, display id (-1 = the app window's display) (one way)
+    static final int TX_DESTROY = 16777115;      // "stop": the helper process exits (16777114 in aidl terms)
     static final int TX_DESTROY_AIDL = 16777114;
 
     // VirtualDisplay flags (android.hardware.display.DisplayManager; the hidden ones as bit values)
     static final int F_PUBLIC = 1, F_PRESENTATION = 1 << 1, F_OWN_CONTENT_ONLY = 1 << 3, F_SUPPORTS_TOUCH = 1 << 6,
-            F_ROTATES_WITH_CONTENT = 1 << 7, F_TRUSTED = 1 << 10, F_OWN_DISPLAY_GROUP = 1 << 11,
+            F_ROTATES_WITH_CONTENT = 1 << 7, F_DESTROY_CONTENT_ON_REMOVAL = 1 << 8, F_TRUSTED = 1 << 10, F_OWN_DISPLAY_GROUP = 1 << 11,
             F_ALWAYS_UNLOCKED = 1 << 12, F_TOUCH_FEEDBACK_DISABLED = 1 << 13, F_OWN_FOCUS = 1 << 14,
             F_DEVICE_DISPLAY_GROUP = 1 << 15;
 
@@ -86,6 +87,11 @@ public class VirtualDisplayService extends Binder {
             case TX_RELEASE:
                 release();
                 return true;
+            case TX_KEY: {
+                int key = data.readInt(), id = data.readInt();
+                key(key, id);
+                return true;
+            }
             case TX_DESTROY:
             case TX_DESTROY_AIDL:
                 release();
@@ -111,7 +117,9 @@ public class VirtualDisplayService extends Binder {
             display.resize(w, h, dpi);
             return "";
         }
-        int flags = F_PUBLIC | F_PRESENTATION | F_OWN_CONTENT_ONLY | F_SUPPORTS_TOUCH | F_ROTATES_WITH_CONTENT;
+        // DESTROY_CONTENT_ON_REMOVAL: when the helper stops, the app closes instead of jumping onto the main screen
+        int flags = F_PUBLIC | F_PRESENTATION | F_OWN_CONTENT_ONLY | F_SUPPORTS_TOUCH | F_ROTATES_WITH_CONTENT
+                | F_DESTROY_CONTENT_ON_REMOVAL;
         if (Build.VERSION.SDK_INT >= 33) {
             flags |= F_TRUSTED | F_OWN_DISPLAY_GROUP | F_ALWAYS_UNLOCKED | F_TOUCH_FEEDBACK_DISABLED;
             if (Build.VERSION.SDK_INT >= 34) flags |= F_OWN_FOCUS | F_DEVICE_DISPLAY_GROUP;
@@ -143,6 +151,13 @@ public class VirtualDisplayService extends Binder {
 
     private void inject(MotionEvent ev) throws Exception {
         if (display == null) return;
+        inputSetup();
+        ev.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        setDisplayIdMethod.invoke(ev, display.getDisplay().getDisplayId());
+        injectMethod.invoke(inputManager, ev, 0);     // 0 = INJECT_INPUT_EVENT_MODE_ASYNC
+    }
+
+    private void inputSetup() throws Exception {
         if (injectMethod == null) {
             try {                                     // Android 14+
                 Class<?> g = Class.forName("android.hardware.input.InputManagerGlobal");
@@ -155,9 +170,22 @@ public class VirtualDisplayService extends Binder {
             }
             setDisplayIdMethod = MotionEvent.class.getMethod("setDisplayId", int.class);
         }
-        ev.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-        setDisplayIdMethod.invoke(ev, display.getDisplay().getDisplayId());
-        injectMethod.invoke(inputManager, ev, 0);     // 0 = INJECT_INPUT_EVENT_MODE_ASYNC
+    }
+
+    // A key press (down and up) on a display: the app window's (id -1) or the main screen's (0)
+    private void key(int keyCode, int id) throws Exception {
+        if (id < 0) {
+            if (display == null) return;
+            id = display.getDisplay().getDisplayId();
+        }
+        inputSetup();
+        long now = android.os.SystemClock.uptimeMillis();
+        for (int action = 0; action < 2; ++action) {             // KeyEvent.ACTION_DOWN, ACTION_UP
+            android.view.KeyEvent ev = new android.view.KeyEvent(now, now, action, keyCode, 0, 0,
+                    -1 /* KeyCharacterMap.VIRTUAL_KEYBOARD */, 0, 0, InputDevice.SOURCE_KEYBOARD);
+            android.view.KeyEvent.class.getMethod("setDisplayId", int.class).invoke(ev, id);
+            injectMethod.invoke(inputManager, ev, 0);
+        }
     }
 
     private void release() {
@@ -167,7 +195,7 @@ public class VirtualDisplayService extends Binder {
         }
     }
 
-    private static Context systemContext() {
+    static Context systemContext() {
         try {
             Class<?> at = Class.forName("android.app.ActivityThread");
             Object thread = at.getMethod("currentActivityThread").invoke(null);

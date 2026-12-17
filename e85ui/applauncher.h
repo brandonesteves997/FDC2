@@ -6,6 +6,8 @@
 // Settings live in <dataDir>/android.json:
 //   screen_profile, screen_w, screen_h   the shape the cluster keeps (black bars on other screens); 0 = fill the screen
 //   box_app {pkg, cls, label, icon}      the app last opened in the box
+//   prev_app                             the app before it (the theme's Recent button swaps back to it)
+//   helper_prompt_off                    true: don't show the first-time "apps inside the window" prompt again
 //   car_data                             where the car data comes from: "can" (CAN bus) or "obd" (OBD-II)
 //   obd_link                             OBD adapter: "bt" (ELM327 over Bluetooth) or "usb"
 //   obd_usb                              USB adapter: "std" (standard OBD USB cable) or "esp32" (ESP32 + ELM327, over USB)
@@ -31,10 +33,16 @@ class AppLauncher : public QObject
     Q_PROPERTY(QString obdUsb READ obdUsb NOTIFY carDataChanged)     // "std" | "esp32"
     Q_PROPERTY(int volume READ volume NOTIFY volumeChanged)          // Android media volume, 0..100 %
     Q_PROPERTY(bool volumeMuted READ volumeMuted NOTIFY volumeChanged)
-    // Apps inside the window (AppWindow.java + Shizuku): "ready", "no-shizuku", "no-permission", "old-android",
-    // "old-shizuku"; on the desktop always "unavailable". inlineError: why the last try did not work ("" = fine).
+    Q_PROPERTY(QVariantMap prevApp READ prevApp NOTIFY boxAppChanged) // the app before it ({} = none)
+    // Apps inside the window (AppWindow.java + FDC2's own helper, no Shizuku): "ready", "starting", "need-pair"
+    // (pair with Wireless debugging once), "off" (paired, not running), "pc-only" (Android 10), "old-android";
+    // on the desktop always "unavailable". inlineError: why the last try did not work ("" = fine).
     Q_PROPERTY(QString inlineState READ inlineState NOTIFY inlineChanged)
     Q_PROPERTY(QString inlineError READ inlineError NOTIFY inlineChanged)
+    Q_PROPERTY(QString helperStatus READ helperStatus NOTIFY inlineChanged)   // the last start / pairing result
+    Q_PROPERTY(QString helperScript READ helperScript CONSTANT)               // for a computer: adb shell sh <this>
+    // The first-time prompt (HelperSetup.qml) was answered "Don't ask again"
+    Q_PROPERTY(bool helperPromptOff READ helperPromptOff WRITE setHelperPromptOff NOTIFY inlineChanged)
     Q_PROPERTY(bool menuOpen READ menuOpen WRITE setMenuOpen NOTIFY menuOpenChanged)   // the side menu is showing
 
 public:
@@ -44,6 +52,7 @@ public:
     bool freeform() const { return m_freeform; }
     QVariantList apps() const { return m_apps; }
     QVariantMap boxApp() const { return m_box; }
+    QVariantMap prevApp() const { return m_prev; }
     QString lastError() const { return m_error; }
     QString screenProfile() const { return m_profile; }
     int screenW() const { return m_w; }
@@ -55,6 +64,10 @@ public:
     bool volumeMuted() const { return m_volMuted; }
     QString inlineState() const { return m_inline; }
     QString inlineError() const { return m_inlineError; }
+    QString helperStatus() const { return m_helperStatus; }
+    QString helperScript() const;
+    bool helperPromptOff() const { return m_promptOff; }
+    void setHelperPromptOff(bool on) { if (on != m_promptOff) { m_promptOff = on; save(); emit inlineChanged(); } }
     bool menuOpen() const { return m_menuOpen; }
     void setMenuOpen(bool on) { if (on != m_menuOpen) { m_menuOpen = on; emit menuOpenChanged(); } }
 
@@ -84,13 +97,21 @@ public:
     Q_INVOKABLE void setVolumePercent(int percent);
     Q_INVOKABLE void toggleVolumeMute();
     Q_INVOKABLE QString openSoundSettings();
-    // Apps inside the window: check Shizuku again, ask for its permission ("" or why not), hide/show the app's
-    // picture (hidden while the side menu is over it)
+    // Apps inside the window: check the helper again, start it, pair with Wireless debugging ("" or why not),
+    // hide/show the app's picture (hidden while the side menu is over it)
     Q_INVOKABLE void updateInline();
-    Q_INVOKABLE QString requestInline();
+    Q_INVOKABLE QString startHelper();
+    Q_INVOKABLE QString pairHelper();
     Q_INVOKABLE void setInlineVisible(bool on);
     // Menu > App window > Choose the app: the app window shows its app list (an app inside it covers the window)
     Q_INVOKABLE void requestPick() { emit pickRequested(); }
+    // The theme's Android buttons (Controls.qml, group "android"): "back", "home", "recent", "exit".
+    // "" or why it did nothing. The app window (AppBox.qml) handles home and recent, and back while its list shows.
+    Q_INVOKABLE QString navigate(const QString &what);
+    // Back for the app inside the window (or the main screen's app); false when the helper is not running
+    Q_INVOKABLE bool sendBack();
+    // AppBox.qml says whether a live app window is on screen (it then gets navRequested)
+    Q_INVOKABLE void attachBox(bool on) { m_boxes = qMax(0, m_boxes + (on ? 1 : -1)); }
 
 signals:
     void appsChanged();
@@ -101,14 +122,16 @@ signals:
     void inlineChanged();
     void menuOpenChanged();
     void pickRequested();
+    void navRequested(const QString &what);
 
 private:
     void load();
     void save() const;
+    void rememberPrev(const QVariantMap &app);    // the app in the box becomes the previous one (Recent button)
 
     QString m_file;
     QVariantList m_apps;
-    QVariantMap m_box;
+    QVariantMap m_box, m_prev;
     QString m_error, m_profile, m_carData = "can", m_obdLink = "bt", m_obdUsb = "std";
     int m_w = 0, m_h = 0;
     int m_bx = 0, m_by = 0, m_bw = 0, m_bh = 0;   // the box on screen
@@ -116,7 +139,9 @@ private:
     bool m_volMuted = false;
     void setVolumeLevel(int level);               // level < 0: toggle mute
     bool m_freeform = false;
-    QString m_inline = "unavailable", m_inlineError;
+    QString m_inline = "unavailable", m_inlineError, m_helperStatus;
+    int m_boxes = 0;
+    bool m_promptOff = false;
     bool m_inlineUsed = false;
     bool m_menuOpen = false;                    // an app is shown inside the window (its picture follows the box)
 };

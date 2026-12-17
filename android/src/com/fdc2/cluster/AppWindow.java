@@ -1,17 +1,16 @@
 package com.fdc2.cluster;
 
 // The app window, "inside" mode: shows another app inside the theme's app window, at exactly that size.
-// FDC2 lays a picture area (TextureView) over the app window. With Shizuku's help, VirtualDisplayService creates an
-// invisible screen of the same size that draws into that picture, starts the chosen app there, and receives the touches
-// made on the picture. Needs Shizuku running (no root) and Android 10 or newer.
-// Called from C++ (e85ui/applauncher.cpp). Every call is safe to make when Shizuku is missing: it just reports why.
+// FDC2 lays a picture area (TextureView) over the app window. FDC2's helper (HelperServer, started by HelperStarter,
+// no Shizuku and no root) creates an invisible screen of the same size that draws into that picture, starts the
+// chosen app there, and receives the touches made on the picture and the theme's Back button.
+// Needs Android 10 or newer. Called from C++ (e85ui/applauncher.cpp). Every call is safe to make when the helper is
+// not running: it just reports why.
 
 import android.app.Activity;
-import android.content.ComponentName;
 import android.content.Context;
-import android.content.ServiceConnection;
-import android.content.pm.PackageManager;
 import android.graphics.SurfaceTexture;
+import android.os.Binder;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -26,19 +25,17 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
-import rikka.shizuku.Shizuku;
-
 public class AppWindow {
     private static final String TAG = "FDC2-AW";
-    private static final int PERMISSION_CODE = 4712;
+    // Handed to the helper: when FDC2's process ends this dies, and the helper hands its Binder over again
+    static final Binder TOKEN = new Binder();
 
     private static final Handler ui = new Handler(Looper.getMainLooper());
     private static Handler work;                    // binder calls that may take a moment (starting an app)
     private static TextureView view;
     private static Surface surface;
-    private static IBinder service;
-    private static boolean binding;
-    private static int displayId = -1;
+    private static volatile IBinder service;
+    private static volatile int displayId = -1;
     private static String pending;                  // "pkg/cls" waiting for the display
     private static int x, y, w, h;
     private static boolean visible = true;
@@ -46,28 +43,68 @@ public class AppWindow {
     private static Context appCtx;
 
     // ---- state, for the menu and the app window's message ----
-    // "ready", "no-shizuku" (not installed or not started), "no-permission", "old-android", "old-shizuku"
+    // "ready" (the helper runs), "starting", "need-pair" (pair with Wireless debugging once), "off" (paired, but
+    // not running: Wireless debugging off or no Wi-Fi), "pc-only" (Android 10: start it from a computer),
+    // "old-android" (Android 9)
     public static String state(Context ctx) {
         if (Build.VERSION.SDK_INT < 29) return "old-android";
-        try {
-            if (!Shizuku.pingBinder()) return "no-shizuku";
-            if (Shizuku.isPreV11()) return "old-shizuku";
-            if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) return "no-permission";
-            return "ready";
-        } catch (Throwable e) {
-            return "no-shizuku";
-        }
+        if (helperReady()) return "ready";
+        HelperStarter.autoStart(ctx);
+        if (HelperStarter.busy()) return "starting";
+        if (Build.VERSION.SDK_INT < 30) return "pc-only";
+        return HelperStarter.paired(ctx) ? "off" : "need-pair";
     }
 
-    // Shizuku asks "Allow FDC2 to use Shizuku?". Returns "" or why it can't ask.
-    public static String requestPermission(Context ctx) {
+    public static boolean helperReady() {
+        IBinder s = service;
+        return s != null && s.isBinderAlive();
+    }
+
+    // The helper handed over its Binder (HelperProvider, on a binder thread)
+    static void helperArrived(IBinder b, int version) {
+        if (version != HelperServer.VERSION) {            // an older FDC2's helper: stop it, the next start brings ours
+            Log.i(TAG, "helper version " + version + ", stopping it");
+            transactOneWay(b, VirtualDisplayService.TX_DESTROY, null);
+            lastError = "the helper was from an older FDC2: start it again";
+            return;
+        }
+        IBinder old = service;
+        if (old == b) return;
+        if (old != null && old.isBinderAlive()) transactOneWay(old, VirtualDisplayService.TX_DESTROY, null);
         try {
-            if (!Shizuku.pingBinder()) return "Shizuku is not running";
-            if (Shizuku.shouldShowRequestPermissionRationale()) return "denied before: allow FDC2 in the Shizuku app";
-            Shizuku.requestPermission(PERMISSION_CODE);
-            return "";
+            b.linkToDeath(() -> {
+                if (service == b) { service = null; displayId = -1; Log.i(TAG, "helper gone"); }
+            }, 0);
         } catch (Throwable e) {
-            return e.toString();
+            return;
+        }
+        service = b;
+        displayId = -1;
+        lastError = "";
+        Log.i(TAG, "helper connected");
+        ui.post(AppWindow::createDisplay);
+    }
+
+    // The theme's Back button: Back for the app inside the window (or the main screen's app without one)
+    public static boolean back() {
+        IBinder s = service;
+        if (s == null) return false;
+        final int id = displayId >= 0 ? -1 : 0;
+        Parcel data = Parcel.obtain();
+        data.writeInt(4 /* KeyEvent.KEYCODE_BACK */);
+        data.writeInt(id);
+        transactOneWay(s, VirtualDisplayService.TX_KEY, data);
+        return true;
+    }
+
+    private static void transactOneWay(IBinder b, int code, Parcel data) {
+        Parcel d = data != null ? data : Parcel.obtain();
+        try {
+            b.transact(code, d, null, IBinder.FLAG_ONEWAY);
+        } catch (Throwable e) {
+            Log.w(TAG, "transaction " + code + ": " + e);
+        } finally {
+            d.recycle();
         }
     }
 
@@ -81,8 +118,8 @@ public class AppWindow {
         lastError = "";
         ui.post(() -> {
             place(ctx, left, top, width, height);
-            bind(ctx);
-            if (service != null && displayId >= 0) launchPending();
+            if (service == null) { lastError = "the helper is not running"; return; }
+            if (displayId >= 0) launchPending(); else createDisplay();
         });
     }
 
@@ -106,7 +143,7 @@ public class AppWindow {
     }
 
     // ---- inside ----
-    private static Activity activity(Context ctx) {
+    static Activity activity(Context ctx) {
         if (ctx instanceof Activity) return (Activity) ctx;
         try {
             return (Activity) Class.forName("org.qtproject.qt.android.QtNative").getMethod("activity").invoke(null);
@@ -166,37 +203,6 @@ public class AppWindow {
         }
         return work;
     }
-
-    private static void bind(Context ctx) {
-        if (service != null || binding) return;
-        if (!"ready".equals(state(ctx))) { lastError = "Shizuku is not ready: " + state(ctx); return; }
-        try {
-            binding = true;
-            Shizuku.UserServiceArgs args = new Shizuku.UserServiceArgs(
-                    new ComponentName(ctx.getPackageName(), VirtualDisplayService.class.getName()))
-                    .daemon(false).processNameSuffix("appwindow").tag("fdc2-appwindow").version(1).debuggable(false);
-            Shizuku.bindUserService(args, connection);
-        } catch (Throwable e) {
-            binding = false;
-            lastError = "could not start the helper: " + e;
-            Log.w(TAG, lastError);
-        }
-    }
-
-    private static final ServiceConnection connection = new ServiceConnection() {
-        @Override public void onServiceConnected(ComponentName name, IBinder binder) {
-            binding = false;
-            service = binder;
-            Log.i(TAG, "helper connected");
-            createDisplay();
-        }
-        @Override public void onServiceDisconnected(ComponentName name) {
-            binding = false;
-            service = null;
-            displayId = -1;
-            Log.i(TAG, "helper gone");
-        }
-    };
 
     private static void createDisplay() {
         final IBinder s = service;

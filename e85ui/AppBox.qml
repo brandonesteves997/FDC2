@@ -31,7 +31,7 @@ Item {
     function openApp(app) {
         restored = true
         if (!live) return
-        Apps.updateInline()                  // inside the window if Shizuku is ready now, else the older ways
+        Apps.updateInline()                  // inside the window if FDC2's helper runs now, else the older ways
         var r = screenRect()
         Apps.setBoxRect(r.x, r.y, r.w, r.h)
         if (Apps.open(app, r.x, r.y, r.w, r.h))
@@ -42,8 +42,9 @@ Item {
         picking = true
     }
 
-    Component.onCompleted: if (live) { Apps.refresh(); Apps.updateInline() }   // the apps; floating / inside windows
-    // Apps inside the window (Shizuku): checked every few seconds, so starting Shizuku is noticed without a restart
+    Component.onCompleted: if (live) { Apps.refresh(); Apps.updateInline(); Apps.attachBox(true) }   // the apps; floating / inside windows
+    Component.onDestruction: if (live) Apps.attachBox(false)
+    // Apps inside the window (FDC2's helper): checked every few seconds, so a helper started meanwhile is noticed
     readonly property bool inside: Apps.inlineState === "ready"
     Timer { interval: 3000; running: ab.live; repeat: true; onTriggered: Apps.updateInline() }
     // the app's picture covers this box; hidden while the menu is open or the app list is showing
@@ -52,6 +53,16 @@ Item {
     Connections {
         target: Apps
         function onPickRequested() { if (ab.live) ab.startPicking() }
+        // the theme's Android buttons (Controls.qml): Back, Home (this window's app list), Recent (the app before)
+        function onNavRequested(what) {
+            if (!ab.live) return
+            if (what === "home") ab.startPicking()
+            else if (what === "recent") { if (Apps.prevApp.pkg) ab.openApp(Apps.prevApp) }
+            else if (what === "back") {
+                if (ab.picking) { if (Apps.boxApp.pkg) ab.picking = false }
+                else Apps.sendBack()
+            }
+        }
     }
     // keep Apps told where the box is, so Settings > Bluetooth can open in it too
     function reportRect() { if (live) { var r = screenRect(); Apps.setBoxRect(r.x, r.y, r.w, r.h) } }
@@ -108,7 +119,7 @@ Item {
                   : ab.inside ? "Tap to show  ·  hold to change app"
                   : (Apps.freeform ? "Tap to show  ·  hold to change app"
                                    : "This device opens apps full screen. To show them inside this window, "
-                                     + "set up Shizuku: Menu > App window.")
+                                     + "start FDC2's helper: Menu > App window.")
         }
         MouseArea {
             anchors.fill: parent
