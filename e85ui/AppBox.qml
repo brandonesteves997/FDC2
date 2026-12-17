@@ -153,50 +153,21 @@ Item {
             color: ab.dim
             text: "Looking for apps ..."
         }
-        // bottom row: the screen shape (black bars) and Back
-        Row {
+        // bottom row: Back (once an app has been chosen). The screen shape is in the main menu: Screen size.
+        Item {
             id: foot
             anchors.bottom: parent.bottom
             width: parent.width
-            height: ab.u * 0.1
-            spacing: ab.u * 0.03
-            Rectangle {
-                width: (parent.width - parent.spacing) * (Apps.boxApp.pkg ? 0.7 : 1); height: parent.height
-                radius: height * 0.3
-                color: "#1C2027"
-                Text {
-                    anchors.centerIn: parent
-                    width: parent.width * 0.92
-                    horizontalAlignment: Text.AlignHCenter
-                    elide: Text.ElideRight
-                    font.pixelSize: ab.u * 0.042
-                    color: ab.ink
-                    text: "Screen shape: " + ab.shapeName()
-                }
-                MouseArea { anchors.fill: parent; onClicked: ab.nextShape() }
-            }
+            height: Apps.boxApp.pkg ? ab.u * 0.1 : 0
             Rectangle {
                 visible: !!Apps.boxApp.pkg
-                width: (parent.width - parent.spacing) * 0.3; height: parent.height
+                anchors.right: parent.right
+                width: parent.width * 0.3; height: parent.height
                 radius: height * 0.3
                 color: "#1C2027"
                 Text { anchors.centerIn: parent; font.pixelSize: ab.u * 0.042; color: ab.ink; text: "Back" }
                 MouseArea { anchors.fill: parent; onClicked: ab.picking = false }
             }
         }
-    }
-
-    // Screen shape: Fill (stretch to the whole screen) or a screen profile (keeps its shape, black bars around it)
-    function shapeName() {
-        if (Apps.screenProfile === "") return "Fill"
-        var p = Profiles.get(Apps.screenProfile)
-        return p.name ? p.name : Apps.screenProfile
-    }
-    function nextShape() {
-        var list = Profiles.list
-        var i = -1
-        for (var k = 0; k < list.length; ++k) if (list[k].id === Apps.screenProfile) i = k
-        if (i + 1 >= list.length) Apps.setScreenShape("", 0, 0)
-        else Apps.setScreenShape(list[i + 1].id, list[i + 1].width_px, list[i + 1].height_px)
     }
 }

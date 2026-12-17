@@ -129,4 +129,35 @@ public class AppLauncher {
             return e.toString();
         }
     }
+
+    // "Exit to head unit": opens the head unit's own home screen, the one FDC2 replaced. Pressing Home brings FDC2
+    // back (when FDC2 was chosen as the home app). Returns "" or the error text.
+    public static String openOtherHome(Context ctx) {
+        try {
+            PackageManager pm = ctx.getPackageManager();
+            Intent home = new Intent(Intent.ACTION_MAIN);
+            home.addCategory(Intent.CATEGORY_HOME);
+            List<ResolveInfo> found = pm.queryIntentActivities(home, 0);
+            String own = ctx.getPackageName();
+            ResolveInfo pick = null;
+            for (ResolveInfo r : found) {
+                if (r.activityInfo == null) continue;
+                String pkg = r.activityInfo.packageName;
+                // skip FDC2 and Android's "fallback home" (a blank screen shown only while the phone starts)
+                if (own.equals(pkg) || r.activityInfo.name.endsWith("FallbackHome")) continue;
+                pick = r;
+                break;
+            }
+            if (pick == null) return "no other home screen found";
+            Intent i = new Intent(Intent.ACTION_MAIN);
+            i.addCategory(Intent.CATEGORY_HOME);
+            i.setComponent(new ComponentName(pick.activityInfo.packageName, pick.activityInfo.name));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+            return "";
+        } catch (Throwable e) {
+            Log.w(TAG, "openOtherHome: " + e);
+            return e.toString();
+        }
+    }
 }

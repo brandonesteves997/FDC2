@@ -6,6 +6,7 @@
 // Settings live in <dataDir>/android.json:
 //   screen_profile, screen_w, screen_h   the shape the cluster keeps (black bars on other screens); 0 = fill the screen
 //   box_app {pkg, cls, label, icon}      the app last opened in the box
+//   car_data                             where the car data comes from: "can" (CAN bus) or "obd" (OBD-II)
 
 #include <QObject>
 #include <QString>
@@ -23,6 +24,7 @@ class AppLauncher : public QObject
     Q_PROPERTY(QString screenProfile READ screenProfile NOTIFY screenChanged)
     Q_PROPERTY(int screenW READ screenW NOTIFY screenChanged)
     Q_PROPERTY(int screenH READ screenH NOTIFY screenChanged)
+    Q_PROPERTY(QString carData READ carData NOTIFY carDataChanged)   // "can" | "obd"
 
 public:
     explicit AppLauncher(const QString &dataDir, QObject *parent = nullptr);
@@ -35,6 +37,7 @@ public:
     QString screenProfile() const { return m_profile; }
     int screenW() const { return m_w; }
     int screenH() const { return m_h; }
+    QString carData() const { return m_carData; }
 
     Q_INVOKABLE void refresh();                                    // re-reads the installed apps
     // Opens the app in a window at x, y, w, h (screen pixels) and remembers it as the box's app.
@@ -42,11 +45,15 @@ public:
     Q_INVOKABLE void forgetBoxApp();
     // id "" = fill the screen (no black bars)
     Q_INVOKABLE void setScreenShape(const QString &id, int w, int h);
+    Q_INVOKABLE void setCarData(const QString &source);              // "can" | "obd"
+    // Opens the head unit's own home screen (the launcher FDC2 replaced). Returns "" or the error text.
+    Q_INVOKABLE QString exitToHeadUnit();
 
 signals:
     void appsChanged();
     void boxAppChanged();
     void screenChanged();
+    void carDataChanged();
 
 private:
     void load();
@@ -55,7 +62,7 @@ private:
     QString m_file;
     QVariantList m_apps;
     QVariantMap m_box;
-    QString m_error, m_profile;
+    QString m_error, m_profile, m_carData = "can";
     int m_w = 0, m_h = 0;
     bool m_freeform = false;
 };

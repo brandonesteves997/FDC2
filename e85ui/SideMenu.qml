@@ -94,7 +94,7 @@ Item {
         w_info:   { title: "Info",   types: ["clock", "obc", "laptimer", "gear"] },
         w_media:  { title: "Media",  types: ["carplay", "volume"] },
         w_ctrl:   { title: "Controls", types: ["ctl_roof", "ctl_window", "ctl_volume", "ctl_bright", "ctl_climate"] } })
-    readonly property var titles: ({ root: "MENU", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", usbimport: "IMPORT FROM USB", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "MODEL GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", cwidgets: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_car: "CAR",
+    readonly property var titles: ({ root: "MENU", o_datasrc: "CAR DATA", o_screen: "SCREEN SIZE", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", usbimport: "IMPORT FROM USB", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "MODEL GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", cwidgets: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_car: "CAR",
                                      w_info: "INFO", w_media: "MEDIA", w_ctrl: "CONTROLS", w_lamps: "LAMPS", p_lgroup: "LAMP GROUP", p_llamp: "SINGLE LAMP", p_llook: "STYLE", p_lshow: "WHEN TO SHOW", p_cgroup: "CONTROL GROUP", p_cvar: "BUTTONS", p_clook: "STYLE", themes: "THEME COLOURS", place: "PLACE WIDGET", shapes: "SHAPE",
                                      items: "WHAT'S ON SCREEN", zones: "POSITION", scale: "WIDTH AND HEIGHT", fine: "NUDGE" })
     readonly property var sizes: [ { n: "Small", f: 0.7 }, { n: "Medium", f: 1.0 }, { n: "Large", f: 1.25 } ]
@@ -1096,6 +1096,10 @@ Item {
                 add("page", "Sound", "music", "sound", "Volume, source, tone, wheel keys")
                 add("page", "Phone", "carplay", "phone", "Phone status and test connection")
                 add("page", "Settings", "settings", "settings", "Units, camera, menu, display")
+                if (onAndroid) {                    // Android app only: the screen's shape, and back to the head unit
+                    add("page", "Screen size", "display", "o_screen", "Now: " + optLabel("screen"))
+                    add("action", "Exit to head unit", "back", "exithu", "Back to the head unit's own home screen")
+                }
             }
         } else if (page === "layouts") {
             if (editorOn) add("action", "Create theme", "plus", "create", "Start from an empty screen")
@@ -1231,6 +1235,7 @@ Item {
                 st = [["Speed unit", "unit", "unit"], ["Reverse camera", "camera", "reverse"], ["Camera guides", "camera", "guides"],
                       ["Reduce motion", "active", "reduce"]]
             }
+            if (onAndroid) st.unshift(["Car data", "obc", "datasrc"])     // Android app: CAN bus or OBD-II
             for (i = 0; i < st.length; ++i)
                 add("page", st[i][0], st[i][1], "o_" + st[i][2], "Now: " + optLabel(st[i][2]))
             if (editorOn) add("action", "Apply & restart", "check", "apply", "Needed after rotation or dual display")
@@ -1506,6 +1511,8 @@ Item {
         case "mlayout": return sheet ? "Bottom sheet" : "Side panel"
         case "iconpack": return packNames[Theme.iconPack] || "FDC2 OEM"
         case "reduce": return Config.reduceMotion ? "On" : "Off"
+        case "datasrc": return onAndroid && Apps.carData === "obd" ? "OBD-II" : "CAN bus"
+        case "screen": return screenName()
         case "rotation": return Config.screenRotation + "°"
         case "dual": return Config.dualDisplay ? "On" : "Off"
         case "cluster": return clusterTestOn ? "Shown" : "Hidden"
@@ -1553,6 +1560,8 @@ Item {
         case "mlayout": return pairs(["panel", "sheet"], ["Side panel", "Bottom sheet"])
         case "iconpack": return pairs(["oem", "cartoon", "realistic", "neon", "blueprint", "retro", "glass"], ["FDC2 OEM", "Cartoon", "Realistic", "Neon", "Blueprint", "Retro pixel", "Glass"])
         case "reduce": return onOff
+        case "datasrc": return pairs(["can", "obd"], ["CAN bus", "OBD-II"])
+        case "screen": return [{ v: "", n: "Fill the screen" }].concat(Profiles.list.map(function(p) { return { v: p.id, n: p.name } }))
         case "rotation": return pairs([0, 90, 180, 270], ["0°", "90°", "180°", "270°"])
         case "reverse": case "dual": case "sshift": case "guides": return onOff
         case "cluster": return pairs([true, false], ["Shown", "Hidden"])
@@ -1589,6 +1598,8 @@ Item {
         case "mlayout": return Config.menuLayout
         case "iconpack": return Theme.iconPack
         case "reduce": return Config.reduceMotion
+        case "datasrc": return onAndroid ? Apps.carData : "can"
+        case "screen": return onAndroid ? Apps.screenProfile : ""
         case "rotation": return Config.screenRotation
         case "dual": return Config.dualDisplay
         case "cluster": return clusterTestOn
@@ -1628,6 +1639,8 @@ Item {
         case "mlayout": Config.setMenuLayout(v); break
         case "iconpack": Theme.setLookValue("icon_pack", v); break     // S2: stored in the theme
         case "reduce": Config.setReduceMotion(v); break
+        case "datasrc": Apps.setCarData(v); break
+        case "screen": setScreen(v); break
         case "rotation": Config.setScreenRotation(v); break
         case "dual": Config.setDualDisplay(v); break
         case "cluster": clusterTest(v); break
@@ -1678,8 +1691,39 @@ Item {
         case "sspeed": return ["About half a second", "About one second", "About one and a half seconds"][pc.n]
         case "slayout": return pc.n === 0 ? "Sport leaves your layout alone" : "Sport switches to this theme's layout and colours"
         case "sshift": return pc.n === 0 ? "RPM flashes near the limit in Sport" : "No shift flash"
+        case "datasrc": return [canText, obdText][pc.n]
+        case "screen": return pc.n === 0 ? "The cluster stretches to fill the whole screen."
+                                         : "The cluster keeps this screen's shape. Any space left over is black."
         }
         return ""
+    }
+    // Android app: plain words for the right-hand window
+    readonly property bool onAndroid: typeof Apps !== "undefined" && Apps.available
+    readonly property string canText: "CAN bus: reads the car's own network through a CAN adapter. Every value the car shares, "
+                                      + "updated quickly. Best for the Z4's gauges, lamps and controls."
+    readonly property string obdText: "OBD-II: reads the diagnostic socket under the dashboard through a plug-in OBD adapter. "
+                                      + "Engine values only (speed, RPM, temperatures), updated more slowly. Easy to fit, no wiring."
+    function infoText() {                       // shown under the big icon when a row is highlighted
+        if (cur === null) return ""
+        if (cur.kind === "choice") return descFor()
+        switch (cur.arg) {
+        case "o_datasrc": return "Where the car data comes from: the CAN bus (the car's own network) or the OBD-II socket "
+                                 + "under the dashboard. Open it to see what each one gives you."
+        case "o_screen": return "The shape of the screen the cluster is drawn for. On a screen of another shape the cluster keeps "
+                                + "its shape and the rest is black. \"Fill the screen\" stretches it instead."
+        case "exithu": return "Opens the head unit's own home screen. Press Home to come back to FDC2."
+        }
+        return ""
+    }
+    function screenName() {
+        if (!onAndroid || Apps.screenProfile === "") return "Fill the screen"
+        var p = Profiles.get(Apps.screenProfile)
+        return p.name ? p.name : Apps.screenProfile
+    }
+    function setScreen(id) {
+        if (id === "") { Apps.setScreenShape("", 0, 0); return }
+        var p = Profiles.get(id)
+        Apps.setScreenShape(id, p.width_px || 0, p.height_px || 0)
     }
 
     // S2: Z4 wireframe settings of the item being edited (theme defaults when the item does not set them)
@@ -1922,6 +1966,7 @@ Item {
     function doAction(a) {
         // head unit: the theme editor actions do nothing (they live in the FDC2 Studio)
         if (!editorOn && ["create", "editstyle", "colours", "newpreset", "discard", "savecurrent", "namesave"].indexOf(a) >= 0) return
+        if (a === "exithu") { var e = Apps.exitToHeadUnit(); if (e !== "") toastShow("Could not open it: " + e); else close(); return }
         if (a === "wgreset") { Config.clearWidgetOverrides(Layouts.activeKey); fill(); toastShow("Back to the theme's own settings"); return }
         if (a === "restorethemes") { Layouts.restoreHidden(); fill(); toastShow("Built-in themes are back"); return }
         if (a === "usbimport") { var rep = Packages.importUsb(); fill(); toastShow(rep); return }
@@ -2967,11 +3012,27 @@ Item {
                 }
                 // everything else: big icon
                 MenuIcon {
-                    anchors.centerIn: parent
+                    id: bigInfoIcon
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: infoDesc.text === "" ? (parent.height - height) / 2 : parent.height * 0.04
                     visible: sm.pmode === "info"
-                    width: Math.min(parent.width, parent.height) * 0.5; height: width
+                    width: Math.min(parent.width, parent.height) * (infoDesc.text === "" ? 0.5 : 0.24); height: width
                     name: sm.cur ? sm.cur.icon : "menu"
                     color: Theme.accent; lineW: 1.6
+                }
+                Text {                          // plain-words description of the highlighted row (car data, screen size ...)
+                    id: infoDesc
+                    visible: sm.pmode === "info" && text !== ""
+                    anchors.top: bigInfoIcon.bottom; anchors.topMargin: sm.u * 0.04
+                    width: parent.width
+                    height: parent.height - y
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignLeft
+                    font.pixelSize: Math.max(11, sm.u * 0.036)
+                    lineHeight: 1.15
+                    color: Theme.text
+                    text: sm.pmode === "info" ? sm.infoText() : ""
                 }
             }
 

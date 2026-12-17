@@ -25,8 +25,11 @@ The theme needs a CarPlay widget; on Android that widget's box is where other ap
 - The app you last used comes back by itself when FDC2 starts.
 - **Home screen:** press Home and Android asks which home app to use. Pick FDC2 and "Always". To undo it: Android
   Settings > Apps > Default apps > Home app.
-- **Screen shape (black bars):** in the app list (hold the box), tap **Screen shape**. Each tap moves to the next screen
-  profile; the cluster keeps that shape and the rest of the screen is black. **Fill** stretches it to the whole screen.
+- **Screen size (black bars):** Menu > **Screen size**. Pick the screen the cluster is drawn for; on a screen of another
+  shape it keeps that shape and the rest is black. **Fill the screen** stretches it instead.
+- **Exit to head unit:** Menu > **Exit to head unit** opens the head unit's own home screen. Home brings FDC2 back.
+- **Car data:** Menu > Settings > **Car data**: CAN bus or OBD-II. (The setting is stored now; reading the data comes in
+  the next step.)
 - Settings are kept in `android.json` in the app's folder.
 
 Floating windows need a device that allows them (most Android head units do; phones and BlueStacks usually don't). Where

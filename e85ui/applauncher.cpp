@@ -39,6 +39,7 @@ void AppLauncher::load()
     m_h = o.value("screen_h").toInt();
     if (m_w < 100 || m_h < 100) m_w = m_h = 0;
     m_box = o.value("box_app").toObject().toVariantMap();
+    m_carData = o.value("car_data").toString() == "obd" ? "obd" : "can";
 }
 
 void AppLauncher::save() const
@@ -48,6 +49,7 @@ void AppLauncher::save() const
     o.insert("screen_w", m_w);
     o.insert("screen_h", m_h);
     o.insert("box_app", QJsonObject::fromVariantMap(m_box));
+    o.insert("car_data", m_carData);
     QSaveFile f(m_file);
     if (f.open(QIODevice::WriteOnly)) {
         f.write(QJsonDocument(o).toJson());
@@ -111,4 +113,28 @@ void AppLauncher::setScreenShape(const QString &id, int w, int h)
     m_h = m_w ? h : 0;
     save();
     emit screenChanged();
+}
+
+void AppLauncher::setCarData(const QString &source)
+{
+    const QString v = source == "obd" ? "obd" : "can";
+    if (v == m_carData)
+        return;
+    m_carData = v;
+    save();
+    qInfo("Apps: car data from %s", v == "obd" ? "OBD-II" : "CAN bus");
+    emit carDataChanged();
+}
+
+QString AppLauncher::exitToHeadUnit()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    const QString err = QJniObject::callStaticObjectMethod(kJavaClass, "openOtherHome",
+        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
+    qInfo("Apps: exit to head unit %s", err.isEmpty() ? "ok" : qPrintable(err));
+    return err;
+#else
+    return QStringLiteral("only on Android");
+#endif
 }
