@@ -39,7 +39,14 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
 - **Import from storage:** Menu > Themes > Library > **Import from storage** finds FDC2 theme files (`.e85theme`) on
   the device's own storage, an SD card or a USB stick, in `E85/themes`, `Download` or `Documents`. The first time,
   tap **Allow access to storage**: Android opens FDC2's "All files access" switch; turn it on and come back.
+- **Browse:** under Import from storage, **Browse** lists the device's storage places (internal storage, SD card,
+  USB). Open folders and tap any `.e85theme` file to import it.
+- **Volume:** in the Android app the menu has **Volume** instead of Sound and Phone. Louder, Quieter, Mute, a
+  Volume level list (0-100%) and Android sound settings. It sets Android's own media volume, which Maps, Spotify and
+  the other apps play at.
 - Settings are kept in `android.json` in the app's folder.
+- **Android versions:** built with Qt 6.12. It installs on Android 9 and newer (Android 13 head units, current phones
+  up to Android 17) and targets Android 16, so newer phones don't show "built for an older version of Android".
 
 Floating windows need a device that allows them (most Android head units do; phones and BlueStacks usually don't). Where
 they are not allowed, the app opens full screen and Home brings you back to FDC2. The app window says which one you have.

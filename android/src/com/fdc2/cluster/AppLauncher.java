@@ -16,6 +16,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -247,5 +248,47 @@ public class AppLauncher {
         StringBuilder sb = new StringBuilder();
         for (String r : roots) sb.append(r).append('\n');
         return sb.toString();
+    }
+
+    // ---- Volume: Android's own media volume (what Maps, Spotify and FDC2 play at) ----
+    // "level,max,muted" e.g. "9,15,0"
+    public static String volumeInfo(Context ctx) {
+        try {
+            AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+            int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+            int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            boolean muted = Build.VERSION.SDK_INT >= 23 ? am.isStreamMute(AudioManager.STREAM_MUSIC) : cur == 0;
+            return cur + "," + max + "," + (muted ? 1 : 0);
+        } catch (Throwable e) {
+            Log.w(TAG, "volumeInfo: " + e);
+            return "";
+        }
+    }
+
+    // level: 0..max (see volumeInfo); a negative level only toggles mute
+    public static String setVolume(Context ctx, int level) {
+        try {
+            AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+            if (level < 0) {
+                if (Build.VERSION.SDK_INT >= 23)
+                    am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, 0);
+                return "";
+            }
+            int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            if (Build.VERSION.SDK_INT >= 23 && am.isStreamMute(AudioManager.STREAM_MUSIC))
+                am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.max(0, Math.min(max, level)), 0);
+            return "";
+        } catch (Throwable e) {
+            Log.w(TAG, "setVolume: " + e);
+            return e.toString();
+        }
+    }
+
+    // Android's sound settings (ringtone, alarm, media ...) in the app window
+    public static String openSoundSettings(Context ctx, int left, int top, int right, int bottom) {
+        Intent i = new Intent(Settings.ACTION_SOUND_SETTINGS);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return startInBox(ctx, i, left, top, right, bottom);
     }
 }

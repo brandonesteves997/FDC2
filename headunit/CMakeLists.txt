@@ -8,8 +8,8 @@ if(ANDROID)
     set_target_properties(e85-headunit PROPERTIES
         QT_ANDROID_PACKAGE_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../android
         QT_ANDROID_PACKAGE_NAME com.fdc2.cluster
-        QT_ANDROID_MIN_SDK_VERSION 24
-        QT_ANDROID_TARGET_SDK_VERSION 33
+        QT_ANDROID_MIN_SDK_VERSION 28      # Android 9: the oldest Qt 6.12 supports (covers Android 13 head units)
+        QT_ANDROID_TARGET_SDK_VERSION 36   # Android 16: no "built for an older version of Android" warning
         QT_ANDROID_VERSION_NAME "0.1"
         QT_ANDROID_VERSION_CODE 1
         QT_QML_ROOT_PATH ${CMAKE_CURRENT_SOURCE_DIR}/../e85ui)

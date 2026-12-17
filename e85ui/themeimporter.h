@@ -33,6 +33,10 @@ public:
     Q_INVOKABLE QString importUsb();
     // Imports one package file. Returns "" when it worked, otherwise the reason.
     Q_INVOKABLE QString importFile(const QString &path);
+    // Browse: the storage places on this device ({name, path}), and one folder's sub-folders and theme files
+    // ({name, path, dir}); hidden folders are left out.
+    Q_INVOKABLE QVariantList storagePlaces() const;
+    Q_INVOKABLE QVariantList browse(const QString &folder) const;
     // S3: imports one theme picked from the USB list and refreshes the Library.
     // Returns { ok, key, name, error } so the menu can show the new theme straight away.
     Q_INVOKABLE QVariantMap importTheme(const QString &path);

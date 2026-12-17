@@ -48,6 +48,56 @@ static QStringList themeFolders(const QString &root)
              root + "/Download/E85/themes", root + "/Documents" };
 }
 
+QVariantList ThemeImporter::storagePlaces() const
+{
+    QVariantList out;
+    QSet<QString> seen;
+    const QString home = QDir::homePath();
+#ifdef Q_OS_ANDROID
+    QStringList roots = AppLauncher::storageRoots();     // Android: internal storage, SD card, USB sticks only
+    for (const QString &p : qEnvironmentVariable("E85_USB").split(':', Qt::SkipEmptyParts))
+        roots << p;
+#else
+    const QStringList roots = stickRoots();
+#endif
+    for (const QString &root : roots) {
+        const QFileInfo fi(root);
+        if (!fi.isDir() || !fi.isReadable())
+            continue;
+        const QString path = fi.canonicalFilePath();
+        if (path.isEmpty() || seen.contains(path))
+            continue;
+        seen.insert(path);
+        QString name;
+        if (path == "/storage/emulated/0" || path.startsWith("/storage/emulated/"))
+            name = QStringLiteral("Internal storage");
+        else if (path.startsWith("/storage/"))
+            name = QStringLiteral("SD card or USB (%1)").arg(fi.fileName());
+        else if (path == QFileInfo(home).canonicalFilePath())
+            name = QStringLiteral("This device (home folder)");
+        else if (path.endsWith("/e85os/usb"))
+            name = QStringLiteral("Test stick (e85os/usb)");
+        else
+            name = QStringLiteral("USB: %1").arg(fi.fileName());
+        out << QVariantMap{{"name", name}, {"path", path}};
+    }
+    return out;
+}
+
+QVariantList ThemeImporter::browse(const QString &folder) const
+{
+    QVariantList out;
+    const QDir dir(folder);
+    for (const QFileInfo &fi : dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::IgnoreCase)) {
+        if (fi.fileName().startsWith('.') || !fi.isReadable())
+            continue;
+        out << QVariantMap{{"name", fi.fileName()}, {"path", fi.absoluteFilePath()}, {"dir", true}};
+    }
+    for (const QFileInfo &fi : dir.entryInfoList(QStringList() << "*.e85theme", QDir::Files, QDir::Name | QDir::IgnoreCase))
+        out << QVariantMap{{"name", fi.completeBaseName()}, {"path", fi.absoluteFilePath()}, {"dir", false}};
+    return out;
+}
+
 int ThemeImporter::scanUsb()
 {
     m_found.clear();

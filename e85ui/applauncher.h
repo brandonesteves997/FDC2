@@ -29,6 +29,8 @@ class AppLauncher : public QObject
     Q_PROPERTY(QString carData READ carData NOTIFY carDataChanged)   // "can" | "obd"
     Q_PROPERTY(QString obdLink READ obdLink NOTIFY carDataChanged)   // "bt" | "usb"
     Q_PROPERTY(QString obdUsb READ obdUsb NOTIFY carDataChanged)     // "std" | "esp32"
+    Q_PROPERTY(int volume READ volume NOTIFY volumeChanged)          // Android media volume, 0..100 %
+    Q_PROPERTY(bool volumeMuted READ volumeMuted NOTIFY volumeChanged)
 
 public:
     explicit AppLauncher(const QString &dataDir, QObject *parent = nullptr);
@@ -44,6 +46,8 @@ public:
     QString carData() const { return m_carData; }
     QString obdLink() const { return m_obdLink; }
     QString obdUsb() const { return m_obdUsb; }
+    int volume() const { return m_volMax > 0 ? qRound(100.0 * m_vol / m_volMax) : 0; }
+    bool volumeMuted() const { return m_volMuted; }
 
     Q_INVOKABLE void refresh();                                    // re-reads the installed apps
     // Opens the app in a window at x, y, w, h (screen pixels) and remembers it as the box's app.
@@ -65,12 +69,19 @@ public:
     Q_INVOKABLE QString requestStorageAccess();
     // The device's storage folders (internal, SD card, USB). Empty on the desktop.
     static QStringList storageRoots();
+    // Volume (Android's media volume): read it again, one step up/down, a level in %, mute on/off, sound settings
+    Q_INVOKABLE void refreshVolume();
+    Q_INVOKABLE void nudgeVolume(int dir);
+    Q_INVOKABLE void setVolumePercent(int percent);
+    Q_INVOKABLE void toggleVolumeMute();
+    Q_INVOKABLE QString openSoundSettings();
 
 signals:
     void appsChanged();
     void boxAppChanged();
     void screenChanged();
     void carDataChanged();
+    void volumeChanged();
 
 private:
     void load();
@@ -82,5 +93,8 @@ private:
     QString m_error, m_profile, m_carData = "can", m_obdLink = "bt", m_obdUsb = "std";
     int m_w = 0, m_h = 0;
     int m_bx = 0, m_by = 0, m_bw = 0, m_bh = 0;   // the box on screen
+    int m_vol = 9, m_volMax = 15;                 // media volume in Android's steps (desktop: a pretend value)
+    bool m_volMuted = false;
+    void setVolumeLevel(int level);               // level < 0: toggle mute
     bool m_freeform = false;
 };

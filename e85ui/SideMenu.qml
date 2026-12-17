@@ -94,7 +94,7 @@ Item {
         w_info:   { title: "Info",   types: ["clock", "obc", "laptimer", "gear"] },
         w_media:  { title: "Media",  types: ["carplay", "volume"] },
         w_ctrl:   { title: "Controls", types: ["ctl_roof", "ctl_window", "ctl_volume", "ctl_bright", "ctl_climate"] } })
-    readonly property var titles: ({ root: "MENU", o_datasrc: "CAR DATA", o_obdlink: "OBD ADAPTER", o_obdusb: "USB ADAPTER", o_screen: "SCREEN SIZE", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", usbimport: "IMPORT FROM STORAGE", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "MODEL GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", cwidgets: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_car: "CAR",
+    readonly property var titles: ({ root: "MENU", o_datasrc: "CAR DATA", avolume: "VOLUME", o_avlevel: "VOLUME LEVEL", o_obdlink: "OBD ADAPTER", o_obdusb: "USB ADAPTER", o_screen: "SCREEN SIZE", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", usbimport: "IMPORT FROM STORAGE", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "MODEL GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", cwidgets: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_car: "CAR",
                                      w_info: "INFO", w_media: "MEDIA", w_ctrl: "CONTROLS", w_lamps: "LAMPS", p_lgroup: "LAMP GROUP", p_llamp: "SINGLE LAMP", p_llook: "STYLE", p_lshow: "WHEN TO SHOW", p_cgroup: "CONTROL GROUP", p_cvar: "BUTTONS", p_clook: "STYLE", themes: "THEME COLOURS", place: "PLACE WIDGET", shapes: "SHAPE",
                                      items: "WHAT'S ON SCREEN", zones: "POSITION", scale: "WIDTH AND HEIGHT", fine: "NUDGE" })
     readonly property var sizes: [ { n: "Small", f: 0.7 }, { n: "Medium", f: 1.0 }, { n: "Large", f: 1.25 } ]
@@ -1093,8 +1093,13 @@ Item {
                 if (!editorOn && carWidgets().length > 0)            // S2: only when the theme has animated widgets
                     add("page", "Widgets", "zcar", "cwidgets", "Change this theme's moving widgets")
                 if (editorOn) add("page", "Sport", "rpm", "sport", "What changes in Sport mode")      // car: Sport is seen by switching Sport mode on
-                add("page", "Sound", "music", "sound", "Volume, source, tone, wheel keys")
-                add("page", "Phone", "carplay", "phone", "Phone status and test connection")
+                if (onAndroid) {                    // Android app: Android's own media volume instead of Sound and Phone
+                    Apps.refreshVolume()
+                    add("page", "Volume", "speaker", "avolume", volHint())
+                } else {
+                    add("page", "Sound", "music", "sound", "Volume, source, tone, wheel keys")
+                    add("page", "Phone", "carplay", "phone", "Phone status and test connection")
+                }
                 add("page", "Settings", "settings", "settings", "Units, camera, menu, display")
                 if (onAndroid) {                    // Android app only: the screen's shape, and back to the head unit
                     add("page", "Screen size", "display", "o_screen", "Now: " + optLabel("screen"))
@@ -1158,10 +1163,21 @@ Item {
                 add("action", ut[i].name, "layout", "usbone|" + ut[i].file, uh)
             }
             if (ut.length === 0) {
-                add("head", "NO THEME FILES FOUND", "", "", "")
-                add("head", "PUT .E85THEME FILES IN E85/THEMES OR DOWNLOAD, ON THIS DEVICE OR A USB STICK", "", "", "")
+                add("head", "NO THEME FILES FOUND IN THE USUAL FOLDERS", "", "", "")
             }
             add("action", "Look again", "back", "usbrescan", "Checks the storage and any USB stick again")
+            var sp = Packages.storagePlaces()               // browse any folder on this device or a stick
+            add("head", "BROWSE", "", "", "")
+            for (i = 0; i < sp.length; ++i)
+                add("page", sp[i].name, "layout", "br|" + sp[i].path, sp[i].path)
+        } else if (page.indexOf("br|") === 0) {     // one folder: its folders, then its theme files
+            var bl = Packages.browse(page.substring(3)), nf = 0
+            for (i = 0; i < bl.length; ++i) {
+                if (bl[i].dir) add("page", bl[i].name, "layout", "br|" + bl[i].path, "Folder")
+                else { add("action", bl[i].name, "plus", "usbone|" + bl[i].path, "Theme file: tap to import and show it"); ++nf }
+            }
+            if (bl.length === 0) add("head", "THIS FOLDER IS EMPTY", "", "", "")
+            else if (nf === 0) add("head", "NO THEME FILES HERE: OPEN A FOLDER", "", "", "")
         } else if (page === "cwidgets") {           // S2 car Widgets menu: saved in the car's settings for this theme, never in the theme
             var zw = carWidgets(), zkeys = [["ground_on", "Ground"], ["edging_on", "Edging"], ["prop1_on", "Prop 1"], ["prop2_on", "Prop 2"], ["fx1_on", "FX 1"], ["fx2_on", "FX 2"], ["glow", "Glow"]]
             for (i = 0; i < zw.length; ++i) {
@@ -1215,6 +1231,14 @@ Item {
             add("page", "Wheel keys", "settings", "o_awheel", "Now: " + optLabel("awheel"))
             if (editorOn) add("page", "Edge strip", "display", "o_astrip", "Now: " + optLabel("astrip"))      // a theme look: FDC2 Studio
             add("action", "Reset tone", "back", "atonereset", "Back to flat and centred")
+        } else if (page === "avolume") {            // Android app: the media volume (Maps, Spotify, FDC2)
+            Apps.refreshVolume()
+            add("action", "Louder", "up", "avup", volHint())
+            add("action", "Quieter", "down", "avdn", volHint())
+            add("action", Apps.volumeMuted ? "Unmute" : "Mute", Apps.volumeMuted ? "mute" : "speaker", "avmute",
+                Apps.volumeMuted ? "Sound is muted" : "Sound is on")
+            add("page", "Volume level", "speaker", "o_avlevel", "Now: " + optLabel("avlevel"))
+            add("action", "Android sound settings", "settings", "sndset", "Ringtone, alarms, notifications ...")
         } else if (page === "tone") {
             add("head", "BASS, TREBLE, BALANCE AND FADE ARE ON THE RIGHT", "", "", "")
             add("action", "Reset tone", "back", "atonereset", "Everything back to the middle")
@@ -1534,6 +1558,7 @@ Item {
         case "datasrc": return !(onAndroid && Apps.carData === "obd") ? "CAN bus"
                                : (Apps.obdLink !== "usb" ? "OBD-II, ELM327 Bluetooth" : (Apps.obdUsb === "esp32" ? "OBD-II, USB, ESP32" : "OBD-II, USB"))
         case "obdlink": return onAndroid && Apps.obdLink === "usb" ? "USB" : "ELM327 Bluetooth"
+        case "avlevel": return onAndroid ? (Apps.volumeMuted ? "Muted" : Apps.volume + "%") : ""
         case "obdusb": return onAndroid && Apps.obdUsb === "esp32" ? "ESP32 (ELM327 over USB)" : "Standard OBD USB"
         case "screen": return screenName()
         case "rotation": return Config.screenRotation + "°"
@@ -1584,6 +1609,7 @@ Item {
         case "iconpack": return pairs(["oem", "cartoon", "realistic", "neon", "blueprint", "retro", "glass"], ["FDC2 OEM", "Cartoon", "Realistic", "Neon", "Blueprint", "Retro pixel", "Glass"])
         case "reduce": return onOff
         case "datasrc": return pairs(["can", "obd"], ["CAN bus", "OBD-II"])
+        case "avlevel": return pairs([0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100], ["0%", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"])
         case "obdlink": return pairs(["bt", "usb"], ["ELM327 Bluetooth", "USB"])
         case "obdusb": return pairs(["std", "esp32"], ["Standard OBD USB", "ESP32 (ELM327 over USB)"])
         case "screen": return [{ v: "", n: "Fill the screen" }].concat(Profiles.list.map(function(p) { return { v: p.id, n: p.name } }))
@@ -1625,6 +1651,7 @@ Item {
         case "reduce": return Config.reduceMotion
         case "datasrc": return onAndroid ? Apps.carData : "can"
         case "obdlink": return onAndroid ? Apps.obdLink : "bt"
+        case "avlevel": return onAndroid ? Math.round(Apps.volume / 10) * 10 : 0
         case "obdusb": return onAndroid ? Apps.obdUsb : "std"
         case "screen": return onAndroid ? Apps.screenProfile : ""
         case "rotation": return Config.screenRotation
@@ -1669,6 +1696,7 @@ Item {
         case "datasrc": Apps.setCarData(v); Qt.callLater(refillKeep); break     // OBD shows its adapter rows
         case "obdlink": Apps.setObdLink(v); Qt.callLater(refillKeep); break     // USB shows its own row
         case "obdusb": Apps.setObdUsb(v); break
+        case "avlevel": Apps.setVolumePercent(v); break
         case "screen": setScreen(v); break
         case "rotation": Config.setScreenRotation(v); break
         case "dual": Config.setDualDisplay(v); break
@@ -1772,6 +1800,8 @@ Item {
     function infoText() {                       // shown under the big icon when a row is highlighted
         if (cur === null) return ""
         if (cur.kind === "choice") return descFor()
+        if (cur.arg.indexOf("br|") === 0) return "Opens this folder: " + cur.arg.substring(3)
+        if (cur.arg.indexOf("usbone|") === 0) return "Imports this theme and shows it: " + cur.arg.substring(7)
         switch (cur.arg) {
         case "o_datasrc": return "Where the car data comes from: the CAN bus (the car's own network) or the OBD-II socket "
                                  + "under the dashboard. Open it to see what each one gives you."
@@ -1783,11 +1813,27 @@ Item {
                                  + "card: in E85/themes (where the FDC2 Studio exports them), Download or Documents."
         case "storageallow": return "Android asks you to let FDC2 read files. On newer Android this is a switch called "
                                     + "\"All files access\" (or \"Allow access to manage all files\"): turn it on, then come back."
+        case "avolume": case "avup": case "avdn": case "avmute": case "o_avlevel":
+            return "Android's media volume: what Maps, Spotify and the other apps play at.\n\nNow: "
+                   + (Apps.volumeMuted ? "muted" : Apps.volume + "%")
+        case "sndset": return "Opens Android's sound settings in the app window: ringtone, alarm and notification volumes."
         case "exithu": return "Opens the head unit's own home screen. Press Home to come back to FDC2."
         case "bt": return "Opens Android's Bluetooth settings in the app window. Pair your OBD adapter there, or connect a "
                           + "phone. Tap the app window afterwards to bring your app back."
         }
         return ""
+    }
+    function volHint() { return Apps.volumeMuted ? "Muted" : "Media volume " + Apps.volume + "%" }
+    function volRefresh() {                     // after a volume button: new hints, Mute/Unmute label, right-hand text
+        setHint("avup", volHint()); setHint("avdn", volHint())
+        for (var i = 0; i < lm.count; ++i)
+            if (lm.get(i).arg === "avmute") {
+                lm.setProperty(i, "label", Apps.volumeMuted ? "Unmute" : "Mute")
+                lm.setProperty(i, "icon", Apps.volumeMuted ? "mute" : "speaker")
+                lm.setProperty(i, "hint", Apps.volumeMuted ? "Sound is muted" : "Sound is on")
+            }
+        setHint("o_avlevel", "Now: " + optLabel("avlevel"))
+        updateCur()
     }
     function storageOk() { return !onAndroid || Apps.hasStorageAccess() }
     function refillKeep() {                     // rebuild the list after a choice that adds or removes rows
@@ -2047,6 +2093,10 @@ Item {
     function doAction(a) {
         // head unit: the theme editor actions do nothing (they live in the FDC2 Studio)
         if (!editorOn && ["create", "editstyle", "colours", "newpreset", "discard", "savecurrent", "namesave"].indexOf(a) >= 0) return
+        if (a === "avup") { Apps.nudgeVolume(1); volRefresh(); return }
+        if (a === "avdn") { Apps.nudgeVolume(-1); volRefresh(); return }
+        if (a === "avmute") { Apps.toggleVolumeMute(); volRefresh(); return }
+        if (a === "sndset") { var ve = Apps.openSoundSettings(); if (ve !== "") toastShow("Could not open it: " + ve); else close(); return }
         if (a === "bt") { var be = Apps.openBluetooth(); if (be !== "") toastShow("Could not open it: " + be); else close(); return }
         if (a === "exithu") { var e = Apps.exitToHeadUnit(); if (e !== "") toastShow("Could not open it: " + e); else close(); return }
         if (a === "wgreset") { Config.clearWidgetOverrides(Layouts.activeKey); fill(); toastShow("Back to the theme's own settings"); return }
@@ -2322,6 +2372,7 @@ Item {
     function headTitle() {
         if (page === "place") return (wEditId !== "" ? "EDIT  " : "PLACE  ") + wTypeName().toUpperCase()
         if (page === "root" && styling) return "THEME EDITOR - DRAFT"
+        if (page.indexOf("br|") === 0) { var bp = page.split("/"); return (bp[bp.length - 1] || "BROWSE").toUpperCase() }
         return titles[page] || ""
     }
 
@@ -2768,7 +2819,7 @@ Item {
                 font.bold: true
                 color: Theme.text
                 text: sm.pmode === "place" ? sm.wTypeName() + "  >  " + sm.zoneLabel()
-                      : (sm.pmode === "mini" ? Layouts.activeName : (sm.cur ? sm.cur.label : (sm.titles[sm.page] || "")))
+                      : (sm.pmode === "mini" ? Layouts.activeName : (sm.cur ? sm.cur.label : sm.headTitle()))
             }
             FitText {
                 x: pvCol.m; y: pvTitle.y + pvTitle.height

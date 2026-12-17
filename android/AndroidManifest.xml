@@ -1,6 +1,7 @@
 <?xml version="1.0"?>
 <!-- FDC2 for Android. Qt fills in the INSERT placeholders when it builds the APK. -->
-<manifest package="com.fdc2.cluster" xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- The package name (com.fdc2.cluster) comes from QT_ANDROID_PACKAGE_NAME in headunit/CMakeLists.txt. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
     android:installLocation="auto"
     android:versionCode="-- %%INSERT_VERSION_CODE%% --"
     android:versionName="-- %%INSERT_VERSION_NAME%% --">

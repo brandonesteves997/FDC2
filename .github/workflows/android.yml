@@ -8,12 +8,14 @@ on:
     paths: ['android/**', 'e85ui/**', 'headunit/**', 'themes/**', 'defaults/**', 'CMakeLists.txt', '.github/workflows/android.yml']
 
 env:
-  QT_VERSION: 6.5.3
-  NDK_VERSION: 25.1.8937393
+  # Qt 6.12 builds for Android 9 (API 28) up to Android 17 (API 37); the app targets Android 16 (API 36).
+  QT_VERSION: 6.12.1
+  NDK_VERSION: 30.0.16248370
+  BUILD_TOOLS: 36.0.0
 
 jobs:
   apk:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -22,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '17' }
+        with: { distribution: temurin, java-version: '21' }
 
       - name: Qt for the build machine (its tools run here)
         uses: jurplel/install-qt-action@v4
@@ -30,7 +32,8 @@ jobs:
           version: ${{ env.QT_VERSION }}
           host: linux
           target: desktop
-          arch: gcc_64
+          arch: linux_gcc_64
+          aqtversion: '==3.3.*'
           modules: qtquick3d qtshadertools
           dir: ${{ github.workspace }}/qt-host
           cache: true
@@ -39,9 +42,10 @@ jobs:
         uses: jurplel/install-qt-action@v4
         with:
           version: ${{ env.QT_VERSION }}
-          host: linux
+          host: all_os
           target: android
           arch: android_${{ matrix.abi }}
+          aqtversion: '==3.3.*'
           modules: qtquick3d qtshadertools
           dir: ${{ github.workspace }}/qt-android
           cache: true
@@ -49,12 +53,8 @@ jobs:
       - name: Android SDK and NDK
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-33" "build-tools;33.0.2" "ndk;${NDK_VERSION}"
-          # Qt 6.5 old Gradle plugin cannot read newest platforms; keep android-33 only.
-          for p in "$ANDROID_HOME"/platforms/*; do
-            [ "$(basename "$p")" = "android-33" ] || rm -rf "$p"
-          done
-          ls "$ANDROID_HOME/platforms"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;${BUILD_TOOLS}" "ndk;${NDK_VERSION}"
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
 
       - name: Configure
         run: |
@@ -75,10 +75,10 @@ jobs:
           SRC="build/headunit/android-build/e85-headunit.apk"
           [ -f "$SRC" ] || SRC="$(find build -name '*.apk' | head -1)"
           echo "Using $SRC"
-          BT="$ANDROID_HOME/build-tools/33.0.2"
+          BT="$ANDROID_HOME/build-tools/${BUILD_TOOLS}"
           keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
             -alias fdc2debug -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FDC2 Debug"
-          "$BT/zipalign" -p -f 4 "$SRC" aligned.apk
+          "$BT/zipalign" -P 16 -f 4 "$SRC" aligned.apk     # 16 KB pages: needed on newer phones
           "$BT/apksigner" sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android \
             --out out/fdc2-${{ matrix.abi }}.apk aligned.apk
           "$BT/apksigner" verify --verbose out/fdc2-${{ matrix.abi }}.apk

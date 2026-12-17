@@ -217,3 +217,60 @@ QStringList AppLauncher::storageRoots()
     return {};
 #endif
 }
+
+void AppLauncher::refreshVolume()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    const QStringList v = QJniObject::callStaticObjectMethod(kJavaClass, "volumeInfo",
+        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString().split(',');
+    if (v.size() == 3) {
+        m_vol = v[0].toInt();
+        m_volMax = qMax(1, v[1].toInt());
+        m_volMuted = v[2] == "1";
+    }
+#endif
+    emit volumeChanged();
+}
+
+void AppLauncher::setVolumeLevel(int level)
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    QJniObject::callStaticObjectMethod(kJavaClass, "setVolume", "(Landroid/content/Context;I)Ljava/lang/String;",
+                                       ctx.object(), jint(level));
+#else
+    if (level < 0) m_volMuted = !m_volMuted;
+    else { m_vol = qBound(0, level, m_volMax); m_volMuted = false; }
+#endif
+    refreshVolume();
+}
+
+void AppLauncher::nudgeVolume(int dir)
+{
+    refreshVolume();
+    setVolumeLevel(qBound(0, m_vol + (dir > 0 ? 1 : -1), m_volMax));
+}
+
+void AppLauncher::setVolumePercent(int percent)
+{
+    refreshVolume();
+    setVolumeLevel(qRound(qBound(0, percent, 100) * m_volMax / 100.0));
+}
+
+void AppLauncher::toggleVolumeMute()
+{
+    setVolumeLevel(-1);
+}
+
+QString AppLauncher::openSoundSettings()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    return QJniObject::callStaticObjectMethod(kJavaClass, "openSoundSettings",
+        "(Landroid/content/Context;IIII)Ljava/lang/String;", ctx.object(),
+        jint(m_bx), jint(m_by), jint(m_bx + m_bw), jint(m_by + m_bh)).toString();
+#else
+    return QStringLiteral("only on Android");
+#endif
+}
