@@ -1,4 +1,4 @@
-# Builds the FDC2 Android app (a debug APK) for arm64 (phones, most head units) and x86_64 (BlueStacks, emulators).
+# Builds the FDC2 Android app (a debug APK) for arm64 (phones, most head units), armv7 (32-bit head units) and x86_64 (BlueStacks, emulators).
 # Run it from GitHub: Actions > "Android APK" > Run workflow. The APKs are under "Artifacts" when it finishes.
 name: Android APK
 
@@ -12,6 +12,7 @@ env:
   QT_VERSION: 6.12.1
   NDK_VERSION: 30.0.16248370
   BUILD_TOOLS: 36.0.0
+  SHIZUKU_VERSION: 13.1.5
 
 jobs:
   apk:
@@ -19,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        abi: [arm64_v8a, x86_64]
+        abi: [arm64_v8a, armv7, x86_64]   # armv7: 32-bit head units
     steps:
       - uses: actions/checkout@v4
 
@@ -55,6 +56,15 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;${BUILD_TOOLS}" "ndk;${NDK_VERSION}"
           ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+
+      - name: Shizuku libraries (apps inside the app window)
+        run: |
+          mkdir -p android/libs
+          for a in api provider aidl shared; do
+            curl -fsSL -o "android/libs/shizuku-$a-${SHIZUKU_VERSION}.aar" \
+              "https://repo1.maven.org/maven2/dev/rikka/shizuku/$a/${SHIZUKU_VERSION}/$a-${SHIZUKU_VERSION}.aar"
+          done
+          ls -l android/libs
 
       - name: Configure
         run: |

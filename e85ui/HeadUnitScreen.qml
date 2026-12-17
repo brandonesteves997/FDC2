@@ -315,6 +315,8 @@ Item {
         suppressed: win.menuShown
         clusterTestOn: win.clusterTestOn
         onClusterTest: (on) => win.clusterTestOn = on
+        // Android: an app shown inside the app window is hidden while the menu is open (it would cover the menu)
+        onShownChanged: if (typeof Apps !== "undefined" && Apps.available) Apps.menuOpen = shown
     }
 
     // ---- empty style hint ----

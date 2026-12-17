@@ -31,6 +31,11 @@ class AppLauncher : public QObject
     Q_PROPERTY(QString obdUsb READ obdUsb NOTIFY carDataChanged)     // "std" | "esp32"
     Q_PROPERTY(int volume READ volume NOTIFY volumeChanged)          // Android media volume, 0..100 %
     Q_PROPERTY(bool volumeMuted READ volumeMuted NOTIFY volumeChanged)
+    // Apps inside the window (AppWindow.java + Shizuku): "ready", "no-shizuku", "no-permission", "old-android",
+    // "old-shizuku"; on the desktop always "unavailable". inlineError: why the last try did not work ("" = fine).
+    Q_PROPERTY(QString inlineState READ inlineState NOTIFY inlineChanged)
+    Q_PROPERTY(QString inlineError READ inlineError NOTIFY inlineChanged)
+    Q_PROPERTY(bool menuOpen READ menuOpen WRITE setMenuOpen NOTIFY menuOpenChanged)   // the side menu is showing
 
 public:
     explicit AppLauncher(const QString &dataDir, QObject *parent = nullptr);
@@ -48,6 +53,10 @@ public:
     QString obdUsb() const { return m_obdUsb; }
     int volume() const { return m_volMax > 0 ? qRound(100.0 * m_vol / m_volMax) : 0; }
     bool volumeMuted() const { return m_volMuted; }
+    QString inlineState() const { return m_inline; }
+    QString inlineError() const { return m_inlineError; }
+    bool menuOpen() const { return m_menuOpen; }
+    void setMenuOpen(bool on) { if (on != m_menuOpen) { m_menuOpen = on; emit menuOpenChanged(); } }
 
     Q_INVOKABLE void refresh();                                    // re-reads the installed apps
     // Opens the app in a window at x, y, w, h (screen pixels) and remembers it as the box's app.
@@ -75,6 +84,13 @@ public:
     Q_INVOKABLE void setVolumePercent(int percent);
     Q_INVOKABLE void toggleVolumeMute();
     Q_INVOKABLE QString openSoundSettings();
+    // Apps inside the window: check Shizuku again, ask for its permission ("" or why not), hide/show the app's
+    // picture (hidden while the side menu is over it)
+    Q_INVOKABLE void updateInline();
+    Q_INVOKABLE QString requestInline();
+    Q_INVOKABLE void setInlineVisible(bool on);
+    // Menu > App window > Choose the app: the app window shows its app list (an app inside it covers the window)
+    Q_INVOKABLE void requestPick() { emit pickRequested(); }
 
 signals:
     void appsChanged();
@@ -82,6 +98,9 @@ signals:
     void screenChanged();
     void carDataChanged();
     void volumeChanged();
+    void inlineChanged();
+    void menuOpenChanged();
+    void pickRequested();
 
 private:
     void load();
@@ -97,4 +116,7 @@ private:
     bool m_volMuted = false;
     void setVolumeLevel(int level);               // level < 0: toggle mute
     bool m_freeform = false;
+    QString m_inline = "unavailable", m_inlineError;
+    bool m_inlineUsed = false;
+    bool m_menuOpen = false;                    // an app is shown inside the window (its picture follows the box)
 };

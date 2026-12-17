@@ -11,6 +11,7 @@
 #include <QJniObject>
 #include <QtCore/qcoreapplication_platform.h>
 static const char *kJavaClass = "com/fdc2/cluster/AppLauncher";
+static const char *kWindowClass = "com/fdc2/cluster/AppWindow";
 #endif
 
 AppLauncher::AppLauncher(const QString &dataDir, QObject *parent)
@@ -83,6 +84,22 @@ bool AppLauncher::open(const QVariantMap &app, int x, int y, int w, int h)
     if (pkg.isEmpty() || cls.isEmpty())
         return false;
     m_error.clear();
+    if (m_inline == "ready") {                    // the app inside the window, at the window's size
+#ifdef Q_OS_ANDROID
+        QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+        QJniObject::callStaticMethod<void>(kWindowClass, "open",
+            "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;IIII)V", ctx.object(),
+            QJniObject::fromString(pkg).object<jstring>(), QJniObject::fromString(cls).object<jstring>(),
+            jint(x), jint(y), jint(w), jint(h));
+#endif
+        qInfo("Apps: open %s inside the window at %d,%d %dx%d", qPrintable(pkg), x, y, w, h);
+        m_inlineUsed = true;
+        m_bx = x; m_by = y; m_bw = w; m_bh = h;
+        m_box = app;
+        save();
+        emit boxAppChanged();
+        return true;
+    }
 #ifdef Q_OS_ANDROID
     QJniObject ctx = QNativeInterface::QAndroidApplication::context();
     const QJniObject err = QJniObject::callStaticObjectMethod(kJavaClass, "launch",
@@ -145,7 +162,17 @@ QString AppLauncher::exitToHeadUnit()
 
 void AppLauncher::setBoxRect(int x, int y, int w, int h)
 {
+    const bool moved = x != m_bx || y != m_by || w != m_bw || h != m_bh;
     m_bx = x; m_by = y; m_bw = w; m_bh = h;
+#ifdef Q_OS_ANDROID
+    if (moved && m_inlineUsed) {                  // the app's picture follows the window (screen shape, theme)
+        QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+        QJniObject::callStaticMethod<void>(kWindowClass, "move", "(Landroid/content/Context;IIII)V", ctx.object(),
+                                           jint(x), jint(y), jint(w), jint(h));
+    }
+#else
+    Q_UNUSED(moved)
+#endif
 }
 
 QString AppLauncher::openBluetooth()
@@ -272,5 +299,46 @@ QString AppLauncher::openSoundSettings()
         jint(m_bx), jint(m_by), jint(m_bx + m_bw), jint(m_by + m_bh)).toString();
 #else
     return QStringLiteral("only on Android");
+#endif
+}
+
+void AppLauncher::updateInline()
+{
+    QString st = QStringLiteral("unavailable"), err;
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    st = QJniObject::callStaticObjectMethod(kWindowClass, "state", "(Landroid/content/Context;)Ljava/lang/String;",
+                                            ctx.object()).toString();
+    err = QJniObject::callStaticObjectMethod(kWindowClass, "lastError", "()Ljava/lang/String;").toString();
+#else
+    if (qEnvironmentVariableIsSet("FDC2_FAKE_INLINE"))         // desktop test only
+        st = qEnvironmentVariable("FDC2_FAKE_INLINE");
+#endif
+    if (st != m_inline || err != m_inlineError) {
+        if (st != m_inline) qInfo("Apps: inside the window: %s", qPrintable(st));
+        m_inline = st;
+        m_inlineError = err;
+        emit inlineChanged();
+    }
+}
+
+QString AppLauncher::requestInline()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    return QJniObject::callStaticObjectMethod(kWindowClass, "requestPermission",
+        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
+#else
+    return QString();
+#endif
+}
+
+void AppLauncher::setInlineVisible(bool on)
+{
+#ifdef Q_OS_ANDROID
+    if (m_inlineUsed)
+        QJniObject::callStaticMethod<void>(kWindowClass, "setVisible", "(Z)V", jboolean(on));
+#else
+    Q_UNUSED(on)
 #endif
 }

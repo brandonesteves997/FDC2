@@ -31,6 +31,7 @@ Item {
     function openApp(app) {
         restored = true
         if (!live) return
+        Apps.updateInline()                  // inside the window if Shizuku is ready now, else the older ways
         var r = screenRect()
         Apps.setBoxRect(r.x, r.y, r.w, r.h)
         if (Apps.open(app, r.x, r.y, r.w, r.h))
@@ -41,7 +42,17 @@ Item {
         picking = true
     }
 
-    Component.onCompleted: if (live) Apps.refresh()      // the app list, and whether floating windows work here
+    Component.onCompleted: if (live) { Apps.refresh(); Apps.updateInline() }   // the apps; floating / inside windows
+    // Apps inside the window (Shizuku): checked every few seconds, so starting Shizuku is noticed without a restart
+    readonly property bool inside: Apps.inlineState === "ready"
+    Timer { interval: 3000; running: ab.live; repeat: true; onTriggered: Apps.updateInline() }
+    // the app's picture covers this box; hidden while the menu is open or the app list is showing
+    readonly property bool pictureShown: live && !picking && !Apps.menuOpen
+    onPictureShownChanged: Apps.setInlineVisible(pictureShown)
+    Connections {
+        target: Apps
+        function onPickRequested() { if (ab.live) ab.startPicking() }
+    }
     // keep Apps told where the box is, so Settings > Bluetooth can open in it too
     function reportRect() { if (live) { var r = screenRect(); Apps.setBoxRect(r.x, r.y, r.w, r.h) } }
     onWidthChanged: rectTimer.restart()
@@ -49,7 +60,7 @@ Item {
     Timer { id: rectTimer; interval: 400; running: true; onTriggered: ab.reportRect() }
     // the app last used comes back by itself once the screen has settled
     Timer {
-        interval: 1500; running: ab.live && !ab.restored && !!Apps.boxApp.pkg; repeat: false
+        interval: 2500; running: ab.live && !ab.restored && !!Apps.boxApp.pkg; repeat: false
         onTriggered: ab.openApp(Apps.boxApp)
     }
 
@@ -91,10 +102,13 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             font.pixelSize: ab.u * 0.045
-            color: Apps.lastError !== "" ? "#FF6B6B" : ab.dim
-            text: Apps.lastError !== "" ? "Could not open it: " + Apps.lastError
+            color: (Apps.lastError !== "" || Apps.inlineError !== "") ? "#FF6B6B" : ab.dim
+            text: Apps.inlineError !== "" ? Apps.inlineError
+                  : Apps.lastError !== "" ? "Could not open it: " + Apps.lastError
+                  : ab.inside ? "Tap to show  ·  hold to change app"
                   : (Apps.freeform ? "Tap to show  ·  hold to change app"
-                                   : "This device opens apps full screen. Press Home to come back.")
+                                   : "This device opens apps full screen. To show them inside this window, "
+                                     + "set up Shizuku: Menu > App window.")
         }
         MouseArea {
             anchors.fill: parent

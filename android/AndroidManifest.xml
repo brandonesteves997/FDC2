@@ -35,6 +35,13 @@
             <meta-data android:name="android.app.arguments" android:value="-- %%INSERT_APP_ARGUMENTS%% --"/>
             <meta-data android:name="android.app.extract_android_style" android:value="minimal"/>
         </activity>
+        <!-- Apps inside the app window: Shizuku hands FDC2 its connection through this (AppWindow.java) -->
+        <provider android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
     </application>
     <!-- Step 2: lets FDC2 see the other apps (Android 11+ hides them otherwise) -->
     <queries>

@@ -94,7 +94,7 @@ Item {
         w_info:   { title: "Info",   types: ["clock", "obc", "laptimer", "gear"] },
         w_media:  { title: "Media",  types: ["carplay", "volume"] },
         w_ctrl:   { title: "Controls", types: ["ctl_roof", "ctl_window", "ctl_volume", "ctl_bright", "ctl_climate"] } })
-    readonly property var titles: ({ root: "MENU", o_datasrc: "CAR DATA", avolume: "VOLUME", o_avlevel: "VOLUME LEVEL", o_obdlink: "OBD ADAPTER", o_obdusb: "USB ADAPTER", o_screen: "SCREEN SIZE", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", usbimport: "IMPORT FROM STORAGE", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "MODEL GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", cwidgets: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_car: "CAR",
+    readonly property var titles: ({ root: "MENU", o_datasrc: "CAR DATA", appwin: "APP WINDOW", avolume: "VOLUME", o_avlevel: "VOLUME LEVEL", o_obdlink: "OBD ADAPTER", o_obdusb: "USB ADAPTER", o_screen: "SCREEN SIZE", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", usbimport: "IMPORT FROM STORAGE", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "MODEL GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", cwidgets: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_car: "CAR",
                                      w_info: "INFO", w_media: "MEDIA", w_ctrl: "CONTROLS", w_lamps: "LAMPS", p_lgroup: "LAMP GROUP", p_llamp: "SINGLE LAMP", p_llook: "STYLE", p_lshow: "WHEN TO SHOW", p_cgroup: "CONTROL GROUP", p_cvar: "BUTTONS", p_clook: "STYLE", themes: "THEME COLOURS", place: "PLACE WIDGET", shapes: "SHAPE",
                                      items: "WHAT'S ON SCREEN", zones: "POSITION", scale: "WIDTH AND HEIGHT", fine: "NUDGE" })
     readonly property var sizes: [ { n: "Small", f: 0.7 }, { n: "Medium", f: 1.0 }, { n: "Large", f: 1.25 } ]
@@ -1101,7 +1101,9 @@ Item {
                     add("page", "Phone", "carplay", "phone", "Phone status and test connection")
                 }
                 add("page", "Settings", "settings", "settings", "Units, camera, menu, display")
-                if (onAndroid) {                    // Android app only: the screen's shape, and back to the head unit
+                if (onAndroid) {                    // Android app only: the app window, the screen's shape, back to the head unit
+                    Apps.updateInline()
+                    add("page", "App window", "carplay", "appwin", appWinHint())
                     add("page", "Screen size", "display", "o_screen", "Now: " + optLabel("screen"))
                     add("action", "Exit to head unit", "back", "exithu", "Back to the head unit's own home screen")
                 }
@@ -1148,6 +1150,14 @@ Item {
                     !storageOk() ? "Allow FDC2 to read this device's storage first"
                     : (nu > 0 ? nu + " theme" + (nu === 1 ? "" : "s") + " found: pick one" : "No theme files found on this device or a USB stick"))
             }
+        } else if (page === "appwin") {             // Android app: how apps show in the theme's app window
+            Apps.updateInline()
+            add("head", appWinHint().toUpperCase(), "", "", "")
+            if (Apps.inlineState === "no-permission")
+                add("action", "Allow FDC2 to use Shizuku", "check", "inlinereq", "Shizuku asks you to allow it")
+            if (Apps.inlineState !== "ready")
+                add("action", "Check again", "back", "inlinecheck", "After starting Shizuku")
+            add("action", "Choose the app", "carplay", "pickapp", Apps.boxApp.label ? "Now: " + Apps.boxApp.label : "None yet")
         } else if (page === "usbimport" && !storageOk()) {   // Android: FDC2 must be allowed to read the device's storage first
             add("head", "FDC2 CAN'T READ THIS DEVICE'S STORAGE YET", "", "", "")
             add("action", "Allow access to storage", "check", "storageallow", "Opens Android's permission screen for FDC2")
@@ -1813,6 +1823,17 @@ Item {
                                  + "card: in E85/themes (where the FDC2 Studio exports them), Download or Documents."
         case "storageallow": return "Android asks you to let FDC2 read files. On newer Android this is a switch called "
                                     + "\"All files access\" (or \"Allow access to manage all files\"): turn it on, then come back."
+        case "appwin": case "inlinecheck":
+            if (Apps.inlineState === "ready")
+                return "Apps open inside the theme's app window, at exactly its size, with the cluster around them."
+                       + (Apps.inlineError !== "" ? "\n\nLast problem: " + Apps.inlineError : "")
+            return "Apps can open inside the app window with Shizuku (free, no root).\n"
+                   + "1. Install Shizuku (Play Store).\n"
+                   + "2. Start it: Wireless debugging, or its adb command.\n"
+                   + "3. Tap Allow FDC2 to use Shizuku.\n"
+                   + "Start Shizuku again after each restart."
+        case "inlinereq": return "Shizuku shows a pop-up asking whether FDC2 may use it. Choose Allow all the time."
+        case "pickapp": return "Shows the list of apps in the app window. Tap one to put it there."
         case "avolume": case "avup": case "avdn": case "avmute": case "o_avlevel":
             return "Android's media volume: what Maps, Spotify and the other apps play at.\n\nNow: "
                    + (Apps.volumeMuted ? "muted" : Apps.volume + "%")
@@ -1822,6 +1843,15 @@ Item {
                           + "phone. Tap the app window afterwards to bring your app back."
         }
         return ""
+    }
+    function appWinHint() {                     // how apps show in the app window on this device
+        switch (Apps.inlineState) {
+        case "ready": return "Apps open inside the window"
+        case "no-permission": return "Shizuku is running: allow FDC2"
+        case "old-android": return "Needs Android 10 or newer"
+        case "old-shizuku": return "Shizuku needs updating"
+        }
+        return Apps.freeform ? "Floating windows (Shizuku not running)" : "Full screen (Shizuku not running)"
     }
     function volHint() { return Apps.volumeMuted ? "Muted" : "Media volume " + Apps.volume + "%" }
     function volRefresh() {                     // after a volume button: new hints, Mute/Unmute label, right-hand text
@@ -2093,6 +2123,9 @@ Item {
     function doAction(a) {
         // head unit: the theme editor actions do nothing (they live in the FDC2 Studio)
         if (!editorOn && ["create", "editstyle", "colours", "newpreset", "discard", "savecurrent", "namesave"].indexOf(a) >= 0) return
+        if (a === "inlinereq") { var ie = Apps.requestInline(); if (ie !== "") toastShow(ie); return }
+        if (a === "inlinecheck") { Apps.updateInline(); fill(); return }
+        if (a === "pickapp") { close(); Apps.requestPick(); return }
         if (a === "avup") { Apps.nudgeVolume(1); volRefresh(); return }
         if (a === "avdn") { Apps.nudgeVolume(-1); volRefresh(); return }
         if (a === "avmute") { Apps.toggleVolumeMute(); volRefresh(); return }
