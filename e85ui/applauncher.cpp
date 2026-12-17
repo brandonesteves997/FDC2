@@ -138,3 +138,22 @@ QString AppLauncher::exitToHeadUnit()
     return QStringLiteral("only on Android");
 #endif
 }
+
+void AppLauncher::setBoxRect(int x, int y, int w, int h)
+{
+    m_bx = x; m_by = y; m_bw = w; m_bh = h;
+}
+
+QString AppLauncher::openBluetooth()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    const QString err = QJniObject::callStaticObjectMethod(kJavaClass, "openBluetooth",
+        "(Landroid/content/Context;IIII)Ljava/lang/String;", ctx.object(),
+        jint(m_bx), jint(m_by), jint(m_bx + m_bw), jint(m_by + m_bh)).toString();
+    qInfo("Apps: Bluetooth settings at %d,%d %dx%d %s", m_bx, m_by, m_bw, m_bh, err.isEmpty() ? "ok" : qPrintable(err));
+    return err;
+#else
+    return QStringLiteral("only on Android");
+#endif
+}

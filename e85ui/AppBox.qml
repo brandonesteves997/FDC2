@@ -32,6 +32,7 @@ Item {
         restored = true
         if (!live) return
         var r = screenRect()
+        Apps.setBoxRect(r.x, r.y, r.w, r.h)
         if (Apps.open(app, r.x, r.y, r.w, r.h))
             picking = false
     }
@@ -41,6 +42,11 @@ Item {
     }
 
     Component.onCompleted: if (live) Apps.refresh()      // the app list, and whether floating windows work here
+    // keep Apps told where the box is, so Settings > Bluetooth can open in it too
+    function reportRect() { if (live) { var r = screenRect(); Apps.setBoxRect(r.x, r.y, r.w, r.h) } }
+    onWidthChanged: rectTimer.restart()
+    onHeightChanged: rectTimer.restart()
+    Timer { id: rectTimer; interval: 400; running: true; onTriggered: ab.reportRect() }
     // the app last used comes back by itself once the screen has settled
     Timer {
         interval: 1500; running: ab.live && !ab.restored && !!Apps.boxApp.pkg; repeat: false
@@ -108,7 +114,7 @@ Item {
             font.pixelSize: ab.u * 0.065; font.bold: true
             color: ab.ink
             elide: Text.ElideRight
-            text: "Choose an app for this box"
+            text: "Choose an app for this window"
         }
         GridView {
             id: grid

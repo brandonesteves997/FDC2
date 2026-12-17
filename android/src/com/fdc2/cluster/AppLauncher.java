@@ -100,11 +100,22 @@ public class AppLauncher {
 
     // Opens the app in a window at [left, top, right, bottom] (screen pixels). Returns "" or the error text.
     public static String launch(Context ctx, String pkg, String cls, int left, int top, int right, int bottom) {
+        Intent i = new Intent(Intent.ACTION_MAIN);
+        i.addCategory(Intent.CATEGORY_LAUNCHER);
+        i.setComponent(new ComponentName(pkg, cls));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        return startInBox(ctx, i, left, top, right, bottom);
+    }
+
+    // Opens Android's Bluetooth settings in the box (pair the OBD adapter or a phone). Returns "" or the error text.
+    public static String openBluetooth(Context ctx, int left, int top, int right, int bottom) {
+        Intent i = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return startInBox(ctx, i, left, top, right, bottom);
+    }
+
+    private static String startInBox(Context ctx, Intent i, int left, int top, int right, int bottom) {
         try {
-            Intent i = new Intent(Intent.ACTION_MAIN);
-            i.addCategory(Intent.CATEGORY_LAUNCHER);
-            i.setComponent(new ComponentName(pkg, cls));
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
             ActivityOptions o = ActivityOptions.makeBasic();
             if (Build.VERSION.SDK_INT >= 24 && right > left && bottom > top) {
                 o.setLaunchBounds(new Rect(left, top, right, bottom));
@@ -125,7 +136,7 @@ public class AppLauncher {
             ctx.startActivity(i, o.toBundle());
             return "";
         } catch (Throwable e) {
-            Log.w(TAG, "launch " + pkg + ": " + e);
+            Log.w(TAG, "start " + i + ": " + e);
             return e.toString();
         }
     }

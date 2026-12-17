@@ -1236,8 +1236,11 @@ Item {
                       ["Reduce motion", "active", "reduce"]]
             }
             if (onAndroid) st.unshift(["Car data", "obc", "datasrc"])     // Android app: CAN bus or OBD-II
-            for (i = 0; i < st.length; ++i)
+            for (i = 0; i < st.length; ++i) {
                 add("page", st[i][0], st[i][1], "o_" + st[i][2], "Now: " + optLabel(st[i][2]))
+                if (onAndroid && st[i][2] === "datasrc")      // Android app: pair the OBD adapter or a phone
+                    add("action", "Bluetooth", "phone", "bt", "Pair the OBD adapter or a phone")
+            }
             if (editorOn) add("action", "Apply & restart", "check", "apply", "Needed after rotation or dual display")
         } else if (page === "installer") {          // hidden: hold Settings for 5 seconds (set once when fitting the screen)
             add("head", "SCREEN FITTING", "", "", "")
@@ -1703,6 +1706,35 @@ Item {
                                       + "updated quickly. Best for the Z4's gauges, lamps and controls."
     readonly property string obdText: "OBD-II: reads the diagnostic socket under the dashboard through a plug-in OBD adapter. "
                                       + "Engine values only (speed, RPM, temperatures), updated more slowly. Easy to fit, no wiring."
+    // What each source can read (the box under the description; it scrolls with a finger)
+    readonly property var canParams: [
+        { h: "Read by FDC2 now" },
+        { t: "Engine speed (RPM)" }, { t: "Road speed" }, { t: "Throttle position" },
+        { t: "Coolant temperature" }, { t: "Oil temperature" }, { t: "Steering angle" },
+        { t: "Brake pedal" }, { t: "Sport button" }, { t: "Engine warning light (MIL)" },
+        { t: "Cruise control light" }, { t: "Overheat warning" }, { t: "DSC off / DSC working" },
+        { t: "Boost (add-on boost sensor)" },
+        { h: "On the CAN, not shown yet" },
+        { t: "Wheel speeds (each wheel)" }
+    ]
+    readonly property var obdParams: [
+        { h: "Standard OBD-II values" },
+        { t: "Engine speed (RPM)" }, { t: "Road speed" }, { t: "Throttle position" },
+        { t: "Coolant temperature" }, { t: "Intake air temperature" }, { t: "Engine load" },
+        { t: "Air flow (MAF)" }, { t: "Ignition timing advance" }, { t: "Fuel trims, short and long term" },
+        { t: "Oxygen sensors" }, { t: "Fuel system status" },
+        { h: "Faults" },
+        { t: "Engine fault codes, read and clear" }, { t: "Engine warning light (MIL)" }, { t: "Readiness monitors" },
+        { h: "From the adapter" },
+        { t: "Battery voltage" },
+        { h: "Note" },
+        { t: "Which values the car answers depends on its engine computer. Not on OBD: oil temperature, steering, brake, lights, doors." }
+    ]
+    function paramsNow() {
+        if (cur === null || cur.kind !== "choice") return []
+        var pc = parseChoice(cur.arg)
+        return pc.key === "datasrc" ? (pc.n === 0 ? canParams : obdParams) : []
+    }
     function infoText() {                       // shown under the big icon when a row is highlighted
         if (cur === null) return ""
         if (cur.kind === "choice") return descFor()
@@ -1712,6 +1744,8 @@ Item {
         case "o_screen": return "The shape of the screen the cluster is drawn for. On a screen of another shape the cluster keeps "
                                 + "its shape and the rest is black. \"Fill the screen\" stretches it instead."
         case "exithu": return "Opens the head unit's own home screen. Press Home to come back to FDC2."
+        case "bt": return "Opens Android's Bluetooth settings in the app window. Pair your OBD adapter there, or connect a "
+                          + "phone. Tap the app window afterwards to bring your app back."
         }
         return ""
     }
@@ -1966,6 +2000,7 @@ Item {
     function doAction(a) {
         // head unit: the theme editor actions do nothing (they live in the FDC2 Studio)
         if (!editorOn && ["create", "editstyle", "colours", "newpreset", "discard", "savecurrent", "namesave"].indexOf(a) >= 0) return
+        if (a === "bt") { var be = Apps.openBluetooth(); if (be !== "") toastShow("Could not open it: " + be); else close(); return }
         if (a === "exithu") { var e = Apps.exitToHeadUnit(); if (e !== "") toastShow("Could not open it: " + e); else close(); return }
         if (a === "wgreset") { Config.clearWidgetOverrides(Layouts.activeKey); fill(); toastShow("Back to the theme's own settings"); return }
         if (a === "restorethemes") { Layouts.restoreHidden(); fill(); toastShow("Built-in themes are back"); return }
@@ -3016,16 +3051,16 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: infoDesc.text === "" ? (parent.height - height) / 2 : parent.height * 0.04
                     visible: sm.pmode === "info"
-                    width: Math.min(parent.width, parent.height) * (infoDesc.text === "" ? 0.5 : 0.24); height: width
+                    width: Math.min(parent.width, parent.height) * (infoDesc.text === "" ? 0.5 : (paramBox.visible ? 0 : 0.24)); height: width
                     name: sm.cur ? sm.cur.icon : "menu"
                     color: Theme.accent; lineW: 1.6
                 }
                 Text {                          // plain-words description of the highlighted row (car data, screen size ...)
                     id: infoDesc
                     visible: sm.pmode === "info" && text !== ""
-                    anchors.top: bigInfoIcon.bottom; anchors.topMargin: sm.u * 0.04
+                    anchors.top: bigInfoIcon.bottom; anchors.topMargin: paramBox.visible ? 0 : sm.u * 0.04
                     width: parent.width
-                    height: parent.height - y
+                    height: paramBox.visible ? Math.min(descMeasure.implicitHeight, (parent.height - y) * 0.55) : parent.height - y
                     wrapMode: Text.WordWrap
                     elide: Text.ElideRight
                     horizontalAlignment: Text.AlignLeft
@@ -3033,6 +3068,56 @@ Item {
                     lineHeight: 1.15
                     color: Theme.text
                     text: sm.pmode === "info" ? sm.infoText() : ""
+                }
+                Text {                          // measures the description (no elide), so its box can fit the text
+                    id: descMeasure
+                    visible: false
+                    width: infoDesc.width
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: infoDesc.font.pixelSize
+                    lineHeight: infoDesc.lineHeight
+                    text: infoDesc.text
+                }
+                Rectangle {                     // what the highlighted source can read: drag with a finger, no scroll bar
+                    id: paramBox
+                    readonly property var rows: sm.pmode === "info" ? sm.paramsNow() : []
+                    visible: rows.length > 0
+                    anchors.top: infoDesc.bottom; anchors.topMargin: sm.u * 0.03
+                    width: parent.width
+                    height: Math.max(sm.u * 0.1, parent.height - y)
+                    radius: sm.u * 0.015
+                    color: Qt.rgba(0, 0, 0, 0.25)
+                    border.color: Theme.outline; border.width: 1
+                    clip: true
+                    Flickable {
+                        id: paramFlick
+                        anchors.fill: parent
+                        anchors.margins: sm.u * 0.025
+                        contentWidth: width
+                        contentHeight: paramCol.height
+                        flickableDirection: Flickable.VerticalFlick
+                        boundsBehavior: Flickable.StopAtBounds
+                        clip: true
+                        Connections { target: paramBox; function onRowsChanged() { paramFlick.contentY = 0 } }
+                        Column {
+                            id: paramCol
+                            width: paramFlick.width
+                            spacing: sm.u * 0.008
+                            Repeater {
+                                model: paramBox.rows
+                                delegate: Text {
+                                    required property var modelData
+                                    width: paramCol.width
+                                    wrapMode: Text.WordWrap
+                                    topPadding: modelData.h ? sm.u * 0.012 : 0
+                                    font.pixelSize: Math.max(11, sm.u * (modelData.h ? 0.03 : 0.034))
+                                    font.bold: !!modelData.h
+                                    color: modelData.h ? Theme.accent : Theme.text
+                                    text: modelData.h ? modelData.h.toUpperCase() : "\u2022  " + modelData.t
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
