@@ -1102,10 +1102,9 @@ Item {
                     add("page", "Phone", "carplay", "phone", "Phone status and test connection")
                 }
                 add("page", "Settings", "settings", "settings", "Units, camera, menu, display")
-                if (onAndroid) {                    // Android app only: the app window, the screen's shape, back to the head unit
-                    Apps.updateInline()
+                if (onAndroid) {                    // Android app only: the app window, back to the head unit (the screen's
+                    Apps.updateInline()             // size comes from the device itself)
                     add("page", "App window", "carplay", "appwin", appWinHint())
-                    add("page", "Screen size", "display", "o_screen", "Now: " + optLabel("screen"))
                     add("action", "Exit to head unit", "back", "exithu", "Back to the head unit's own home screen")
                 }
             }

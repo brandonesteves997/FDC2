@@ -36,13 +36,14 @@ void AppLauncher::load()
     if (!f.open(QIODevice::ReadOnly))
         return;
     const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
-    m_profile = o.value("screen_profile").toString();
-    m_w = o.value("screen_w").toInt();
-    m_h = o.value("screen_h").toInt();
-    if (m_w < 100 || m_h < 100) m_w = m_h = 0;
+    // The screen's shape is taken from the device on every start (the cluster fills it): a shape picked in older
+    // versions (Menu > Screen size, now gone) is not used any more.
+    m_profile.clear();
+    m_w = m_h = 0;
     m_box = o.value("box_app").toObject().toVariantMap();
     m_prev = o.value("prev_app").toObject().toVariantMap();
     m_promptOff = o.value("helper_prompt_off").toBool();
+    m_homeSkip = o.value("home_skip").toBool();
     m_appScale = qBound(40, o.value("app_scale").toInt(70), 150);
     m_carData = o.value("car_data").toString() == "obd" ? "obd" : "can";
     m_obdLink = o.value("obd_link").toString() == "usb" ? "usb" : "bt";
@@ -58,6 +59,7 @@ void AppLauncher::save() const
     o.insert("box_app", QJsonObject::fromVariantMap(m_box));
     o.insert("prev_app", QJsonObject::fromVariantMap(m_prev));
     o.insert("helper_prompt_off", m_promptOff);
+    o.insert("home_skip", m_homeSkip);
     o.insert("app_scale", m_appScale);
     o.insert("car_data", m_carData);
     o.insert("obd_link", m_obdLink);
@@ -413,19 +415,21 @@ QVariantMap AppLauncher::setupCheck() const
     static QString last;
     if (r != last) { qInfo("Apps: setup check (developer, Wi-Fi, notification): %s", qPrintable(r)); last = r; }
     if (r.isEmpty()) {          // the check itself failed: don't hold the wizard on a step it can't see
-        m["dev"] = true; m["wifi"] = true; m["notify"] = true;
+        m["dev"] = true; m["wifi"] = true; m["notify"] = true; m["home"] = true;
         return m;
     }
     const QStringList f = r.split(',');
     m["dev"] = f.value(0) == "1";
     m["wifi"] = f.value(1) == "1";
     m["notify"] = f.value(2) == "1";
+    m["home"] = f.value(3) != "0";
 #else
-    // desktop test only: FDC2_FAKE_SETUP="dev,wifi,notify", for example "1,0,1"
-    const QStringList f = qEnvironmentVariable("FDC2_FAKE_SETUP", "0,0,0").split(',');
+    // desktop test only: FDC2_FAKE_SETUP="dev,wifi,notify,home", for example "1,0,1,0"
+    const QStringList f = qEnvironmentVariable("FDC2_FAKE_SETUP", "0,0,0,1").split(',');
     m["dev"] = f.value(0) == "1";
     m["wifi"] = f.value(1) == "1";
     m["notify"] = f.value(2) == "1";
+    m["home"] = f.value(3) != "0";
 #endif
     return m;
 }

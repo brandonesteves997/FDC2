@@ -7,6 +7,7 @@
 //   screen_profile, screen_w, screen_h   the shape the cluster keeps (black bars on other screens); 0 = fill the screen
 //   box_app {pkg, cls, label, icon}      the app last opened in the box
 //   prev_app                             the app before it (the theme's Recent button swaps back to it)
+//   home_skip                            true: the setup wizard's "make FDC2 the home screen" step was skipped
 //   helper_prompt_off                    true: don't show the first-time "apps inside the window" prompt again
 //   car_data                             where the car data comes from: "can" (CAN bus) or "obd" (OBD-II)
 //   obd_link                             OBD adapter: "bt" (ELM327 over Bluetooth) or "usb"
@@ -44,6 +45,7 @@ class AppLauncher : public QObject
     Q_PROPERTY(QString helperStatus READ helperStatus NOTIFY inlineChanged)   // the last start / pairing result
     Q_PROPERTY(QString helperScript READ helperScript CONSTANT)               // for a computer: adb shell sh <this>
     // The first-time prompt (HelperSetup.qml) was answered "Don't ask again"
+    Q_PROPERTY(bool homeSkip READ homeSkip WRITE setHomeSkip NOTIFY inlineChanged)   // wizard: home screen step skipped
     Q_PROPERTY(bool helperPromptOff READ helperPromptOff WRITE setHelperPromptOff NOTIFY inlineChanged)
     Q_PROPERTY(bool menuOpen READ menuOpen WRITE setMenuOpen NOTIFY menuOpenChanged)   // the side menu is showing
 
@@ -70,6 +72,8 @@ public:
     QString helperStatus() const { return m_helperStatus; }
     QString helperScript() const;
     bool helperPromptOff() const { return m_promptOff; }
+    bool homeSkip() const { return m_homeSkip; }
+    void setHomeSkip(bool on) { if (on != m_homeSkip) { m_homeSkip = on; save(); emit inlineChanged(); } }
     void setHelperPromptOff(bool on) { if (on != m_promptOff) { m_promptOff = on; save(); emit inlineChanged(); } }
     bool menuOpen() const { return m_menuOpen; }
     void setMenuOpen(bool on) { if (on != m_menuOpen) { m_menuOpen = on; emit menuOpenChanged(); } }
@@ -108,8 +112,9 @@ public:
     Q_INVOKABLE void setInlineVisible(bool on);
     // Menu > App window > Choose the app: the app window shows its app list (an app inside it covers the window)
     Q_INVOKABLE void requestPick() { emit pickRequested(); }
-    // The setup wizard (HelperSetup.qml): what is done yet {dev, wifi, notify} (Developer options on, on Wi-Fi,
-    // FDC2's notification allowed), the Settings screens its buttons open ("about", "wifi", "notify", "debug"),
+    // The setup wizard (HelperSetup.qml): what is done yet {dev, wifi, notify, home} (Developer options on, on Wi-Fi,
+    // FDC2's notification allowed, FDC2 is the home screen app), the Settings screens its buttons open ("home",
+    // "about", "wifi", "notify", "debug"),
     // and showing it (the app window was tapped before it was set up, Menu > App window > Set up)
     Q_INVOKABLE QVariantMap setupCheck() const;
     Q_INVOKABLE void openSetting(const QString &what);
@@ -152,7 +157,7 @@ private:
     void setVolumeLevel(int level);               // level < 0: toggle mute
     QString m_inline = "unavailable", m_inlineError, m_helperStatus;
     int m_boxes = 0;
-    bool m_promptOff = false;
+    bool m_promptOff = false, m_homeSkip = false;
     int m_appScale = 70;
     bool m_inlineUsed = false;
     bool m_menuOpen = false;                    // an app is shown inside the window (its picture follows the box)

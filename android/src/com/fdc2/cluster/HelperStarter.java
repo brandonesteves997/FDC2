@@ -229,8 +229,8 @@ public class HelperStarter {
     }
 
     // ---- the setup wizard (HelperSetup.qml) checks these every second and moves on by itself ----
-    // "dev,wifi,notify": 1 or 0 each. dev: Developer options are on. wifi: joined to a Wi-Fi network (any, no
-    // internet needed). notify: FDC2 may show its pairing notification.
+    // "dev,wifi,notify,home": 1 or 0 each. dev: Developer options are on. wifi: joined to a Wi-Fi network (any, no
+    // internet needed). notify: FDC2 may show its pairing notification. home: FDC2 is the home screen app.
     public static String setupState(Context ctx) {
         boolean dev = false, wifi = false;
         try {   // USB debugging on means Developer options are on too (some devices only set that one)
@@ -250,13 +250,53 @@ public class HelperStarter {
             Log.w(TAG, "setup check, Wi-Fi: " + e);
         }
         boolean notify = Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(NOTIFY) == PackageManager.PERMISSION_GRANTED;
-        return (dev ? "1" : "0") + "," + (wifi ? "1" : "0") + "," + (notify ? "1" : "0");
+        return (dev ? "1" : "0") + "," + (wifi ? "1" : "0") + "," + (notify ? "1" : "0") + "," + (isHome(ctx) ? "1" : "0");
+    }
+
+    // FDC2 is the default home screen app (Home brings it back, it starts with the head unit)
+    public static boolean isHome(Context ctx) {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                Object rm = ctx.getSystemService(Class.forName("android.app.role.RoleManager"));
+                return (Boolean) rm.getClass().getMethod("isRoleHeld", String.class).invoke(rm, "android.app.role.HOME");
+            }
+            Intent i = new Intent(Intent.ACTION_MAIN);
+            i.addCategory(Intent.CATEGORY_HOME);
+            android.content.pm.ResolveInfo r = ctx.getPackageManager().resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY);
+            return r != null && r.activityInfo != null && ctx.getPackageName().equals(r.activityInfo.packageName);
+        } catch (Throwable e) {
+            Log.w(TAG, "home check: " + e);
+            return true;                                 // can't tell: don't hold the wizard on it
+        }
+    }
+
+    private static int homeAsks;
+
+    // Asks Android to make FDC2 the home screen app: its own "Set FDC2 as default home app?" question (Android 10+).
+    // Android stops showing that question after it was turned down twice, so from the second tap on this opens
+    // Settings' Home app list instead.
+    public static void requestHome(Context ctx) {
+        try {
+            Activity a = AppWindow.activity(ctx);
+            if (Build.VERSION.SDK_INT >= 29 && a != null && homeAsks++ == 0) {
+                Object rm = ctx.getSystemService(Class.forName("android.app.role.RoleManager"));
+                Intent req = (Intent) rm.getClass().getMethod("createRequestRoleIntent", String.class).invoke(rm, "android.app.role.HOME");
+                a.startActivityForResult(req, 4715);
+                return;
+            }
+            Intent i = new Intent(Settings.ACTION_HOME_SETTINGS);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+        } catch (Throwable e) {
+            Log.w(TAG, "home request: " + e);
+        }
     }
 
     // The wizard's buttons: "about" (Build number, for Developer options), "wifi", "notify" (asks for FDC2's
     // notification), "debug" (Developer options at Wireless debugging)
     public static void openSetting(Context ctx, String what) {
         try {
+            if (what.equals("home")) { requestHome(ctx); return; }
             if (what.equals("notify")) {
                 Activity a = AppWindow.activity(ctx);
                 if (a != null && Build.VERSION.SDK_INT >= 33) a.requestPermissions(new String[] { NOTIFY }, 4713);

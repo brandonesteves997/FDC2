@@ -31,8 +31,8 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
 - The app you last used comes back by itself once the app window's helper runs.
 - **Home screen:** press Home and Android asks which home app to use. Pick FDC2 and "Always". To undo it: Android
   Settings > Apps > Default apps > Home app.
-- **Screen size (black bars):** Menu > **Screen size**. Pick the screen the cluster is drawn for; on a screen of another
-  shape it keeps that shape and the rest is black. **Fill the screen** stretches it instead.
+- **Screen size:** taken from the device each time FDC2 starts; the cluster fills the whole screen. (There is no Screen
+  size setting in the Android app.)
 - **Bluetooth:** Menu > Settings > **Bluetooth** opens Android's Bluetooth settings in the app window (full screen until
   the app window is set up), to pair the OBD adapter or a phone.
 - **Exit to head unit:** Menu > **Exit to head unit** opens the head unit's own home screen. Home brings FDC2 back.
