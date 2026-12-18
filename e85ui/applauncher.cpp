@@ -76,9 +76,7 @@ void AppLauncher::refresh()
     const QJniObject json = QJniObject::callStaticObjectMethod(kJavaClass, "listApps",
         "(Landroid/content/Context;)Ljava/lang/String;", ctx.object());
     m_apps = QJsonDocument::fromJson(json.toString().toUtf8()).array().toVariantList();
-    m_freeform = QJniObject::callStaticMethod<jboolean>(kJavaClass, "freeformSupported",
-        "(Landroid/content/Context;)Z", ctx.object());
-    qInfo("Apps: %d apps, floating windows %s", int(m_apps.size()), m_freeform ? "yes" : "no");
+    qInfo("Apps: %d apps", int(m_apps.size()));
     emit appsChanged();
 #endif
 }
@@ -112,25 +110,16 @@ bool AppLauncher::open(const QVariantMap &app, int x, int y, int w, int h)
         emit boxAppChanged();
         return true;
     }
-#ifdef Q_OS_ANDROID
-    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
-    const QJniObject err = QJniObject::callStaticObjectMethod(kJavaClass, "launch",
-        "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;IIII)Ljava/lang/String;",
-        ctx.object(), QJniObject::fromString(pkg).object<jstring>(), QJniObject::fromString(cls).object<jstring>(),
-        jint(x), jint(y), jint(x + w), jint(y + h));
-    m_error = err.toString();
-    qInfo("Apps: open %s at %d,%d %dx%d %s", qPrintable(pkg), x, y, w, h,
-          m_error.isEmpty() ? "ok" : qPrintable(m_error));
-#else
+    // Not set up yet (or the helper is not running): no floating window, no full screen. Keep the choice and let
+    // the setup wizard (HelperSetup.qml) take over; the app opens inside the window once the helper runs.
     Q_UNUSED(x) Q_UNUSED(y) Q_UNUSED(w) Q_UNUSED(h)
-#endif
-    if (m_error.isEmpty()) {
-        rememberPrev(app);
-        m_box = app;
-        save();
-    }
+    qInfo("Apps: %s chosen, the app window is not set up (%s)", qPrintable(pkg), qPrintable(m_inline));
+    rememberPrev(app);
+    m_box = app;
+    save();
     emit boxAppChanged();
-    return m_error.isEmpty();
+    emit setupRequested();
+    return true;
 }
 
 void AppLauncher::forgetBoxApp()
@@ -188,9 +177,30 @@ void AppLauncher::setBoxRect(int x, int y, int w, int h)
 #endif
 }
 
+// A settings screen inside the app window (true), when the helper runs
+bool AppLauncher::settingsInWindow(const char *action)
+{
+#ifdef Q_OS_ANDROID
+    if (m_inline != "ready" || m_bw <= 0 || m_bh <= 0)
+        return false;
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    QJniObject::callStaticMethod<void>(kWindowClass, "openAction",
+        "(Landroid/content/Context;Ljava/lang/String;IIII)V", ctx.object(),
+        QJniObject::fromString(QString::fromLatin1(action)).object<jstring>(),
+        jint(m_bx), jint(m_by), jint(m_bw), jint(m_bh));
+    qInfo("Apps: %s inside the window", action);
+    return true;
+#else
+    Q_UNUSED(action)
+    return false;
+#endif
+}
+
 QString AppLauncher::openBluetooth()
 {
 #ifdef Q_OS_ANDROID
+    if (settingsInWindow("android.settings.BLUETOOTH_SETTINGS"))
+        return QString();
     QJniObject ctx = QNativeInterface::QAndroidApplication::context();
     const QString err = QJniObject::callStaticObjectMethod(kJavaClass, "openBluetooth",
         "(Landroid/content/Context;IIII)Ljava/lang/String;", ctx.object(),
@@ -306,6 +316,8 @@ void AppLauncher::toggleVolumeMute()
 QString AppLauncher::openSoundSettings()
 {
 #ifdef Q_OS_ANDROID
+    if (settingsInWindow("android.settings.SOUND_SETTINGS"))
+        return QString();
     QJniObject ctx = QNativeInterface::QAndroidApplication::context();
     return QJniObject::callStaticObjectMethod(kJavaClass, "openSoundSettings",
         "(Landroid/content/Context;IIII)Ljava/lang/String;", ctx.object(),
@@ -371,6 +383,37 @@ QString AppLauncher::helperScript() const
         "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
 #else
     return QStringLiteral("/sdcard/Android/data/com.fdc2.cluster/files/fdc2-helper.sh");
+#endif
+}
+
+QVariantMap AppLauncher::setupCheck() const
+{
+    QVariantMap m;
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    const QStringList f = QJniObject::callStaticObjectMethod(kStarterClass, "setupState",
+        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString().split(',');
+    m["dev"] = f.value(0) == "1";
+    m["wifi"] = f.value(1) == "1";
+    m["notify"] = f.value(2) == "1";
+#else
+    // desktop test only: FDC2_FAKE_SETUP="dev,wifi,notify", for example "1,0,1"
+    const QStringList f = qEnvironmentVariable("FDC2_FAKE_SETUP", "0,0,0").split(',');
+    m["dev"] = f.value(0) == "1";
+    m["wifi"] = f.value(1) == "1";
+    m["notify"] = f.value(2) == "1";
+#endif
+    return m;
+}
+
+void AppLauncher::openSetting(const QString &what)
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    QJniObject::callStaticMethod<void>(kStarterClass, "openSetting", "(Landroid/content/Context;Ljava/lang/String;)V",
+        ctx.object(), QJniObject::fromString(what).object<jstring>());
+#else
+    Q_UNUSED(what)
 #endif
 }
 

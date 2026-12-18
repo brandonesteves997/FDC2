@@ -319,7 +319,7 @@ Item {
         onShownChanged: if (typeof Apps !== "undefined" && Apps.available) Apps.menuOpen = shown
     }
 
-    // ---- Android app: first-time prompt for apps inside the app window (pairing with Wireless debugging) ----
+    // ---- Android app: the setup wizard for apps inside the app window (pairing with Wireless debugging) ----
     HelperSetup {
         anchors.fill: parent
         z: 48

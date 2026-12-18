@@ -21,15 +21,20 @@ its private folder on others. The themes that come with the repo are copied into
 ## Step 2: the app window
 On FDC2 OS the theme's CarPlay widget shows CarPlay. In the Android app the same widget is the **app window**: the place
 where other apps (Maps, Spotify ...) appear. The theme needs that widget for the app window to show.
-- **First time:** the app window lists your apps. Tap one and it opens in a floating window placed exactly over it.
+- **Setup wizard (first time):** FDC2 shows a step-by-step setup screen over the cluster (not in the menus) to set up
+  the app window: Developer options, Wi-Fi, FDC2's notification (Android 13+), then pairing with Wireless debugging.
+  Each step moves on by itself once done. **Later** closes it (tapping the app window opens it again),
+  **Don't ask again** stops it opening by itself. Menu > App window > **Set up step by step** opens it too.
+- **The app window lists your apps.** Tap one and it runs inside the window at exactly its size. FDC2 never uses
+  floating windows: until the app window is set up, tapping it opens the setup wizard.
 - **Tap the app window** to bring the app back. **Press and hold** it to pick a different app.
-- The app you last used comes back by itself when FDC2 starts.
+- The app you last used comes back by itself once the app window's helper runs.
 - **Home screen:** press Home and Android asks which home app to use. Pick FDC2 and "Always". To undo it: Android
   Settings > Apps > Default apps > Home app.
 - **Screen size (black bars):** Menu > **Screen size**. Pick the screen the cluster is drawn for; on a screen of another
   shape it keeps that shape and the rest is black. **Fill the screen** stretches it instead.
-- **Bluetooth:** Menu > Settings > **Bluetooth** opens Android's Bluetooth settings in the app window, to pair the OBD
-  adapter or a phone.
+- **Bluetooth:** Menu > Settings > **Bluetooth** opens Android's Bluetooth settings in the app window (full screen until
+  the app window is set up), to pair the OBD adapter or a phone.
 - **Exit to head unit:** Menu > **Exit to head unit** opens the head unit's own home screen. Home brings FDC2 back.
 - **Car data:** Menu > Settings > **Car data**: CAN bus or OBD-II. With OBD-II picked, two more rows appear:
   **OBD adapter** (ELM327 Bluetooth or USB) and, for USB, **USB adapter** (standard OBD USB, or ESP32: an ESP32 wired
@@ -48,13 +53,13 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
   exactly the size of the app window and FDC2 shows it there: fixed in the cluster, the right size, touches go straight
   to it. Needs Android 10 or newer. FDC2 starts a small helper of its own (`HelperServer`, running with adb's rights)
   through the device's Wireless debugging, the same way Shizuku does, so Shizuku is not needed.
-  Set up once (Android 11+): turn on Developer options, then Menu > **App window** > **Pair with Wireless debugging**.
-  FDC2 opens Developer options and shows a notification: turn on Wireless debugging, tap **Pair device with pairing
-  code**, pull down the notifications and type the 6 digits into FDC2's **Enter code**. FDC2 then starts the helper.
+  Set up once (Android 11+) with the setup wizard. Its last step: FDC2 opens Developer options and shows a
+  notification; turn on Wireless debugging, tap **Pair device with pairing code**, pull down the notifications and type
+  the 6 digits into FDC2's **Enter code**. FDC2 then starts the helper.
   After a restart FDC2 starts the helper by itself when it opens (it switches Wireless debugging on for a moment; Wi-Fi
   must be connected). **Start the helper** does it by hand. From a computer instead (any Android 10+ device):
   `adb shell sh /sdcard/Android/data/com.fdc2.cluster/files/fdc2-helper.sh`. Emulators with adb on 127.0.0.1:5555
-  (BlueStacks) are found without pairing. Until the helper runs, FDC2 falls back to floating windows or full screen.
+  (BlueStacks) are found without pairing.
   Menu > App window > **Choose the app** changes the app.
 - **Android buttons for themes:** in the FDC2 Studio, Parts > Controls > **Android buttons** (Back, Home, Recent,
   Head unit), as a full set, a single button or a sub menu, in the controls' styles. Back goes back in the app in the
@@ -65,9 +70,8 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
 - **Android versions:** built with Qt 6.12. It installs on Android 9 and newer (Android 13 head units, current phones
   up to Android 17) and targets Android 16, so newer phones don't show "built for an older version of Android".
 
-Floating windows need a device that allows them (most Android head units do; phones and BlueStacks usually don't). Where
-they are not allowed, the app opens full screen and Home brings you back to FDC2. The app window says which one you have.
-The floating window is a rectangle: for a turned or curved app window it is the biggest rectangle that fits inside it.
+The app inside the window is a rectangle: for a turned or curved app window it is the biggest rectangle that fits
+inside it.
 
 ## Libraries in the Android app
 Downloaded by the GitHub build (`.github/workflows/android.yml`), not kept in the repository:

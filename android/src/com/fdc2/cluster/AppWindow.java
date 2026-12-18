@@ -113,8 +113,17 @@ public class AppWindow {
 
     // ---- show an app inside the window at x, y, w x h (screen pixels) ----
     public static void open(Context ctx, String pkg, String cls, int left, int top, int width, int height) {
+        openTarget(ctx, pkg + "/" + cls, left, top, width, height);
+    }
+
+    // A screen by its intent action (Android's Bluetooth or sound settings), inside the window
+    public static void openAction(Context ctx, String action, int left, int top, int width, int height) {
+        openTarget(ctx, "action:" + action, left, top, width, height);
+    }
+
+    private static void openTarget(Context ctx, String target, int left, int top, int width, int height) {
         appCtx = ctx.getApplicationContext();
-        pending = pkg + "/" + cls;
+        pending = target;
         lastError = "";
         ui.post(() -> {
             place(ctx, left, top, width, height);

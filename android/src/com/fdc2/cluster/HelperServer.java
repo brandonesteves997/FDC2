@@ -23,7 +23,7 @@ import java.lang.reflect.Method;
 public class HelperServer {
     static final String TAG = "FDC2-HS";
     // Bumped when the helper's transactions change; FDC2 stops a helper with another version
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
 
     private static String pkg;
     private static Handler handler;

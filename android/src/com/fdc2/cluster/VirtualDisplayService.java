@@ -32,7 +32,7 @@ public class VirtualDisplayService extends Binder {
     // Binder transaction codes, shared with AppWindow
     static final int TX_CREATE = 1;     // in: Surface, w, h, dpi            out: displayId (-1 = failed), error text
     static final int TX_RESIZE = 2;     // in: w, h, dpi
-    static final int TX_LAUNCH = 3;     // in: "pkg/cls"                     out: error text ("" = ok)
+    static final int TX_LAUNCH = 3;     // in: "pkg/cls" or "action:<intent action>"  out: error text ("" = ok)
     static final int TX_TOUCH = 4;      // in: MotionEvent (one way)
     static final int TX_RELEASE = 5;    // the display is removed (its apps move back to the main screen)
     static final int TX_KEY = 6;        // in: key code, display id (-1 = the app window's display) (one way)
@@ -137,8 +137,11 @@ public class VirtualDisplayService extends Binder {
         if (display == null) return "no display yet";
         int id = display.getDisplay().getDisplayId();
         // NEW_TASK | RESET_TASK_IF_NEEDED: an app already open elsewhere is brought onto this display
+        // "action:..." opens a screen by its intent action (Android's Bluetooth or sound settings)
+        boolean action = component.startsWith("action:");
         java.lang.Process p = Runtime.getRuntime().exec(new String[] {
-            "am", "start", "--display", String.valueOf(id), "-f", "0x10200000", "-n", component });
+            "am", "start", "--display", String.valueOf(id), "-f", "0x10200000",
+            action ? "-a" : "-n", action ? component.substring(7) : component });
         StringBuilder out = new StringBuilder();
         BufferedReader r = new BufferedReader(new InputStreamReader(p.getErrorStream()));
         for (String line; (line = r.readLine()) != null; ) out.append(line).append('\n');

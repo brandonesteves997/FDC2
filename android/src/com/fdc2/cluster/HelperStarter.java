@@ -226,6 +226,45 @@ public class HelperStarter {
         return false;
     }
 
+    // ---- the setup wizard (HelperSetup.qml) checks these every second and moves on by itself ----
+    // "dev,wifi,notify": 1 or 0 each. dev: Developer options are on. wifi: joined to a Wi-Fi network (any, no
+    // internet needed). notify: FDC2 may show its pairing notification.
+    public static String setupState(Context ctx) {
+        boolean dev = false, wifi = false;
+        try {
+            dev = Settings.Global.getInt(ctx.getContentResolver(), "development_settings_enabled", 0) == 1;
+        } catch (Throwable ignored) {}
+        try {
+            ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+            for (Network n : cm.getAllNetworks()) {
+                NetworkCapabilities c = cm.getNetworkCapabilities(n);
+                if (c != null && c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) { wifi = true; break; }
+            }
+        } catch (Throwable ignored) {}
+        boolean notify = Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(NOTIFY) == PackageManager.PERMISSION_GRANTED;
+        return (dev ? "1" : "0") + "," + (wifi ? "1" : "0") + "," + (notify ? "1" : "0");
+    }
+
+    // The wizard's buttons: "about" (Build number, for Developer options), "wifi", "notify" (asks for FDC2's
+    // notification), "debug" (Developer options at Wireless debugging)
+    public static void openSetting(Context ctx, String what) {
+        try {
+            if (what.equals("notify")) {
+                Activity a = AppWindow.activity(ctx);
+                if (a != null && Build.VERSION.SDK_INT >= 33) a.requestPermissions(new String[] { NOTIFY }, 4713);
+                return;
+            }
+            Intent i = new Intent(what.equals("about") ? Settings.ACTION_DEVICE_INFO_SETTINGS
+                                  : what.equals("wifi") ? Settings.ACTION_WIFI_SETTINGS
+                                  : Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
+            if (what.equals("debug")) i.putExtra(":settings:fragment_args_key", "toggle_adb_wireless");
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+        } catch (Throwable e) {
+            Log.w(TAG, "open " + what + ": " + e);
+        }
+    }
+
     // ---- pairing ----
     // Menu > App window > Pair: shows the code notification and opens Developer options. "" or why not.
     public static String beginPairing(Context ctx) {

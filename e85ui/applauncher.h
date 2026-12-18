@@ -21,7 +21,6 @@ class AppLauncher : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool available READ available CONSTANT)            // true on Android only
-    Q_PROPERTY(bool freeform READ freeform NOTIFY appsChanged)     // the device can show apps in floating windows
     Q_PROPERTY(QVariantList apps READ apps NOTIFY appsChanged)     // [{pkg, cls, label, icon (file path)}]
     Q_PROPERTY(QVariantMap boxApp READ boxApp NOTIFY boxAppChanged) // the app in the box ({} = none yet)
     Q_PROPERTY(QString lastError READ lastError NOTIFY boxAppChanged)
@@ -49,7 +48,6 @@ public:
     explicit AppLauncher(const QString &dataDir, QObject *parent = nullptr);
 
     bool available() const;
-    bool freeform() const { return m_freeform; }
     QVariantList apps() const { return m_apps; }
     QVariantMap boxApp() const { return m_box; }
     QVariantMap prevApp() const { return m_prev; }
@@ -105,6 +103,12 @@ public:
     Q_INVOKABLE void setInlineVisible(bool on);
     // Menu > App window > Choose the app: the app window shows its app list (an app inside it covers the window)
     Q_INVOKABLE void requestPick() { emit pickRequested(); }
+    // The setup wizard (HelperSetup.qml): what is done yet {dev, wifi, notify} (Developer options on, on Wi-Fi,
+    // FDC2's notification allowed), the Settings screens its buttons open ("about", "wifi", "notify", "debug"),
+    // and showing it (the app window was tapped before it was set up, Menu > App window > Set up)
+    Q_INVOKABLE QVariantMap setupCheck() const;
+    Q_INVOKABLE void openSetting(const QString &what);
+    Q_INVOKABLE void requestSetup() { emit setupRequested(); }
     // The theme's Android buttons (Controls.qml, group "android"): "back", "home", "recent", "exit".
     // "" or why it did nothing. The app window (AppBox.qml) handles home and recent, and back while its list shows.
     Q_INVOKABLE QString navigate(const QString &what);
@@ -123,11 +127,13 @@ signals:
     void menuOpenChanged();
     void pickRequested();
     void navRequested(const QString &what);
+    void setupRequested();
 
 private:
     void load();
     void save() const;
-    void rememberPrev(const QVariantMap &app);    // the app in the box becomes the previous one (Recent button)
+    void rememberPrev(const QVariantMap &app);
+    bool settingsInWindow(const char *action);   // Bluetooth / sound settings inside the app window    // the app in the box becomes the previous one (Recent button)
 
     QString m_file;
     QVariantList m_apps;
@@ -138,7 +144,6 @@ private:
     int m_vol = 9, m_volMax = 15;                 // media volume in Android's steps (desktop: a pretend value)
     bool m_volMuted = false;
     void setVolumeLevel(int level);               // level < 0: toggle mute
-    bool m_freeform = false;
     QString m_inline = "unavailable", m_inlineError, m_helperStatus;
     int m_boxes = 0;
     bool m_promptOff = false;

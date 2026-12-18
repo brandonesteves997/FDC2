@@ -1,47 +1,71 @@
 import QtQuick
 
-// Android app: the first-time prompt for "apps inside the app window". Shown over the cluster (not in the menus)
-// when the theme has an app window and FDC2 has never been paired with Wireless debugging. It walks through the
-// one-time pairing, follows it while it happens, and closes itself once FDC2's helper runs.
-// "Not now" hides it until FDC2 next opens; "Don't ask again" for good (Menu > App window still has everything).
+// Android app: the setup wizard for the app window (apps inside the theme's box, at its exact size). A clear screen
+// over the cluster, one step at a time, never in the menus. It opens by itself the first time (until set up, or
+// "Don't ask again"), and whenever the app window is tapped before it is set up. Each step checks itself every
+// second and moves on by itself once done:
+//   1. Developer options on   2. on Wi-Fi (any network, a phone hotspot is fine)   3. FDC2's notification allowed
+//   (Android 13+)   4. pairing with Wireless debugging (the code goes into FDC2's notification)   then: done.
+// After that FDC2 starts its helper by itself (HelperStarter.java): when it opens and whenever Wi-Fi connects.
 Item {
     id: hs
     property real u: Math.min(width, height)
     property bool menuOpen: false              // the side menu is showing: stay out of its way
-    property string phase: "ask"               // ask | steps | done
-    property bool dismissed: false             // Not now (until FDC2 opens again)
+    property bool open: false
+    property bool started: false               // past the welcome page
+    property bool askNotify: false             // the notification step is part of this run (Android 13+, not allowed yet)
+    property bool autoShown: false             // opened by itself once this run already
+    property var chk: ({ dev: false, wifi: false, notify: true })
     property string note: ""                   // why the last tap did not go ahead
 
-    readonly property bool wanted: typeof Apps !== "undefined" && Apps.available && !dismissed
-                                   && (phase !== "ask" || (Apps.inlineState === "need-pair" && !Apps.helperPromptOff))
-    visible: wanted && !menuOpen
+    readonly property bool avail: typeof Apps !== "undefined" && Apps.available
+    readonly property string st: avail ? Apps.inlineState : ""
+    readonly property var steps: askNotify ? ["dev", "wifi", "notify", "pair"] : ["dev", "wifi", "pair"]
+    readonly property string step: !started ? "welcome"
+                                  : st === "ready" ? "done"
+                                  : st === "old-android" ? "old"
+                                  : st === "pc-only" ? "pc"
+                                  : !chk.dev ? "dev"
+                                  : !chk.wifi ? "wifi"
+                                  : !chk.notify ? "notify"
+                                  : "pair"
+    readonly property int stepNo: steps.indexOf(step) + 1
 
-    // follow the pairing while the prompt shows (the app window checks only every few seconds)
-    Timer {
-        interval: 1500; repeat: true; running: hs.visible
-        onTriggered: Apps.updateInline()
+    visible: open && !menuOpen
+    onStepChanged: note = ""
+
+    function show(fromTap) {
+        chk = Apps.setupCheck()
+        askNotify = !chk.notify
+        // paired before (only waiting for Wi-Fi) or tapped on the box: straight to the steps
+        started = fromTap && st !== "need-pair"
+        note = ""
+        open = true
     }
+    function begin() {
+        started = true
+        Apps.startHelper()                     // emulators (adb on 127.0.0.1:5555) or paired before: no steps needed
+    }
+    function close() { open = false }
+
+    // the first time: open by itself once FDC2 knows the helper was never set up
+    onStChanged: if (avail && st === "need-pair" && !autoShown && !Apps.helperPromptOff) { autoShown = true; show(false) }
     Connections {
-        target: typeof Apps !== "undefined" ? Apps : null
-        function onInlineChanged() {
-            if (hs.phase === "steps" && Apps.inlineState === "ready") { hs.phase = "done"; doneTimer.restart() }
-        }
+        target: hs.avail ? Apps : null
+        function onSetupRequested() { hs.show(true) }
     }
-    Timer { id: doneTimer; interval: 3000; onTriggered: hs.dismissed = true }
-
-    function pair() {
-        var e = Apps.pairHelper()
-        note = e
-        if (e === "") phase = "steps"
+    Timer {
+        interval: 1000; repeat: true; running: hs.open
+        onTriggered: { Apps.updateInline(); hs.chk = Apps.setupCheck() }
     }
 
     MouseArea { anchors.fill: parent }          // the cluster behind waits
-    Rectangle { anchors.fill: parent; color: "#000000"; opacity: 0.6 }
+    Rectangle { anchors.fill: parent; color: "#000000"; opacity: 0.75 }
 
     Item {
         id: card
         anchors.centerIn: parent
-        width: Math.min(parent.width * 0.86, hs.u * 1.5)
+        width: Math.min(parent.width * 0.9, hs.u * 1.7)
         height: col.height + hs.u * 0.1
         ShapeCard {
             anchors.fill: parent
@@ -54,64 +78,119 @@ Item {
             id: col
             x: hs.u * 0.05; y: hs.u * 0.05
             width: parent.width - 2 * x
-            spacing: hs.u * 0.03
+            spacing: hs.u * 0.028
+
+            // STEP 2 OF 4 and a bar per step
+            Row {
+                visible: hs.stepNo > 0
+                spacing: hs.u * 0.015
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    font.pixelSize: hs.u * 0.034; font.bold: true; font.letterSpacing: 1
+                    color: Theme.dimText
+                    text: "STEP " + hs.stepNo + " OF " + hs.steps.length + "   "
+                }
+                Repeater {
+                    model: hs.steps.length
+                    Rectangle {
+                        required property int index
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: hs.u * 0.07; height: hs.u * 0.012; radius: height / 2
+                        color: index < hs.stepNo ? Theme.accent : Qt.rgba(1, 1, 1, 0.18)
+                    }
+                }
+            }
 
             Text {
                 width: parent.width
                 wrapMode: Text.WordWrap
-                font.bold: true; font.pixelSize: hs.u * 0.06
+                font.bold: true; font.pixelSize: hs.u * 0.062
                 color: Theme.accent
-                text: hs.phase === "done" ? "All set"
-                      : hs.phase === "steps" ? "Pair FDC2 with Wireless debugging"
-                      : "Show apps inside the app window?"
+                text: ({ welcome: "Set up the app window",
+                         dev: "Turn on Developer options",
+                         wifi: "Connect to Wi-Fi",
+                         notify: "Allow FDC2's notification",
+                         pair: hs.st === "off" ? "Start the app window" : "Pair with Wireless debugging",
+                         done: "All set",
+                         old: "This device is too old",
+                         pc: "Start it from a computer" })[hs.step]
             }
             Text {
                 width: parent.width
                 wrapMode: Text.WordWrap
-                font.pixelSize: hs.u * 0.04
-                lineHeight: 1.15
+                font.pixelSize: hs.u * 0.042
+                lineHeight: 1.18
                 color: Theme.text
-                text: hs.phase === "done"
-                      ? "Apps now open inside the theme's app window. FDC2 starts its helper by itself from now on, "
-                        + "whenever it opens or Wi-Fi connects."
-                      : hs.phase === "steps"
-                      ? "1. Developer options must be on (Settings > About > tap Build number 7 times).\n"
-                        + "2. In Developer options, turn on Wireless debugging.\n"
-                        + "3. Tap Pair device with pairing code.\n"
-                        + "4. Pull down the notifications. In FDC2's, tap Enter code and type the 6 digits.\n"
-                        + "Then press Home to come back here."
-                      : "FDC2 can show Maps, Spotify and your other apps inside the theme's app window, at exactly "
-                        + "its size, with the cluster around them. It needs a one-time pairing with Android's Wireless "
-                        + "debugging (no other apps, no root). Wi-Fi must be connected."
+                text: ({
+                    welcome: "FDC2 can show Maps, Spotify and your other apps inside the theme's app window, at exactly "
+                             + "its size, with the cluster around them.\n\nThis takes about two minutes, once. You need "
+                             + "Wi-Fi: any network, it doesn't need internet (a phone hotspot is fine).",
+                    dev: "1. Tap OPEN SETTINGS.\n2. Find Build number (under About, sometimes inside Software "
+                         + "information).\n3. Tap Build number 7 times, until it says you are a developer.\n"
+                         + "4. Press Home to come back here.",
+                    wifi: "Join any Wi-Fi network. It doesn't need internet.\nIn the car: turn on your phone's hotspot "
+                          + "and connect to it.\n\nTap OPEN WI-FI, connect, then press Home to come back here.",
+                    notify: "In the next step you type a pairing code into FDC2's notification.\n\nTap ALLOW, then "
+                            + "Allow in the question that appears.",
+                    pair: hs.st === "off"
+                          ? "FDC2 is already paired. It starts the app window by itself whenever Wi-Fi connects. "
+                            + "If it doesn't, tap START NOW."
+                          : "1. Tap OPEN SETTINGS. In Developer options, switch Wireless debugging on (tap Allow).\n"
+                            + "2. Tap Pair device with pairing code. A 6-digit code appears.\n"
+                            + "3. Pull down the notifications from the top of the screen. In FDC2's, tap Enter code and "
+                            + "type the 6 digits.\nFDC2 finishes by itself.",
+                    done: "Apps now open inside the app window. From now on FDC2 starts it by itself, whenever it opens "
+                          + "or Wi-Fi connects. Nothing more to do.",
+                    old: "Apps inside the app window need Android 10 or newer.",
+                    pc: "Android 10 has no Wireless debugging. With the device connected to a computer that has adb, "
+                        + "run:\nadb shell sh " + (hs.avail ? Apps.helperScript : "") })[hs.step]
             }
             Text {                                   // what is happening, or why it did not go ahead
                 width: parent.width
                 visible: text !== ""
                 wrapMode: Text.WordWrap
-                font.pixelSize: hs.u * 0.038; font.bold: true
+                font.pixelSize: hs.u * 0.036; font.bold: true
                 color: hs.note !== "" ? "#FF6B6B" : Theme.dimText
-                text: hs.note !== "" ? hs.note : (hs.phase === "steps" ? Apps.helperStatus : "")
+                text: hs.note !== "" ? hs.note
+                      : hs.st === "starting" ? "Starting the app window ..."
+                      : (hs.step === "pair" && hs.avail) ? Apps.helperStatus
+                      : (hs.stepNo > 0 ? "FDC2 moves on by itself when this step is done." : "")
             }
             Row {
                 spacing: hs.u * 0.025
-                visible: hs.phase !== "done"
                 readonly property real bh: hs.u * 0.1
                 readonly property real bw: (col.width - 2 * spacing) / 3
-                ActionButton {
+                ActionButton {                       // the step's own action
                     width: parent.bw; height: parent.bh; highlight: true
-                    label: hs.phase === "steps" ? "OPEN SETTINGS" : (hs.note !== "" ? "TRY AGAIN" : "SET UP NOW")
-                    onClicked: hs.pair()
+                    visible: label !== ""
+                    label: ({ welcome: "START", dev: "OPEN SETTINGS", wifi: "OPEN WI-FI", notify: "ALLOW",
+                              pair: hs.st === "off" ? "START NOW" : "OPEN SETTINGS",
+                              done: Apps.boxApp.pkg ? "FINISH" : "CHOOSE AN APP", old: "", pc: "" })[hs.step]
+                    onClicked: {
+                        switch (hs.step) {
+                        case "welcome": hs.begin(); break
+                        case "dev": Apps.openSetting("about"); break
+                        case "wifi": Apps.openSetting("wifi"); break
+                        case "notify": Apps.openSetting("notify"); break
+                        case "pair":
+                            if (hs.st === "off") Apps.startHelper()
+                            else { var e = Apps.pairHelper(); hs.note = e }
+                            break
+                        case "done": hs.close(); if (!Apps.boxApp.pkg) Apps.requestPick(); break
+                        }
+                    }
                 }
                 ActionButton {
                     width: parent.bw; height: parent.bh
-                    label: hs.phase === "steps" ? "CLOSE" : "NOT NOW"
-                    onClicked: hs.dismissed = true
+                    visible: hs.step !== "done"
+                    label: hs.step === "welcome" ? "LATER" : "CLOSE"
+                    onClicked: hs.close()
                 }
                 ActionButton {
                     width: parent.bw; height: parent.bh
-                    visible: hs.phase === "ask"
+                    visible: hs.step === "welcome"
                     label: "DON'T ASK AGAIN"
-                    onClicked: { Apps.helperPromptOff = true; hs.dismissed = true }
+                    onClicked: { Apps.helperPromptOff = true; hs.close() }
                 }
             }
         }

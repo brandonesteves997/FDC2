@@ -1156,8 +1156,8 @@ Item {
             add("head", appWinHint().toUpperCase(), "", "", "")
             var hs = Apps.inlineState
             if (hs === "need-pair" || hs === "off" || hs === "starting") {
+                add("action", "Set up step by step", "settings", "hsetup", "The setup wizard")
                 add("action", "Start the helper", "check", "hstart", Apps.helperStatus !== "" ? Apps.helperStatus : "Uses Wireless debugging")
-                add("action", "Pair with Wireless debugging", "settings", "hpair", "Once: a code from Developer options")
             }
             if (hs !== "ready" && hs !== "old-android") {
                 add("action", "Start from a computer", "display", "hpc", "One adb line")
@@ -1835,16 +1835,17 @@ Item {
                        + "FDC2's helper is running until the device restarts."
                        + (Apps.inlineError !== "" ? "\n\nLast problem: " + Apps.inlineError : "")
             if (Apps.inlineState === "old-android")
-                return "Apps inside the app window need Android 10 or newer. Apps open in floating windows or full screen."
-            return "To open apps inside the app window, FDC2 starts a small helper of its own (no other app, no root).\n"
-                   + "1. Turn on Developer options (Settings > About > tap Build number 7 times).\n"
-                   + "2. Tap Pair with Wireless debugging and follow the notification.\n"
-                   + "After that FDC2 starts the helper by itself when it opens (Wi-Fi must be connected)."
+                return "Apps inside the app window need Android 10 or newer."
+            return "To open apps inside the app window, FDC2 starts a small helper of its own (no other app, no root). "
+                   + "Set up step by step walks you through it, once (about two minutes, Wi-Fi needed). "
+                   + "After that FDC2 starts the helper by itself when it opens and whenever Wi-Fi connects."
                    + (Apps.helperStatus !== "" ? "\n\nNow: " + Apps.helperStatus : "")
                    + (Apps.inlineError !== "" ? "\n\nLast problem: " + Apps.inlineError : "")
         case "hstart": return "Starts FDC2's helper through Wireless debugging (or adb on 127.0.0.1:5555 on emulators). "
                               + "If FDC2 was paired before it switches Wireless debugging on and off by itself."
                               + (Apps.helperStatus !== "" ? "\n\nNow: " + Apps.helperStatus : "")
+        case "hsetup": return "Opens the setup wizard: Developer options, Wi-Fi, then pairing with Wireless debugging. "
+                              + "Each step moves on by itself once it's done."
         case "hpair": return "Pairing, once:\n1. FDC2 opens Developer options. Turn on Wireless debugging.\n"
                              + "2. Tap Pair device with pairing code.\n3. Pull down the notifications: in FDC2's, tap "
                              + "Enter code and type the 6 digits.\nFDC2 then starts the helper. Wi-Fi must be connected."
@@ -1868,7 +1869,7 @@ Item {
         case "need-pair": return "Pair FDC2 with Wireless debugging"
         case "old-android": return "Needs Android 10 or newer"
         }
-        return Apps.freeform ? "Floating windows (helper not running)" : "Full screen (helper not running)"
+        return Apps.inlineState === "off" ? "Waiting for Wi-Fi" : "Not set up yet"
     }
     function volHint() { return Apps.volumeMuted ? "Muted" : "Media volume " + Apps.volume + "%" }
     function volRefresh() {                     // after a volume button: new hints, Mute/Unmute label, right-hand text
@@ -2141,6 +2142,7 @@ Item {
         // head unit: the theme editor actions do nothing (they live in the FDC2 Studio)
         if (!editorOn && ["create", "editstyle", "colours", "newpreset", "discard", "savecurrent", "namesave"].indexOf(a) >= 0) return
         if (a === "hstart") { Apps.startHelper(); refillKeep(); return }
+        if (a === "hsetup") { close(); Apps.requestSetup(); return }
         if (a === "hpair") { var pe = Apps.pairHelper(); if (pe !== "") toastShow(pe); else close(); return }
         if (a === "hpc") return
         if (a === "inlinecheck") { Apps.updateInline(); fill(); return }

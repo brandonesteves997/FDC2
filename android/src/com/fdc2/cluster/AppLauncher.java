@@ -1,12 +1,11 @@
 package com.fdc2.cluster;
 
-// FDC2 for Android, step 2: lists the apps on the device and opens one in a floating (freeform) window placed over
-// the CarPlay widget's box. Called from C++ (e85ui/applauncher.cpp) through JNI. Every method catches its own errors,
+// FDC2 for Android: lists the apps on the device, opens settings screens, volume, storage. Apps inside the app
+// window are AppWindow.java's job (FDC2 does not use floating windows). Called from C++ (e85ui/applauncher.cpp) through JNI. Every method catches its own errors,
 // so a device that refuses something never crashes the cluster.
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.ActivityOptions;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -14,7 +13,6 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.media.AudioManager;
 import android.net.Uri;
@@ -28,7 +26,6 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -38,8 +35,6 @@ import java.util.List;
 public class AppLauncher {
     private static final String TAG = "FDC2";
     private static final int ICON_PX = 128;
-    private static final int WINDOWING_MODE_FREEFORM = 5;   // hidden Android constant (WindowConfiguration)
-    private static final int FREEFORM_STACK_ID = 2;         // Android 7-8 equivalent
 
     // Every app with a launcher icon, except FDC2 itself, sorted by name. JSON: [{pkg, cls, label, icon}], where icon
     // is the path of a 128 px PNG in the app's cache folder (written once per app).
@@ -93,53 +88,26 @@ public class AppLauncher {
         return out.toString();
     }
 
-    // True when the device can show apps in floating windows. Without it, apps open full screen.
-    public static boolean freeformSupported(Context ctx) {
-        try {
-            if (ctx.getPackageManager().hasSystemFeature("android.software.freeform_window_management"))
-                return true;
-            return Settings.Global.getInt(ctx.getContentResolver(), "enable_freeform_support", 0) != 0;
-        } catch (Throwable e) {
-            return false;
-        }
-    }
-
-    // Opens the app in a window at [left, top, right, bottom] (screen pixels). Returns "" or the error text.
+    // Opens the app full screen (FDC2 does not use floating windows). Returns "" or the error text.
     public static String launch(Context ctx, String pkg, String cls, int left, int top, int right, int bottom) {
         Intent i = new Intent(Intent.ACTION_MAIN);
         i.addCategory(Intent.CATEGORY_LAUNCHER);
         i.setComponent(new ComponentName(pkg, cls));
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-        return startInBox(ctx, i, left, top, right, bottom);
+        return start(ctx, i);
     }
 
-    // Opens Android's Bluetooth settings in the box (pair the OBD adapter or a phone). Returns "" or the error text.
+    // Android's Bluetooth settings full screen (pair the OBD adapter or a phone), for when the app window's helper
+    // is not running: with it, FDC2 opens them inside the app window instead. Returns "" or the error text.
     public static String openBluetooth(Context ctx, int left, int top, int right, int bottom) {
         Intent i = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        return startInBox(ctx, i, left, top, right, bottom);
+        return start(ctx, i);
     }
 
-    private static String startInBox(Context ctx, Intent i, int left, int top, int right, int bottom) {
+    private static String start(Context ctx, Intent i) {
         try {
-            ActivityOptions o = ActivityOptions.makeBasic();
-            if (Build.VERSION.SDK_INT >= 24 && right > left && bottom > top) {
-                o.setLaunchBounds(new Rect(left, top, right, bottom));
-                // Ask for a floating window. These are hidden Android calls: devices that refuse them still get the
-                // bounds above, which freeform-enabled head units honour.
-                try {
-                    Method m = ActivityOptions.class.getMethod("setLaunchWindowingMode", int.class);
-                    m.invoke(o, WINDOWING_MODE_FREEFORM);
-                } catch (Throwable e) {
-                    try {
-                        Method m = ActivityOptions.class.getMethod("setLaunchStackId", int.class);
-                        m.invoke(o, FREEFORM_STACK_ID);
-                    } catch (Throwable e2) {
-                        Log.i(TAG, "no freeform call on this device");
-                    }
-                }
-            }
-            ctx.startActivity(i, o.toBundle());
+            ctx.startActivity(i);
             return "";
         } catch (Throwable e) {
             Log.w(TAG, "start " + i + ": " + e);
@@ -285,10 +253,10 @@ public class AppLauncher {
         }
     }
 
-    // Android's sound settings (ringtone, alarm, media ...) in the app window
+    // Android's sound settings (ringtone, alarm, media ...) full screen (inside the app window when the helper runs)
     public static String openSoundSettings(Context ctx, int left, int top, int right, int bottom) {
         Intent i = new Intent(Settings.ACTION_SOUND_SETTINGS);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        return startInBox(ctx, i, left, top, right, bottom);
+        return start(ctx, i);
     }
 }

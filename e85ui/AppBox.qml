@@ -1,9 +1,10 @@
 import QtQuick
 import QtQuick.Window
 
-// Android step 2: what the CarPlay widget shows on Android. The box is a window for another app (Maps, Spotify ...):
-// pick an app and it opens in a floating window placed exactly over this box. Tap the box to bring the app back,
-// hold it to pick a different one. The app last used comes back on its own when FDC2 starts.
+// What the CarPlay widget shows on Android: the app window. Pick an app (Maps, Spotify ...) and it runs inside this
+// box at exactly its size (AppWindow.java and FDC2's helper). Until the helper is set up, tapping the box opens the
+// setup wizard (HelperSetup.qml); FDC2 never uses floating windows. Hold the box to pick a different app.
+// The app last used comes back on its own once the helper runs.
 // Used by CarPlayPanel.qml only when Apps.available (the Android build); the desktop keeps the CarPlay placeholder.
 Item {
     id: ab
@@ -29,9 +30,9 @@ Item {
         return { x: Math.round(l * dpr), y: Math.round(t * dpr), w: Math.round((r - l) * dpr), h: Math.round((b - t) * dpr) }
     }
     function openApp(app) {
-        restored = true
         if (!live) return
-        Apps.updateInline()                  // inside the window if FDC2's helper runs now, else the older ways
+        Apps.updateInline()                  // inside the window if FDC2's helper runs now, else the setup wizard
+        if (inside) restored = true          // else it comes back by itself once the helper runs
         var r = screenRect()
         Apps.setBoxRect(r.x, r.y, r.w, r.h)
         if (Apps.open(app, r.x, r.y, r.w, r.h))
@@ -42,7 +43,7 @@ Item {
         picking = true
     }
 
-    Component.onCompleted: if (live) { Apps.refresh(); Apps.updateInline(); Apps.attachBox(true) }   // the apps; floating / inside windows
+    Component.onCompleted: if (live) { Apps.refresh(); Apps.updateInline(); Apps.attachBox(true) }   // the apps; the helper's state
     Component.onDestruction: if (live) Apps.attachBox(false)
     // Apps inside the window (FDC2's helper): checked every few seconds, so a helper started meanwhile is noticed
     readonly property bool inside: Apps.inlineState === "ready"
@@ -69,9 +70,9 @@ Item {
     onWidthChanged: rectTimer.restart()
     onHeightChanged: rectTimer.restart()
     Timer { id: rectTimer; interval: 400; running: true; onTriggered: ab.reportRect() }
-    // the app last used comes back by itself once the screen has settled
+    // the app last used comes back by itself once the screen has settled and the helper runs
     Timer {
-        interval: 2500; running: ab.live && !ab.restored && !!Apps.boxApp.pkg; repeat: false
+        interval: 2500; running: ab.live && ab.inside && !ab.restored && !!Apps.boxApp.pkg; repeat: false
         onTriggered: ab.openApp(Apps.boxApp)
     }
 
@@ -117,13 +118,15 @@ Item {
             text: Apps.inlineError !== "" ? Apps.inlineError
                   : Apps.lastError !== "" ? "Could not open it: " + Apps.lastError
                   : ab.inside ? "Tap to show  ·  hold to change app"
-                  : (Apps.freeform ? "Tap to show  ·  hold to change app"
-                                   : "This device opens apps full screen. To show them inside this window, "
-                                     + "start FDC2's helper: Menu > App window.")
+                  : Apps.inlineState === "starting" ? "Starting the app window ..."
+                  : Apps.inlineState === "off" ? "Waiting for Wi-Fi to start the app window  ·  tap for help"
+                  : Apps.inlineState === "old-android" ? "Apps inside this window need Android 10 or newer"
+                  : Apps.inlineState === "pc-only" ? "Android 10: start FDC2's helper from a computer (Menu > App window)"
+                  : "Tap to set up the app window"
         }
         MouseArea {
             anchors.fill: parent
-            onClicked: ab.openApp(Apps.boxApp)
+            onClicked: ab.inside ? ab.openApp(Apps.boxApp) : Apps.requestSetup()
             onPressAndHold: ab.startPicking()
         }
     }
