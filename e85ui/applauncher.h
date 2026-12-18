@@ -10,6 +10,7 @@
 //   helper_prompt_off                    true: don't show the first-time "apps inside the window" prompt again
 //   car_data                             where the car data comes from: "can" (CAN bus) or "obd" (OBD-II)
 //   obd_link                             OBD adapter: "bt" (ELM327 over Bluetooth) or "usb"
+//   app_scale                            the app window's app size, % of normal (smaller fits more in the window)
 //   obd_usb                              USB adapter: "std" (standard OBD USB cable) or "esp32" (ESP32 + ELM327, over USB)
 
 #include <QObject>
@@ -38,6 +39,8 @@ class AppLauncher : public QObject
     // on the desktop always "unavailable". inlineError: why the last try did not work ("" = fine).
     Q_PROPERTY(QString inlineState READ inlineState NOTIFY inlineChanged)
     Q_PROPERTY(QString inlineError READ inlineError NOTIFY inlineChanged)
+    // Menu > App window > App size: the app inside the window drawn at this % of normal (50 ... 100)
+    Q_PROPERTY(int appScale READ appScale WRITE setAppScale NOTIFY appScaleChanged)
     Q_PROPERTY(QString helperStatus READ helperStatus NOTIFY inlineChanged)   // the last start / pairing result
     Q_PROPERTY(QString helperScript READ helperScript CONSTANT)               // for a computer: adb shell sh <this>
     // The first-time prompt (HelperSetup.qml) was answered "Don't ask again"
@@ -58,6 +61,8 @@ public:
     QString carData() const { return m_carData; }
     QString obdLink() const { return m_obdLink; }
     QString obdUsb() const { return m_obdUsb; }
+    int appScale() const { return m_appScale; }
+    void setAppScale(int percent);
     int volume() const { return m_volMax > 0 ? qRound(100.0 * m_vol / m_volMax) : 0; }
     bool volumeMuted() const { return m_volMuted; }
     QString inlineState() const { return m_inline; }
@@ -128,6 +133,7 @@ signals:
     void pickRequested();
     void navRequested(const QString &what);
     void setupRequested();
+    void appScaleChanged();
 
 private:
     void load();
@@ -147,6 +153,7 @@ private:
     QString m_inline = "unavailable", m_inlineError, m_helperStatus;
     int m_boxes = 0;
     bool m_promptOff = false;
+    int m_appScale = 70;
     bool m_inlineUsed = false;
     bool m_menuOpen = false;                    // an app is shown inside the window (its picture follows the box)
 };

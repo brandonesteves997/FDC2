@@ -97,7 +97,7 @@ public class HelperStarter {
             if (dir == null) return;
             try (FileOutputStream o = new FileOutputStream(new File(dir, "fdc2-helper.sh"))) {
                 o.write(("#!/system/bin/sh\n# Starts FDC2's helper (apps inside the app window). Run: adb shell sh " + scriptPath(ctx)
-                        + "\n" + command(ctx) + "\necho \"FDC2 helper started\"\n").getBytes(StandardCharsets.UTF_8));
+                        + "\n" + command(ctx) + "\nsleep 2\necho \"FDC2 helper started\"\n").getBytes(StandardCharsets.UTF_8));
             }
         } catch (Throwable e) {
             Log.w(TAG, "script: " + e);
@@ -184,7 +184,9 @@ public class HelperStarter {
                 if (why.equals("pair") || !paired(ctx)) { setPaired(ctx, false); return "Pair FDC2 with Wireless debugging first"; }
                 return "Turn on Wireless debugging (Wi-Fi must be connected), then Start the helper";
             }
-            String out = shell(adb, "pm grant " + ctx.getPackageName() + " " + WSS + " 2>/dev/null; " + command(ctx) + " echo FDC2-STARTED");
+            // sleep 2: the helper must have left this adb session before it closes, or Android stops it with it
+            String out = shell(adb, "pm grant " + ctx.getPackageName() + " " + WSS + " 2>/dev/null; " + command(ctx)
+                    + " sleep 2; echo FDC2-STARTED; pidof fdc2_helper");
             Log.i(TAG, "shell: " + out.trim());
             setPaired(ctx, true);
             try { adb.disconnect(); } catch (Throwable ignored) {}
@@ -231,16 +233,22 @@ public class HelperStarter {
     // internet needed). notify: FDC2 may show its pairing notification.
     public static String setupState(Context ctx) {
         boolean dev = false, wifi = false;
-        try {
-            dev = Settings.Global.getInt(ctx.getContentResolver(), "development_settings_enabled", 0) == 1;
-        } catch (Throwable ignored) {}
+        try {   // USB debugging on means Developer options are on too (some devices only set that one)
+            ContentResolver cr = ctx.getContentResolver();
+            dev = Settings.Global.getInt(cr, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
+                  || Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0) == 1;
+        } catch (Throwable e) {
+            Log.w(TAG, "setup check, Developer options: " + e);
+        }
         try {
             ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
             for (Network n : cm.getAllNetworks()) {
                 NetworkCapabilities c = cm.getNetworkCapabilities(n);
                 if (c != null && c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) { wifi = true; break; }
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable e) {
+            Log.w(TAG, "setup check, Wi-Fi: " + e);
+        }
         boolean notify = Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(NOTIFY) == PackageManager.PERMISSION_GRANTED;
         return (dev ? "1" : "0") + "," + (wifi ? "1" : "0") + "," + (notify ? "1" : "0");
     }

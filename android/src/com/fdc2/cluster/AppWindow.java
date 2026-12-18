@@ -161,7 +161,19 @@ public class AppWindow {
         }
     }
 
-    private static int dpi(Context ctx) { return ctx.getResources().getDisplayMetrics().densityDpi; }
+    // The app window's density: FDC2's own, times the "App size" setting (Menu > App window). Smaller = the app draws
+    // everything smaller and fits more in the window.
+    private static volatile int scale = 70;
+    private static int dpi(Context ctx) {
+        return Math.max(72, ctx.getResources().getDisplayMetrics().densityDpi * scale / 100);
+    }
+
+    public static void setScale(int percent) {
+        int p = Math.max(40, Math.min(150, percent));
+        if (p == scale) return;
+        scale = p;
+        ui.post(AppWindow::resizeDisplay);          // the app redraws at the new size
+    }
 
     private static void place(Context ctx, int left, int top, int width, int height) {
         if (width < 10 || height < 10) return;

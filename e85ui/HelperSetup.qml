@@ -48,8 +48,12 @@ Item {
     }
     function close() { open = false }
 
-    // the first time: open by itself once FDC2 knows the helper was never set up
-    onStChanged: if (avail && st === "need-pair" && !autoShown && !Apps.helperPromptOff) { autoShown = true; show(false) }
+    // the first time: open by itself once FDC2 knows the helper was never set up. And when the helper starts while
+    // the welcome page shows (an emulator, a computer, paired before), there is nothing left to set up: close.
+    onStChanged: {
+        if (avail && st === "need-pair" && !autoShown && !Apps.helperPromptOff) { autoShown = true; show(false) }
+        else if (open && !started && st === "ready") close()
+    }
     Connections {
         target: hs.avail ? Apps : null
         function onSetupRequested() { hs.show(true) }

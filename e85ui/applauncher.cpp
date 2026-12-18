@@ -43,6 +43,7 @@ void AppLauncher::load()
     m_box = o.value("box_app").toObject().toVariantMap();
     m_prev = o.value("prev_app").toObject().toVariantMap();
     m_promptOff = o.value("helper_prompt_off").toBool();
+    m_appScale = qBound(40, o.value("app_scale").toInt(70), 150);
     m_carData = o.value("car_data").toString() == "obd" ? "obd" : "can";
     m_obdLink = o.value("obd_link").toString() == "usb" ? "usb" : "bt";
     m_obdUsb = o.value("obd_usb").toString() == "esp32" ? "esp32" : "std";
@@ -57,6 +58,7 @@ void AppLauncher::save() const
     o.insert("box_app", QJsonObject::fromVariantMap(m_box));
     o.insert("prev_app", QJsonObject::fromVariantMap(m_prev));
     o.insert("helper_prompt_off", m_promptOff);
+    o.insert("app_scale", m_appScale);
     o.insert("car_data", m_carData);
     o.insert("obd_link", m_obdLink);
     o.insert("obd_usb", m_obdUsb);
@@ -95,6 +97,7 @@ bool AppLauncher::open(const QVariantMap &app, int x, int y, int w, int h)
     m_error.clear();
     if (m_inline == "ready") {                    // the app inside the window, at the window's size
 #ifdef Q_OS_ANDROID
+        QJniObject::callStaticMethod<void>(kWindowClass, "setScale", "(I)V", jint(m_appScale));
         QJniObject ctx = QNativeInterface::QAndroidApplication::context();
         QJniObject::callStaticMethod<void>(kWindowClass, "open",
             "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;IIII)V", ctx.object(),
@@ -386,13 +389,34 @@ QString AppLauncher::helperScript() const
 #endif
 }
 
+void AppLauncher::setAppScale(int percent)
+{
+    percent = qBound(40, percent, 150);
+    if (percent == m_appScale)
+        return;
+    m_appScale = percent;
+    save();
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>(kWindowClass, "setScale", "(I)V", jint(m_appScale));
+#endif
+    qInfo("Apps: app size %d%%", m_appScale);
+    emit appScaleChanged();
+}
+
 QVariantMap AppLauncher::setupCheck() const
 {
     QVariantMap m;
 #ifdef Q_OS_ANDROID
     QJniObject ctx = QNativeInterface::QAndroidApplication::context();
-    const QStringList f = QJniObject::callStaticObjectMethod(kStarterClass, "setupState",
-        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString().split(',');
+    const QString r = QJniObject::callStaticObjectMethod(kStarterClass, "setupState",
+        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
+    static QString last;
+    if (r != last) { qInfo("Apps: setup check (developer, Wi-Fi, notification): %s", qPrintable(r)); last = r; }
+    if (r.isEmpty()) {          // the check itself failed: don't hold the wizard on a step it can't see
+        m["dev"] = true; m["wifi"] = true; m["notify"] = true;
+        return m;
+    }
+    const QStringList f = r.split(',');
     m["dev"] = f.value(0) == "1";
     m["wifi"] = f.value(1) == "1";
     m["notify"] = f.value(2) == "1";
