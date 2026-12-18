@@ -80,6 +80,8 @@ jobs:
         run: |
           QT_HOST="${{ github.workspace }}/qt-host/Qt/${QT_VERSION}/gcc_64"
           QT_ANDROID="${{ github.workspace }}/qt-android/Qt/${QT_VERSION}/android_${{ matrix.abi }}"
+          # the armv7 download can come without "may run" on its scripts (Permission denied): set it, then run it
+          chmod +x "$QT_ANDROID/bin/"* "$QT_HOST/bin/"* "$QT_HOST/libexec/"* 2>/dev/null || true
           "$QT_ANDROID/bin/qt-cmake" -S . -B build -G Ninja \
             -DQT_HOST_PATH="$QT_HOST" \
             -DANDROID_SDK_ROOT="$ANDROID_HOME" \

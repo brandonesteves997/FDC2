@@ -122,8 +122,8 @@ Item {
                 lineHeight: 1.18
                 color: Theme.text
                 text: ({
-                    welcome: "FDC2 can show Maps, Spotify and your other apps inside the theme's app window, at exactly "
-                             + "its size, with the cluster around them.\n\nThis takes about two minutes, once. You need "
+                    welcome: "FDC2 can show Maps, Spotify and your other apps inside the theme's app window."
+                             + "\n\nThis takes about two minutes, once. You need "
                              + "Wi-Fi: any network, it doesn't need internet (a phone hotspot is fine).",
                     dev: "1. Tap OPEN SETTINGS.\n2. Find Build number (under About, sometimes inside Software "
                          + "information).\n3. Tap Build number 7 times, until it says you are a developer.\n"
@@ -165,7 +165,7 @@ Item {
                     visible: label !== ""
                     label: ({ welcome: "START", dev: "OPEN SETTINGS", wifi: "OPEN WI-FI", notify: "ALLOW",
                               pair: hs.st === "off" ? "START NOW" : "OPEN SETTINGS",
-                              done: Apps.boxApp.pkg ? "FINISH" : "CHOOSE AN APP", old: "", pc: "" })[hs.step]
+                              done: "OK", old: "", pc: "" })[hs.step]
                     onClicked: {
                         switch (hs.step) {
                         case "welcome": hs.begin(); break
@@ -176,7 +176,7 @@ Item {
                             if (hs.st === "off") Apps.startHelper()
                             else { var e = Apps.pairHelper(); hs.note = e }
                             break
-                        case "done": hs.close(); if (!Apps.boxApp.pkg) Apps.requestPick(); break
+                        case "done": hs.close(); break
                         }
                     }
                 }
