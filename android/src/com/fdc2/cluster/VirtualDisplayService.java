@@ -35,6 +35,7 @@ public class VirtualDisplayService extends Binder {
     static final int TX_LAUNCH = 3;     // in: "pkg/cls" or "action:<intent action>"  out: error text ("" = ok)
     static final int TX_TOUCH = 4;      // in: MotionEvent (one way)
     static final int TX_RELEASE = 5;    // the display is removed (its apps move back to the main screen)
+    static final int TX_DETACH = 7;     // FDC2's picture went away (FDC2 in the background): stop drawing into it
     static final int TX_KEY = 6;        // in: key code, display id (-1 = the app window's display) (one way)
     static final int TX_DESTROY = 16777115;      // "stop": the helper process exits (16777114 in aidl terms)
     static final int TX_DESTROY_AIDL = 16777114;
@@ -86,6 +87,9 @@ public class VirtualDisplayService extends Binder {
             }
             case TX_RELEASE:
                 release();
+                return true;
+            case TX_DETACH:
+                if (display != null) display.setSurface(null);
                 return true;
             case TX_KEY: {
                 int key = data.readInt(), id = data.readInt();

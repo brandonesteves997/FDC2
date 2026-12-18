@@ -6,6 +6,14 @@ Window {
     id: huWindow
     visible: true
     title: "FDC2 OS"
+    // Android: the device's Back button would close FDC2 (Qt closes the window when nothing takes Back). FDC2 is the
+    // home screen, so it stays open: Back goes to the app in the app window instead (or closes its app list).
+    onClosing: (close) => {
+        if (typeof Apps !== "undefined" && Apps.available) {
+            close.accepted = false
+            Apps.navigate("back")
+        }
+    }
     // E85_PROFILE=<id> or E85_SCREEN=WxH picks the shape of the real screen; the window shrinks to fit the monitor but keeps the aspect ratio
     readonly property real simK: SimW > 0 ? Math.min(1, Screen.width * 0.95 / SimW, Screen.height * 0.88 / SimH) : 1
     width: SimW > 0 ? Math.round(SimW * simK) : Screen.width * 0.6

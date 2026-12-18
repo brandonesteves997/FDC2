@@ -48,11 +48,24 @@ public class AppWindow {
     // "old-android" (Android 9)
     public static String state(Context ctx) {
         if (Build.VERSION.SDK_INT < 29) return "old-android";
+        checkPicture(ctx);
         if (helperReady()) return "ready";
         HelperStarter.autoStart(ctx);
         if (HelperStarter.busy()) return "starting";
         if (Build.VERSION.SDK_INT < 30) return "pc-only";
         return HelperStarter.paired(ctx) ? "off" : "need-pair";
+    }
+
+    // Called every few seconds (state): if FDC2's screen was rebuilt, put the picture back on the new one
+    private static void checkPicture(Context ctx) {
+        final Context c = ctx;
+        ui.post(() -> {
+            if (view == null || w <= 0) return;
+            if (view.getContext() != activity(c) || !view.isAttachedToWindow()) {
+                Log.i(TAG, "FDC2's screen was rebuilt: new picture");
+                place(c, x, y, w, h);
+            }
+        });
     }
 
     public static boolean helperReady() {
@@ -179,8 +192,14 @@ public class AppWindow {
         if (width < 10 || height < 10) return;
         boolean resized = width != w || height != h;
         x = left; y = top; w = width; h = height;
+        Activity a = activity(ctx);
+        // FDC2's screen was rebuilt (Android recreated it, after Back or Home): the old picture belongs to the old
+        // screen, so start a new one there (the app keeps running on its display meanwhile)
+        if (view != null && (view.getContext() != a || !view.isAttachedToWindow())) {
+            if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+            view = null;
+        }
         if (view == null) {
-            Activity a = activity(ctx);
             if (a == null) { lastError = "no screen to draw on"; return; }
             view = new TextureView(a);
             view.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
@@ -194,6 +213,7 @@ public class AppWindow {
                     resizeDisplay();
                 }
                 @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
+                    detachDisplay();                         // the app's screen stops drawing into this picture
                     if (surface != null) surface.release();
                     surface = null;
                     return true;
@@ -248,6 +268,12 @@ public class AppWindow {
                 data.recycle(); reply.recycle();
             }
         });
+    }
+
+    private static void detachDisplay() {
+        final IBinder s = service;
+        if (s == null || displayId < 0) return;
+        transactOneWay(s, VirtualDisplayService.TX_DETACH, null);
     }
 
     private static void resizeDisplay() {
