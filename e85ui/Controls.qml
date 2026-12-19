@@ -36,6 +36,7 @@ WidgetBase {
     readonly property string bfin: cl.bfin || "flat"
     readonly property string brim: cl.brim || "none"
     readonly property string btilt: cl.btilt || "off"
+    readonly property real btiltDeg: Number(cl.btiltdeg) > 0 ? Number(cl.btiltdeg) : (btilt === "strong" ? 28 : 14)   // S3t: how far they lean
     readonly property string bstart: cl.bstart || "none"
     property real startT: bstart === "none" ? 1 : 0
     NumberAnimation on startT { id: startAnim; running: false; from: 0; to: 1; duration: 650; easing.type: Easing.OutCubic }
@@ -271,7 +272,7 @@ WidgetBase {
             Translate { y: c.bstart === "cascade" ? (1 - b.st) * b.height * 0.5 : 0 },
             Scale { origin.x: b.width / 2; origin.y: b.height / 2; xScale: c.bstart === "pop" ? 0.3 + 0.7 * b.st : 1; yScale: xScale },
             Rotation { origin.x: b.width / 2; origin.y: b.height; axis { x: 1; y: 0; z: 0 }
-                       angle: c.btilt === "strong" ? 28 : c.btilt === "slight" ? 14 : 0 }
+                       angle: c.btilt === "off" ? 0 : c.btiltDeg }
         ]
         readonly property real pr: c.plateR(width, height)
         readonly property bool plated: c.look !== "minimal"

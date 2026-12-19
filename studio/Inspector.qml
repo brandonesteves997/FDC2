@@ -788,6 +788,12 @@ Rectangle {
                                 onPicked: (k) => { var d = M.partDefault[modelData.key] || ""; ins.setCl(modelData.key, k === d ? "" : k) }
                             }
                         }
+                        // S3t: how far the gauge leans (3D tilt)
+                        UiSlider { visible: ed.row.key === "tilt" && ed.partOn; width: ed.width; label: "Tilt amount"; tip: H.tip("tiltamount")
+                                   readonly property real cur: Number(ins.cl().tiltdeg) > 0 ? Number(ins.cl().tiltdeg) : 16
+                                   value: (cur - 2) / 43; valueText: Math.round(cur) + "°"
+                                   onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "tiltdeg", Math.round(2 + x * 43)) }
+                                   onReleased: (x) => { ins.tryProps = null; var v = Math.round(2 + x * 43); ins.setCl("tiltdeg", v === 16 ? "" : v) } }
                         // S3k: the shift lights' own settings (only once they are on)
                         Column {
                             id: shiftBox
@@ -1170,6 +1176,50 @@ Rectangle {
                             width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
                             text: "The glow goes the way set under Design > Glow > Glow direction."
                         }
+                        // S3t: how fast and how strong this warning's effect is (1 = standard)
+                        readonly property real fxSp: ins.item && ins.item.lim && Number(ins.item.lim[modelData.fx + "Sp"]) > 0 ? Number(ins.item.lim[modelData.fx + "Sp"]) : 1
+                        readonly property real fxIn: ins.item && ins.item.lim && Number(ins.item.lim[modelData.fx + "In"]) > 0 ? Number(ins.item.lim[modelData.fx + "In"]) : 1
+                        function setFx(suffix, v) { var k = modelData.fx + suffix, l = M.with1(ins.item.lim || ({}), k, Math.abs(v - 1) < 0.04 ? "" : v); ins.tryProps = null; ins.put({ lim: l }) }
+                        function tryFx(suffix, v) { ins.tryProps = { lim: M.with1(ins.item.lim || ({}), modelData.fx + suffix, v) } }
+                        UiSlider { tip: H.tip("warnfxtune")
+                            visible: limRow.fxShown && limRow.fxNow !== ""
+                            width: parent.width; label: "Effect speed"
+                            value: (limRow.fxSp - 0.25) / 2.75; valueText: limRow.fxSp < 0.95 ? "Slower" + " (" + limRow.fxSp.toFixed(2) + "x)" : (limRow.fxSp > 1.05 ? "Faster (" + limRow.fxSp.toFixed(2) + "x)" : "Standard")
+                            onMoved: (v) => limRow.tryFx("Sp", Math.round((0.25 + v * 2.75) * 20) / 20)
+                            onReleased: (v) => limRow.setFx("Sp", Math.round((0.25 + v * 2.75) * 20) / 20) }
+                        UiSlider { tip: H.tip("warnfxtune")
+                            visible: limRow.fxShown && limRow.fxNow !== ""
+                            width: parent.width; label: "Effect strength"
+                            value: (limRow.fxIn - 0.2) / 1.8; valueText: Math.round(limRow.fxIn * 100) + " %"
+                            onMoved: (v) => limRow.tryFx("In", Math.round((0.2 + v * 1.8) * 20) / 20)
+                            onReleased: (v) => limRow.setFx("In", Math.round((0.2 + v * 1.8) * 20) / 20) }
+                        // S3t: fading into the warning colour, from its own starting point
+                        readonly property bool below: modelData.k === "low"
+                        readonly property real warnV: ins.item ? Number(M.limVal(ins.item, modelData.k, ins.limUnit)) : -1
+                        readonly property real scLo: ins.item ? Number(M.limVal(ins.item, "min", ins.limUnit)) : 0
+                        readonly property real scHi: ins.item ? Math.max(scLo + 1, Number(M.limVal(ins.item, "max", ins.limUnit))) : 1
+                        readonly property var fInfo: ins.item ? M.limInfo(ins.item.type, ins.limUnit, ins.item) : ({ unit: "", st: 1 })
+                        readonly property real fadeV: ins.shownItem && ins.shownItem.lim && ins.shownItem.lim[modelData.k + "Fade"] !== undefined ? Number(ins.shownItem.lim[modelData.k + "Fade"]) : -1
+                        function fadeClamp(v) {
+                            var st = fInfo.st || 1
+                            v = Math.round(v / st) * st
+                            return below ? Math.min(scHi, Math.max(warnV + st, v)) : Math.max(scLo, Math.min(warnV - st, v))
+                        }
+                        UiSwitch { tip: H.tip("warnfade")
+                            visible: limRow.fxShown
+                            label: "Fade into the warning colour"
+                            hint: limRow.fadeV >= 0 ? "Starts changing at " + (limRow.fInfo.st < 1 ? limRow.fadeV.toFixed(1) : Math.round(limRow.fadeV)) + " " + limRow.fInfo.unit : "Off: the colour changes all at once"
+                            checked: limRow.fadeV >= 0
+                            onToggled: (on) => ins.put({ lim: M.with1(ins.item.lim || ({}), limRow.modelData.k + "Fade",
+                                                       on ? limRow.fadeClamp(limRow.warnV + (limRow.below ? 1 : -1) * (limRow.scHi - limRow.scLo) * 0.15) : "") })
+                        }
+                        UiSlider { tip: H.tip("warnfade")
+                            visible: limRow.fxShown && limRow.fadeV >= 0
+                            width: parent.width; label: "Start fading at"
+                            value: (limRow.fadeV - limRow.scLo) / (limRow.scHi - limRow.scLo)
+                            valueText: (limRow.fInfo.st < 1 ? limRow.fadeV.toFixed(1) : Math.round(limRow.fadeV)) + " " + limRow.fInfo.unit
+                            onMoved: (v) => ins.tryProps = { lim: M.with1(ins.item.lim || ({}), limRow.modelData.k + "Fade", limRow.fadeClamp(limRow.scLo + v * (limRow.scHi - limRow.scLo))) }
+                            onReleased: (v) => { var l = M.with1(ins.item.lim || ({}), limRow.modelData.k + "Fade", limRow.fadeClamp(limRow.scLo + v * (limRow.scHi - limRow.scLo))); ins.tryProps = null; ins.put({ lim: l }) } }
                     }
                 }
                 Row {
@@ -1628,7 +1678,12 @@ Rectangle {
                 note: M.nameIn(M.btnTilts, ins.cl().btilt || "", "Off")
                 UiTiles { tip: H.tip("btneffects"); columns: 2
                           options: !(ctlFx_btilt.open && ins.type === "controls") ? [] : M.btnTilts.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "btilt", g.k) }) } })
-                          current: ins.cl().btilt || M.btnTilts[0].k; onPicked: (k) => ins.setCl("btilt", k === M.btnTilts[0].k ? "" : k) }
+                          current: ins.cl().btilt || M.btnTilts[0].k; onPicked: (k) => { var c = M.with1(ins.cl(), "btilt", k === M.btnTilts[0].k ? "" : k); delete c.btiltdeg; ins.put({ cluster: c }) } }
+                UiSlider { visible: (ins.cl().btilt || "off") !== "off"; width: parent.width; label: "Tilt amount"; tip: H.tip("tiltamount")
+                           readonly property real cur: Number(ins.cl().btiltdeg) > 0 ? Number(ins.cl().btiltdeg) : (ins.cl().btilt === "strong" ? 28 : 14)
+                           value: (cur - 2) / 48; valueText: Math.round(cur) + "°"
+                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "btiltdeg", Math.round(2 + x * 48)) }
+                           onReleased: (x) => { ins.tryProps = null; ins.setCl("btiltdeg", Math.round(2 + x * 48)) } }
             }
             UiSection {
                 id: ctlFx_bstart
@@ -2003,6 +2058,7 @@ Rectangle {
                 shown: ins.isTab("shape") && ins.cardOn
                 note: M.nameIn(M.cardTilts, "" + (ins.fxOf(ins.item).ctilt || ""), "Off")
                 CardPart { key: "ctilt"; opts: M.cardTilts; tip: H.tip("cardtilt"); open: ctiltSec.open }
+                FxSlider { visible: !!ins.fxOf(ins.item).ctilt; label: "Tilt amount"; tip: H.tip("tiltamount"); key: "ctiltdeg"; lo: 2; hi: 45; d: 16; dec: 0; mul: 1; suffix: "°" }
             }
             UiSection {
                 id: cpicSec
@@ -2122,6 +2178,73 @@ Rectangle {
                                    onClicked: ins.setRole(rr.modelData.k, ins.themeColour(rr.modelData.k)) }
                     }
                 }
+            }
+            // S3t: colour sweep: start / middle / end colours along the scale, blending from one to the next
+            UiSection {
+                id: swSec
+                title: "Colour sweep"
+                tip: H.tip("coloursweep")
+                shown: ins.isTab("colours") && ins.gauge
+                note: ins.cl().csw === true ? ((ins.cl().cswmode || "") === "along" ? "Painted along the scale" : "Whole fill changes") : "Off"
+                readonly property var cols: { var c = ins.cl().cswc; return c && c.length === 3 ? c : ["#3CD070", "#FFC400", "#FF3B30"] }
+                readonly property var pts: { var p = ins.cl().cswp; return p && p.length === 3 ? p.map(Number) : [0, 0.5, 1] }
+                readonly property var parts: { var p = ins.cl().cswparts; return p && p.length !== undefined ? p : ["fill", "needle", "num", "glow"] }
+                readonly property real lo: ins.item ? Number(M.limVal(ins.item, "min", ins.limUnit)) : 0
+                readonly property real hi: ins.item ? Math.max(lo + 1, Number(M.limVal(ins.item, "max", ins.limUnit))) : 1
+                readonly property var info: ins.item ? M.limInfo(ins.item.type, ins.limUnit, ins.item) : ({ unit: "", st: 1 })
+                property int openCol: -1
+                function fmt(f) { var v = lo + f * (hi - lo); return (info.st < 1 ? v.toFixed(1) : Math.round(v)) + " " + info.unit }
+                function ptsWith(i, f) {                     // the three stay in order: start <= middle <= end
+                    var p = pts.slice(); p[i] = Math.round(Math.max(0, Math.min(1, f)) * 100) / 100
+                    for (var j = 0; j < i; ++j) p[j] = Math.min(p[j], p[i])
+                    for (var k = i + 1; k < 3; ++k) p[k] = Math.max(p[k], p[i])
+                    return p
+                }
+                UiSwitch { tip: H.tip("coloursweep"); label: "Colour sweep"
+                           hint: ins.cl().csw === true ? "The colour changes along the scale" : "Off: the gauge's own colours"
+                           checked: ins.cl().csw === true; onToggled: (on) => ins.setCl("csw", on ? true : "") }
+                UiChoice { visible: ins.cl().csw === true; tip: H.tip("coloursweep"); label: "How it shows"
+                           options: [{ k: "along", n: "Painted along the scale" }, { k: "whole", n: "Whole fill changes" }]
+                           current: (ins.cl().cswmode || "") === "along" ? "along" : "whole"
+                           onPicked: (k) => ins.setCl("cswmode", k === "along" ? "along" : "") }
+                Repeater {
+                    model: ins.cl().csw === true ? ["Start colour", "Middle colour", "End colour"] : []
+                    Column {
+                        id: swRow
+                        required property string modelData
+                        required property int index
+                        width: parent.width; spacing: S.sp1
+                        Row {
+                            width: parent.width; spacing: S.sp2
+                            Rectangle { width: S.ctrlH; height: S.ctrlH; radius: S.radius; color: swSec.cols[swRow.index]; border.color: S.line
+                                        MouseArea { id: swm; anchors.fill: parent; hoverEnabled: true; onClicked: swSec.openCol = swSec.openCol === swRow.index ? -1 : swRow.index }
+                                        UiTip { text: "Click to pick the " + swRow.modelData.toLowerCase(); hovered: swm.containsMouse } }
+                            UiSlider { width: parent.width - S.ctrlH - S.sp2; label: swRow.modelData + " full at"; tip: H.tip("coloursweep")
+                                       value: swSec.pts[swRow.index]; valueText: swSec.fmt(swSec.pts[swRow.index])
+                                       onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "cswp", swSec.ptsWith(swRow.index, x)) }
+                                       onReleased: (x) => { ins.tryProps = null; ins.setCl("cswp", swSec.ptsWith(swRow.index, x)) } }
+                        }
+                        ColourPicker {
+                            visible: swSec.openCol === swRow.index
+                            value: swSec.cols[swRow.index]
+                            onChanging: (c) => { var a = swSec.cols.slice(); a[swRow.index] = "" + c; ins.tryProps = { cluster: M.with1(ins.cl(), "cswc", a) } }
+                            onPicked: (c) => { ins.tryProps = null; var a = swSec.cols.slice(); a[swRow.index] = "" + c; ins.setCl("cswc", a) }
+                        }
+                    }
+                }
+                Text { visible: ins.cl().csw === true; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "Colour these:" }
+                Repeater {
+                    model: ins.cl().csw === true ? [{ k: "fill", n: "Bar / arc fill" }, { k: "needle", n: "Needle" }, { k: "num", n: "Number readout" }, { k: "glow", n: "Glow" }] : []
+                    UiSwitch {
+                        required property var modelData
+                        tip: H.tip("coloursweep"); label: modelData.n
+                        checked: swSec.parts.indexOf(modelData.k) >= 0
+                        onToggled: (on) => { var a = swSec.parts.filter(function (x) { return x !== modelData.k }); if (on) a.push(modelData.k); ins.setCl("cswparts", a.length === 4 ? "" : a) }
+                    }
+                }
+                Text { visible: ins.cl().csw === true; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "Warnings still take over: the warning colour (and any fade into it, set in the Data tab) goes on top." }
             }
 
             // ================================================================ THEME: colour set

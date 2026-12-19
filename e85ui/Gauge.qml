@@ -437,7 +437,75 @@ WidgetBase {
     readonly property string pText: cl.textv || "plain"
     readonly property bool glowOn: pGlow !== "off"
     // S3k: the glow has its own colour (item colour "glow", the needle / bar colour as standard); warnings still take it over
-    readonly property color glowColor: danger ? redZone : (caution ? vivid(warningZone) : pc("glow", needle))
+    readonly property color glowColor: finish(swHas("glow") ? sweepNow : pc("glow", needle))
+    // ---- S3t: colour sweep (Colours tab): start / middle / end colours, each fully on at its own point on the scale,
+    // blending smoothly between. "whole": the part takes the colour for the reading now; "along": the fill is painted
+    // along the scale (the needle, number and glow always take the colour for the reading now).
+    readonly property bool swOn: cl.csw === true
+    readonly property string swMode: cl.cswmode === "along" ? "along" : "whole"
+    readonly property var swC: cl.cswc && cl.cswc.length === 3 ? cl.cswc : ["#3CD070", "#FFC400", "#FF3B30"]
+    readonly property var swP: {
+        var p = cl.cswp && cl.cswp.length === 3 ? cl.cswp.map(Number) : [0, 0.5, 1]
+        p[1] = Math.max(p[0], Math.min(p[2], p[1]))
+        return p
+    }
+    readonly property var swParts: cl.cswparts && cl.cswparts.length !== undefined ? cl.cswparts : ["fill", "needle", "num", "glow"]
+    readonly property string swKey: swOn ? JSON.stringify([swMode, swC, swP, swParts]) : ""
+    function swHas(part) { return swOn && swParts.indexOf(part) >= 0 }
+    readonly property bool swAlong: swHas("fill") && swMode === "along"
+    function mixC(a, b, t) { a = Qt.lighter("" + a, 1.0); b = Qt.lighter("" + b, 1.0)
+                             return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t) }
+    function sweepAt(f) {
+        var c = swC, p = swP
+        if (f <= p[0]) return Qt.lighter("" + c[0], 1.0)
+        if (f >= p[2]) return Qt.lighter("" + c[2], 1.0)
+        if (f <= p[1]) return mixC(c[0], c[1], p[1] > p[0] ? (f - p[0]) / (p[1] - p[0]) : 1)
+        return mixC(c[1], c[2], p[2] > p[1] ? (f - p[1]) / (p[2] - p[1]) : 1)
+    }
+    readonly property color sweepNow: swOn ? sweepAt(Math.round(dfrac * 64) / 64) : "transparent"
+    // the fill's colour at a point on the scale, painted along it (with the warnings on top)
+    function fillAt(f) { return finish(sweepAt(f)) }
+    // ---- S3t: fading into a warning: from "start fading at" (lim redFade / highFade / lowFade) the colour blends
+    // step by step into the warning colour, fully on at the warning itself
+    function fadeT(k, warnV, above) {
+        var st = lv(k + "Fade", -1)
+        if (st < 0 || warnV < 0 || stale) return 0
+        var t = above ? (st < warnV ? (value - st) / (warnV - st) : 0) : (st > warnV ? (st - value) / (st - warnV) : 0)
+        return Math.round(Math.max(0, Math.min(1, t)) * 20) / 20
+    }
+    readonly property real fadeRed: fadeT("red", spec.red, true)
+    readonly property real fadeHigh: fadeT("high", highV, true)
+    readonly property real fadeLow: fadeT("low", spec.low, false)
+    // a part's colour with the warnings on top: the warning colour in a warning, faded towards it on the way in
+    function finish(base) {
+        if (danger) return redZone
+        if (caution) return vivid(warningZone)
+        var col = base
+        if (fadeLow > 0) col = mixC(col, vivid(warningZone), fadeLow)
+        if (fadeHigh > 0) col = mixC(col, vivid(warningZone), fadeHigh)
+        if (fadeRed > 0) col = mixC(col, redZone, fadeRed)
+        return col
+    }
+    // painting the fill along an arc in short pieces, each its own colour (S3t)
+    function strokeArcAlong(c, cx, cy, r, a0, span, f, lw, ccw) {
+        var n = Math.max(1, Math.ceil(f * 60)), cap = c.lineCap
+        c.lineCap = "butt"; c.lineWidth = lw
+        for (var i = 0; i < n; ++i) {
+            var u0 = f * i / n, u1 = f * (i + 1) / n, e = i < n - 1 ? 0.01 : 0
+            c.strokeStyle = "" + fillAt((u0 + u1) / 2)
+            c.beginPath()
+            if (ccw) c.arc(cx, cy, r, a0 - span * u0, a0 - span * u1 - e, true)
+            else c.arc(cx, cy, r, a0 + span * u0, a0 + span * u1 + e)
+            c.stroke()
+        }
+        if (cap === "round") {
+            [0, f].forEach(function (u) {
+                var a = ccw ? a0 - span * u : a0 + span * u
+                c.fillStyle = "" + fillAt(u); c.beginPath(); c.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, lw / 2, 0, Math.PI * 2); c.fill()
+            })
+        }
+        c.lineCap = cap
+    }
     // text editing (menu: Text page): show/hide value and label, size, and nudge up/down/left/right. Same for every shape.
     readonly property var tx: cfg.txt || ({})
     readonly property bool tVal: tx.val !== false
@@ -560,6 +628,14 @@ WidgetBase {
     // flash, strobe, pulse, glow, shake. Reduce motion keeps them all steady.
     readonly property string fxNow: Config.reduceMotion ? ""
         : (danger ? (lim.fxRed || "") : (cautionLow ? (lim.fxLow || "") : (cautionHigh ? (lim.fxHigh || "") : "")))
+    // S3t: each warning's effect has its own speed and strength (lim fxRedSp / fxRedIn ...), 1 = standard
+    readonly property string fxKey: danger ? "fxRed" : (cautionLow ? "fxLow" : (cautionHigh ? "fxHigh" : ""))
+    readonly property real fxSp: fxKey !== "" && Number(lim[fxKey + "Sp"]) > 0 ? Number(lim[fxKey + "Sp"]) : 1
+    readonly property real fxIn: fxKey !== "" && Number(lim[fxKey + "In"]) > 0 ? Number(lim[fxKey + "In"]) : 1
+    function fxD(ms) { return Math.max(15, Math.round(ms / fxSp)) }
+    onFxSpChanged: fxRestart()
+    onFxInChanged: fxRestart()
+    function fxRestart() { [fxFlash, fxStrobe, fxPulse, fxGlowA, fxShake].forEach(function (a) { if (a.running) { a.stop(); g.fxReset(); a.start() } }) }
     property real fxO: 1
     property real fxS: 1
     property real fxX: 0
@@ -609,47 +685,53 @@ WidgetBase {
         opacity: 0.45 + 0.55 * Math.round(g.dfrac * 10) / 10        // S3g: steps of 10 %, not every frame
     }
     SequentialAnimation {
+        id: fxFlash
         running: g.fxNow === "flash" && g.visible; loops: Animation.Infinite
-        NumberAnimation { target: g; property: "fxO"; to: 0.25; duration: 260; easing.type: Easing.InOutQuad }
-        NumberAnimation { target: g; property: "fxO"; to: 1; duration: 260; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: g; property: "fxO"; to: Math.max(0.02, 1 - 0.75 * g.fxIn); duration: g.fxD(260); easing.type: Easing.InOutQuad }
+        NumberAnimation { target: g; property: "fxO"; to: 1; duration: g.fxD(260); easing.type: Easing.InOutQuad }
         onRunningChanged: if (!running) g.fxReset()
     }
     SequentialAnimation {
+        id: fxStrobe
         running: g.fxNow === "strobe" && g.visible; loops: Animation.Infinite
-        PropertyAction { target: g; property: "fxO"; value: 0.08 }
-        PauseAnimation { duration: 55 }
+        PropertyAction { target: g; property: "fxO"; value: Math.max(0, Math.min(0.9, 1 - 0.92 * g.fxIn)) }
+        PauseAnimation { duration: g.fxD(55) }
         PropertyAction { target: g; property: "fxO"; value: 1 }
-        PauseAnimation { duration: 75 }
+        PauseAnimation { duration: g.fxD(75) }
         onRunningChanged: if (!running) g.fxReset()
     }
     SequentialAnimation {
+        id: fxPulse
         running: g.fxNow === "pulse" && g.visible; loops: Animation.Infinite
-        NumberAnimation { target: g; property: "fxS"; to: 1.06; duration: 380; easing.type: Easing.InOutSine }
-        NumberAnimation { target: g; property: "fxS"; to: 1; duration: 380; easing.type: Easing.InOutSine }
+        NumberAnimation { target: g; property: "fxS"; to: 1 + 0.06 * g.fxIn; duration: g.fxD(380); easing.type: Easing.InOutSine }
+        NumberAnimation { target: g; property: "fxS"; to: 1; duration: g.fxD(380); easing.type: Easing.InOutSine }
         onRunningChanged: if (!running) g.fxReset()
     }
     SequentialAnimation {
+        id: fxGlowA
         running: g.fxNow === "glow" && g.visible; loops: Animation.Infinite
-        NumberAnimation { target: g; property: "fxGlow"; to: 0.9; duration: 450; easing.type: Easing.InOutSine }
-        NumberAnimation { target: g; property: "fxGlow"; to: 0.15; duration: 450; easing.type: Easing.InOutSine }
+        NumberAnimation { target: g; property: "fxGlow"; to: Math.min(1, 0.9 * g.fxIn); duration: g.fxD(450); easing.type: Easing.InOutSine }
+        NumberAnimation { target: g; property: "fxGlow"; to: Math.min(0.5, 0.15 * g.fxIn); duration: g.fxD(450); easing.type: Easing.InOutSine }
         onRunningChanged: if (!running) g.fxReset()
     }
     SequentialAnimation {
+        id: fxShake
         running: g.fxNow === "shake" && g.visible; loops: Animation.Infinite
-        NumberAnimation { target: g; property: "fxX"; to: Math.max(2, g.width * 0.012); duration: 35 }
-        NumberAnimation { target: g; property: "fxX"; to: -Math.max(2, g.width * 0.012); duration: 70 }
-        NumberAnimation { target: g; property: "fxX"; to: 0; duration: 35 }
-        PauseAnimation { duration: 120 }
+        NumberAnimation { target: g; property: "fxX"; to: Math.max(1, g.width * 0.012 * g.fxIn); duration: g.fxD(35) }
+        NumberAnimation { target: g; property: "fxX"; to: -Math.max(1, g.width * 0.012 * g.fxIn); duration: g.fxD(70) }
+        NumberAnimation { target: g; property: "fxX"; to: 0; duration: g.fxD(35) }
+        PauseAnimation { duration: g.fxD(120) }
         onRunningChanged: if (!running) g.fxReset()
     }
-    readonly property color mainColor: danger ? redZone : (caution ? vivid(warningZone) : needle)
+    readonly property color mainColor: finish(swHas("fill") ? sweepNow : needle)
+    readonly property color needleColor: finish(swHas("needle") ? sweepNow : needle)      // S3t: the needle on its own
     // the scale marks have their own colour (theme role "Scale marks"); warnings still override it
     // dial infill = the lit ticks / the bar as the value rises; the needle and its hub have their own colours
-    readonly property color tickColor: danger ? redZone : (caution ? vivid(warningZone) : infill)
-    readonly property color hubColor: danger ? redZone : (caution ? vivid(warningZone) : needleHub)
+    readonly property color tickColor: finish(swHas("fill") ? sweepNow : infill)
+    readonly property color hubColor: finish(swHas("needle") ? sweepNow : needleHub)
     readonly property color labelColor: Theme.night ? Qt.darker(gaugeLabels, 1.5) : gaugeLabels
     // The big numbers have their own colour (theme "dial_text"); warnings still override it
-    readonly property color valueColor: danger ? redZone : (caution ? vivid(warningZone) : dialText)
+    readonly property color valueColor: finish(swHas("num") ? sweepNow : dialText)
     readonly property string valueText: stale ? "--" : value.toFixed(spec.dec)
 
     // Shift light: the rpm element flashes above 6800 rpm when the theme asks for it
@@ -816,7 +898,8 @@ WidgetBase {
     readonly property string pVig: cl.vignette || "off"
     readonly property string pShim: cl.shimmer || "off"
     readonly property string pTilt: cl.tilt || "off"
-    readonly property real tiltA: pTilt === "left" ? -16 : (pTilt === "right" ? 16 : 0)     // S3g: every layer of the gauge tilts together
+    readonly property real tiltDeg: Number(cl.tiltdeg) > 0 ? Number(cl.tiltdeg) : 16                 // S3t: how far it leans
+    readonly property real tiltA: pTilt === "left" ? -tiltDeg : (pTilt === "right" ? tiltDeg : 0)     // S3g: every layer of the gauge tilts together
     // S3g: each effect has its own layer: "under" (below the gauge's own drawing) or "over" (above it); "" keeps its usual place
     // S3k: the gauge's own layers, bottom to top (GaugeLayers.js): z of a part
     readonly property string layerKey: JSON.stringify([cl.order || null, cl.bglayer || "", cl.shiftlayer || "", cl.fxlayer || "", tx.layer || "",
@@ -988,7 +1071,7 @@ WidgetBase {
                 Rectangle {
                     x: (parent.width - width) / 2; y: parent.height * 0.14
                     width: Math.max(2, parent.width * 0.014); height: parent.height * 0.34; radius: width / 2
-                    color: g.mainColor; opacity: 0.30 - index * 0.08
+                    color: g.needleColor; opacity: 0.30 - index * 0.08
                 }
             }
         }
@@ -1304,7 +1387,7 @@ WidgetBase {
                 anchors.fill: parent
                 opacity: g.flash
                 readonly property string key: [g.barShape, g.barUp, width, height, Math.round(g.dfrac * 1000), g.segKey, g.lit3d, g.stale,
-                                               "" + g.tickColor, "" + g.mainColor, g.limKey, g.pBarMarks, "" + Theme.bg, g.mirrorX, g.mirrorY].join("|")
+                                               "" + g.tickColor, "" + g.mainColor, g.limKey, g.pBarMarks, "" + Theme.bg, g.mirrorX, g.mirrorY, g.swKey].join("|")
                 onKeyChanged: requestPaint()
                 onPaint: {
                     var c = getContext("2d"); c.reset()
@@ -1312,6 +1395,14 @@ WidgetBase {
                     if (w < 4 || h < 4) return
                     var B = g.barBox(w, h), s = g.barShape, L = B.up ? B.h : B.w, T = B.up ? B.w : B.h
                     function band(a, b, kind) { c.beginPath(); g.barPath(c, w, h, a, b, kind || "track") }
+                    function along() {                        // S3t: the colour sweep painted along the bar
+                        var p0 = g.barPt(B, 0, 0.5), p1 = g.barPt(B, 1, 0.5)
+                        var gr = c.createLinearGradient(p0[0], p0[1], p1[0], p1[1])
+                        gr.addColorStop(0, "" + g.fillAt(0))
+                        for (var si = 0; si < 3; ++si) gr.addColorStop(Math.max(0, Math.min(1, g.swP[si])), "" + g.fillAt(g.swP[si]))
+                        gr.addColorStop(1, "" + g.fillAt(1))
+                        return gr
+                    }
                     function lit(col) {                       // gloss across the bar when Depth is on
                         if (!g.lit3d) return "" + col
                         var p0 = g.barPt(B, 0, 1), p1 = g.barPt(B, 0, 0)
@@ -1327,14 +1418,14 @@ WidgetBase {
                             var pos = (i + 1) / n
                             if (pos - 0.5 / n > f) break
                             var u0 = i * (bl + gp) / L
-                            band(u0, u0 + bl / L); c.fillStyle = lit(pos > redF ? g.segRed : g.tickColor); c.fill()
+                            band(u0, u0 + bl / L); c.fillStyle = lit(pos > redF ? g.segRed : (g.swAlong ? g.fillAt(pos - 0.5 / n) : g.tickColor)); c.fill()
                         }
                         return
                     }
                     if (s === "line") {
                         if (f > 0.002) { c.beginPath(); var q0 = g.barPt(B, 0, 0.44), q1 = g.barPt(B, f, 0.56)
                                          c.rect(Math.min(q0[0], q1[0]), Math.min(q0[1], q1[1]), Math.abs(q1[0] - q0[0]), Math.abs(q1[1] - q0[1]))
-                                         c.fillStyle = "" + g.tickColor; c.fill() }
+                                         c.fillStyle = g.swAlong ? along() : "" + g.tickColor; c.fill() }
                         var mk = Math.max(3, T * 0.12) / L
                         band(Math.max(0, f - mk / 2), Math.min(1, f + mk / 2), "region"); c.save(); c.clip()
                         c.beginPath(); var r0 = g.barPt(B, Math.max(0, f - mk / 2), 0.15), r1 = g.barPt(B, Math.min(1, f + mk / 2), 1)
@@ -1342,7 +1433,7 @@ WidgetBase {
                         c.fillStyle = "" + g.mainColor; c.fill(); c.restore()
                         return
                     }
-                    if (f >= 0.004) { band(0, f); c.fillStyle = lit(g.tickColor); c.fill() }
+                    if (f >= 0.004) { band(0, f); c.fillStyle = g.swAlong ? along() : lit(g.tickColor); c.fill() }
                     // marks along the flat bar sit over the lit part and the empty part alike
                     if (s === "flat" && g.pBarMarks !== "none") {      // marks along the flat bar
                         c.fillStyle = Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.8)
@@ -1535,7 +1626,7 @@ WidgetBase {
                         x: face.width / 2 - width / 2
                         y: face.width * (g.numOut ? 0.11 : 0.02)        // S3g: the ticks move in when the numbers sit outside them
                         radius: g.pScale === "bars" ? width * 0.15 : width / 2
-                        color: lit ? (inRed ? g.redZone : g.tickColor)
+                        color: lit ? (inRed ? g.redZone : (g.swAlong ? g.fillAt(pos) : g.tickColor))
                                    : (inRed ? Qt.tint(Theme.light ? "#FFFFFF" : "#000000", Qt.rgba(g.redZone.r, g.redZone.g, g.redZone.b, Theme.light ? 0.28 : 0.35)) : g.dimColor)
                         transform: Rotation {
                             origin.x: tk.width / 2
@@ -1620,7 +1711,7 @@ WidgetBase {
                     onPaint: {
                         var c = getContext("2d"); c.reset()
                         var w = width, cx = w / 2, cy = w / 2, L = w * Math.max(g.needleOut, g.needleIn + 0.03), k = g.pNeedle
-                        var col = g.mainColor
+                        var col = g.needleColor
                         var lw = k === "bar" ? w * 0.04 : (k === "line" ? w * 0.014 : w * 0.02)
                         var tail = g.needleIn > 0 ? -w * g.needleIn : w * 0.04       // S3g: a needle that starts away from the centre has no tail
                         function body(width_, a, cc) {
@@ -1669,7 +1760,7 @@ WidgetBase {
                     onWidthChanged: requestPaint()
                     Connections {
                         target: g
-                        function onMainColorChanged() { needleCv.requestPaint() }
+                        function onNeedleColorChanged() { needleCv.requestPaint() }
                         function onPNeedleChanged() { needleCv.requestPaint() }
                         function onPGlowChanged() { needleCv.requestPaint() }
                         function onGlowColorChanged() { needleCv.requestPaint() }
@@ -1800,7 +1891,7 @@ WidgetBase {
                         for (var si = 0; si < nS; ++si) {
                             var t0 = si / nS, t1 = (si + 1) / nS, half = g.segGap / nS / 2
                             var inR = t1 > rsS + 1e-6, lit = !g.stale && t1 - 0.5 / nS <= g.dfrac
-                            c.strokeStyle = lit ? "" + (inR ? g.segRed : g.mainColor)
+                            c.strokeStyle = lit ? "" + (inR ? g.segRed : (g.swAlong ? g.fillAt((t0 + t1) / 2) : g.mainColor))
                                                 : (inR ? Qt.rgba(g.segRed.r, g.segRed.g, g.segRed.b, 0.35) : "" + g.dimColor)
                             c.beginPath(); c.arc(cx, cy, r, a0 + sweep * (t0 + half), a0 + sweep * (t1 - half)); c.stroke()
                         }
@@ -1824,8 +1915,11 @@ WidgetBase {
                         c.lineCap = "round"
                     }
                     if (g.dfrac > 0.003) {
-                        c.strokeStyle = "" + g.mainColor
-                        c.beginPath(); c.arc(cx, cy, r, a0, a0 + sweep * g.dfrac); c.stroke()
+                        if (g.swAlong) g.strokeArcAlong(c, cx, cy, r, a0, sweep, g.dfrac, lw, false)
+                        else {
+                            c.strokeStyle = "" + g.mainColor
+                            c.beginPath(); c.arc(cx, cy, r, a0, a0 + sweep * g.dfrac); c.stroke()
+                        }
                     }
                 }
                 Component.onCompleted: requestPaint()
@@ -1837,6 +1931,7 @@ WidgetBase {
                                                 if (g.segN <= 0 || k !== cv.litN) { cv.litN = k; cv.requestPaint() } }
                     function onLimKeyChanged() { cv.requestPaint() }
                     function onMainColorChanged() { cv.requestPaint() }
+                    function onSwKeyChanged() { cv.litN = -1; cv.requestPaint() }
                     function onGlowColorChanged() { cv.requestPaint() } function onGlowOnChanged() { cv.requestPaint() }
                     function onStaleChanged() { cv.requestPaint() }
                     function onSegKeyChanged() { cv.litN = -1; cv.requestPaint() }              // S3g: segments
@@ -1956,10 +2051,24 @@ WidgetBase {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 height: Math.max(2, parent.height * 0.03)
                 color: g.dimColor
-                Rectangle {
+                Item {                                 // S3t: clipped, so a colour sweep painted along stays put
                     width: parent.width * g.dfrac
                     height: parent.height
-                    color: g.mainColor
+                    clip: true
+                    Rectangle {
+                        width: parent.parent.width; height: parent.height
+                        color: g.mainColor
+                        gradient: g.swAlong ? swGrad : null
+                        Gradient {
+                            id: swGrad
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: g.fillAt(0) }
+                            GradientStop { position: g.swP[0]; color: g.fillAt(g.swP[0]) }
+                            GradientStop { position: g.swP[1]; color: g.fillAt(g.swP[1]) }
+                            GradientStop { position: g.swP[2]; color: g.fillAt(g.swP[2]) }
+                            GradientStop { position: 1; color: g.fillAt(1) }
+                        }
+                    }
                 }
             }
         }
@@ -2014,8 +2123,13 @@ WidgetBase {
                             c.fillStyle = Qt.rgba(g.glowColor.r, g.glowColor.g, g.glowColor.b, g.pGlow === "strong" ? 0.28 : 0.16)
                             band(0, f, R * 0.05)
                         }
-                        c.fillStyle = "" + g.mainColor
-                        band(0, f, 0)
+                        if (g.swAlong) {                   // S3t: painted along the scale, piece by piece
+                            var nP = Math.max(1, Math.ceil(f * 48))
+                            for (var pi = 0; pi < nP; ++pi) { c.fillStyle = "" + g.fillAt(f * (pi + 0.5) / nP); band(f * pi / nP, Math.min(f, f * (pi + 1) / nP + 0.004), 0) }
+                        } else {
+                            c.fillStyle = "" + g.mainColor
+                            band(0, f, 0)
+                        }
                     }
                     // outer edge line, ticks and numbers
                     c.strokeStyle = "" + g.tickColor
@@ -2047,7 +2161,7 @@ WidgetBase {
                 Connections {
                     target: g
                     function onDfracChanged() { wcv.requestPaint() } function onLimKeyChanged() { wcv.requestPaint() }
-                    function onMainColorChanged() { wcv.requestPaint() }
+                    function onMainColorChanged() { wcv.requestPaint() } function onSwKeyChanged() { wcv.requestPaint() }
                     function onGlowColorChanged() { wcv.requestPaint() } function onGlowOnChanged() { wcv.requestPaint() }
                     function onStaleChanged() { wcv.requestPaint() }
                     function onPGlowChanged() { wcv.requestPaint() }
@@ -2140,6 +2254,14 @@ WidgetBase {
                     }
                     // S3e: the lit part's colour: one colour, or the colour shift (whole bar, or painted along its length)
                     function litStyle() {
+                        if (g.swAlong) {                           // S3t: the colour sweep painted along the path
+                            var gr3 = c.createLinearGradient(P[0][0], 0, P[2][0], 0)
+                            for (var sj = 0; sj <= 10; ++sj) {
+                                var qj = at(sj / 10)
+                                gr3.addColorStop(Math.max(0, Math.min(1, (qj[0] - P[0][0]) / (P[2][0] - P[0][0]))), "" + g.fillAt(sj / 10))
+                            }
+                            return gr3
+                        }
                         if (g.pStepFill === "shift" && g.cShift.length > 0) {
                             if (g.pShiftMode === "along") {
                                 var gr2 = c.createLinearGradient(P[0][0], 0, P[2][0], 0), span = g.maxV - g.spec.min
@@ -2215,7 +2337,7 @@ WidgetBase {
                 Connections {
                     target: g
                     function onDfracChanged() { stcv.requestPaint() } function onLimKeyChanged() { stcv.requestPaint() }
-                    function onMainColorChanged() { stcv.requestPaint() }
+                    function onMainColorChanged() { stcv.requestPaint() } function onSwKeyChanged() { stcv.requestPaint() }
                     function onGlowColorChanged() { stcv.requestPaint() } function onGlowOnChanged() { stcv.requestPaint() }
                     function onArtFromChanged() { stcv.requestPaint() } function onArtToChanged() { stcv.requestPaint() }
                     function onPDepthChanged() { stcv.requestPaint() } function onPArtChanged() { stcv.requestPaint() }
@@ -2274,9 +2396,14 @@ WidgetBase {
                             c.beginPath(); c.arc(cx, cy, r, Math.PI * 0.25, Math.PI * 0.25 - span * f, true); c.stroke()
                             c.lineWidth = lw
                         }
-                        c.strokeStyle = "" + g.mainColor
-                        c.beginPath(); c.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 0.75 + span * f); c.stroke()
-                        c.beginPath(); c.arc(cx, cy, r, Math.PI * 0.25, Math.PI * 0.25 - span * f, true); c.stroke()
+                        if (g.swAlong) {
+                            g.strokeArcAlong(c, cx, cy, r, Math.PI * 0.75, span, f, lw, false)
+                            g.strokeArcAlong(c, cx, cy, r, Math.PI * 0.25, span, f, lw, true)
+                        } else {
+                            c.strokeStyle = "" + g.mainColor
+                            c.beginPath(); c.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 0.75 + span * f); c.stroke()
+                            c.beginPath(); c.arc(cx, cy, r, Math.PI * 0.25, Math.PI * 0.25 - span * f, true); c.stroke()
+                        }
                     }
                 }
                 Component.onCompleted: requestPaint()
@@ -2285,7 +2412,7 @@ WidgetBase {
                 Connections {
                     target: g
                     function onDfracChanged() { tcv.requestPaint() } function onLimKeyChanged() { tcv.requestPaint() }
-                    function onMainColorChanged() { tcv.requestPaint() }
+                    function onMainColorChanged() { tcv.requestPaint() } function onSwKeyChanged() { tcv.requestPaint() }
                     function onGlowColorChanged() { tcv.requestPaint() } function onGlowOnChanged() { tcv.requestPaint() }
                     function onStaleChanged() { tcv.requestPaint() }
                     function onPGlowChanged() { tcv.requestPaint() }
@@ -2752,7 +2879,7 @@ WidgetBase {
                         a = vRoot.ang(fr)
                         c.save(); c.translate(cx, cy); c.rotate(a)
                         c.shadowColor = "rgba(0,0,0,0.6)"; c.shadowBlur = R * 0.03; c.shadowOffsetY = R * 0.01
-                        c.fillStyle = vRoot.rc(g.mainColor, 1); c.beginPath()
+                        c.fillStyle = vRoot.rc(g.needleColor, 1); c.beginPath()
                         if (k === "vecaudi") {
                             c.moveTo(R * 0.86, 0); c.lineTo(0, -R * 0.022); c.lineTo(-R * 0.14, -R * 0.016); c.lineTo(-R * 0.14, R * 0.016); c.lineTo(0, R * 0.022)
                         } else {

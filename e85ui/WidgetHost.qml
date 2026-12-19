@@ -25,7 +25,8 @@ Item {
     // S3g: the card's own start-up ("" none | fade | grow | drop) and 3D tilt (degrees: left / right, up / down)
     readonly property string cardStart: fx.cstart || ""
     // the same lean as a gauge's own 3D tilt (Style tab): left or right
-    readonly property real cardTiltY: fx.ctilt === "left" ? -16 : (fx.ctilt === "right" ? 16 : 0)
+    readonly property real cardTiltDeg: Number(fx.ctiltdeg) > 0 ? Number(fx.ctiltdeg) : 16               // S3t: how far it leans
+    readonly property real cardTiltY: fx.ctilt === "left" ? -cardTiltDeg : (fx.ctilt === "right" ? cardTiltDeg : 0)
     property real cardOp: 1
     property real cardSc: 1
     property real cardDy: 0
