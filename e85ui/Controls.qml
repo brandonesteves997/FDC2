@@ -146,7 +146,7 @@ WidgetBase {
         case "arecent": return "RECENT"
         case "aexit": return "HEAD UNIT"
         case "afull": return "FULL SCREEN"
-        case "menu": return groupName[group]
+        case "menu": return (cl.buttons && cl.buttons.length) ? "MENU" : groupName[group]
         case "close": return "CLOSE"
         }
         if (isApp(k)) { var a = appOf(k); return a.label ? String(a.label).toUpperCase() : (favMode ? "ADD APP" : "") }
@@ -261,7 +261,8 @@ WidgetBase {
         readonly property bool hot: down || on || (c.cfg.hot === true && c.keys.length > 0 && c.keys[0] === k)     // hot: colour-picker preview shows the lit state
         readonly property color fg: (c.look === "minimal" || c.look === "neon") ? (hot ? c.accent : c.textColor) : (hot ? Theme.onAccent : c.textColor)
         readonly property string valueText: c.isSlider(k) ? c.sTxt(k) : ""
-        readonly property string shown: c.look === "glass" ? valueText : (valueText !== "" ? c.label(k) + "  " + valueText : c.label(k))
+        readonly property string shown: (c.previewMenu && c.menuLayout !== "list") ? ""      // sub menu thumbnails: icons only
+                                        : c.look === "glass" ? valueText : (valueText !== "" ? c.label(k) + "  " + valueText : c.label(k))
         readonly property bool wide: c.look === "pill"
         // S3p: start-up (one after another) and 3D tilt
         readonly property real st: c.bstart === "none" ? 1 : Math.max(0, Math.min(1, c.startT * (1 + 0.3 * Math.max(0, c.keys.length - 1)) - 0.3 * Math.max(0, idx)))
@@ -530,8 +531,9 @@ WidgetBase {
 
     Item {                                                       // the buttons
         id: gridBox
+        // (a sub menu thumbnail draws its own small menu button)
         width: c.gridW; height: parent.height
-        opacity: c.sliderOpen && c.grow ? 0 : 1
+        opacity: (c.sliderOpen && c.grow) || c.previewMenu ? 0 : 1
         visible: opacity > 0.01
         Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
         Behavior on opacity { NumberAnimation { duration: 160 } }
@@ -600,34 +602,96 @@ WidgetBase {
         }
     }
 
-    // ---------------------------------------------------------------- S3o: the sub menu, out from the menu button
+    // ---------------------------------------------------------------- S3o/S3q: the sub menu, out from the menu button
     // It opens on FDC2's top level (so no card or neighbour cuts it off), on the side of the menu button with the
-    // most room, in a line of buttons the menu button's size. pt runs 0 -> 1 as it opens; each button follows it
-    // (one after another for Fan out).
-    property real pt: menuOpen && variant === "menu" ? 1 : 0
-    Behavior on pt { NumberAnimation { duration: c.anim === "fan" ? 420 : 240; easing.type: Easing.OutCubic } }
+    // most room. menuLayout: line (standard) | grid | ring (round the button) | arc (a half circle out to the side) |
+    // list (wide buttons with their names). anim: pop | fade | slide | fan | spring | drop | spin | zoom | ripple |
+    // flip. pt runs 0 -> 1 as it opens; each button follows it, one after another for the staggered ones.
+    // cfg.previewMenu (the Studio's thumbnails): the sub menu drawn open inside the item itself, still.
+    readonly property string menuLayout: cl.menuLayout || "line"
+    readonly property bool previewMenu: cfg.previewMenu === true && variant === "menu"
+    readonly property bool stagger: ["fan", "drop", "ripple", "flip"].indexOf(anim) >= 0
+    property real pt: previewMenu ? 1 : (menuOpen && variant === "menu" ? 1 : 0)
+    Behavior on pt { enabled: !c.previewMenu; NumberAnimation { duration: c.stagger ? 460 : (c.anim === "spring" || c.anim === "spin" ? 380 : 240); easing.type: Easing.Linear } }
+    function outCubic(t) { return 1 - Math.pow(1 - t, 3) }
+    function outBack(t) { var k = 1.70158; return 1 + (k + 1) * Math.pow(t - 1, 3) + k * Math.pow(t - 1, 2) }
+    function outBounce(t) {
+        if (t < 1 / 2.75) return 7.5625 * t * t
+        if (t < 2 / 2.75) { t -= 1.5 / 2.75; return 7.5625 * t * t + 0.75 }
+        if (t < 2.5 / 2.75) { t -= 2.25 / 2.75; return 7.5625 * t * t + 0.9375 }
+        t -= 2.625 / 2.75; return 7.5625 * t * t + 0.984375
+    }
     Item {
         id: pop
-        parent: c.Window.window ? c.Window.window.contentItem : c
+        parent: c.previewMenu ? c : (c.Window.window ? c.Window.window.contentItem : c)
+        anchors.fill: c.previewMenu ? c : undefined
         z: 90000
         visible: c.pt > 0.01 && c.variant === "menu"
-        readonly property var g: {                                    // the menu button and the side with room
+        // the menu button, the side with room, and every button's place
+        readonly property var g: {
             var t = pop.visible || c.menuOpen
-            var W = parent ? parent.width : 0, H = parent ? parent.height : 0
-            var p0 = gridBox.mapToItem(null, 0, 0), p1 = gridBox.mapToItem(null, gridBox.width, gridBox.height)
-            var bx = Math.min(p0.x, p1.x), by = Math.min(p0.y, p1.y), bw = Math.abs(p1.x - p0.x), bh = Math.abs(p1.y - p0.y)
-            var n = Math.max(1, c.setKeys.length), sz = Math.max(24, Math.min(bw, bh)), gap = sz * 0.12
+            var n = Math.max(1, c.setKeys.length), L = c.menuLayout
+            var W, H, bx, by, bw, bh
+            if (c.previewMenu) {                       // a thumbnail: a small menu button at the left, the menu open to its right
+                W = c.width; H = c.height
+                bh = H * (L === "ring" ? 0.26 : 0.3); bw = bh
+                bx = L === "ring" ? W / 2 - bw / 2 : W * 0.04; by = H / 2 - bh / 2
+            } else {
+                W = parent ? parent.width : 0; H = parent ? parent.height : 0
+                var p0 = gridBox.mapToItem(null, 0, 0), p1 = gridBox.mapToItem(null, gridBox.width, gridBox.height)
+                bx = Math.min(p0.x, p1.x); by = Math.min(p0.y, p1.y); bw = Math.abs(p1.x - p0.x); bh = Math.abs(p1.y - p0.y)
+            }
+            var sz = c.previewMenu ? H * (L === "line" ? 0.24 : 0.2) : Math.max(24, Math.min(bw, bh)), gap = sz * 0.12
             var room = { l: bx, r: W - bx - bw, u: by, d: H - by - bh }
             var side = "r"
-            for (var k in room) if (room[k] > room[side]) side = k
-            var len = n * sz + (n - 1) * gap
+            if (!c.previewMenu) for (var k in room) if (room[k] > room[side]) side = k
             var horiz = side === "l" || side === "r"
-            var lim = (horiz ? room[side] : room[side]) - gap * 2
-            if (len > lim && lim > 0) { sz = Math.max(20, (lim - (n - 1) * gap) / n); len = n * sz + (n - 1) * gap }
-            var x = side === "r" ? bx + bw + gap : side === "l" ? bx - gap - len : Math.max(0, Math.min(W - len, bx + bw / 2 - len / 2))
-            var y = side === "d" ? by + bh + gap : side === "u" ? by - gap - sz * (horiz ? 1 : n) - (horiz ? 0 : (n - 1) * gap) : Math.max(0, Math.min(H - sz, by + bh / 2 - sz / 2))
-            if (!horiz) { x = Math.max(0, Math.min(W - sz, bx + bw / 2 - sz / 2)); if (side === "u") y = by - gap - len }
-            return { x: x, y: y, sz: sz, gap: gap, horiz: horiz, side: side, ox: bx + bw / 2, oy: by + bh / 2 }
+            var ox = bx + bw / 2, oy = by + bh / 2
+            var pos = [], i
+            if (L === "ring" || L === "arc") {
+                // round the menu button: a full ring, or a half circle facing the open side
+                var a0 = L === "ring" ? -Math.PI / 2 : ({ r: -Math.PI / 2, l: Math.PI / 2, u: Math.PI, d: 0 })[side]
+                var span = L === "ring" ? 2 * Math.PI * (n - 1) / n : Math.PI
+                var R = Math.max(sz * 1.25, (sz + gap) * n / (L === "ring" ? 2 * Math.PI : Math.PI) * 1.15) + Math.max(bw, bh) * 0.2
+                if (c.previewMenu) R = H * 0.36
+                for (i = 0; i < n; ++i) {
+                    var a = n === 1 ? (L === "ring" ? a0 : a0 + Math.PI / 2) : a0 + span * i / (L === "ring" ? n - 1 || 1 : n - 1)
+                    if (L === "ring") a = -Math.PI / 2 + 2 * Math.PI * i / n
+                    // the half circle runs from one side of the open direction to the other
+                    var dx = L === "arc" ? Math.sin(a) : Math.cos(a), dy = L === "arc" ? -Math.cos(a) : Math.sin(a)
+                    if (L === "arc") { var rot = ({ r: 0, l: Math.PI, d: Math.PI / 2, u: -Math.PI / 2 })[side], th = -Math.PI / 2 + Math.PI * (n === 1 ? 0.5 : i / (n - 1)) + rot
+                                       dx = Math.cos(th); dy = Math.sin(th) }
+                    pos.push({ x: ox + dx * R - sz / 2, y: oy + dy * R - sz / 2, w: sz, h: sz })
+                }
+            } else if (L === "grid") {
+                var cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols)
+                var gw = cols * sz + (cols - 1) * gap, gh = rows * sz + (rows - 1) * gap
+                var gx = side === "r" ? bx + bw + gap : side === "l" ? bx - gap - gw : ox - gw / 2
+                var gy = side === "d" ? by + bh + gap : side === "u" ? by - gap - gh : oy - gh / 2
+                for (i = 0; i < n; ++i) pos.push({ x: gx + (i % cols) * (sz + gap), y: gy + Math.floor(i / cols) * (sz + gap), w: sz, h: sz })
+            } else if (L === "list") {
+                // wide buttons with their names, stacked
+                var lw = sz * 2.8, lh = sz * 0.75, lg = gap * 0.6, tot = n * lh + (n - 1) * lg
+                if (c.previewMenu) { lh = Math.min(lh, (H * 0.9 - (n - 1) * lg) / n); lw = Math.min(lw, W - bx - bw - gap * 2); tot = n * lh + (n - 1) * lg }
+                var lx = side === "r" ? bx + bw + gap : side === "l" ? bx - gap - lw : ox - lw / 2
+                var ly = side === "d" ? by + bh + gap : side === "u" ? by - gap - tot : oy - tot / 2
+                for (i = 0; i < n; ++i) pos.push({ x: lx, y: ly + i * (lh + lg), w: lw, h: lh })
+            } else {                                   // line
+                var len = n * sz + (n - 1) * gap
+                var lim = room[side] - gap * 2
+                if (len > lim && lim > 0) { sz = Math.max(c.previewMenu ? 6 : 20, (lim - (n - 1) * gap) / n); gap = sz * 0.12; len = n * sz + (n - 1) * gap }
+                var x0 = side === "r" ? bx + bw + gap : side === "l" ? bx - gap - len : ox - sz / 2
+                var y0 = side === "d" ? by + bh + gap : side === "u" ? by - gap - len : oy - sz / 2
+                for (i = 0; i < n; ++i) pos.push(horiz ? { x: x0 + i * (sz + gap), y: y0, w: sz, h: sz } : { x: x0, y: y0 + i * (sz + gap), w: sz, h: sz })
+            }
+            // keep everything on screen
+            for (i = 0; i < pos.length; ++i) { pos[i].x = Math.max(0, Math.min(W - pos[i].w, pos[i].x)); pos[i].y = Math.max(0, Math.min(H - pos[i].h, pos[i].y)) }
+            return { pos: pos, sz: sz, gap: gap, horiz: horiz, side: side, ox: ox, oy: oy, bx: bx, by: by, bw: bw, bh: bh }
+        }
+        Btn {                                          // the thumbnail's menu button
+            visible: c.previewMenu
+            k: "menu"
+            x: pop.g.bx; y: pop.g.by; width: pop.g.bw; height: pop.g.bh
         }
         Repeater {
             model: c.variant === "menu" ? c.setKeys : []
@@ -637,29 +701,39 @@ WidgetBase {
                 required property int index
                 k: modelData
                 idx: index
-                readonly property real fx: pop.g.horiz ? pop.g.x + index * (pop.g.sz + pop.g.gap) : pop.g.x
-                readonly property real fy: pop.g.horiz ? pop.g.y : pop.g.y + index * (pop.g.sz + pop.g.gap)
+                readonly property var f: pop.g.pos[index] || ({ x: 0, y: 0, w: 1, h: 1 })
                 readonly property int n: Math.max(1, c.setKeys.length)
-                // this button's own progress: one after another for Fan out, all together otherwise
-                readonly property real tb: c.anim === "fan" ? Math.max(0, Math.min(1, c.pt * (1 + 0.35 * (n - 1)) - 0.35 * index)) : c.pt
-                // where it starts: the menu button (pop, fan), one step back towards it (slide), in place (fade)
-                readonly property real sx: c.anim === "fade" ? fx : c.anim === "slide" ? fx + (pop.g.side === "r" ? -pop.g.sz : pop.g.side === "l" ? pop.g.sz : 0)
-                                           : pop.g.ox - pop.g.sz / 2
-                readonly property real sy: c.anim === "fade" ? fy : c.anim === "slide" ? fy + (pop.g.side === "d" ? -pop.g.sz : pop.g.side === "u" ? pop.g.sz : 0)
-                                           : pop.g.oy - pop.g.sz / 2
-                x: sx + (fx - sx) * tb
-                y: sy + (fy - sy) * tb
-                width: pop.g.sz; height: pop.g.sz
-                opacity: tb
-                scale: c.anim === "pop" ? 0.25 + 0.75 * tb : (c.anim === "fan" ? 0.5 + 0.5 * tb : 1)
+                // order for the staggered ones: Ripple goes out from the button by distance, the others by place
+                readonly property real order: c.anim === "ripple"
+                    ? Math.hypot(f.x + f.w / 2 - pop.g.ox, f.y + f.h / 2 - pop.g.oy) / Math.max(1, pop.g.sz * n) * (n - 1) : index
+                readonly property real raw: c.stagger ? Math.max(0, Math.min(1, c.pt * (1 + 0.3 * (n - 1)) - 0.3 * order)) : c.pt
+                // eased progress for movement; how it moves depends on the animation
+                readonly property real e: c.anim === "spring" ? c.outBack(raw) : c.anim === "drop" ? c.outBounce(raw) : c.outCubic(raw)
+                readonly property bool fromButton: ["pop", "fan", "spring", "spin"].indexOf(c.anim) >= 0
+                readonly property real sx: fromButton ? pop.g.ox - f.w / 2
+                                           : c.anim === "slide" ? f.x + (pop.g.side === "r" ? -f.w : pop.g.side === "l" ? f.w : 0) : f.x
+                readonly property real sy: fromButton ? pop.g.oy - f.h / 2
+                                           : c.anim === "slide" ? f.y + (pop.g.side === "d" ? -f.h : pop.g.side === "u" ? f.h : 0)
+                                           : c.anim === "drop" ? f.y - f.h * 1.6 : f.y
+                x: sx + (f.x - sx) * e
+                y: sy + (f.y - sy) * e
+                width: f.w; height: f.h
+                opacity: c.anim === "drop" ? Math.min(1, raw * 3) : raw
+                scale: c.anim === "pop" ? 0.25 + 0.75 * e : c.anim === "fan" ? 0.5 + 0.5 * e : c.anim === "zoom" ? 1.8 - 0.8 * c.outCubic(raw)
+                       : c.anim === "ripple" ? 0.7 + 0.3 * e : c.anim === "spin" ? 0.3 + 0.7 * e : 1
+                rotation: c.anim === "spin" ? (1 - c.outCubic(raw)) * -200 : 0
+                transform: Rotation { origin.x: pb.width / 2; origin.y: pb.height / 2; axis { x: 0; y: 1; z: 0 }
+                                      angle: c.anim === "flip" ? (1 - c.outCubic(pb.raw)) * 90 : 0 }
             }
         }
-        // a slider button in the sub menu: its fader opens beside the line of buttons
+        // a slider button in the sub menu: its fader opens beside the buttons
         Rectangle {
-            visible: c.slider !== "" && c.pt > 0.5
+            visible: c.slider !== "" && c.pt > 0.5 && !c.previewMenu
+            readonly property var last: pop.g.pos.length ? pop.g.pos[pop.g.pos.length - 1] : ({ x: 0, y: 0, w: 1, h: 1 })
+            readonly property var first: pop.g.pos.length ? pop.g.pos[0] : ({ x: 0, y: 0, w: 1, h: 1 })
             readonly property real len: pop.g.sz * 4
-            x: pop.g.horiz ? pop.g.x : pop.g.x + pop.g.sz + pop.g.gap
-            y: pop.g.horiz ? (pop.g.side === "u" ? pop.g.y - pop.g.sz - pop.g.gap : pop.g.y + pop.g.sz + pop.g.gap) : pop.g.y
+            x: Math.max(0, Math.min((parent ? parent.width : 0) - width, first.x))
+            y: pop.g.side === "u" ? first.y - pop.g.sz - pop.g.gap : Math.max(first.y, last.y) + last.h + pop.g.gap
             width: len; height: pop.g.sz
             radius: height * 0.2
             color: Qt.rgba(0, 0, 0, 0.55); border.color: Theme.outline; border.width: 1

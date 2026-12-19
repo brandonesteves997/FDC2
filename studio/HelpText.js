@@ -497,7 +497,7 @@ var items = [
       shows: "The tray on the canvas." },
     { id: "traylayout", g: "settings", n: "Tray layout and sub menu",
       tip: "How the buttons sit (grid, row, column, arc, dock) and how a sub menu opens.",
-      what: "Layout (full set): Grid, Single row, Single column, Arc (on a curve, highest in the middle) or Dock (a row whose touched button grows, its neighbours a little). A Sub menu opens its buttons in a line out from the menu button, on the side of the screen with the most room, with Pop (grows out of the button), Fade, Slide out or Fan out (one after another on the way out).",
+      what: "Layout (full set): Grid, Single row, Single column, Arc (on a curve, highest in the middle) or Dock (a row whose touched button grows, its neighbours a little). A Sub menu opens its buttons out from the menu button, on the side of the screen with the most room. Opens as: Line, Grid, Ring (all round the button), Arc (a half circle out to the side) or List (wide buttons with their names). Animation: Pop, Fade, Slide out, Fan out, Spring, Drop, Spin, Zoom, Ripple or Flip.",
       how: "Pick one in the drop-down; Test it here to try a sub menu.",
       shows: "The tray on the canvas." },
     { id: "btnsetup", g: "settings", n: "Button setup",

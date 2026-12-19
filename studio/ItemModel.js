@@ -307,7 +307,18 @@ var btnFinishes = [ { k: "flat", n: "Flat" }, { k: "satin", n: "Satin" }, { k: "
 var btnRims = [ { k: "none", n: "None" }, { k: "thin", n: "Thin" }, { k: "chrome", n: "Chrome" }, { k: "double", n: "Double" } ]
 var btnTilts = [ { k: "off", n: "Off" }, { k: "slight", n: "Slight" }, { k: "strong", n: "Strong" } ]
 var btnStarts = [ { k: "none", n: "None" }, { k: "cascade", n: "Rise one by one" }, { k: "pop", n: "Pop one by one" }, { k: "fade", n: "Fade one by one" } ]
-var ctlAnims = [ { k: "pop", n: "Pop" }, { k: "fade", n: "Fade" }, { k: "slide", n: "Slide out" }, { k: "fan", n: "Fan out" } ]
+var ctlAnims = [ { k: "pop", n: "Pop" }, { k: "fade", n: "Fade" }, { k: "slide", n: "Slide out" }, { k: "fan", n: "Fan out" },
+                 { k: "spring", n: "Spring" }, { k: "drop", n: "Drop" }, { k: "spin", n: "Spin" }, { k: "zoom", n: "Zoom" },
+                 { k: "ripple", n: "Ripple" }, { k: "flip", n: "Flip" } ]
+var ctlAnimHints = [ { k: "pop", n: "Grows out of the menu button." }, { k: "fade", n: "Fades in where it stands." },
+                     { k: "slide", n: "Slides out from the menu button's side." }, { k: "fan", n: "Flies out one after another." },
+                     { k: "spring", n: "Shoots out and springs back into place." }, { k: "drop", n: "Drops in from above and bounces, one after another." },
+                     { k: "spin", n: "Spins out of the menu button." }, { k: "zoom", n: "Shrinks into place from big." },
+                     { k: "ripple", n: "Appears outwards from the menu button, nearest first." }, { k: "flip", n: "Each button flips round, one after another." } ]
+// S3q: how a sub menu lays out when open
+var ctlMenuLayouts = [ { k: "line", n: "Line", h: "A row or column beside the button" }, { k: "grid", n: "Grid", h: "A small block of buttons" },
+                       { k: "ring", n: "Ring", h: "All round the menu button" }, { k: "arc", n: "Arc", h: "A half circle out to the side" },
+                       { k: "list", n: "List", h: "Wide buttons with their names" } ]
 // S3k: an item's whole look for Copy look: everything but where it is, what it shows and its turn
 function lookOf(o) {
     if (!o) return null

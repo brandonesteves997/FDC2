@@ -1536,12 +1536,27 @@ Rectangle {
             }
             UiSection {
                 id: ctlAnimSec
-                title: "Sub menu animation"; tip: H.tip("traylayout")
+                title: "Sub menu"; tip: H.tip("traylayout")
                 shown: ins.isTab("style") && ins.type === "controls" && (ins.cl().variant || "full") === "menu"
-                note: M.nameIn(M.ctlAnims, ins.cl().anim || "pop", "Pop")
-                UiChoice { tip: H.tip("traylayout"); options: M.ctlAnims; current: ins.cl().anim || "pop"; onPicked: (k) => ins.setCl("anim", k) }
-                Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
-                       text: "Press Test it here and tap the menu button to watch it open." }
+                note: M.nameIn(M.ctlMenuLayouts, ins.cl().menuLayout || "line", "Line") + ", " + M.nameIn(M.ctlAnims, ins.cl().anim || "pop", "Pop")
+                // S3q: two fold-outs: how the sub menu lays out when open (thumbnails), and how it opens
+                UiSection {
+                    id: ctlMenuLaySec
+                    title: "Opens as"; tip: H.tip("traylayout")
+                    note: M.nameIn(M.ctlMenuLayouts, ins.cl().menuLayout || "line", "Line")
+                    UiTiles { tip: H.tip("traylayout"); columns: 2
+                              options: !(ctlMenuLaySec.open && ctlAnimSec.open && ins.type === "controls") ? []
+                                       : M.ctlMenuLayouts.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "menuLayout", g.k), previewMenu: true }) } })
+                              current: ins.cl().menuLayout || "line"; onPicked: (k) => ins.setCl("menuLayout", k === "line" ? "" : k) }
+                }
+                UiSection {
+                    id: ctlMenuAnimSec
+                    title: "Animation"; tip: H.tip("traylayout")
+                    note: M.nameIn(M.ctlAnims, ins.cl().anim || "pop", "Pop")
+                    UiChoice { tip: H.tip("traylayout"); options: M.ctlAnims; current: ins.cl().anim || "pop"; onPicked: (k) => ins.setCl("anim", k === "pop" ? "" : k) }
+                    Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                           text: M.nameIn(M.ctlAnimHints, ins.cl().anim || "pop", "") + "  Press Test it here and tap the menu button to watch it." }
+                }
             }
             UiSection {
                 id: ctlLookSec
