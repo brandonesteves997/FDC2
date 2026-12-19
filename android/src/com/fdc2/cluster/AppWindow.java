@@ -51,6 +51,22 @@ public class AppWindow {
     private static volatile int displayId = -1;
     private static String pending;                  // "pkg/cls" waiting for the display
     private static int x, y, w, h;
+    // The app's own screen inside the box: "fill" (the box's shape), "portrait" (taller than wide, in the middle),
+    // "square". A map app on a wide screen puts its directions down one side and the car off-centre; on a portrait
+    // screen it centres them.
+    private static volatile String shape = "fill";
+    private static int dw, dh;                     // the app's screen size (pixels)
+    private static int[] appSize(int bw, int bh) {
+        if ("portrait".equals(shape)) return new int[] { Math.min(bw, Math.round(bh * 0.8f)), bh };
+        if ("square".equals(shape)) { int s = Math.min(bw, bh); return new int[] { s, s }; }
+        return new int[] { bw, bh };
+    }
+    public static void setShape(String s) {
+        final String v = "portrait".equals(s) || "square".equals(s) ? s : "fill";
+        if (v.equals(shape)) return;
+        shape = v;
+        if (appCtx != null) ui.post(() -> { if (view != null && w > 0) place(appCtx, x, y, w, h); });
+    }
     private static boolean visible = true;
     private static volatile String lastError = "";
     private static Context appCtx;
@@ -355,8 +371,10 @@ public class AppWindow {
 
     private static void place(Context ctx, int left, int top, int width, int height) {
         if (width < 10 || height < 10) return;
-        boolean resized = width != w || height != h;
         x = left; y = top; w = width; h = height;
+        final int[] d = appSize(w, h);
+        boolean resized = d[0] != dw || d[1] != dh;
+        dw = d[0]; dh = d[1];
         Activity a = activity(ctx);
         // FDC2's screen was rebuilt (Android recreated it, after Back or Home): the old picture belongs to the old
         // screen, so start a new one there (the app keeps running on its display meanwhile)
@@ -370,12 +388,12 @@ public class AppWindow {
             view = new TextureView(a);
             view.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
                 @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int sw, int sh) {
-                    st.setDefaultBufferSize(w, h);
+                    st.setDefaultBufferSize(dw, dh);
                     surface = new Surface(st);
                     createDisplay();
                 }
                 @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int sw, int sh) {
-                    st.setDefaultBufferSize(w, h);
+                    st.setDefaultBufferSize(dw, dh);
                     resizeDisplay();
                 }
                 @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
@@ -389,7 +407,7 @@ public class AppWindow {
             view.setOnTouchListener((v, ev) -> { sendTouch(ev); return true; });
             ViewGroup root = (ViewGroup) a.findViewById(android.R.id.content);
             frame = new MaskFrame(a);
-            frame.addView(view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            frame.addView(view, new FrameLayout.LayoutParams(dw, dh, android.view.Gravity.CENTER));
             frame.setMask(maskBmp);
             root.addView(frame, new FrameLayout.LayoutParams(w, h));
             frame.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
@@ -397,6 +415,11 @@ public class AppWindow {
         ViewGroup.LayoutParams lp = frame.getLayoutParams();
         lp.width = w; lp.height = h;
         frame.setLayoutParams(lp);
+        FrameLayout.LayoutParams vlp = (FrameLayout.LayoutParams) view.getLayoutParams();     // the app's screen, in the middle
+        if (vlp.width != dw || vlp.height != dh) {
+            vlp.width = dw; vlp.height = dh; vlp.gravity = android.view.Gravity.CENTER;
+            view.setLayoutParams(vlp);
+        }
         // FDC2's own drawing may start inside the screen's edge (a phone's status bar or camera cutout): the box's
         // place is measured from there, so the picture is moved by the same amount
         int[] o = qtOffset((ViewGroup) frame.getParent());
@@ -404,7 +427,7 @@ public class AppWindow {
         frame.setX(x + offX);
         frame.setY(y + offY);
         if (resized && view.getSurfaceTexture() != null) {
-            view.getSurfaceTexture().setDefaultBufferSize(w, h);
+            view.getSurfaceTexture().setDefaultBufferSize(dw, dh);
             resizeDisplay();
         }
     }
@@ -422,7 +445,7 @@ public class AppWindow {
         final IBinder s = service;
         final Surface sf = surface;
         if (s == null || sf == null) return;
-        final int cw = w, ch = h, cd = appCtx != null ? dpi(appCtx) : 160;
+        final int cw = dw, ch = dh, cd = appCtx != null ? dpi(appCtx) : 160;
         work().post(() -> {
             Parcel data = Parcel.obtain(), reply = Parcel.obtain();
             try {
@@ -452,7 +475,7 @@ public class AppWindow {
     private static void resizeDisplay() {
         final IBinder s = service;
         if (s == null || displayId < 0) return;
-        final int cw = w, ch = h, cd = appCtx != null ? dpi(appCtx) : 160;
+        final int cw = dw, ch = dh, cd = appCtx != null ? dpi(appCtx) : 160;
         work().post(() -> {
             Parcel data = Parcel.obtain();
             try {

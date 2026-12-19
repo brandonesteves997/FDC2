@@ -57,6 +57,10 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
     The phone can sit in its holder at any angle.
   - Items a theme has that OBD cannot give (most lamps, the roof, parking sensors, window controls) stay where they
     are, greyed out with dashes. On CAN bus the OBD-only gauges and the fault codes grey out instead.
+- **App shape:** Menu > App window > **App shape** sets the shape of the app's own screen inside the box, kept for
+  each app: Fill the box, Portrait or Square (in the middle). Map apps start as Portrait: on a wide screen Google Maps
+  puts its directions down the left and the car off to the right; on a portrait one the directions sit at the top
+  and bottom and the car in the middle.
 - **Demo drive:** Menu > **Demo drive** plays 3 minutes on the theme: a B road, the motorway, then a twisty road.
   Only what the car data source gives moves. It goes back to the car by itself; tap again to stop early.
 - **Full screen:** FDC2 fills the whole screen, behind a camera cut-out too, with Android's own bars hidden (a swipe

@@ -319,6 +319,14 @@ Item {
                     Val { label: "Outside"; key: "ext"; lo: -20; hi: 45; unit: "°C"; dec: 0 }
                 }
                 UiSection {
+                    title: "Time of day"; tip: H.tip("td_hour")
+                    UiSwitch { label: "Follow this computer's clock"; hint: "The Model widget's sun and moon"; checked: Drive.hour < 0; tip: H.tip("td_hour")
+                               onToggled: (on) => Drive.hour = on ? -1 : 13 }
+                    UiSlider { visible: Drive.hour >= 0; value: Math.max(0, Drive.hour) / 24; tip: H.tip("td_hour")
+                               label: "Time"; valueText: Math.floor(Drive.hour) + ":" + ("0" + Math.round((Drive.hour % 1) * 60)).slice(-2)
+                               onMoved: (v) => Drive.hour = Math.min(23.75, Math.round(v * 96) / 4) }
+                }
+                UiSection {
                     title: "OBD-II readings"
                     Val { label: "Intake air"; key: "iat"; lo: -20; hi: 80; unit: "°C"; dec: 0 }
                     Val { label: "Airflow"; key: "maf"; lo: 0; hi: 250; unit: "g/s"; dec: 1 }

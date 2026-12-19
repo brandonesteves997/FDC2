@@ -118,7 +118,7 @@ Item {
         w_info:   { title: "Info",   types: ["clock", "obc", "laptimer", "gear"] },
         w_media:  { title: "Media",  types: ["carplay", "volume"] },
         w_ctrl:   { title: "Controls", types: ["ctl_roof", "ctl_window", "ctl_volume", "ctl_bright", "ctl_climate"] } })
-    readonly property var titles: ({ root: "MENU", o_datasrc: "CAR DATA", appwin: "APP WINDOW", avolume: "VOLUME", o_avlevel: "VOLUME LEVEL", o_obdlink: "OBD ADAPTER", o_obdusb: "USB ADAPTER", o_obdbt: "BLUETOOTH ADAPTER", o_obdwifi: "WI-FI ADAPTER", o_appscale: "APP SIZE", o_screen: "SCREEN SIZE", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", usbimport: "IMPORT FROM STORAGE", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "MODEL GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", cwidgets: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_obd: "OBD READINGS", w_car: "CAR",
+    readonly property var titles: ({ root: "MENU", o_datasrc: "CAR DATA", appwin: "APP WINDOW", avolume: "VOLUME", o_avlevel: "VOLUME LEVEL", o_obdlink: "OBD ADAPTER", o_obdusb: "USB ADAPTER", o_obdbt: "BLUETOOTH ADAPTER", o_obdwifi: "WI-FI ADAPTER", o_appscale: "APP SIZE", o_appshape: "APP SHAPE", o_screen: "SCREEN SIZE", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", usbimport: "IMPORT FROM STORAGE", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "MODEL GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", cwidgets: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_obd: "OBD READINGS", w_car: "CAR",
                                      w_info: "INFO", w_media: "MEDIA", w_ctrl: "CONTROLS", w_lamps: "LAMPS", p_lgroup: "LAMP GROUP", p_llamp: "SINGLE LAMP", p_llook: "STYLE", p_lshow: "WHEN TO SHOW", p_cgroup: "CONTROL GROUP", p_cvar: "BUTTONS", p_clook: "STYLE", themes: "THEME COLOURS", place: "PLACE WIDGET", shapes: "SHAPE",
                                      items: "WHAT'S ON SCREEN", zones: "POSITION", scale: "WIDTH AND HEIGHT", fine: "NUDGE" })
     readonly property var sizes: [ { n: "Small", f: 0.7 }, { n: "Medium", f: 1.0 }, { n: "Large", f: 1.25 } ]
@@ -1214,6 +1214,8 @@ Item {
             }
             add("action", "Choose the app", "carplay", "pickapp", Apps.boxApp.label ? "Now: " + Apps.boxApp.label : "None yet")
             add("page", "App size", "display", "o_appscale", "Now: " + optLabel("appscale"))
+            if (Apps.boxApp.label)
+                add("page", "App shape", "display", "o_appshape", (Apps.boxApp.label || "") + ": " + optLabel("appshape"))
         } else if (page === "usbimport" && !storageOk()) {   // Android: FDC2 must be allowed to read the device's storage first
             add("head", "FDC2 CAN'T READ THIS DEVICE'S STORAGE YET", "", "", "")
             add("action", "Allow access to storage", "check", "storageallow", "Opens Android's permission screen for FDC2")
@@ -1643,6 +1645,7 @@ Item {
         case "avlevel": return onAndroid ? (Apps.volumeMuted ? "Muted" : Apps.volume + "%") : ""
         case "obdusb": return onAndroid && Apps.obdUsb === "esp32" ? "ESP32 (ELM327 over USB)" : "Standard OBD USB"
         case "appscale": return (onAndroid ? Apps.appScale : 70) + "%"
+        case "appshape": return ({ fill: "Fill the box", portrait: "Portrait, in the middle", square: "Square, in the middle" })[onAndroid ? Apps.boxShape : "fill"]
         case "screen": return screenName()
         case "rotation": return Config.screenRotation + "°"
         case "dual": return Config.dualDisplay ? "On" : "Off"
@@ -1699,6 +1702,7 @@ Item {
         case "obdwifi": return pairs(["192.168.0.10:35000", "192.168.4.1:35000", "192.168.1.10:35000"],
                                      ["192.168.0.10 (most adapters)", "192.168.4.1 (ESP32 and some others)", "192.168.1.10"])
         case "obdusb": return pairs(["std", "esp32"], ["Standard OBD USB", "ESP32 (ELM327 over USB)"])
+        case "appshape": return pairs(["fill", "portrait", "square"], ["Fill the box", "Portrait, in the middle", "Square, in the middle"])
         case "appscale": return pairs(["50", "60", "70", "80", "90", "100"],
                                       ["50% (smallest)", "60%", "70% (default)", "80%", "90%", "100% (as on the phone)"])
         case "screen": return [{ v: "", n: "Fill the screen" }].concat(Profiles.list.map(function(p) { return { v: p.id, n: p.name } }))
@@ -1745,6 +1749,7 @@ Item {
         case "avlevel": return onAndroid ? Math.round(Apps.volume / 10) * 10 : 0
         case "obdusb": return onAndroid ? Apps.obdUsb : "std"
         case "appscale": return String(onAndroid ? Apps.appScale : 70)
+        case "appshape": return onAndroid ? Apps.boxShape : "fill"
         case "screen": return onAndroid ? Apps.screenProfile : ""
         case "rotation": return Config.screenRotation
         case "dual": return Config.dualDisplay
@@ -1792,6 +1797,7 @@ Item {
                         Apps.setObdDevice(v, bn); break }
         case "obdwifi": Apps.setObdWifi(v); break
         case "appscale": Apps.appScale = parseInt(v); break
+        case "appshape": Apps.setBoxShape(v); break
         case "avlevel": Apps.setVolumePercent(v); break
         case "screen": setScreen(v); break
         case "rotation": Config.setScreenRotation(v); break
@@ -1905,6 +1911,9 @@ Item {
         case "o_screen": return "The shape of the screen the cluster is drawn for. On a screen of another shape the cluster keeps "
                                 + "its shape and the rest is black. \"Fill the screen\" stretches it instead."
         case "o_obdlink": return "How the OBD-II adapter connects to the head unit: Bluetooth (ELM327) or USB."
+        case "o_appshape": return "The shape of the app's own screen inside the box, kept for each app. Map apps start as "
+                                  + "Portrait: on a wide screen they put the directions down one side and the car off-centre; "
+                                  + "on a portrait one the directions sit at the top and bottom and the car in the middle."
         case "o_appscale": return "How big the app inside the app window draws its buttons and text. Smaller fits more of "
                                   + "the app in the window. The app redraws straight away."
         case "o_obdusb": return "Which USB adapter: a standard OBD USB cable, or your ESP32 connected to the ELM327."

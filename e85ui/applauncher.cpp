@@ -66,6 +66,7 @@ void AppLauncher::load()
         const QString l = o.value("obd_link").toString();
         m_obdLink = (l == "usb" || l == "wifi") ? l : "bt";
     }
+    m_shapes = o.value("app_shapes").toObject().toVariantMap();
     m_obdDev = o.value("obd_bt").toString();
     m_obdDevName = o.value("obd_bt_name").toString();
     m_obdWifi = o.value("obd_wifi").toString();
@@ -86,6 +87,7 @@ void AppLauncher::save() const
     o.insert("car_data", m_carData);
     o.insert("obd_link", m_obdLink);
     o.insert("obd_usb", m_obdUsb);
+    o.insert("app_shapes", QJsonObject::fromVariantMap(m_shapes));
     o.insert("obd_bt", m_obdDev);
     o.insert("obd_bt_name", m_obdDevName);
     o.insert("obd_wifi", m_obdWifi);
@@ -125,6 +127,8 @@ bool AppLauncher::open(const QVariantMap &app, int x, int y, int w, int h)
     if (m_inline == "ready") {                    // the app inside the window, at the window's size
 #ifdef Q_OS_ANDROID
         QJniObject::callStaticMethod<void>(kWindowClass, "setScale", "(I)V", jint(m_appScale));
+        QJniObject::callStaticMethod<void>(kWindowClass, "setShape", "(Ljava/lang/String;)V",
+                                           QJniObject::fromString(shapeFor(pkg)).object<jstring>());
         QJniObject ctx = QNativeInterface::QAndroidApplication::context();
         QJniObject::callStaticMethod<void>(kWindowClass, "open",
             "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;IIII)V", ctx.object(),
@@ -262,6 +266,33 @@ void AppLauncher::setObdUsb(const QString &kind)
     save();
     qInfo("Apps: USB adapter %s", v == "esp32" ? "ESP32 + ELM327" : "standard OBD USB");
     emit carDataChanged();
+}
+
+QString AppLauncher::shapeFor(const QString &pkg) const
+{
+    const QString s = m_shapes.value(pkg).toString();
+    if (!s.isEmpty())
+        return s;
+    // map and sat-nav apps: portrait, so the directions sit at the top and bottom and the car in the middle
+    static const QStringList kMaps = { "com.google.android.apps.maps", "com.waze", "com.here.app.maps", "net.osmand",
+                                       "net.osmand.plus", "com.sygic.aura", "com.tomtom.gplay.navapp", "cz.seznam.mapy",
+                                       "com.mapswithme.maps.pro", "app.organicmaps", "ru.yandex.yandexnavi" };
+    return kMaps.contains(pkg) ? QStringLiteral("portrait") : QStringLiteral("fill");
+}
+
+void AppLauncher::setBoxShape(const QString &shape)
+{
+    const QString pkg = m_box.value("pkg").toString();
+    const QString v = (shape == "portrait" || shape == "square") ? shape : QStringLiteral("fill");
+    if (pkg.isEmpty() || v == shapeFor(pkg))
+        return;
+    m_shapes.insert(pkg, v);
+    save();
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>(kWindowClass, "setShape", "(Ljava/lang/String;)V", QJniObject::fromString(v).object<jstring>());
+#endif
+    qInfo("Apps: %s shown %s", qPrintable(pkg), qPrintable(v));
+    emit boxAppChanged();
 }
 
 QVariantList AppLauncher::obdDevices()

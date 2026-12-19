@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick3D
 import E85Car3D
 import "ZcBehaviour.js" as Behaviour
+import "SunMoon.js" as SM
 
 // The model widget's 3D scene: the Model driving along on a Ground, with an Edging down the sides, two Props
 // repeated beside the road and two FX (scan line, speed lines ...). Every item comes from the models folder
@@ -460,8 +461,38 @@ View3D {
         clipFar: 40
         fieldOfView: 2 * Math.atan(view.height / (14 * Math.max(1, Math.min(view.width / 4.6, view.height / 3.0)))) * 180 / Math.PI
     }
-    DirectionalLight { eulerRotation.x: -50; eulerRotation.y: 30; brightness: 1.3; ambientColor: Qt.rgba(0.35, 0.35, 0.38, 1) }
-    DirectionalLight { eulerRotation.x: -20; eulerRotation.y: -140; brightness: 0.6 }
+    // S3n: sun and moon. The light follows the device's clock: the sun comes from the left in the morning, from high
+    // in the middle at noon and from the right in the evening (as if the view faces south), low and warm near sunrise
+    // and sunset; after dark a dim cool moonlight and a bluish fill take over. A soft light from the camera's side
+    // keeps the side facing you from going black. (The Studio's Test Drive can set the time of day.)
+    property real skyNow: Date.now()
+    Timer { interval: 60000; running: view.visible; repeat: true; onTriggered: view.skyNow = Date.now() }
+    readonly property real hourSet: (typeof Drive !== "undefined" && Drive && Drive.active && Drive.hour >= 0) ? Drive.hour : -1
+    readonly property var sun: SM.at(new Date(skyNow), hourSet)
+    readonly property real day: SM.dayAmount(sun.el)
+    readonly property real low: Math.max(0, Math.min(1, 1 - (sun.el - 2) / 18))          // 1 near the horizon: warm light
+    DirectionalLight {                       // the sun
+        eulerRotation.x: -Math.max(8, Math.min(70, view.sun.el))
+        eulerRotation.y: Math.max(-75, Math.min(75, view.sun.az))
+        brightness: 1.45 * view.day
+        visible: view.day > 0.01
+        color: Qt.rgba(1, 1 - 0.25 * view.low, 1 - 0.5 * view.low, 1)
+        ambientColor: Qt.rgba(0.2 + 0.16 * view.day, 0.22 + 0.14 * view.day, 0.32 + 0.06 * view.day, 1)
+    }
+    DirectionalLight {                       // the moon: high, opposite the sun's side, dim and cool
+        eulerRotation.x: -40
+        eulerRotation.y: Math.max(-50, Math.min(50, -view.sun.az * 0.5))
+        brightness: 0.55 * (1 - view.day)
+        visible: view.day < 0.99
+        color: Qt.rgba(0.62, 0.72, 1.0, 1)
+        ambientColor: Qt.rgba(0.2, 0.24, 0.36, 1)
+    }
+    DirectionalLight {                       // soft fill from the camera's side
+        eulerRotation.x: -15
+        eulerRotation.y: 0
+        brightness: 0.25 + 0.15 * view.day
+        color: view.day > 0.5 ? Qt.rgba(1, 1, 1, 1) : Qt.rgba(0.7, 0.78, 1, 1)
+    }
 
     // Every slot sits in one of these. The sliders in the Studio move it (metres), turn it (degrees) and resize it from
     // the ground point under the middle of the car. It is fixed to the road, so it keeps its place as the camera orbits.

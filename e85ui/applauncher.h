@@ -45,6 +45,9 @@ class AppLauncher : public QObject
     Q_PROPERTY(QString inlineError READ inlineError NOTIFY inlineChanged)
     // Menu > App window > App size: the app inside the window drawn at this % of normal (50 ... 100)
     Q_PROPERTY(int appScale READ appScale WRITE setAppScale NOTIFY appScaleChanged)
+    // the app's own screen inside the box: "fill" | "portrait" | "square", kept for each app (maps start portrait,
+    // so they centre their directions and the car)
+    Q_PROPERTY(QString boxShape READ boxShape NOTIFY boxAppChanged)
     Q_PROPERTY(QString helperStatus READ helperStatus NOTIFY inlineChanged)   // the last start / pairing result
     Q_PROPERTY(QString helperScript READ helperScript CONSTANT)               // for a computer: adb shell sh <this>
     // The first-time prompt (HelperSetup.qml) was answered "Don't ask again"
@@ -69,6 +72,9 @@ public:
     QString obdDevice() const { return m_obdDev; }
     QString obdDeviceName() const { return m_obdDevName; }
     QString obdWifi() const { return m_obdWifi; }
+    QString boxShape() const { return shapeFor(m_box.value("pkg").toString()); }
+    Q_INVOKABLE void setBoxShape(const QString &shape);
+    QString shapeFor(const QString &pkg) const;
     Q_INVOKABLE QVariantList obdDevices();                            // paired Bluetooth devices [{ name, address }]
     Q_INVOKABLE void setObdDevice(const QString &address, const QString &name);
     Q_INVOKABLE void setObdWifi(const QString &hostPort);
@@ -166,6 +172,7 @@ private:
     QVariantList m_apps;
     QVariantMap m_box, m_prev;
     QString m_error, m_profile, m_carData = "can", m_obdLink = "bt", m_obdUsb = "std", m_obdDev, m_obdDevName, m_obdWifi;
+    QVariantMap m_shapes;                 // app package -> its shape in the box
     int m_w = 0, m_h = 0;
     int m_bx = 0, m_by = 0, m_bw = 0, m_bh = 0;   // the box on screen
     int m_vol = 9, m_volMax = 15;                 // media volume in Android's steps (desktop: a pretend value)

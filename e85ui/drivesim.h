@@ -37,7 +37,8 @@ class DriveSim : public QObject
     Q_PROPERTY(double rate READ rate WRITE setRate NOTIFY driveChanged)              // 0.5 .. 4
     Q_PROPERTY(QString step READ step NOTIFY positionChanged)                        // what the drive is doing now
     Q_PROPERTY(QString gear READ gear NOTIFY valuesChanged)                          // auto | N | 1..6 | R
-    Q_PROPERTY(bool demo READ demo NOTIFY driveChanged)                              // the head unit's demo drive is on
+    Q_PROPERTY(bool demo READ demo NOTIFY driveChanged)
+    Q_PROPERTY(double hour READ hour WRITE setHour NOTIFY driveChanged)             // the Model widget's time of day (-1 = the clock)                              // the head unit's demo drive is on
 
 public:
     DriveSim(VehicleState *vehicle, Projection *projection, QObject *parent = nullptr);
@@ -55,6 +56,8 @@ public:
     QString step() const { return m_step; }
     QString gear() const { return m_v.value("gear").toString(); }
     bool demo() const { return m_demo; }
+    double hour() const { return m_hour; }
+    void setHour(double h) { if (h == m_hour) return; m_hour = h; emit driveChanged(); }
     // the head unit's demo drive: 3 minutes (B road, motorway, twisty road) shown on the theme, then back to the car
     Q_INVOKABLE void startDemo();
     Q_INVOKABLE void stopDemo();
@@ -97,6 +100,7 @@ private:
     QList<Drive> m_drives;
     QVariantMap m_v;
     bool m_active = false, m_demo = false;
+    double m_hour = -1;
     double m_gLat = 0, m_gLong = 0, m_lastMph = 0;
     QString m_scenario;
     bool m_playing = false;
