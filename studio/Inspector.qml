@@ -383,7 +383,7 @@ Rectangle {
         // ================================================================ header + preview
         Item {
             width: parent.width; height: 46
-            Text { id: insTitle; x: 12; y: 8; width: Math.min(implicitWidth, parent.width - 110); elide: Text.ElideRight
+            Text { id: insTitle; x: 12; y: 8; width: Math.min(implicitWidth, parent.width - 110 - (srcTag.visible ? srcTag.width + 8 : 0)); elide: Text.ElideRight
                    text: ins.item ? M.itemName(ins.item) : "Theme"; color: S.text; font.pixelSize: S.fsLarge; font.bold: true }
             Rectangle {                         // fold the panel away
                 x: parent.width - 36; y: 6; width: 28; height: 28; radius: S.radius
@@ -399,6 +399,19 @@ Rectangle {
                 Text { anchors.centerIn: parent; text: "\u2715"; color: S.text; font.pixelSize: S.fs }
                 MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; onClicked: ins.closed() }
                 UiTip { text: H.tip("closeitem"); hovered: xm.containsMouse }
+            }
+            Rectangle {                         // S3n: which car data drives it: OBD, CAN BUS or OBD/CAN
+                id: srcTag
+                readonly property string t: ins.item ? M.sourceTag(ins.item) : ""
+                visible: t !== ""
+                x: insTitle.x + insTitle.width + 34; y: 10
+                width: tagTxt.implicitWidth + 12; height: 18; radius: 9
+                color: "transparent"
+                border.width: 1
+                border.color: t === "OBD" ? "#46C28A" : (t === "CAN BUS" ? "#4AA3FF" : "#B58CFF")
+                Text { id: tagTxt; anchors.centerIn: parent; text: srcTag.t; font.pixelSize: S.fsSmall; font.bold: true; color: parent.border.color }
+                MouseArea { id: tagMa; anchors.fill: parent; hoverEnabled: true }
+                UiTip { text: ins.item ? M.sourceTip(ins.item) : ""; hovered: tagMa.containsMouse }
             }
             UiInfo { x: insTitle.x + insTitle.width + 8; y: 11; tip: ins.item ? H.tip("itemtools") + " Pick a tab below for the item's settings." : "Nothing is selected, so these settings change the whole theme. Click an item on the canvas for its own settings." }
             Text { x: 12; y: 28; width: parent.width - 24; elide: Text.ElideRight; color: S.faint; font.pixelSize: S.fsSmall
@@ -1438,78 +1451,72 @@ Rectangle {
                 title: "Controls"
                 tip: H.tip("controlsitem")
                 shown: ins.isTab("style") && ins.type === "controls"
-                UiTiles { tip: H.tip("controlsitem"); label: "Control group"; columns: 3
-                          options: !(ins.curTab === "style" && ins.type === "controls") ? [] : M.ctlGroups.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(M.with1(ins.bcl(), "buttons", ""), "group", g.k) }) } })
-                          current: ins.cl().group || "roof"; onPicked: (k) => { var c = M.with1(ins.cl(), "group", k); delete c.buttons; ins.clearTry(); ins.put({ cluster: c }) } }
-                UiTiles { tip: H.tip("controlsitem"); label: "Buttons"; columns: 3
-                          options: !(ins.curTab === "style" && ins.type === "controls") ? [] : M.ctlVariants.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "variant", g.k) }) } })
+                // S3o: one tidy list: the group (a starting set), Buttons (full set, single, sub menu), the amount and what
+                // each button is (any button from any group, apps included), what app buttons show, layout, look
+                UiDropdown { tip: H.tip("controlsitem"); label: "Group"; width: parent.width
+                          options: M.ctlGroups
+                          current: ins.cl().group || "roof"
+                          onPicked: (k) => { var c = M.with1(ins.cl(), "group", k); delete c.buttons; delete c.button; ins.clearTry(); ins.put({ cluster: c }) } }
+                UiDropdown { tip: H.tip("controlsitem"); label: "Buttons"; width: parent.width
+                          options: M.ctlVariants.map(function (g) { return { k: g.k, n: g.n + "  ·  " + g.h } })
                           current: ins.cl().variant || "full"; onPicked: (k) => ins.setCl("variant", k) }
-                // S3g: which button a Single button is
                 UiDropdown { tip: H.tip("controlsitem"); visible: (ins.cl().variant || "full") === "single"; label: "Button shown"; width: parent.width
-                          options: !(ins.curTab === "style" && ins.type === "controls") ? [] : (M.ctlButtons[ins.cl().group || "roof"] || []).map(function (b) { return { k: b.k, n: b.n } })
+                          options: M.ctlAllButtons()
                           current: ins.cl().button || ((M.ctlButtons[ins.cl().group || "roof"] || [{ k: "" }])[0].k)
                           onPicked: (k) => ins.setCl("button", k === M.ctlButtons[ins.cl().group || "roof"][0].k ? "" : k) }
-                // S3n: app buttons: what they show, and how many
-                UiTiles { tip: H.tip("appbuttons"); label: "Shows"; columns: 2
-                          visible: (ins.cl().group || "roof") === "apps"
-                          options: !(ins.curTab === "style" && ins.type === "controls") ? [] : M.appShows.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "appShow", g.k) }) } })
-                          current: ins.cl().appShow || "last"; onPicked: (k) => ins.setCl("appShow", k) }
-                Row {
-                    visible: (ins.cl().group || "roof") === "apps" && (ins.cl().variant || "full") !== "single"
-                    spacing: S.sp2
-                    Text { anchors.verticalCenter: parent.verticalCenter; color: S.text; font.pixelSize: S.fs
-                           text: "Buttons  ·  " + Number(ins.cl().appCount || 4) }
-                    UiButton { icon: "\u2212"; label: "Fewer"; tip: H.tip("appbuttons"); enabled: Number(ins.cl().appCount || 4) > 1
-                               onClicked: ins.setCl("appCount", Number(ins.cl().appCount || 4) - 1) }
-                    UiButton { icon: "+"; label: "More"; tip: H.tip("appbuttons"); enabled: Number(ins.cl().appCount || 4) < 8
-                               onClicked: ins.setCl("appCount", Number(ins.cl().appCount || 4) + 1) }
-                }
-                Text { visible: (ins.cl().group || "roof") === "apps"; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
-                       text: (ins.cl().appShow || "last") === "fav"
-                             ? "On the device each empty button shows a plus: tap it and pick the app. Hold a favourite to change or remove it."
-                             : "On the device the buttons fill with the apps opened in the app window, the one showing first." }
-                // S3k: Button setup: add or take away buttons and pick what each one is (any button from any set)
                 Column {
                     id: btnSetup
                     width: parent.width; spacing: S.sp1
-                    visible: ins.type === "controls" && (ins.cl().variant || "full") !== "single" && (ins.cl().group || "roof") !== "apps"
+                    visible: ins.type === "controls" && (ins.cl().variant || "full") !== "single"
                     readonly property var list: ins.type === "controls" ? M.ctlButtonsNow(ins.cl()) : []
                     readonly property var all: M.ctlAllButtons()
                     function setList(a) {
                         var own = M.ctlButtonsNow({ group: ins.cl().group || "roof" })
-                        ins.setCl("buttons", JSON.stringify(a) === JSON.stringify(own) ? "" : a)        // the set's own buttons again: nothing stored
+                        var c = M.with1(ins.cl(), "buttons", JSON.stringify(a) === JSON.stringify(own) ? "" : a)   // the set's own buttons again: nothing stored
+                        delete c.appCount
+                        ins.put({ cluster: c })
                     }
-                    Text { text: "Button setup  ·  " + btnSetup.list.length + (btnSetup.list.length === 1 ? " button" : " buttons"); color: S.text; font.pixelSize: S.fs }
+                    UiDropdown { tip: H.tip("btnsetup"); label: "Amount"; width: parent.width
+                              options: [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return { k: String(n), n: n + (n === 1 ? " button" : " buttons") } })
+                              current: String(btnSetup.list.length)
+                              onPicked: (k) => {
+                                  var n = parseInt(k), a = btnSetup.list.slice(), own = M.ctlButtonsNow({ group: ins.cl().group || "roof" })
+                                  while (a.length > n) a.pop()
+                                  while (a.length < n) {
+                                      var next = own.filter(function (x) { return a.indexOf(x) < 0 })[0]
+                                                 || btnSetup.all.filter(function (b) { return a.indexOf(b.k) < 0 })[0].k
+                                      a.push(next)
+                                  }
+                                  btnSetup.setList(a)
+                              } }
                     Repeater {
                         model: btnSetup.list.length
-                        Row {
-                            id: brow
+                        UiDropdown {
                             required property int index
-                            width: btnSetup.width; spacing: S.sp1
-                            Text { width: 22; anchors.verticalCenter: parent.verticalCenter; text: (brow.index + 1) + "."; color: S.dim; font.pixelSize: S.fs }
-                            UiDropdown { tip: H.tip("btnsetup"); width: parent.width - 22 - upb.width - dnb.width - rmb.width - 4 * S.sp1
-                                         options: btnSetup.all; current: btnSetup.list[brow.index] || ""
-                                         onPicked: (k) => { var a = btnSetup.list.slice(); a[brow.index] = k; btnSetup.setList(a) } }
-                            UiButton { id: upb; icon: "\u25B2"; tip: H.tip("btnsetup"); enabled: brow.index > 0
-                                       onClicked: { var a = btnSetup.list.slice(), t = a[brow.index]; a[brow.index] = a[brow.index - 1]; a[brow.index - 1] = t; btnSetup.setList(a) } }
-                            UiButton { id: dnb; icon: "\u25BC"; tip: H.tip("btnsetup"); enabled: brow.index < btnSetup.list.length - 1
-                                       onClicked: { var a = btnSetup.list.slice(), t = a[brow.index]; a[brow.index] = a[brow.index + 1]; a[brow.index + 1] = t; btnSetup.setList(a) } }
-                            UiButton { id: rmb; icon: "\u2715"; tip: H.tip("btnsetup"); enabled: btnSetup.list.length > 1
-                                       onClicked: { var a = btnSetup.list.slice(); a.splice(brow.index, 1); btnSetup.setList(a) } }
+                            tip: H.tip("btnsetup"); width: btnSetup.width
+                            label: "Button " + (index + 1)
+                            options: btnSetup.all; current: btnSetup.list[index] || ""
+                            onPicked: (k) => { var a = btnSetup.list.slice(); a[index] = k; btnSetup.setList(a) }
                         }
                     }
-                    Row {
-                        spacing: S.sp2
-                        UiButton { icon: "+"; label: "Add a button"; tip: H.tip("btnsetup"); enabled: btnSetup.list.length < 8
-                                   onClicked: { var a = btnSetup.list.slice(), own = M.ctlButtonsNow({ group: ins.cl().group || "roof" })
-                                                var next = own.filter(function (k) { return a.indexOf(k) < 0 })[0] || btnSetup.all.filter(function (b) { return a.indexOf(b.k) < 0 })[0].k
-                                                a.push(next); btnSetup.setList(a) } }
-                        UiButton { visible: (ins.cl().buttons || "") !== ""; label: "The set's own buttons"; tip: H.tip("btnsetup"); onClicked: ins.setCl("buttons", "") }
-                    }
                 }
-                UiTiles { tip: H.tip("controlsitem"); label: "Style"; columns: 2
-                          options: !(ins.curTab === "style" && ins.type === "controls") ? [] : M.ctlLooks.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "look", g.k) }) } })
+                UiDropdown { tip: H.tip("appbuttons"); label: "App buttons show"; width: parent.width
+                          visible: M.ctlButtonsNow(ins.cl()).concat([ins.cl().button || ""]).some(function (k) { return /^app[1-8]$/.test(k) })
+                          options: M.appShows.map(function (g) { return { k: g.k, n: g.n + "  ·  " + g.h } })
+                          current: ins.cl().appShow || "last"; onPicked: (k) => ins.setCl("appShow", k) }
+                UiDropdown { tip: H.tip("traylayout"); label: "Layout"; width: parent.width
+                          visible: (ins.cl().variant || "full") === "full"
+                          options: M.ctlLayouts; current: ins.cl().layout || "grid"; onPicked: (k) => ins.setCl("layout", k) }
+                UiDropdown { tip: H.tip("traylayout"); label: "Sub menu opens with"; width: parent.width
+                          visible: (ins.cl().variant || "full") === "menu"
+                          options: M.ctlAnims; current: ins.cl().anim || "pop"; onPicked: (k) => ins.setCl("anim", k) }
+                UiDropdown { tip: H.tip("controlsitem"); label: "Look"; width: parent.width
+                          options: M.ctlLooks.map(function (g) { return { k: g.k, n: g.n + "  ·  " + g.h } })
                           current: ins.cl().look || "oem"; onPicked: (k) => ins.setCl("look", k) }
+                UiDropdown { tip: H.tip("controlsitem"); label: "Tile shape"; width: parent.width
+                          visible: (ins.cl().look || "oem") === "tile"
+                          options: M.shapeList.filter(function (g) { return g.k !== "" })
+                          current: ins.cl().tileShape || "pod"; onPicked: (k) => ins.setCl("tileShape", k) }
             }
 
             // ================================================================ ITEM: info text

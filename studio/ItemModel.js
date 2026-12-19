@@ -84,17 +84,10 @@ var parts = [
     { id: "carplay", type: "carplay", cat: "media", n: "CarPlay", h: "Phone screen", kw: "carplay android auto phone media" },
     { id: "volume", type: "volume", cat: "media", n: "Volume", h: "Volume bar with mute and source", kw: "sound audio volume" },
     { id: "camera", type: "camera", cat: "media", n: "Reverse camera", h: "The rear camera picture, always on", kw: "camera reverse rear parking video" },
-    { id: "ctl_roof", type: "controls", cat: "controls", n: "Roof controls", h: "Open and close the soft top", kw: "roof button", cluster: { group: "roof", variant: "full", look: "oem" } },
-    { id: "ctl_window", type: "controls", cat: "controls", n: "Window controls", h: "Driver and passenger windows", kw: "window button", cluster: { group: "window", variant: "full", look: "oem" } },
-    { id: "ctl_volume", type: "controls", cat: "controls", n: "Volume controls", h: "Mute, volume and source", kw: "volume button mute", cluster: { group: "volume", variant: "full", look: "oem" } },
-    { id: "ctl_bright", type: "controls", cat: "controls", n: "Brightness controls", h: "Screen brightness", kw: "brightness dim button", cluster: { group: "bright", variant: "full", look: "oem" } },
-    { id: "ctl_climate", type: "controls", cat: "controls", n: "Climate controls", h: "Temperature, fan, A/C (demo)", kw: "climate fan ac heater button", cluster: { group: "climate", variant: "full", look: "oem" } },
-    { id: "ctl_camera", type: "controls", cat: "controls", n: "Camera button", h: "Shows the rear camera without reverse", kw: "camera reverse rear button", cluster: { group: "camera", variant: "full", look: "oem" } },
-    { id: "ctl_android", type: "controls", cat: "controls", n: "Android buttons", h: "Back, home, recent apps and exit, for the app window (Android app)",
-      kw: "android back home recent apps exit head unit navigation nav bar app window", cluster: { group: "android", variant: "full", look: "oem" } },
-    // S3n: app buttons: the apps on the device, the last ones opened or favourites picked on the device
-    { id: "ctl_apps", type: "controls", cat: "controls", n: "App buttons", h: "The phone's apps: the last ones opened, or favourites you pick on the device (Android app)",
-      kw: "apps app buttons favourites favorites recent last launcher shortcuts android", cluster: { group: "apps", variant: "full", look: "oem", appShow: "last", appCount: 4 } }
+    // S3o: one Buttons part: any buttons (roof, windows, volume, brightness, climate, camera, Android, apps), any mix
+    { id: "ctl_buttons", type: "controls", cat: "controls", n: "Buttons", h: "A tray of buttons: roof, windows, volume, climate, camera, Android, apps ... pick them in Style",
+      kw: "buttons button tray controls roof window volume mute brightness climate fan ac camera android back home recent full screen apps favourites launcher",
+      cluster: { group: "android", variant: "full", look: "oem", buttons: ["aback", "ahome", "afull"] } }
 ]
 // S3: plain shapes (a card on its own, no gauge in it), one card each in the Shapes group
 var shapeParts = []
@@ -153,6 +146,21 @@ function onObd(p) {
     if (t === "controls") return ["roof", "window", "climate"].indexOf(c.group) >= 0 ? "" : "yes"
     if (obdMaybe.indexOf(t) >= 0) return "maybe"
     return "yes"
+}
+// S3n: the tag by an item's name in the Inspector: which car data can drive it ("" = needs no car data)
+function sourceTag(o) {
+    if (!o || ["shape", "picture", "line"].indexOf(o.type) >= 0) return ""
+    var c = onCan(o), d = onObd(o)
+    return c && d !== "" ? "OBD/CAN" : (c ? "CAN BUS" : (d !== "" ? "OBD" : ""))
+}
+function sourceTip(o) {
+    var t = sourceTag(o), d = o ? onObd(o) : ""
+    if (t === "CAN BUS") return "Works with the Z4's CAN bus only: on an OBD-II adapter it greys out."
+    if (t === "OBD") return "Works with an OBD-II adapter only: on the CAN bus it greys out."
+    if (t === "OBD/CAN") return d === "maybe" ? (o.type === "lamps" ? "Works with the CAN bus; on OBD-II only the engine lamp works."
+                                                : "Works with the CAN bus, and with OBD-II if the car gives this reading.")
+                                              : "Works with both the CAN bus and an OBD-II adapter."
+    return ""
 }
 function sourceNote(p, cat) {
     if (cat === "obd" && dieselTypes.indexOf(p.type) >= 0) return "Diesel cars, if the car gives it"
@@ -276,11 +284,23 @@ var ctlFull = { roof: ["ropen", "rclose"], window: ["wdu", "wdd", "wpu", "wpd"],
 function ctlAllButtons() {
     var out = []
     ctlGroups.forEach(function (g) { if (g.k !== "apps") (ctlButtons[g.k] || []).forEach(function (b) { out.push({ k: b.k, n: g.n + ": " + b.n }) }) })
+    for (var i = 1; i <= 8; ++i) out.push({ k: "app" + i, n: "Apps: app " + i })
     return out
 }
-function ctlButtonsNow(cl) { cl = cl || {}; return cl.buttons && cl.buttons.length ? cl.buttons.slice() : (ctlFull[cl.group || "roof"] || []).slice() }
+function ctlButtonsNow(cl) {
+    cl = cl || {}
+    if (cl.buttons && cl.buttons.length) return cl.buttons.slice()
+    if ((cl.group || "roof") === "apps") { var a = []; for (var i = 1; i <= Math.max(1, Math.min(8, Number(cl.appCount || 4))); ++i) a.push("app" + i); return a }
+    return (ctlFull[cl.group || "roof"] || []).slice()
+}
 var ctlLooks = [ { k: "oem", n: "OEM iDrive", h: "Notched buttons, slider beside" }, { k: "glass", n: "Round glass", h: "Round buttons grow into a slider" },
-                 { k: "pill", n: "Flat pill", h: "Flat pills, slider beside" }, { k: "retro", n: "Retro hardware", h: "Chunky buttons grow into a fader" } ]
+                 { k: "pill", n: "Flat pill", h: "Flat pills, slider beside" }, { k: "retro", n: "Retro hardware", h: "Chunky buttons grow into a fader" },
+                 { k: "neon", n: "Neon outline", h: "A glowing outline in the accent colour" }, { k: "minimal", n: "Minimal", h: "Icon and text only, lit when pressed" },
+                 { k: "tile", n: "Tiles", h: "Any card shape, with a bar when on" } ]
+// S3o: how a tray lays out its buttons, and how a sub menu opens
+var ctlLayouts = [ { k: "grid", n: "Grid" }, { k: "row", n: "Single row" }, { k: "column", n: "Single column" },
+                   { k: "arc", n: "Arc" }, { k: "dock", n: "Dock (grows when touched)" } ]
+var ctlAnims = [ { k: "pop", n: "Pop" }, { k: "fade", n: "Fade" }, { k: "slide", n: "Slide out" }, { k: "fan", n: "Fan out" } ]
 // S3k: an item's whole look for Copy look: everything but where it is, what it shows and its turn
 function lookOf(o) {
     if (!o) return null
@@ -309,6 +329,7 @@ function nameIn(list, k, d) { for (var i = 0; i < list.length; ++i) if (list[i].
 function itemName(o) {
     if (!o) return ""
     var cl = o.cluster || {}
+    if (o.type === "controls" && cl.buttons && cl.buttons.length) return "Buttons"      // S3o: a tray of its own buttons
     if (o.type === "controls") return (cl.group === "camera" ? "Camera button" : cl.group === "android" ? "Android buttons"
                                        : ((cl.group || "roof") === "apps" ? "App buttons" : nameIn(ctlGroups, cl.group || "roof", "Roof") + " controls"))
     if (o.type === "shape") return nameIn(shapeList, o.shape || "", "Shape") + " shape"

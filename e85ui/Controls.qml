@@ -1,9 +1,13 @@
 import QtQuick
+import QtQuick.Window
 
 // Control sets: roof, windows, volume, brightness, climate, Android.
 // cfg.cluster = { group: roof | window | volume | bright | climate | camera | android,
 //                 variant: full (every button) | single (one button) | menu (one button that opens the full set),
-//                 look: oem | glass | pill | retro }
+//                 look: oem | glass | pill | retro | neon | minimal | tile (tileShape: any card shape) }
+// S3o: layout: grid (standard) | row | column | arc | dock (a row whose buttons grow when touched).
+// A Sub menu opens its set out from the menu button, on the side with the most room, with anim: pop (standard) |
+// fade | slide | fan. Any button can go in any tray (cluster.buttons), app buttons included.
 // S3n: group "apps": app buttons (Android app). appCount buttons (1 .. 8, 4 by default); appShow "last" (the last apps
 // opened in the app window, the one showing first) or "fav" (favourites: each button's app is picked on the device by
 // tapping its plus; hold a favourite to change or remove it). The app's own icon sits in the set's button style.
@@ -20,7 +24,10 @@ WidgetBase {
     property bool menuOpen: false          // "menu" variant: the full set is showing
     property string slider: ""             // key of the control whose slider is open
     property bool wDown: false             // single window button: next press lowers
-    readonly property bool showFull: variant === "full" || (variant === "menu" && menuOpen)
+    readonly property bool showFull: variant === "full"
+    readonly property string layoutK: cl.layout || "grid"
+    readonly property string anim: cl.anim || "pop"
+    property int dockIdx: -1               // dock: the button being touched
 
     // ---------------------------------------------------------------- what each set contains
     readonly property var fullKeys: ({
@@ -53,18 +60,17 @@ WidgetBase {
     readonly property var groupName: ({ roof: "ROOF", window: "WINDOWS", volume: "VOLUME", bright: "BRIGHTNESS", climate: "CLIMATE", camera: "CAMERA", android: "ANDROID", apps: "APPS" })
     readonly property bool topOpen: Vehicle.top === 1 || Vehicle.top === 2
     // S3k: buttons that are not in any standard set but can be added in the Studio's Button setup
-    readonly property var knownKeys: { var a = ["rtoggle", "wtoggle", "afull"]; for (var g in fullKeys) a = a.concat(fullKeys[g]); return a }
-
+    readonly property var knownKeys: { var a = ["rtoggle", "wtoggle", "afull"]; for (var g in fullKeys) a = a.concat(fullKeys[g])
+                                       for (var i = 1; i <= 8; ++i) if (a.indexOf("app" + i) < 0) a.push("app" + i); return a }
+    // the tray's set: its own buttons (cluster.buttons: any buttons from any set, in its order) or the group's
+    readonly property var setKeys: {
+        var own = (cl.buttons && cl.buttons.length) ? cl.buttons.filter(function (x) { return c.knownKeys.indexOf(x) >= 0 }) : []
+        return own.length ? own : (fullKeys[group] || []).slice()
+    }
     readonly property var keys: {
-        if (showFull) {
-            // S3k: the theme can set its own buttons (cluster.buttons: any buttons, from any set, in its order)
-            var own = (group !== "apps" && cl.buttons && cl.buttons.length) ? cl.buttons.filter(function (x) { return c.knownKeys.indexOf(x) >= 0 }) : []
-            var k = own.length ? own : (fullKeys[group] || []).slice()
-            if (variant === "menu") k.push("close")
-            return k
-        }
-        // S3g: a single button can be any button of its set (cl.button); the set's main action by default
-        if (variant === "single" && cl.button && (fullKeys[group] || []).concat([mainKey[group]]).indexOf(cl.button) >= 0) return [cl.button]
+        if (showFull) return setKeys
+        // S3g: a single button can be any button (cl.button); the set's main action by default
+        if (variant === "single" && cl.button && knownKeys.indexOf(cl.button) >= 0) return [cl.button]
         return [ variant === "menu" ? "menu" : mainKey[group] ]
     }
 
@@ -210,9 +216,11 @@ WidgetBase {
         if (e !== "") console.log("Android button " + what + ": " + e)
     }
     function press(k) {
+        if (k === "menu") { touch(); menuOpen = !menuOpen; slider = ""; return }
         if (isSlider(k)) { touch(); slider = (slider === k) ? "" : k; return }
         slider = ""
         fire(k)
+        if (variant === "menu" && holdKey === "") menuOpen = false      // S3o: done: the sub menu closes
     }
     // a menu or slider closes itself a few seconds after the last touch
     function touch() { idle.restart() }
@@ -228,11 +236,12 @@ WidgetBase {
     component Btn: Item {
         id: b
         property string k: ""
+        property int idx: -1                   // its place in the tray (the dock grows the touched one)
         property real valueNow: -1
         readonly property bool on: c.isOn(k) || c.slider === k
         readonly property bool down: ma.pressed
         readonly property bool hot: down || on || (c.cfg.hot === true && c.keys.length > 0 && c.keys[0] === k)     // hot: colour-picker preview shows the lit state
-        readonly property color fg: hot ? Theme.onAccent : c.textColor
+        readonly property color fg: (c.look === "minimal" || c.look === "neon") ? (hot ? c.accent : c.textColor) : (hot ? Theme.onAccent : c.textColor)
         readonly property string valueText: c.isSlider(k) ? c.sTxt(k) : ""
         readonly property string shown: c.look === "glass" ? valueText : (valueText !== "" ? c.label(k) + "  " + valueText : c.label(k))
         readonly property bool wide: c.look === "pill"
@@ -248,17 +257,40 @@ WidgetBase {
             anchors.fill: parent
             sourceComponent: Item {
                 ShapeCard {
-                    visible: c.look === "oem"
+                    visible: c.look === "oem" || c.look === "tile"
                     anchors.fill: parent
-                    shape: "notch"
+                    shape: c.look === "tile" ? (c.cl.tileShape || "pod") : "notch"     // S3o: tiles take any card shape
                     fill: b.hot ? c.accent : Theme.button
                     stroke: b.hot ? Qt.lighter(c.accent, 1.3) : Theme.outline
                     strokeW: b.hot ? 1.6 : 1
                 }
             }
         }
+        Rectangle {                          // S3o: tile: a bar in the accent colour while the button is on
+            visible: c.look === "tile" && b.on && !b.down
+            width: parent.width * 0.4; height: Math.max(2, parent.height * 0.06)
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: parent.height * 0.84
+            radius: height / 2
+            color: c.accent
+        }
+        Item {                                // S3o: neon: a glowing outline in the accent colour, dark inside
+            visible: c.look === "neon"
+            anchors.fill: parent
+            readonly property real rr: Math.min(width, height) * 0.16
+            Rectangle { anchors.fill: parent; anchors.margins: -4; radius: parent.rr + 4; color: "transparent"; border.color: c.accent; border.width: 2; opacity: b.hot ? 0.35 : 0.15 }
+            Rectangle { anchors.fill: parent; anchors.margins: -2; radius: parent.rr + 2; color: "transparent"; border.color: c.accent; border.width: 2; opacity: b.hot ? 0.55 : 0.3 }
+            Rectangle { anchors.fill: parent; radius: parent.rr; color: b.hot ? Qt.rgba(c.accent.r, c.accent.g, c.accent.b, 0.28) : Qt.rgba(0, 0, 0, 0.35)
+                        border.color: c.accent; border.width: Math.max(1.5, Math.min(width, height) * 0.03) }
+        }
+        Rectangle {                           // S3o: minimal: nothing but a soft glow behind the icon when lit
+            visible: c.look === "minimal" && b.hot
+            width: Math.min(parent.width, parent.height) * 0.8; height: width; radius: width / 2
+            anchors.centerIn: parent
+            color: Qt.rgba(c.accent.r, c.accent.g, c.accent.b, 0.22)
+        }
         Rectangle {
-            visible: c.look !== "oem"
+            visible: c.look === "glass" || c.look === "pill" || c.look === "retro"
             anchors.fill: parent
             radius: c.look === "glass" ? Math.min(width, height) / 2 : (c.look === "pill" ? height / 2 : Math.min(width, height) * 0.1)
             color: b.hot ? c.accent : Theme.button
@@ -303,7 +335,11 @@ WidgetBase {
             text: b.shown
         }
         MouseArea {
-            id: ma; anchors.fill: parent; onPressed: c.touch(); onClicked: c.press(b.k)
+            id: ma; anchors.fill: parent
+            onPressed: { c.touch(); c.dockIdx = b.idx }
+            onReleased: c.dockIdx = -1
+            onCanceled: c.dockIdx = -1
+            onClicked: c.press(b.k)
             // S3n: hold a favourite app button: Change / Remove
             onPressAndHold: if (c.isApp(b.k) && c.favMode && b.app.pkg) c.holdKey = b.k
         }
@@ -395,7 +431,9 @@ WidgetBase {
         Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
         Behavior on opacity { NumberAnimation { duration: 160 } }
         readonly property int n: c.keys.length
-        readonly property int cols: Math.max(1, Math.min(n, Math.round(Math.sqrt(n * width / Math.max(1, height)))))
+        readonly property bool many: n > 1
+        readonly property int cols: !many ? 1 : (c.layoutK === "row" || c.layoutK === "dock" || c.layoutK === "arc") ? n
+                                    : c.layoutK === "column" ? 1 : Math.max(1, Math.min(n, Math.round(Math.sqrt(n * width / Math.max(1, height)))))
         readonly property int rows: Math.max(1, Math.ceil(n / cols))
         readonly property real gap: Math.min(width, height) * 0.04
         readonly property real cw: (width - (cols - 1) * gap) / cols
@@ -406,9 +444,19 @@ WidgetBase {
                 required property string modelData
                 required property int index
                 k: modelData
-                x: (index % gridBox.cols) * (gridBox.cw + gridBox.gap)
-                y: Math.floor(index / gridBox.cols) * (gridBox.ch + gridBox.gap)
-                width: gridBox.cw; height: gridBox.ch
+                idx: index
+                // S3o: arc: on a curve, highest in the middle; dock: a row whose touched button grows (and its neighbours a bit)
+                readonly property bool arcOn: c.layoutK === "arc" && gridBox.many
+                readonly property real bs: Math.min(gridBox.width / (gridBox.n * 1.05), gridBox.height * 0.62)
+                readonly property real t: gridBox.n > 1 ? index / (gridBox.n - 1) : 0.5
+                x: arcOn ? t * (gridBox.width - bs) : (index % gridBox.cols) * (gridBox.cw + gridBox.gap)
+                y: arcOn ? (gridBox.height - bs) * (1 - Math.sin(Math.PI * t)) : Math.floor(index / gridBox.cols) * (gridBox.ch + gridBox.gap)
+                width: arcOn ? bs : gridBox.cw; height: arcOn ? bs : gridBox.ch
+                transformOrigin: Item.Bottom
+                scale: c.layoutK !== "dock" || !gridBox.many ? 1
+                       : (c.dockIdx === index ? 1.0 : (Math.abs(c.dockIdx - index) === 1 ? 0.88 : 0.78))
+                z: c.dockIdx === index ? 2 : 1
+                Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                 Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                 Behavior on y { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             }
@@ -444,6 +492,76 @@ WidgetBase {
             y: parent.height * 0.42; height: parent.height * 0.5
             value: c.sVal(c.slider)
             onMoved: (v) => c.sSet(c.slider, v)
+        }
+    }
+
+    // ---------------------------------------------------------------- S3o: the sub menu, out from the menu button
+    // It opens on FDC2's top level (so no card or neighbour cuts it off), on the side of the menu button with the
+    // most room, in a line of buttons the menu button's size. pt runs 0 -> 1 as it opens; each button follows it
+    // (one after another for Fan out).
+    property real pt: menuOpen && variant === "menu" ? 1 : 0
+    Behavior on pt { NumberAnimation { duration: c.anim === "fan" ? 420 : 240; easing.type: Easing.OutCubic } }
+    Item {
+        id: pop
+        parent: c.Window.window ? c.Window.window.contentItem : c
+        z: 90000
+        visible: c.pt > 0.01 && c.variant === "menu"
+        readonly property var g: {                                    // the menu button and the side with room
+            var t = pop.visible || c.menuOpen
+            var W = parent ? parent.width : 0, H = parent ? parent.height : 0
+            var p0 = gridBox.mapToItem(null, 0, 0), p1 = gridBox.mapToItem(null, gridBox.width, gridBox.height)
+            var bx = Math.min(p0.x, p1.x), by = Math.min(p0.y, p1.y), bw = Math.abs(p1.x - p0.x), bh = Math.abs(p1.y - p0.y)
+            var n = Math.max(1, c.setKeys.length), sz = Math.max(24, Math.min(bw, bh)), gap = sz * 0.12
+            var room = { l: bx, r: W - bx - bw, u: by, d: H - by - bh }
+            var side = "r"
+            for (var k in room) if (room[k] > room[side]) side = k
+            var len = n * sz + (n - 1) * gap
+            var horiz = side === "l" || side === "r"
+            var lim = (horiz ? room[side] : room[side]) - gap * 2
+            if (len > lim && lim > 0) { sz = Math.max(20, (lim - (n - 1) * gap) / n); len = n * sz + (n - 1) * gap }
+            var x = side === "r" ? bx + bw + gap : side === "l" ? bx - gap - len : Math.max(0, Math.min(W - len, bx + bw / 2 - len / 2))
+            var y = side === "d" ? by + bh + gap : side === "u" ? by - gap - sz * (horiz ? 1 : n) - (horiz ? 0 : (n - 1) * gap) : Math.max(0, Math.min(H - sz, by + bh / 2 - sz / 2))
+            if (!horiz) { x = Math.max(0, Math.min(W - sz, bx + bw / 2 - sz / 2)); if (side === "u") y = by - gap - len }
+            return { x: x, y: y, sz: sz, gap: gap, horiz: horiz, side: side, ox: bx + bw / 2, oy: by + bh / 2 }
+        }
+        Repeater {
+            model: c.variant === "menu" ? c.setKeys : []
+            delegate: Btn {
+                id: pb
+                required property string modelData
+                required property int index
+                k: modelData
+                idx: index
+                readonly property real fx: pop.g.horiz ? pop.g.x + index * (pop.g.sz + pop.g.gap) : pop.g.x
+                readonly property real fy: pop.g.horiz ? pop.g.y : pop.g.y + index * (pop.g.sz + pop.g.gap)
+                readonly property int n: Math.max(1, c.setKeys.length)
+                // this button's own progress: one after another for Fan out, all together otherwise
+                readonly property real tb: c.anim === "fan" ? Math.max(0, Math.min(1, c.pt * (1 + 0.35 * (n - 1)) - 0.35 * index)) : c.pt
+                // where it starts: the menu button (pop, fan), one step back towards it (slide), in place (fade)
+                readonly property real sx: c.anim === "fade" ? fx : c.anim === "slide" ? fx + (pop.g.side === "r" ? -pop.g.sz : pop.g.side === "l" ? pop.g.sz : 0)
+                                           : pop.g.ox - pop.g.sz / 2
+                readonly property real sy: c.anim === "fade" ? fy : c.anim === "slide" ? fy + (pop.g.side === "d" ? -pop.g.sz : pop.g.side === "u" ? pop.g.sz : 0)
+                                           : pop.g.oy - pop.g.sz / 2
+                x: sx + (fx - sx) * tb
+                y: sy + (fy - sy) * tb
+                width: pop.g.sz; height: pop.g.sz
+                opacity: tb
+                scale: c.anim === "pop" ? 0.25 + 0.75 * tb : (c.anim === "fan" ? 0.5 + 0.5 * tb : 1)
+            }
+        }
+        // a slider button in the sub menu: its fader opens beside the line of buttons
+        Rectangle {
+            visible: c.slider !== "" && c.pt > 0.5
+            readonly property real len: pop.g.sz * 4
+            x: pop.g.horiz ? pop.g.x : pop.g.x + pop.g.sz + pop.g.gap
+            y: pop.g.horiz ? (pop.g.side === "u" ? pop.g.y - pop.g.sz - pop.g.gap : pop.g.y + pop.g.sz + pop.g.gap) : pop.g.y
+            width: len; height: pop.g.sz
+            radius: height * 0.2
+            color: Qt.rgba(0, 0, 0, 0.55); border.color: Theme.outline; border.width: 1
+            FitText { x: height * 0.15; y: height * 0.06; width: parent.width - x * 2; height: parent.height * 0.3
+                      font.bold: true; color: c.textColor; text: c.label(c.slider) + "   " + c.sTxt(c.slider) }
+            Fader { x: height * 0.15; y: parent.height * 0.42; width: parent.width - x * 2; height: parent.height * 0.5
+                    value: c.sVal(c.slider); onMoved: (v) => c.sSet(c.slider, v) }
         }
     }
 }
