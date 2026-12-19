@@ -18,10 +18,27 @@ Item {
     readonly property color dim: "#7C828C"
 
     // The box in screen pixels. For a turned widget, the middle corner values give a rectangle that stays inside it.
+    // The app's picture is a plain rectangle drawn by Android on top of FDC2, so it cannot fade or follow a card
+    // shape the way the Studio draws the box. It fills only the clear middle: inside the item's soft edge (Card >
+    // Edge fade, with its reach on each side), so it never spills over the items beside it.
+    function hostOf() { var it = box; while (it) { if (it.fadeAmt !== undefined && it.edgeK !== undefined) return it; it = it.parent } return null }
+    function clearArea() {                  // [item, x, y, w, h] in that item's own space
+        var h = hostOf()
+        if (!h || h.fadeAmt <= 0.01) return [box, 0, 0, box.width, box.height]
+        var k = h.edgeK && h.edgeK.length === 4 ? h.edgeK : [1, 1, 1, 1], span = Math.min(0.48, h.fadeAmt * 0.5)
+        var l = h.width * span * 0.5 * k[0], r = h.width * span * 0.5 * k[1], t = h.height * span * 0.5 * k[2], b = h.height * span * 0.5 * k[3]
+        // the box itself may be smaller than the item (Card > Content size): keep to whichever is smaller
+        var p0 = box.mapToItem(h, 0, 0), p1 = box.mapToItem(h, box.width, box.height)
+        var x0 = Math.max(l, Math.min(p0.x, p1.x)), y0 = Math.max(t, Math.min(p0.y, p1.y))
+        var x1 = Math.min(h.width - r, Math.max(p0.x, p1.x)), y1 = Math.min(h.height - b, Math.max(p0.y, p1.y))
+        if (x1 - x0 < 20 || y1 - y0 < 20) return [box, 0, 0, box.width, box.height]
+        return [h, x0, y0, x1 - x0, y1 - y0]
+    }
     function screenRect() {
         var dpr = Screen.devicePixelRatio
-        var pts = [box.mapToItem(null, 0, 0), box.mapToItem(null, box.width, 0),
-                   box.mapToItem(null, 0, box.height), box.mapToItem(null, box.width, box.height)]
+        var ca = clearArea(), it = ca[0]
+        var pts = [it.mapToItem(null, ca[1], ca[2]), it.mapToItem(null, ca[1] + ca[3], ca[2]),
+                   it.mapToItem(null, ca[1], ca[2] + ca[4]), it.mapToItem(null, ca[1] + ca[3], ca[2] + ca[4])]
         var xs = pts.map(function (p) { return p.x }).sort(function (a, b) { return a - b })
         var ys = pts.map(function (p) { return p.y }).sort(function (a, b) { return a - b })
         var l = xs[1], r = xs[2], t = ys[1], b = ys[2]
@@ -69,7 +86,7 @@ Item {
     function reportRect() { if (live) { var r = screenRect(); Apps.setBoxRect(r.x, r.y, r.w, r.h) } }
     onWidthChanged: rectTimer.restart()
     onHeightChanged: rectTimer.restart()
-    Timer { id: rectTimer; interval: 400; running: true; onTriggered: ab.reportRect() }
+    Timer { id: rectTimer; interval: 1500; running: ab.live; repeat: true; onTriggered: ab.reportRect() }      // the picture follows the box if the theme moves it
     // the app last used comes back by itself once the screen has settled and the helper runs
     Timer {
         interval: 2500; running: ab.live && ab.inside && !ab.restored && !!Apps.boxApp.pkg; repeat: false
