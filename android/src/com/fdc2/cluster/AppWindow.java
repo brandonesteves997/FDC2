@@ -29,6 +29,7 @@ import android.os.Parcel;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.Surface;
+import android.view.SurfaceView;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
@@ -43,7 +44,8 @@ public class AppWindow {
     private static Handler work;                    // binder calls that may take a moment (starting an app)
     private static TextureView view;
     private static MaskFrame frame;                 // holds the picture and cuts it to the card's shape and soft edge
-    private static Bitmap maskBmp;                  // the card's shape as a picture (white = shown), from FDC2's screen
+    private static Bitmap maskBmp;
+    private static int offX, offY;                  // where FDC2's own drawing starts inside the screen's content area                  // the card's shape as a picture (white = shown), from FDC2's screen
     private static Surface surface;
     private static volatile IBinder service;
     private static volatile int displayId = -1;
@@ -58,6 +60,7 @@ public class AppWindow {
     // not running: Wireless debugging off or no Wi-Fi), "pc-only" (Android 10: start it from a computer),
     // "old-android" (Android 9)
     public static String state(Context ctx) {
+        keepFullScreen(ctx);
         if (Build.VERSION.SDK_INT < 29) return "old-android";
         checkPicture(ctx);
         if (helperReady()) return "ready";
@@ -65,6 +68,52 @@ public class AppWindow {
         if (HelperStarter.busy()) return "starting";
         if (Build.VERSION.SDK_INT < 30) return "pc-only";
         return HelperStarter.paired(ctx) ? "off" : "need-pair";
+    }
+
+    // FDC2 fills the whole screen: Android's own navigation buttons and status bar are hidden (a swipe in from the
+    // edge shows them for a moment). Done again every few seconds, as Android shows them again after some screens.
+    @SuppressWarnings("deprecation")
+    static void keepFullScreen(Context ctx) {
+        final Activity a = activity(ctx);
+        if (a == null) return;
+        ui.post(() -> {
+            try {
+                android.view.Window win = a.getWindow();
+                if (win == null) return;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    android.view.WindowInsetsController c = win.getInsetsController();
+                    if (c != null) {
+                        c.hide(android.view.WindowInsets.Type.navigationBars() | android.view.WindowInsets.Type.statusBars());
+                        c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    }
+                } else {
+                    win.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+                }
+            } catch (Throwable e) {
+                Log.w(TAG, "full screen: " + e);
+            }
+        });
+    }
+
+    // Where FDC2's (Qt's) drawing surface sits inside the content area the picture is added to
+    static int[] qtOffset(ViewGroup root) {
+        int[] r = new int[2], q = new int[2];
+        SurfaceView sv = findSurface(root);
+        if (root == null || sv == null) return new int[] { 0, 0 };
+        root.getLocationInWindow(r);
+        sv.getLocationInWindow(q);
+        return new int[] { q[0] - r[0], q[1] - r[1] };
+    }
+    private static SurfaceView findSurface(View v) {
+        if (v == null || v == frame) return null;
+        if (v instanceof SurfaceView) return (SurfaceView) v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); ++i) { SurfaceView s = findSurface(g.getChildAt(i)); if (s != null) return s; }
+        }
+        return null;
     }
 
     // Called every few seconds (state): if FDC2's screen was rebuilt, put the picture back on the new one
@@ -75,6 +124,9 @@ public class AppWindow {
             if (view.getContext() != activity(c) || !view.isAttachedToWindow()) {
                 Log.i(TAG, "FDC2's screen was rebuilt: new picture");
                 place(c, x, y, w, h);
+            } else if (frame != null && frame.getParent() instanceof ViewGroup) {
+                int[] o = qtOffset((ViewGroup) frame.getParent());
+                if (o[0] != offX || o[1] != offY) place(c, x, y, w, h);     // FDC2's screen moved (rotation, bars)
             }
         });
     }
@@ -157,14 +209,23 @@ public class AppWindow {
     }
 
     // S3k: the theme's Full screen button: the app in the window opens on the whole screen ("" = asked to)
-    public static String fullScreen(String pkg, String cls) {
+    // The screen stays landscape while the app is on the whole screen: the helper locks it to FDC2's own turn
+    // until FDC2 comes back (restoreRotation)
+    public static String fullScreen(Context ctx, String pkg, String cls) {
         final IBinder s = service;
         if (s == null || !s.isBinderAlive()) return "the helper is not running";
         final String comp = pkg + "/" + cls;
+        int rot = 1;
+        try {
+            Activity a = activity(ctx);
+            if (a != null) rot = a.getWindowManager().getDefaultDisplay().getRotation();
+        } catch (Throwable ignored) {}
+        final int lockTo = rot;
         work().post(() -> {
             Parcel data = Parcel.obtain(), reply = Parcel.obtain();
             try {
                 data.writeString(comp);
+                data.writeInt(lockTo);
                 s.transact(VirtualDisplayService.TX_LAUNCH_MAIN, data, reply, 0);
                 String err = reply.readString();
                 if (err != null && !err.isEmpty()) lastError = err;
@@ -175,6 +236,13 @@ public class AppWindow {
             }
         });
         return "";
+    }
+
+    // FDC2 is back: the screen's turning goes back to how it was before Full screen
+    public static void restoreRotation() {
+        final IBinder s = service;
+        if (s == null || !s.isBinderAlive()) return;
+        work().post(() -> transactOneWay(s, VirtualDisplayService.TX_ROTATION_RESTORE, null));
     }
 
     // The app window moved or changed size (screen shape, theme)
@@ -319,8 +387,12 @@ public class AppWindow {
         ViewGroup.LayoutParams lp = frame.getLayoutParams();
         lp.width = w; lp.height = h;
         frame.setLayoutParams(lp);
-        frame.setX(x);
-        frame.setY(y);
+        // FDC2's own drawing may start inside the screen's edge (a phone's status bar or camera cutout): the box's
+        // place is measured from there, so the picture is moved by the same amount
+        int[] o = qtOffset((ViewGroup) frame.getParent());
+        offX = o[0]; offY = o[1];
+        frame.setX(x + offX);
+        frame.setY(y + offY);
         if (resized && view.getSurfaceTexture() != null) {
             view.getSurfaceTexture().setDefaultBufferSize(w, h);
             resizeDisplay();

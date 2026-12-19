@@ -108,6 +108,7 @@ Item {
         function onStateChanged() {
             if (ab.live && ab.wentFull && Qt.application.state === Qt.ApplicationActive) {
                 ab.wentFull = false
+                Apps.restoreRotation()
                 backTimer.restart()
             }
         }

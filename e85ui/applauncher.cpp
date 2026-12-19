@@ -503,12 +503,21 @@ QString AppLauncher::fullScreen()
     const QString pkg = m_box.value("pkg").toString(), cls = m_box.value("cls").toString();
     if (pkg.isEmpty())
         return QStringLiteral("no app in the window");
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
     const QString err = QJniObject::callStaticObjectMethod(kWindowClass, "fullScreen",
-        "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+        "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;", ctx.object(),
         QJniObject::fromString(pkg).object<jstring>(), QJniObject::fromString(cls).object<jstring>()).toString();
     qInfo("Apps: full screen %s %s", qPrintable(pkg), err.isEmpty() ? "ok" : qPrintable(err));
     return err;
 #else
     return QStringLiteral("only on Android");
+#endif
+}
+
+// FDC2 is back after Full screen: the screen turns as it did before
+void AppLauncher::restoreRotation()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>(kWindowClass, "restoreRotation", "()V");
 #endif
 }

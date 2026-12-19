@@ -66,6 +66,9 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
   app window, Home shows the window's app list, Recent swaps to the app before, Head unit opens the head unit's own
   home screen. Full screen (add it in the Studio's Button setup) opens the app in the window on the whole screen;
   going back to FDC2 puts it back in the window. On FDC2 OS they do nothing.
+- **Whole screen, landscape:** FDC2 hides Android's navigation buttons and status bar (swipe in from the edge to show
+  them for a moment) and always stays landscape. While an app is on the whole screen (Full screen) the screen is
+  locked landscape too; coming back to FDC2 puts the phone's own rotation setting back.
 - **Keyboard:** an app in the window types with the on-screen keyboard on the main screen, full width along the
   bottom, over the gauges. BlueStacks hides on-screen keyboards while it uses the PC's keyboard: turn its
   on-screen keyboard on in BlueStacks' settings to see it there.

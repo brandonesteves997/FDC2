@@ -43,6 +43,7 @@ public:
 
 signals:
     void changed();
+    void modelsAdded();         // the theme brought 3D models: the scene's lists are read again
 
 private:
     static QString keyFor(const QString &id, const QString &name);

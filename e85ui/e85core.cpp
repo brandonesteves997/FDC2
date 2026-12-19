@@ -331,6 +331,8 @@ void E85Core::publish(QQmlContext *ctx, bool editorEnabled, const QString &model
     ctx->setContextProperty("Profiles", m_profiles.get());
     ctx->setContextProperty("Vehicles", m_vehicles.get());
     ctx->setContextProperty("Packages", m_importer.get());
+    if (modelsDir.isEmpty())                       // the head unit: a theme that brings its own 3D models shows them straight away
+        QObject::connect(m_importer.get(), &ThemeImporter::modelsAdded, ctx, [this, ctx] { publishModels(ctx, m_config->dataDir() + "/models"); });
     ctx->setContextProperty("Apps", m_apps.get());           // Android step 2 (does nothing on the desktop)
 
     // E85_PROFILE=<id> opens the window with that screen profile's shape (spec: sim backend for the display);

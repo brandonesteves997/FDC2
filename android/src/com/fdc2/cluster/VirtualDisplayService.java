@@ -37,6 +37,7 @@ public class VirtualDisplayService extends Binder {
     static final int TX_RELEASE = 5;    // the display is removed (its apps move back to the main screen)
     static final int TX_DETACH = 7;     // FDC2's picture went away (FDC2 in the background): stop drawing into it
     static final int TX_LAUNCH_MAIN = 8; // S3k: in: "pkg/cls"  out: error text: the app moves onto the main screen (Full screen)
+    static final int TX_ROTATION_RESTORE = 9;   // the screen turns as it did before Full screen (one way)
     static final int TX_KEY = 6;        // in: key code, display id (-1 = the app window's display) (one way)
     static final int TX_DESTROY = 16777115;      // "stop": the helper process exits (16777114 in aidl terms)
     static final int TX_DESTROY_AIDL = 16777114;
@@ -81,10 +82,15 @@ public class VirtualDisplayService extends Binder {
                 return true;
             }
             case TX_LAUNCH_MAIN: {
-                String err = launchOn(0, data.readString());
+                String comp = data.readString();
+                if (data.dataAvail() >= 4) lockRotation(data.readInt());     // landscape stays landscape on the whole screen
+                String err = launchOn(0, comp);
                 if (reply != null) reply.writeString(err);
                 return true;
             }
+            case TX_ROTATION_RESTORE:
+                restoreRotation();
+                return true;
             case TX_TOUCH: {
                 MotionEvent ev = MotionEvent.CREATOR.createFromParcel(data);
                 inject(ev);
@@ -159,6 +165,36 @@ public class VirtualDisplayService extends Binder {
         } catch (Throwable e) {
             Log.w(TAG, "keyboard policy: " + e);
         }
+    }
+
+    // Locking the screen's turn for Full screen, and putting the phone's own setting back afterwards
+    private String savedAuto = null, savedRot = null;
+    private static String sh(String cmd) {
+        try {
+            java.lang.Process p = Runtime.getRuntime().exec(new String[] { "sh", "-c", cmd });
+            BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
+            StringBuilder out = new StringBuilder();
+            for (String line; (line = r.readLine()) != null; ) out.append(line);
+            p.waitFor();
+            return out.toString().trim();
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+    private void lockRotation(int rot) {
+        if (savedAuto == null) {
+            savedAuto = sh("settings get system accelerometer_rotation");
+            savedRot = sh("settings get system user_rotation");
+        }
+        sh("settings put system accelerometer_rotation 0; settings put system user_rotation " + Math.max(0, Math.min(3, rot)));
+        Log.i(TAG, "screen locked to turn " + rot + " (was auto " + savedAuto + ", turn " + savedRot + ")");
+    }
+    private void restoreRotation() {
+        if (savedAuto == null) return;
+        String a = savedAuto.matches("[01]") ? savedAuto : "1", r = savedRot.matches("[0-3]") ? savedRot : "0";
+        sh("settings put system user_rotation " + r + "; settings put system accelerometer_rotation " + a);
+        Log.i(TAG, "screen turning restored (auto " + a + ", turn " + r + ")");
+        savedAuto = null; savedRot = null;
     }
 
     private String launch(String component) throws Exception {

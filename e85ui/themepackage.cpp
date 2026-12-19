@@ -634,6 +634,80 @@ QJsonObject toLegacy(const ThemeDoc &doc, const QString &graphicsKey)
     return o;
 }
 
+// ---- the theme's 3D scene items ----
+static QStringList usedModels(const ThemeDoc &doc)          // "kind/id" of every scene item a Model widget uses
+{
+    static const QRegularExpression rx(QStringLiteral("^zc_(model|ground|edging|prop1|prop2|fx1|fx2)(-[2-5])?$"));
+    QStringList out;
+    QList<QJsonObject> clusters;                  // an item's settings live in widgets/<id>.json (older files: in the item)
+    for (const QJsonValue &it : doc.layout.value("items").toArray())
+        clusters << it.toObject().value("cluster").toObject();
+    for (auto w = doc.widgets.cbegin(); w != doc.widgets.cend(); ++w)
+        clusters << w.value().value("cluster").toObject();
+    for (const QJsonObject &cl : clusters) {
+        for (auto c = cl.constBegin(); c != cl.constEnd(); ++c) {
+            const QRegularExpressionMatch m = rx.match(c.key());
+            QString id = c.value().toString();
+            if (id.startsWith(QLatin1String("folder:")))       // the lists' ids are "folder:<folder name>"
+                id = id.mid(7);
+            if (!m.hasMatch() || id.isEmpty() || id.contains('/') || id.contains(".."))
+                continue;
+            QString kind = m.captured(1);
+            if (kind.startsWith("prop")) kind = "prop";
+            else if (kind.startsWith("fx")) kind = "fx";
+            if (!out.contains(kind + "/" + id))
+                out << kind + "/" + id;
+        }
+        // the Model widget's own car with no zc_model set is the standard one: nothing to carry
+    }
+    return out;
+}
+
+void addModels(ThemeDoc *doc, const QString &modelsDir)
+{
+    if (!doc || modelsDir.isEmpty())
+        return;
+    for (auto it = doc->files.begin(); it != doc->files.end(); )        // what it carried before, now fresh
+        it = it.key().startsWith(QLatin1String("models/")) ? doc->files.erase(it) : std::next(it);
+    for (const QString &km : usedModels(*doc)) {
+        const QDir dir(modelsDir + "/" + km);
+        if (!dir.exists())
+            continue;
+        for (const QFileInfo &fi : dir.entryInfoList(QDir::Files, QDir::Name)) {
+            if (fi.fileName().startsWith('.'))
+                continue;
+            QFile f(fi.absoluteFilePath());
+            if (f.open(QIODevice::ReadOnly))
+                doc->files.insert("models/" + km + "/" + fi.fileName(), f.readAll());
+        }
+    }
+}
+
+int installModels(const ThemeDoc &doc, const QString &modelsDir)
+{
+    int added = 0;
+    QStringList done, skip;
+    for (auto it = doc.files.cbegin(); it != doc.files.cend(); ++it) {
+        const QString n = it.key();
+        if (!n.startsWith(QLatin1String("models/")) || n.count('/') != 3 || n.contains(".."))
+            continue;
+        const QString km = n.section('/', 1, 2), file = n.section('/', 3);
+        if (skip.contains(km))
+            continue;
+        const QString dir = modelsDir + "/" + km;
+        if (!done.contains(km)) {
+            if (QFileInfo::exists(dir + "/model.json")) { skip << km; continue; }     // already there: leave it
+            QDir().mkpath(dir);
+            done << km;
+            ++added;
+        }
+        QFile f(dir + "/" + file);
+        if (f.open(QIODevice::WriteOnly))
+            f.write(it.value());
+    }
+    return added;
+}
+
 bool install(const ThemeDoc &doc, const QString &key, const QString &layoutsDir, const QString &themesDir /* S3g: the packages root */, QString *error,
              bool allowEmpty)
 {

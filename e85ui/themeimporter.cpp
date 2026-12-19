@@ -153,6 +153,11 @@ QString ThemeImporter::importFile(const QString &path)
     }
     if (!ThemePackage::install(doc, key, m_layouts->layoutsDir(), m_cfg->packagesRoot(), &err))
         return err;
+    // the 3D models its Model widgets use, when this device does not have them yet
+    if (ThemePackage::installModels(doc, m_cfg->dataDir() + "/models") > 0) {
+        qInfo("Import: added the theme's 3D models");
+        emit modelsAdded();
+    }
     // check it loads: the unpacked layout file must have items the Head Unit knows
     int shown = 0;
     for (const QVariant &v : LayoutManager::shapesFromJson(ThemePackage::toLegacy(doc, QString())))

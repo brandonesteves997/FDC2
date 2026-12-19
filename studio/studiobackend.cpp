@@ -460,6 +460,7 @@ QString StudioBackend::vehicleId() const
 ThemeDoc StudioBackend::withCar(const ThemeDoc &d) const
 {
     ThemeDoc out = d;
+    ThemePackage::addModels(&out, m_libRoot + QStringLiteral("/models"));    // the 3D models its Model widgets use go with it
     QString id = out.manifest.value("vehicle").toString();
     if (id.isEmpty())
         id = VehicleProfiles::defaultId();

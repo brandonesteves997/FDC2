@@ -99,6 +99,11 @@ QJsonObject toLegacy(const ThemeDoc &doc, const QString &graphicsKey);
 
 // Unpacks a package for the Head Unit: <layoutsDir>/<key>.json and, when it has art,
 // <themesDir>/packages/<key>/ (dials, needles, info). Returns false with *error on failure.
+// The 3D scene items a theme's Model widgets use (models/<kind>/<id> of the library): addModels copies their
+// files into the package (models/<kind>/<id>/<file>), installModels puts them into a models folder where they are
+// missing (returns how many it added). So a theme shows its car on a device that never had that model.
+void addModels(ThemeDoc *doc, const QString &modelsDir);
+int installModels(const ThemeDoc &doc, const QString &modelsDir);
 bool install(const ThemeDoc &doc, const QString &key, const QString &layoutsDir, const QString &themesDir, QString *error,
              bool allowEmpty = false);
 

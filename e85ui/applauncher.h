@@ -131,6 +131,7 @@ public:
     Q_INVOKABLE QString maskPath() const;
     // S3k: the app in the window opens on the whole screen (the theme's Full screen button); "" = done
     Q_INVOKABLE QString fullScreen();
+    Q_INVOKABLE void restoreRotation();
     Q_INVOKABLE void setMask(const QString &path);
 
 signals:
