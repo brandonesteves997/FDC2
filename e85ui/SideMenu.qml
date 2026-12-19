@@ -37,6 +37,9 @@ Item {
                                      boost: "Boost", iat: "Intake air", maf: "Airflow", baro: "Outside pressure", load: "Engine load",
                                      timing: "Ignition timing", runtime: "Run time", stft: "Short fuel trim", ltft: "Long fuel trim",
                                      o2: "O2 sensor", fuelp: "Fuel pressure", dtc: "Fault codes",
+                                     fuelrate: "Fuel rate", lambdacmd: "Lambda target", lambda: "Lambda", pedal: "Accelerator pedal",
+                                     torque: "Engine torque", milkm: "Distance, light on", cat: "Catalyst temp", egt: "Exhaust temp",
+                                     dpfp: "DPF pressure", dpft: "DPF temp", rail: "Rail pressure", egr: "EGR", boostcmd: "Boost target",
                                      lmp_all: "All lamps", lmp_signals: "Indicator lamps", lmp_lights: "Light lamps", lmp_warn: "Warning lamps", lmp_status: "Status lamps", lmp_one: "Single lamp" })
     readonly property var wHints: ({ rpm: "Engine speed dial", speed: "Road speed dial or digits", coolant: "Coolant temperature",
                                      oil: "Oil temperature", fuel: "Fuel level", volt: "Battery voltage", throttle: "Throttle position",
@@ -45,6 +48,12 @@ Item {
                                      load: "Engine load (OBD)", timing: "Ignition timing (OBD)", runtime: "Engine running time (OBD)",
                                      stft: "Short-term fuel trim (OBD)", ltft: "Long-term fuel trim (OBD)", o2: "O2 sensor voltage (OBD)",
                                      fuelp: "Fuel pressure (OBD)", dtc: "Engine fault codes, read and clear (OBD)",
+                                     fuelrate: "Fuel used, litres an hour (OBD)", lambdacmd: "Air-fuel target, lambda (OBD)",
+                                     lambda: "Wideband lambda (OBD)", pedal: "Accelerator pedal (OBD)", torque: "Engine torque, % of most (OBD)",
+                                     milkm: "Distance driven with the engine light on (OBD)", cat: "Catalytic converter temperature (OBD)",
+                                     egt: "Exhaust temperature (OBD)", dpfp: "Diesel particulate filter pressure, soot load (OBD, diesel)",
+                                     dpft: "Diesel particulate filter temperature (OBD, diesel)", rail: "Fuel rail pressure (OBD)",
+                                     egr: "Exhaust gas recirculation (OBD, mostly diesel)", boostcmd: "Turbo boost target (OBD, diesel)",
                                      lamps: "Indicators, lights and warnings", roof: "Roof and window status and buttons",
                                      zcar: "3D Z4 that reacts to the car",
                                      carplay: "Phone screen (video needs the dongle)",
@@ -87,7 +96,10 @@ Item {
                                       { k: "pill", n: "Flat pill", h: "Flat pills, slider beside" },
                                       { k: "retro", n: "Retro hardware", h: "Chunky buttons grow into a fader" } ]
     readonly property var obdIcons: ({ iat: "coolant", maf: "throttle", baro: "boost", load: "rpm", timing: "rpm", runtime: "clock",
-                                       stft: "fuel", ltft: "fuel", o2: "obc", fuelp: "fuel", dtc: "lamps" })
+                                       stft: "fuel", ltft: "fuel", o2: "obc", fuelp: "fuel", dtc: "lamps",
+                                       fuelrate: "fuel", lambdacmd: "obc", lambda: "obc", pedal: "throttle", torque: "rpm",
+                                       milkm: "lamps", cat: "coolant", egt: "coolant", dpfp: "boost", dpft: "coolant",
+                                       rail: "fuel", egr: "throttle", boostcmd: "boost" })
     function typeIcon(t) { return t.indexOf("ctl_") === 0 ? ctlIcon[t.slice(4)] : (t.indexOf("lmp_") === 0 ? "lamps" : (obdIcons[t] || t)) }
     function ctlVal(cat) { return wCl[cat] || (cat === "group" ? "roof" : (cat === "variant" ? "full" : "oem")) }
     function ctlList(cat) { return cat === "group" ? ctlGroups : (cat === "variant" ? ctlVariants : ctlLooks) }
@@ -99,7 +111,8 @@ Item {
     function itemIcon(o) { return o.type === "laptimer" ? "clock" : (o.type === "gear" ? "rpm" : o.type === "controls" ? ctlIcon[(o.cluster && o.cluster.group) || "roof"] : (obdIcons[o.type] || o.type)) }
     readonly property var cats: ({
         w_gauges: { title: "Gauges", types: ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle"] },
-        w_obd:    { title: "OBD readings", types: ["iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp", "dtc"] },
+        w_obd:    { title: "OBD readings", types: ["iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp",
+                                                  "fuelrate", "lambdacmd", "lambda", "pedal", "torque", "milkm", "cat", "egt", "dpfp", "dpft", "rail", "egr", "boostcmd", "dtc"] },
         w_car:    { title: "Car",    types: ["zcar", "roof", "gforce"] },
         w_lamps:  { title: "Lamps",  types: ["lmp_all", "lmp_signals", "lmp_lights", "lmp_warn", "lmp_status", "lmp_one"] },
         w_info:   { title: "Info",   types: ["clock", "obc", "laptimer", "gear"] },
@@ -383,7 +396,20 @@ Item {
         stft:     { min: -25, max: 25,  red: -1,   low: -1,   lo: -100, hi: 100, st: 1,   unit: "%" },
         ltft:     { min: -25, max: 25,  red: -1,   low: -1,   lo: -100, hi: 100, st: 1,   unit: "%" },
         o2:       { min: 0,  max: 1.1,  red: -1,   low: -1,   lo: 0,  hi: 1.3,   st: 0.05, unit: "V" },
-        fuelp:    { min: 0,  max: 700,  red: -1,   low: -1,   lo: 0,  hi: 1000,  st: 10,  unit: "kPa" }
+        fuelp:    { min: 0,  max: 700,  red: -1,   low: -1,   lo: 0,  hi: 1000,  st: 10,  unit: "kPa" },
+        fuelrate: { min: 0,  max: 40,   red: -1,   low: -1,   lo: 0,  hi: 200,   st: 1,   unit: "l/h" },
+        lambdacmd:{ min: 0.6, max: 1.4, red: -1,   low: -1,   lo: 0,  hi: 2,     st: 0.05, unit: "λ" },
+        lambda:   { min: 0.6, max: 1.4, red: -1,   low: -1,   lo: 0,  hi: 2,     st: 0.05, unit: "λ" },
+        pedal:    { min: 0,  max: 100,  red: -1,   low: -1,   lo: 0,  hi: 100,   st: 1,   unit: "%" },
+        torque:   { min: 0,  max: 100,  red: -1,   low: -1,   lo: -125, hi: 130, st: 1,   unit: "%" },
+        milkm:    { min: 0,  max: 1000, red: -1,   low: -1,   lo: 0,  hi: 65535, st: 10,  unit: "km" },
+        cat:      { min: 0,  max: 1000, red: 900,  low: -1,   lo: -40, hi: 1500, st: 10,  unit: "°C" },
+        egt:      { min: 0,  max: 1000, red: 850,  low: -1,   lo: -40, hi: 1500, st: 10,  unit: "°C" },
+        dpfp:     { min: 0,  max: 50,   red: 30,   low: -1,   lo: -10, hi: 200,  st: 1,   unit: "kPa" },
+        dpft:     { min: 0,  max: 800,  red: 700,  low: -1,   lo: -40, hi: 1500, st: 10,  unit: "°C" },
+        rail:     { min: 0,  max: 2000, red: -1,   low: -1,   lo: 0,  hi: 3000,  st: 10,  unit: "bar" },
+        egr:      { min: 0,  max: 100,  red: -1,   low: -1,   lo: 0,  hi: 100,   st: 1,   unit: "%" },
+        boostcmd: { min: -1, max: 2.5,  red: -1,   low: -1,   lo: -1, hi: 4,     st: 0.1, unit: "bar" }
     })
     readonly property var limRowList: [
         { k: "min",  t: "Scale starts at",   off: false },

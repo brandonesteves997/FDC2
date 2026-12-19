@@ -164,7 +164,8 @@ QStringList VehicleState::availKeys()
              "sport", "mil", "cruise", "overheat", "brake", "dscOff", "dscActive", "ignition", "handbrake", "reverse",
              "extTemp", "lowBeam", "highBeam", "fogLight", "leftInd", "rightInd", "dimmer", "doors", "locked",
              "top", "windows", "pdc", "obc", "obcRange", "clock", "volumeKeys",
-             "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp", "dtc" };
+             "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp", "dtc",
+             "fuelrate", "lambdacmd", "lambda", "pedal", "torque", "milkm", "cat", "egt", "dpfp", "dpft", "rail", "egr", "boostcmd" };
 }
 
 void VehicleState::setSource(const QString &source)
@@ -183,10 +184,11 @@ void VehicleState::updateAvail()
     const QStringList all = availKeys();
     // OBD-II readings that only some cars give: shown once the car says it has them
     static const QStringList kMaybe = { "oil", "fuel", "extTemp", "boost", "iat", "maf", "baro", "load", "timing",
-                                        "runtime", "stft", "ltft", "o2", "fuelp" };
+                                        "runtime", "stft", "ltft", "o2", "fuelp", "fuelrate", "lambdacmd", "lambda", "pedal", "torque", "milkm", "cat", "egt", "dpfp", "dpft", "rail", "egr", "boostcmd" };
     static const QStringList kObdAlways = { "rpm", "speed", "throttle", "coolant", "volt", "mil", "overheat",
                                             "ignition", "clock", "gear", "dtc" };
-    static const QStringList kObdOnly = { "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp", "dtc" };
+    static const QStringList kObdOnly = { "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp", "dtc",
+                                          "fuelrate", "lambdacmd", "lambda", "pedal", "torque", "milkm", "cat", "egt", "dpfp", "dpft", "rail", "egr", "boostcmd" };
     for (const QString &k : all) {
         bool on = true;
         if (m_source == QLatin1String("can"))
@@ -194,7 +196,8 @@ void VehicleState::updateAvail()
         else if (m_source == QLatin1String("obd")) {
             // the demo drive with no car connected: what a typical car gives (most have no oil temperature)
             static const QStringList kTypical = { "fuel", "extTemp", "iat", "maf", "baro", "load", "timing", "runtime",
-                                                  "stft", "ltft", "o2" };
+                                                  "stft", "ltft", "o2", "fuelrate", "lambdacmd", "lambda", "pedal",
+                                                  "torque", "milkm", "cat" };
             // (also the Studio's simulator, and the demo drive: a phone in the car gives steering and g-force)
             const bool sim = (m_demo || m_muted) && m_obdSupported.isEmpty();
             const QStringList &sup = sim ? kTypical : m_obdSupported;
@@ -245,6 +248,8 @@ void VehicleState::applyObd(const QString &k, double v)
     else if (k == QLatin1String("ltft")) m_ltft = v;
     else if (k == QLatin1String("o2")) m_o2 = v;
     else if (k == QLatin1String("fuelp")) m_fuelp = v;
+    if (!QStringList{ "rpm", "speed", "throttle", "coolant", "oil", "fuel", "volt", "ext", "boost", "mil", "ign" }.contains(k))
+        m_obdMap.insert(k, v);       // the OBD-only readings, by name, for every gauge
 }
 
 void VehicleState::injectMotion(double steerDeg, double gLat, double gLong)
@@ -254,6 +259,20 @@ void VehicleState::injectMotion(double steerDeg, double gLat, double gLong)
     m_gLat = gLat;
     m_gLong = gLong;
     m_dirty = true;
+}
+
+void VehicleState::want(const QString &owner, const QStringList &keys)
+{
+    if (keys.isEmpty()) m_wants.remove(owner); else m_wants.insert(owner, keys);
+    QStringList all;
+    for (const QStringList &l : std::as_const(m_wants))
+        for (const QString &k : l)
+            if (!all.contains(k)) all << k;
+    all.sort();
+    if (all == m_wanted)
+        return;
+    m_wanted = all;
+    emit wantedChanged();
 }
 
 void VehicleState::setDemo(bool on)

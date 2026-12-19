@@ -95,6 +95,17 @@ Item {
         if (t === "controls") return c.group === "roof" ? ["top"] : (c.group === "window" ? ["windows"] : [])
         return []
     }
+    // S3n: the OBD reader asks the car only for the readings the items on screen need right now
+    readonly property var polls: {
+        var t = cfg.type, c = cfg.cluster || ({})
+        if (isGauge) return [t]
+        if (t === "obc") return ["obc"]
+        if (t === "lamps") return ["lamps"]           // the overheat lamp needs the coolant temperature
+        return []
+    }
+    readonly property var pollNow: (visible && viewShown && Vehicle.source === "obd") ? polls : []
+    onPollNowChanged: Vehicle.want("" + host, pollNow)
+    Component.onDestruction: Vehicle.want("" + host, [])
     readonly property bool noData: {
         var a = Vehicle.avail
         for (var i = 0; i < needs.length; ++i)

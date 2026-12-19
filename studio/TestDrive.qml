@@ -330,6 +330,19 @@ Item {
                     Val { label: "Fuel pressure"; key: "fuelp"; lo: 0; hi: 700; unit: "kPa"; dec: 0 }
                     Val { label: "Outside pressure"; key: "baro"; lo: 70; hi: 110; unit: "kPa"; dec: 0 }
                     Val { label: "Run time"; key: "runtime"; lo: 0; hi: 240; unit: "min"; dec: 0 }
+                    Val { label: "Fuel rate"; key: "fuelrate"; lo: 0; hi: 40; unit: "l/h"; dec: 1 }
+                    Val { label: "Lambda"; key: "lambda"; lo: 0.6; hi: 1.4; unit: "λ"; dec: 2 }
+                    Val { label: "Lambda target"; key: "lambdacmd"; lo: 0.6; hi: 1.4; unit: "λ"; dec: 2 }
+                    Val { label: "Accelerator pedal"; key: "pedal"; lo: 0; hi: 100; unit: "%"; dec: 0 }
+                    Val { label: "Engine torque"; key: "torque"; lo: 0; hi: 100; unit: "%"; dec: 0 }
+                    Val { label: "Catalyst temp"; key: "cat"; lo: 0; hi: 1000; unit: "°C"; dec: 0 }
+                    Val { label: "Exhaust temp"; key: "egt"; lo: 0; hi: 1000; unit: "°C"; dec: 0 }
+                    Val { label: "Rail pressure"; key: "rail"; lo: 0; hi: 2000; unit: "bar"; dec: 0 }
+                    Val { label: "DPF pressure"; key: "dpfp"; lo: 0; hi: 50; unit: "kPa"; dec: 1 }
+                    Val { label: "DPF temp"; key: "dpft"; lo: 0; hi: 800; unit: "°C"; dec: 0 }
+                    Val { label: "EGR"; key: "egr"; lo: 0; hi: 100; unit: "%"; dec: 0 }
+                    Val { label: "Boost target"; key: "boostcmd"; lo: -1; hi: 2.5; unit: "bar"; dec: 2 }
+                    Val { label: "Distance, light on"; key: "milkm"; lo: 0; hi: 1000; unit: "km"; dec: 0 }
                 }
                 UiSection {
                     title: "Ignition and car"

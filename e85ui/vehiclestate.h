@@ -79,6 +79,11 @@ class VehicleState : public QObject
     Q_PROPERTY(double o2 READ o2 NOTIFY changed)                // first O2 sensor, volts
     Q_PROPERTY(double fuelp READ fuelp NOTIFY changed)          // fuel pressure, kPa
     Q_PROPERTY(QVariantList dtcs READ dtcs NOTIFY changed)      // stored fault codes [{ code, text }]
+    // every OBD-II only reading by name (the ones above, and the European-standard extras: fuelrate L/h, lambdacmd,
+    // lambda, pedal %, torque %, milkm km, cat °C, egt °C, dpfp kPa, dpft °C, rail bar, egr %, boostcmd bar)
+    Q_PROPERTY(QVariantMap obd READ obd NOTIFY changed)
+    // the readings the items on screen need right now (the OBD reader asks the car only for these, plus rpm and speed)
+    Q_PROPERTY(QStringList wanted READ wanted NOTIFY wantedChanged)
     Q_PROPERTY(QString obdStatus READ obdStatus NOTIFY changed)  // the adapter, in words ("Connected", "Searching" ...)
     // --- the phone's motion sensors (OBD) or the estimate from steering (CAN): sideways and forward g ---
     Q_PROPERTY(double gLat READ gLat NOTIFY changed)
@@ -113,6 +118,10 @@ public:
     double o2() const { return m_o2; }
     double fuelp() const { return m_fuelp; }
     QVariantList dtcs() const { return m_dtcs; }
+    QVariantMap obd() const { return m_obdMap; }
+    QStringList wanted() const { return m_wanted; }
+    // an item on screen says which readings it shows (owner: anything unique to it; empty keys = it went away)
+    Q_INVOKABLE void want(const QString &owner, const QStringList &keys);
     QString obdStatus() const { return m_obdStatus; }
     double gLat() const { return m_gLat; }
     double gLong() const { return m_gLong; }
@@ -179,6 +188,7 @@ public:
 signals:
     void changed();
     void availChanged();
+    void wantedChanged();
     void volumeButton(int dir);           // steering-wheel volume key on the I-Bus: +1 up, -1 down
 
 private:
@@ -194,6 +204,9 @@ private:
     qint64 m_lastObd = -1000000;
     double m_iat = 0, m_maf = 0, m_baro = 0, m_load = 0, m_timing = 0, m_runtime = 0, m_stft = 0, m_ltft = 0, m_o2 = 0, m_fuelp = 0;
     QVariantList m_dtcs;
+    QVariantMap m_obdMap;
+    QHash<QString, QStringList> m_wants;
+    QStringList m_wanted;
     QString m_obdStatus;
     int m_lastMinute = -1;
     bool m_steerOk = false, m_gOk = false;

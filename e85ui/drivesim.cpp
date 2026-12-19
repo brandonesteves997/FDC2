@@ -11,9 +11,13 @@ namespace {
 // Values that ease between key frames; every other key is a switch that changes at its key frame.
 const QSet<QString> kContinuous = { "speed", "rpm", "throttle", "coolant", "oil", "fuel", "volt", "ext", "steer", "boost",
                                     "dimmer", "pdc1", "pdc2", "pdc3", "pdc4",
-                                    "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp" };
+                                    "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp",
+                                    "fuelrate", "lambdacmd", "lambda", "pedal", "torque", "milkm", "cat", "egt",
+                                    "dpfp", "dpft", "rail", "egr", "boostcmd" };
 // OBD-II only readings: sent straight to the car data (VehicleState::injectObd), worked out from the drive
-const char *kObdKeys[] = { "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp" };
+const char *kObdKeys[] = { "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp",
+                           "fuelrate", "lambdacmd", "lambda", "pedal", "torque", "milkm", "cat", "egt",
+                           "dpfp", "dpft", "rail", "egr", "boostcmd" };
 // rpm per km/h in gears 1 to 6: the same table the gear indicator uses (GearIndicator.qml), so the gear it shows
 // during a drive matches the gear the drive is in
 const double kRatios[6] = { 123, 72.7, 48.5, 36.2, 29.2, 24.2 };
@@ -31,6 +35,9 @@ QVariantMap defaults()
         { "volt", 14.1 }, { "ext", 14.0 }, { "steer", 0.0 }, { "dimmer", 0.0 }, { "boost", 0.0 },
         { "iat", 24.0 }, { "maf", 3.5 }, { "baro", 101.0 }, { "load", 18.0 }, { "timing", 12.0 }, { "runtime", 3.0 },
         { "stft", 0.0 }, { "ltft", -2.3 }, { "o2", 0.45 }, { "fuelp", 380.0 },
+        { "fuelrate", 1.0 }, { "lambdacmd", 1.0 }, { "lambda", 1.0 }, { "pedal", 0.0 }, { "torque", 10.0 },
+        { "milkm", 0.0 }, { "cat", 420.0 }, { "egt", 380.0 }, { "dpfp", 4.0 }, { "dpft", 260.0 }, { "rail", 350.0 },
+        { "egr", 12.0 }, { "boostcmd", 0.2 },
         { "pdc1", 255.0 }, { "pdc2", 255.0 }, { "pdc3", 255.0 }, { "pdc4", 255.0 },
         { "ign", 2 }, { "gear", QStringLiteral("N") },
         { "sport", false }, { "reverse", false }, { "lowbeam", false }, { "high", false }, { "fog", false },
@@ -363,6 +370,21 @@ QVariantMap DriveSim::sample(const QString &key, double t) const
         fill("o2", run ? 0.45 + 0.38 * qSin(t * 6.1) : 0.1);
         fill("runtime", run ? 3 + t / 60.0 : 0);
         fill("fuelp", run ? 380 + thr * 0.4 : 0);
+        // the European-standard extras: fuel rate from the airflow, lambda richer under full throttle, exhaust heat
+        const double maf = v.value("maf").toDouble();
+        fill("fuelrate", run ? maf / 14.7 / 745.0 * 3600.0 : 0);
+        fill("lambdacmd", run ? (thr > 80 ? 0.86 : 1.0) : 1.0);
+        fill("lambda", run ? (thr > 80 ? 0.87 : 1.0) + 0.02 * qSin(t * 5.3) : 1.0);
+        fill("pedal", qBound(0.0, thr * 1.05, 100.0));
+        fill("torque", run ? qBound(0.0, load * 0.9 + 4, 100.0) : 0);
+        fill("milkm", 0);
+        fill("cat", run ? 380 + rpm * 0.06 + thr * 1.5 : 60);
+        fill("egt", run ? 320 + rpm * 0.07 + thr * 2.2 : 60);
+        fill("dpfp", run ? 2 + rpm / 900.0 + thr * 0.05 : 0);
+        fill("dpft", run ? 220 + thr * 2.5 + rpm * 0.02 : 40);
+        fill("rail", run ? 300 + rpm * 0.18 + thr * 6 : 0);
+        fill("egr", run ? qMax(0.0, 30 - thr * 0.5) : 0);
+        fill("boostcmd", run ? qBound(-0.3, thr / 100.0 * 1.6 - 0.2, 1.8) : 0);
     }
     for (const Frame &f : d->frames)
         if (f.t <= t)

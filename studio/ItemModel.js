@@ -13,10 +13,15 @@ var names = { rpm: "RPM", speed: "Speed", coolant: "Coolant", oil: "Oil", fuel: 
               boost: "Boost", shape: "Shape", camera: "Camera",
               iat: "Intake air", maf: "Airflow", baro: "Outside pressure", load: "Engine load", timing: "Ignition timing",
               runtime: "Run time", stft: "Short fuel trim", ltft: "Long fuel trim", o2: "O2 sensor", fuelp: "Fuel pressure",
-              dtc: "Fault codes" }
+              dtc: "Fault codes",
+              fuelrate: "Fuel rate", lambdacmd: "Lambda target", lambda: "Lambda", pedal: "Accelerator pedal",
+              torque: "Engine torque", milkm: "Distance, light on", cat: "Catalyst temp", egt: "Exhaust temp",
+              dpfp: "DPF pressure", dpft: "DPF temp", rail: "Rail pressure", egr: "EGR", boostcmd: "Boost target" }
 
 // S3m: OBD-II readings (any car, through an OBD adapter); the CAN bus does not give these
-var obdGaugeTypes = ["iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp"]
+var obdGaugeTypes = ["iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp",
+                     "fuelrate", "lambdacmd", "lambda", "pedal", "torque", "milkm", "cat", "egt", "dpfp", "dpft", "rail", "egr", "boostcmd"]      // S3n: EOBD extras
+var dieselTypes = ["dpfp", "dpft", "egr", "boostcmd"]
 var gaugeTypes = ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost"].concat(obdGaugeTypes)
 function isGauge(t) { return gaugeTypes.indexOf(t) >= 0 }
 var singleTypes = ["zcar", "carplay", "roof", "clock", "obc", "volume", "gforce", "laptimer", "gear", "camera", "dtc"]
@@ -49,6 +54,20 @@ var parts = [
     { id: "ltft", type: "ltft", cat: "gauges", n: "Long fuel trim", h: "Long-term fuel trim, bank 1 (OBD)", kw: "obd fuel trim ltft long term lean rich" },
     { id: "o2", type: "o2", cat: "gauges", n: "O2 sensor", h: "First O2 sensor voltage (OBD)", kw: "obd o2 oxygen lambda sensor" },
     { id: "fuelp", type: "fuelp", cat: "gauges", n: "Fuel pressure", h: "Fuel pressure, kPa (OBD)", kw: "obd fuel pressure rail" },
+    // S3n: the European-standard (EOBD) extras
+    { id: "fuelrate", type: "fuelrate", cat: "gauges", n: "Fuel rate", h: "Fuel used, litres an hour (OBD)", kw: "obd eobd fuel rate consumption litres hour" },
+    { id: "lambdacmd", type: "lambdacmd", cat: "gauges", n: "Lambda target", h: "The air-fuel mixture the engine aims for (OBD)", kw: "obd eobd lambda commanded equivalence afr air fuel target" },
+    { id: "lambda", type: "lambda", cat: "gauges", n: "Lambda", h: "Wideband O2 sensor, air-fuel mixture (OBD)", kw: "obd eobd lambda wideband afr air fuel ratio" },
+    { id: "pedal", type: "pedal", cat: "gauges", n: "Accelerator pedal", h: "How far the pedal is pressed (OBD)", kw: "obd eobd accelerator pedal position" },
+    { id: "torque", type: "torque", cat: "gauges", n: "Engine torque", h: "Torque, % of the engine's most (OBD)", kw: "obd eobd torque engine" },
+    { id: "milkm", type: "milkm", cat: "gauges", n: "Distance, light on", h: "Driven with the engine light on (OBD)", kw: "obd eobd distance mil engine light", style: "digital" },
+    { id: "cat", type: "cat", cat: "gauges", n: "Catalyst temp", h: "Catalytic converter temperature (OBD)", kw: "obd eobd catalyst catalytic converter temperature" },
+    { id: "egt", type: "egt", cat: "gauges", n: "Exhaust temp", h: "Exhaust gas temperature (OBD)", kw: "obd eobd egt exhaust gas temperature" },
+    { id: "dpfp", type: "dpfp", cat: "gauges", n: "DPF pressure", h: "Diesel particulate filter pressure: rises as soot builds up (OBD)", kw: "obd eobd diesel dpf soot particulate filter pressure" },
+    { id: "dpft", type: "dpft", cat: "gauges", n: "DPF temp", h: "Diesel particulate filter temperature (OBD)", kw: "obd eobd diesel dpf particulate filter temperature regen" },
+    { id: "rail", type: "rail", cat: "gauges", n: "Rail pressure", h: "Fuel rail pressure, bar (OBD)", kw: "obd eobd diesel rail pressure common direct injection" },
+    { id: "egr", type: "egr", cat: "gauges", n: "EGR", h: "Exhaust gas recirculation, % open (OBD)", kw: "obd eobd diesel egr exhaust gas recirculation" },
+    { id: "boostcmd", type: "boostcmd", cat: "gauges", n: "Boost target", h: "The boost the engine asks the turbo for (OBD)", kw: "obd eobd diesel turbo boost target commanded" },
     { id: "dtc", type: "dtc", cat: "info", n: "Fault codes", h: "Engine light codes with their meaning; tap to read, hold to clear (OBD)", kw: "obd fault codes dtc engine light check engine mil diagnostic" },
     { id: "lmp_all", type: "lamps", cat: "lamps", n: "All lamps", h: "Every lamp in one row", kw: "warning tell tale telltale", cluster: { group: "all", look: "oem", show: "always" } },
     { id: "lmp_signals", type: "lamps", cat: "lamps", n: "Indicator lamps", h: "Left, hazard, right", kw: "turn signal indicator hazard", cluster: { group: "signals", look: "oem", show: "always" } },
@@ -121,7 +140,8 @@ function galleryParts(cat, q, pics) {
 // S3m: which car data source can drive a part: CAN bus (the Z4's own buses) and OBD-II ("yes", "maybe" = only if
 // the car gives that reading, "" = no). The CAN bus and OBD groups show what works on each.
 var canOnlyTypes = ["roof"]
-var obdMaybe = ["oil", "fuel", "boost", "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp"]
+var obdMaybe = ["oil", "fuel", "boost", "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp",
+                "fuelrate", "lambdacmd", "lambda", "pedal", "torque", "milkm", "cat", "egt", "dpfp", "dpft", "rail", "egr", "boostcmd"]
 function onCan(p) { return obdGaugeTypes.indexOf(p.type) < 0 && p.type !== "dtc" }
 function onObd(p) {
     var t = p.type, c = p.cluster || ({})
@@ -132,6 +152,7 @@ function onObd(p) {
     return "yes"
 }
 function sourceNote(p, cat) {
+    if (cat === "obd" && dieselTypes.indexOf(p.type) >= 0) return "Diesel cars, if the car gives it"
     if (cat === "obd" && onObd(p) === "maybe") return p.type === "lamps" ? "Only the engine lamp works on OBD" : "If your car gives this reading"
     return ""
 }
@@ -466,6 +487,19 @@ var limTab = {
     ltft:     { min: -25, max: 25,  red: -1,   low: -1,   lo: -100, hi: 100, st: 1,   unit: "%" },
     o2:       { min: 0,  max: 1.1,  red: -1,   low: -1,   lo: 0,  hi: 1.3,   st: 0.05, unit: "V" },
     fuelp:    { min: 0,  max: 700,  red: -1,   low: -1,   lo: 0,  hi: 1000,  st: 10,  unit: "kPa" },
+    fuelrate: { min: 0,  max: 40,   red: -1,   low: -1,   lo: 0,  hi: 200,   st: 1,   unit: "l/h" },
+    lambdacmd:{ min: 0.6, max: 1.4, red: -1,   low: -1,   lo: 0,  hi: 2,     st: 0.05, unit: "λ" },
+    lambda:   { min: 0.6, max: 1.4, red: -1,   low: -1,   lo: 0,  hi: 2,     st: 0.05, unit: "λ" },
+    pedal:    { min: 0,  max: 100,  red: -1,   low: -1,   lo: 0,  hi: 100,   st: 1,   unit: "%" },
+    torque:   { min: 0,  max: 100,  red: -1,   low: -1,   lo: -125, hi: 130, st: 1,   unit: "%" },
+    milkm:    { min: 0,  max: 1000, red: -1,   low: -1,   lo: 0,  hi: 65535, st: 10,  unit: "km" },
+    cat:      { min: 0,  max: 1000, red: 900,  low: -1,   lo: -40, hi: 1500, st: 10,  unit: "°C" },
+    egt:      { min: 0,  max: 1000, red: 850,  low: -1,   lo: -40, hi: 1500, st: 10,  unit: "°C" },
+    dpfp:     { min: 0,  max: 50,   red: 30,   low: -1,   lo: -10, hi: 200,  st: 1,   unit: "kPa" },
+    dpft:     { min: 0,  max: 800,  red: 700,  low: -1,   lo: -40, hi: 1500, st: 10,  unit: "°C" },
+    rail:     { min: 0,  max: 2000, red: -1,   low: -1,   lo: 0,  hi: 3000,  st: 10,  unit: "bar" },
+    egr:      { min: 0,  max: 100,  red: -1,   low: -1,   lo: 0,  hi: 100,   st: 1,   unit: "%" },
+    boostcmd: { min: -1, max: 2.5,  red: -1,   low: -1,   lo: -1, hi: 4,     st: 0.1, unit: "bar" },
     boost:    { min: -1, max: 2,    red: -1,   low: -1,   lo: -1, hi: 3,     st: 0.1, unit: "bar" },
     boostpsi: { min: -15, max: 30,  red: -1,   low: -1,   lo: -15, hi: 45,   st: 1,   unit: "psi" } }
 // S3: boost is shown in bar or psi (1 bar = 14.5038 psi); the gauge's own lim.unit says which

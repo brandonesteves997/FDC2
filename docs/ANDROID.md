@@ -45,6 +45,14 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
     when the car has them, oil and fuel level, intake air, airflow, engine load, timing, fuel trims, O2, fuel
     pressure, outside pressure and run time. The trip computer's average speed and consumption are worked out from
     speed and airflow (OBD has no range).
+  - It also reads the European-standard (EOBD) extras when the car has them: fuel rate, lambda and its target,
+    accelerator pedal, engine torque, distance with the engine light on, catalyst and exhaust temperatures, and for
+    diesels DPF pressure and temperature, rail pressure, EGR and boost target.
+  - It asks the car only for the readings the items on screen need (plus rpm and speed), on a built-in poll
+    profile: rpm, speed, throttle, pedal and boost most often, temperatures every couple of seconds, fuel level and
+    the like every 10 seconds. It times the car's answers and shares out what the car manages (older K-line cars
+    about 5 to 10 readings a second, CAN cars 20 to 30, with up to six readings per request). The status line shows
+    the rate.
   - Steering (the Model widget turning) comes from the phone's gyro, and the G-force widget from its accelerometer.
     The phone can sit in its holder at any angle.
   - Items a theme has that OBD cannot give (most lamps, the roof, parking sensors, window controls) stay where they

@@ -31,7 +31,21 @@ WidgetBase {
         "stft":     { label: "SHORT TRIM", unit: "%", min: -25, max: 25,  red: -1,   low: -1,   dec: 1, stale: "can" },
         "ltft":     { label: "LONG TRIM", unit: "%",  min: -25, max: 25,  red: -1,   low: -1,   dec: 1, stale: "can" },
         "o2":       { label: "O2",       unit: "V",   min: 0,  max: 1.1,  red: -1,   low: -1,   dec: 2, stale: "can" },
-        "fuelp":    { label: "FUEL PRESS", unit: "kPa", min: 0, max: 700, red: -1,   low: -1,   dec: 0, stale: "can" }
+        "fuelp":    { label: "FUEL PRESS", unit: "kPa", min: 0, max: 700, red: -1,   low: -1,   dec: 0, stale: "can" },
+        // S3n: the European-standard (EOBD) extras
+        "fuelrate": { label: "FUEL RATE", unit: "l/h", min: 0, max: 40,   red: -1,   low: -1,   dec: 1, stale: "can" },
+        "lambdacmd":{ label: "LAMBDA TGT", unit: "λ", min: 0.6, max: 1.4, red: -1,   low: -1,   dec: 2, stale: "can" },
+        "lambda":   { label: "LAMBDA",   unit: "λ",   min: 0.6, max: 1.4, red: -1,   low: -1,   dec: 2, stale: "can" },
+        "pedal":    { label: "PEDAL",    unit: "%",   min: 0,  max: 100,  red: -1,   low: -1,   dec: 0, stale: "can" },
+        "torque":   { label: "TORQUE",   unit: "%",   min: 0,  max: 100,  red: -1,   low: -1,   dec: 0, stale: "can" },
+        "milkm":    { label: "LIGHT ON", unit: "km",  min: 0,  max: 1000, red: -1,   low: -1,   dec: 0, stale: "can" },
+        "cat":      { label: "CATALYST", unit: "°C",  min: 0,  max: 1000, red: 900,  low: -1,   dec: 0, stale: "can" },
+        "egt":      { label: "EXHAUST",  unit: "°C",  min: 0,  max: 1000, red: 850,  low: -1,   dec: 0, stale: "can" },
+        "dpfp":     { label: "DPF",      unit: "kPa", min: 0,  max: 50,   red: 30,   low: -1,   dec: 1, stale: "can" },
+        "dpft":     { label: "DPF TEMP", unit: "°C",  min: 0,  max: 800,  red: 700,  low: -1,   dec: 0, stale: "can" },
+        "rail":     { label: "RAIL",     unit: "bar", min: 0,  max: 2000, red: -1,   low: -1,   dec: 0, stale: "can" },
+        "egr":      { label: "EGR",      unit: "%",   min: 0,  max: 100,  red: -1,   low: -1,   dec: 0, stale: "can" },
+        "boostcmd": { label: "BOOST TGT", unit: "bar", min: -1, max: 2.5, red: -1,   low: -1,   dec: 2, stale: "can" }
     })
     // S3m: the car data source (CAN bus or OBD-II) cannot give this reading: greyed out, showing dashes
     readonly property bool noData: !testing && Vehicle.avail[cfg.type] === false
@@ -385,7 +399,8 @@ WidgetBase {
         case "o2": return Vehicle.o2
         case "fuelp": return Vehicle.fuelp
         }
-        return 0
+        var o = Vehicle.obd[cfg.type]              // S3n: the European-standard OBD readings, by name
+        return o !== undefined ? o : 0
     }
     readonly property real frac: stale ? 0 : Math.max(0, Math.min(1, (value - spec.min) / (maxV - spec.min)))
     // ---- cluster designer parts (theme block "cluster"; missing = the built-in look)

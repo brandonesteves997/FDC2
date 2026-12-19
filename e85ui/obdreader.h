@@ -2,12 +2,20 @@
 // OBD-II through an ELM327 adapter (the common cheap Bluetooth / Wi-Fi dongles, and ELM327 clones).
 // Standard readings only (mode 01), so it works in any car built since about 2001 (2004 for diesels in Europe).
 //
+// The standard readings (SAE J1979 / the European EOBD, the same list: petrol cars from 2001, diesels from 2004).
 // It talks to the adapter one command at a time: the ELM327 answers each one and ends with its ">" prompt.
 //   1. reset and set up: ATZ, ATE0 (no echo), ATL0, ATS0 (no spaces), ATH0 (no headers), ATAT1, ATSP0 (find the car's protocol)
-//   2. ask the car which readings it has (0100, 0120, 0140)
-//   3. poll: rpm, speed and throttle every round, then one of the slower readings (temperatures, airflow, trims ...)
-//      in turn; the battery (ATRV) and the engine light (0101) every few seconds; fault codes (03) every minute,
-//      at once when the engine light comes on, and when asked
+//   2. ask the car which readings it has (0100, 0120 ... 01A0)
+//   3. poll, by the poll profile: it asks only for the readings the items on screen need (VehicleState::wanted),
+//      plus rpm and speed (the gear, steering, volume and trip computer use them). Each reading has a tier:
+//        fast (10 a second) rpm, speed, throttle, pedal, boost
+//        medium (3 a second) load, airflow, timing, fuel trim, O2, lambda, torque, fuel rate, EGR, rail pressure
+//        slow (every 2 s) temperatures, long-term trim, fuel pressure, DPF
+//        very slow (every 10 s) fuel level, outside pressure and temperature, run time, distance with the light on
+//      The most overdue reading (weighted by tier) goes next. When the car can't keep up (a K-line car manages
+//      5 to 10 answers a second, CAN 20 to 30) the slow readings still come at about their rate, as they cost little,
+//      and the fast tier gets everything else. On CAN cars up to six readings go in one request. The battery (ATRV) and the engine light (0101) every 5 s; fault codes
+//      (03) every minute, at once when the engine light comes on, and when asked.
 // It writes what it reads into VehicleState (setObd ...), which every gauge already shows.
 //
 // Links: "bt" (Bluetooth: an Android helper class keeps the socket, see android/.../ObdLink.java),
@@ -15,6 +23,8 @@
 // E85_OBD_TCP=host:port starts it against that address (tools/fake_elm327.py is a pretend car).
 
 #include <QElapsedTimer>
+#include <QHash>
+#include <QSet>
 #include <QObject>
 #include <QStringList>
 #include <QTimer>
@@ -29,6 +39,8 @@ class ObdReader : public QObject
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)          // in words, for the menu
     Q_PROPERTY(bool connected READ connected NOTIFY statusChanged)       // the car is answering
     Q_PROPERTY(QString protocol READ protocol NOTIFY statusChanged)      // the car's OBD protocol, in words
+    Q_PROPERTY(double rate READ rate NOTIFY statusChanged)               // readings a second the car is giving
+    Q_PROPERTY(QStringList polled READ polled NOTIFY statusChanged)      // the readings being asked for now
 
 public:
     explicit ObdReader(VehicleState *vehicle, QObject *parent = nullptr);
@@ -37,6 +49,16 @@ public:
     QString status() const { return m_status; }
     bool connected() const { return m_state == Polling; }
     QString protocol() const { return m_protocol; }
+    double rate() const { return m_rate; }
+    QStringList polled() const;
+
+    // the poll profile: tier 0 fast ... 3 very slow, and how often each tier is asked (ms)
+    struct Pid { int pid; const char *key; int bytes; int tier; };
+    static const Pid *pidInfo(int pid);
+    static QList<int> pidsFor(const QString &key);       // the readings an item's key needs (in preference order)
+    static int tierMs(int tier);
+    // a CAN reply to a request for several readings: { pid: data bytes }
+    static QHash<int, QStringList> decodeMulti(const QString &reply);
 
     // link: "bt" (target = the adapter's Bluetooth address), "wifi" (target = host:port, "" = 192.168.0.10:35000)
     void start(const QString &link, const QString &target);
@@ -58,12 +80,14 @@ private:
     enum State { Off, Opening, Setup, Discover, Polling };
     void setStatus(const QString &s);
     void openLink();
+    void beginSetup();
     void closeLink();
     void send(const QString &cmd);
     void received(const QByteArray &bytes);
     void answer(const QString &reply);
     void next();
     void poll();
+    void plan();                      // the readings to ask for: what is on screen, what this car has
     void timeout();
     void decode01(int pid, const QStringList &b);
     void trip(double dt);
@@ -83,8 +107,16 @@ private:
     QStringList m_setup;              // set-up commands still to send
     QList<int> m_discover;            // "which readings" pages still to ask (0x00, 0x20, 0x40)
     QSet<int> m_pids;                 // mode 01 readings this car gives
-    QList<int> m_slow;                // the slower readings, asked in turn
-    int m_slowAt = 0, m_round = 0, m_timeouts = 0;
+    QList<int> m_plan;                // the readings being asked for
+    QHash<int, qint64> m_due;         // when each is next due (ms)
+    QList<int> m_inFlight;            // the readings in the request waiting for its answer
+    int m_timeouts = 0, m_batchFails = 0;
+    bool m_batch = false;             // CAN: several readings in one request
+    qint64 m_sent = 0;
+    double m_rate = 0, m_answerMs = 150;
+    int m_answers = 0;
+    qint64 m_rateFrom = 0;
+    double m_torqueRef = -1, m_fuelRate = -1;
     qint64 m_lastVolt = -100000, m_lastMil = -100000, m_lastCodes = -100000, m_lastTrip = -1;
     bool m_wantCodes = false, m_wantClear = false, m_mil = false, m_metric = false;
     double m_map = -1, m_baro = 101.3, m_maf = -1, m_kmh = 0;

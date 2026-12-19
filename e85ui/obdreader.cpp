@@ -15,30 +15,58 @@ static const char *kObdClass = "com/fdc2/cluster/ObdLink";
 #endif
 
 namespace {
-// the slower readings, in the order they are asked (only those the car has)
-const int kSlow[] = { 0x05, 0x0F, 0x10, 0x04, 0x0E, 0x06, 0x07, 0x14, 0x0B, 0x33, 0x2F, 0x46, 0x5C, 0x0A, 0x23, 0x1F };
-// the reading each PID gives, for VehicleState::avail
-QString keyFor(int pid)
-{
-    switch (pid) {
-    case 0x5C: return "oil";
-    case 0x2F: return "fuel";
-    case 0x46: return "extTemp";
-    case 0x0B: return "boost";
-    case 0x0F: return "iat";
-    case 0x10: return "maf";
-    case 0x33: return "baro";
-    case 0x04: return "load";
-    case 0x0E: return "timing";
-    case 0x1F: return "runtime";
-    case 0x06: return "stft";
-    case 0x07: return "ltft";
-    case 0x14: return "o2";
-    case 0x0A: case 0x23: return "fuelp";
-    }
-    return QString();
-}
+// the poll profile: every standard reading FDC2 shows, how many data bytes its answer has, and its tier
+// (0 fast, 1 medium, 2 slow, 3 very slow)
+const ObdReader::Pid kPids[] = {
+    { 0x04, "load", 1, 1 },     { 0x05, "coolant", 1, 2 },  { 0x06, "stft", 1, 1 },     { 0x07, "ltft", 1, 2 },
+    { 0x0A, "fuelp", 1, 2 },    { 0x0B, "boost", 1, 0 },    { 0x0C, "rpm", 2, 0 },      { 0x0D, "speed", 1, 0 },
+    { 0x0E, "timing", 1, 1 },   { 0x0F, "iat", 1, 2 },      { 0x10, "maf", 2, 1 },      { 0x11, "throttle", 1, 0 },
+    { 0x14, "o2", 2, 1 },       { 0x1F, "runtime", 2, 3 },  { 0x21, "milkm", 2, 3 },    { 0x23, "rail", 2, 1 },
+    { 0x24, "lambda", 4, 1 },   { 0x2C, "egr", 1, 1 },      { 0x2F, "fuel", 1, 3 },     { 0x33, "baro", 1, 3 },
+    { 0x34, "lambda", 4, 1 },   { 0x3C, "cat", 2, 2 },      { 0x44, "lambdacmd", 2, 1 },{ 0x46, "extTemp", 1, 3 },
+    { 0x49, "pedal", 1, 0 },    { 0x5C, "oil", 1, 2 },      { 0x5E, "fuelrate", 2, 1 }, { 0x62, "torque", 1, 1 },
+    { 0x63, "torqueref", 2, 3 },{ 0x70, "boostcmd", 10, 0 }, { 0x78, "egt", 9, 2 },      { 0x7A, "dpfp", 7, 2 },
+    { 0x7C, "dpft", 9, 2 },
+};
+qint16 s16(const QString &hi, const QString &lo) { return qint16((hi.toUInt(nullptr, 16) << 8) | lo.toUInt(nullptr, 16)); }
 } // namespace
+
+const ObdReader::Pid *ObdReader::pidInfo(int pid)
+{
+    for (const Pid &p : kPids)
+        if (p.pid == pid) return &p;
+    return nullptr;
+}
+
+int ObdReader::tierMs(int tier)
+{
+    static const int ms[] = { 100, 333, 2000, 10000 };
+    return ms[qBound(0, tier, 3)];
+}
+
+QList<int> ObdReader::pidsFor(const QString &key)
+{
+    // readings that come from more than one place, or need another one alongside
+    if (key == QLatin1String("obc")) return { 0x5E, 0x10 };              // consumption: the fuel rate, or the airflow
+    if (key == QLatin1String("boost")) return { 0x0B, 0x70, 0x33 };      // manifold pressure (or the diesel's), less outside
+    if (key == QLatin1String("boostcmd")) return { 0x70, 0x33 };
+    if (key == QLatin1String("lambda")) return { 0x24, 0x34 };
+    if (key == QLatin1String("torque")) return { 0x62, 0x63 };
+    if (key == QLatin1String("lamps") || key == QLatin1String("overheat")) return { 0x05 };   // the overheat lamp
+    QList<int> out;
+    for (const Pid &p : kPids)
+        if (key == QLatin1String(p.key)) out << p.pid;
+    return out;
+}
+
+QStringList ObdReader::polled() const
+{
+    QStringList out;
+    for (int pid : m_plan)
+        if (const Pid *p = pidInfo(pid)) out << QString::fromLatin1(p->key);
+    out.removeDuplicates();
+    return out;
+}
 
 ObdReader::ObdReader(VehicleState *vehicle, QObject *parent) : QObject(parent), m_vehicle(vehicle)
 {
@@ -49,6 +77,7 @@ ObdReader::ObdReader(VehicleState *vehicle, QObject *parent) : QObject(parent), 
     connect(&m_retry, &QTimer::timeout, this, &ObdReader::openLink);
     m_android.setInterval(20);
     connect(&m_android, &QTimer::timeout, this, &ObdReader::androidPoll);
+    connect(m_vehicle, &VehicleState::wantedChanged, this, [this] { if (m_state == Polling) plan(); });
 }
 
 ObdReader::~ObdReader()
@@ -111,8 +140,7 @@ void ObdReader::openLink()
         }
         setStatus(QStringLiteral("Connecting to %1:%2").arg(host).arg(port));
         m_tcp = new QTcpSocket(this);
-        connect(m_tcp, &QTcpSocket::connected, this, [this] { setStatus(QStringLiteral("Adapter found, starting")); m_state = Setup;
-            m_setup = { "ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0" }; next(); });
+        connect(m_tcp, &QTcpSocket::connected, this, [this] { setStatus(QStringLiteral("Adapter found, starting")); beginSetup(); });
         connect(m_tcp, &QTcpSocket::readyRead, this, [this] { received(m_tcp->readAll()); });
         connect(m_tcp, &QTcpSocket::errorOccurred, this, [this] {
             setStatus(QStringLiteral("No adapter at that address (%1): trying again").arg(m_tcp ? m_tcp->errorString() : QString()));
@@ -181,9 +209,7 @@ void ObdReader::androidPoll()
     if (m_state == Opening) {
         if (st == 2) {
             setStatus(QStringLiteral("Adapter found, starting"));
-            m_state = Setup;
-            m_setup = { "ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0" };
-            next();
+            beginSetup();
         } else if (st == 3) {
             const QString why = QJniObject::callStaticObjectMethod(kObdClass, "error", "()Ljava/lang/String;").toString();
             setStatus(QStringLiteral("Bluetooth: %1. Trying again").arg(why));
@@ -216,6 +242,19 @@ void ObdReader::androidPoll()
 }
 
 // ---------------------------------------------------------------- commands and answers
+// many adapters greet a new connection with their name and a ">" of their own: let that pass, then start
+void ObdReader::beginSetup()
+{
+    m_state = Setup;
+    m_setup = { "ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0" };
+    QTimer::singleShot(600, this, [this] {
+        if (m_state != Setup) return;
+        m_buf.clear();
+        next();
+    });
+}
+
+
 void ObdReader::send(const QString &cmd)
 {
     m_cmd = cmd;
@@ -244,6 +283,9 @@ void ObdReader::timeout()
     if (m_cmd.isEmpty())
         return;
     m_cmd.clear();
+    if (m_inFlight.size() > 1 && ++m_batchFails >= 3)
+        m_batch = false;
+    m_inFlight.clear();
     if (++m_timeouts >= 4) {        // the adapter stopped answering: start again
         m_timeouts = 0;
         setStatus(QStringLiteral("The adapter stopped answering: reconnecting"));
@@ -280,7 +322,7 @@ void ObdReader::answer(const QString &raw)
             for (int i = 0; i < 32; ++i)
                 if (mask & (0x80000000u >> i))
                     m_pids.insert(page + i + 1);
-            if ((mask & 1) && page < 0x40)
+            if ((mask & 1) && page < 0xA0)
                 m_discover << page + 0x20;
         } else if (page == 0) {
             setStatus(noData ? QStringLiteral("Adapter found, but the car is not answering: is the ignition on?")
@@ -291,30 +333,37 @@ void ObdReader::answer(const QString &raw)
             return;
         }
         if (m_discover.isEmpty()) {
-            m_slow.clear();
             QStringList keys;
-            for (int pid : kSlow)
-                if (m_pids.contains(pid)) {
-                    if (pid == 0x23 && m_pids.contains(0x0A)) continue;        // one fuel pressure is enough
-                    m_slow << pid;
-                    const QString k = keyFor(pid);
-                    if (!k.isEmpty() && !keys.contains(k)) keys << k;
-                }
-            if (m_pids.contains(0x0B) && !keys.contains("boost")) keys << "boost";
+            for (const Pid &p : kPids)
+                if (m_pids.contains(p.pid) && !keys.contains(QLatin1String(p.key))) keys << QString::fromLatin1(p.key);
+            if (m_pids.contains(0x70)) keys << QStringLiteral("boost");          // a diesel's own boost reading
             m_vehicle->setObdSupported(keys);
             m_state = Polling;
             m_lastTrip = m_clock.elapsed();
             m_tripKm = m_tripS = m_tripL = 0;
+            m_rateFrom = m_clock.elapsed();
+            m_answers = 0;
+            m_batch = false;
+            m_batchFails = 0;
+            plan();
             setStatus(QStringLiteral("Connected (%1 readings)").arg(m_pids.size()));
-            send(QStringLiteral("ATDP"));     // which protocol, for the menu
+            send(QStringLiteral("ATDPN"));    // which protocol: CAN takes several readings in one request
             return;
         }
         next();
         return;
     }
     // ---- polling
-    if (cmd == QLatin1String("ATDP")) {
-        m_protocol = reply.simplified().remove(QStringLiteral("AUTO, "));
+    if (cmd == QLatin1String("ATDPN")) {
+        // A6 .. A9 / 6 .. 9: ISO 15765-4 (CAN); A = chosen automatically
+        QString n = reply.simplified().toUpper();
+        if (n.startsWith('A')) n = n.mid(1);
+        static const QStringList names = { "", "SAE J1850 PWM", "SAE J1850 VPW", "ISO 9141-2 (K-line)", "ISO 14230-4 KWP (K-line)",
+                                           "ISO 14230-4 KWP fast (K-line)", "CAN 11 bit 500k", "CAN 29 bit 500k", "CAN 11 bit 250k",
+                                           "CAN 29 bit 250k", "SAE J1939 CAN", "CAN", "CAN" };
+        const int num = n.left(1).toInt(nullptr, 16);
+        m_protocol = names.value(num);
+        m_batch = num >= 6 && num <= 9;
         emit statusChanged();
     } else if (cmd == QLatin1String("ATRV")) {
         static const QRegularExpression rx(QStringLiteral("([0-9]+\\.[0-9]+)"));
@@ -329,11 +378,38 @@ void ObdReader::answer(const QString &raw)
             m_mil = false;
         }
         m_wantCodes = true;
-    } else if (cmd.startsWith(QLatin1String("01")) && !noData) {
-        const int pid = cmd.mid(2, 2).toInt(nullptr, 16);
-        const QStringList b = hexBytes(reply, QStringLiteral("41") + cmd.mid(2, 2));
-        if (!b.isEmpty())
-            decode01(pid, b);
+    } else if (cmd.startsWith(QLatin1String("01"))) {
+        const QList<int> asked = m_inFlight;
+        m_inFlight.clear();
+        // the poll profile's measure: how long the car takes, and how many readings a second it gives
+        const double ms = m_clock.elapsed() - m_sent;
+        m_answerMs += (ms - m_answerMs) * 0.1;
+        int got = 0;
+        if (!noData) {
+            if (asked.size() > 1) {
+                const QHash<int, QStringList> all = decodeMulti(reply);
+                for (int pid : asked)
+                    if (all.contains(pid)) { decode01(pid, all.value(pid)); ++got; }
+            } else {
+                const int pid = cmd.mid(2, 2).toInt(nullptr, 16);
+                const QStringList b = hexBytes(reply, QStringLiteral("41") + cmd.mid(2, 2));
+                if (!b.isEmpty()) { decode01(pid, b); got = 1; }
+            }
+        }
+        if (asked.size() > 1 && got == 0 && ++m_batchFails >= 3) {
+            m_batch = false;                  // this adapter or car does not take several at once: one at a time
+            qInfo("OBD: several readings per request did not work: asking one at a time");
+        } else if (got > 0)
+            m_batchFails = 0;
+        m_answers += got;
+        const qint64 now = m_clock.elapsed();
+        if (now - m_rateFrom >= 2000) {
+            m_rate = m_answers * 1000.0 / (now - m_rateFrom);
+            m_answers = 0;
+            m_rateFrom = now;
+            setStatus(QStringLiteral("Connected: %1 readings a second").arg(qRound(m_rate)));
+            emit statusChanged();
+        }
     }
     next();
 }
@@ -362,6 +438,32 @@ void ObdReader::next()
         poll();
 }
 
+// the readings to ask for: those the items on screen need that this car has, and always rpm and speed
+void ObdReader::plan()
+{
+    QStringList keys = m_vehicle->wanted();
+    keys << QStringLiteral("rpm") << QStringLiteral("speed");
+    QList<int> pids;
+    for (const QString &k : keys) {
+        const QList<int> want = pidsFor(k);
+        bool first = true;           // where a reading comes from more than one place, the first the car has
+        for (int pid : want) {
+            if (!m_pids.contains(pid) || pids.contains(pid)) continue;
+            const bool helper = pid == 0x33 || pid == 0x63;     // outside pressure, reference torque: alongside
+            if (!first && !helper) continue;
+            pids << pid;
+            if (!helper) first = false;
+        }
+    }
+    if (pids == m_plan)
+        return;
+    const qint64 now = m_clock.elapsed();
+    for (int pid : pids)
+        if (!m_due.contains(pid)) m_due.insert(pid, now);       // new on screen: ask straight away
+    m_plan = pids;
+    emit statusChanged();
+}
+
 void ObdReader::poll()
 {
     const qint64 now = m_clock.elapsed();
@@ -369,20 +471,43 @@ void ObdReader::poll()
     if (m_wantCodes || now - m_lastCodes > 60000) { m_wantCodes = false; m_lastCodes = now; send(QStringLiteral("03")); return; }
     if (now - m_lastVolt > 5000) { m_lastVolt = now; send(QStringLiteral("ATRV")); return; }
     if (now - m_lastMil > 5000) { m_lastMil = now; send(QStringLiteral("0101")); return; }
-    // rpm, speed and throttle every round; one slower reading after every round
-    static const int kFast[] = { 0x0C, 0x0D, 0x11 };
-    const int step = m_round % 4;
-    ++m_round;
-    if (step < 3) {
-        const int pid = kFast[step];
-        if (m_pids.contains(pid)) { send(QStringLiteral("01%1").arg(pid, 2, 16, QChar('0')).toUpper()); return; }
+    // the most overdue readings first: how late each is (ms), weighted by its tier. The slow readings cost little
+    // (one every few seconds), so they keep close to their rate; the fast tier takes all the rest of what the car gives.
+    struct Cand { int pid; double score; };
+    QList<Cand> due;
+    for (int pid : std::as_const(m_plan)) {
+        const Pid *p = pidInfo(pid);
+        if (!p) continue;
+        const double late = double(now - m_due.value(pid, now));
+        if (late < 0) continue;
+        static const double weight[] = { 4, 2, 1, 1 };
+        due << Cand{ pid, (late + 10) * weight[p->tier] };
     }
-    if (!m_slow.isEmpty()) {
-        const int pid = m_slow[m_slowAt++ % m_slow.size()];
-        send(QStringLiteral("01%1").arg(pid, 2, 16, QChar('0')).toUpper());
+    if (due.isEmpty()) {
+        // nothing due yet: wait for the soonest (the car is quicker than the plan needs)
+        qint64 soon = now + 100;
+        for (int pid : std::as_const(m_plan)) soon = qMin(soon, m_due.value(pid, now));
+        QTimer::singleShot(int(qMax<qint64>(5, soon - now)), this, [this] { if (m_state == Polling && m_cmd.isEmpty()) next(); });
         return;
     }
-    send(QStringLiteral("010C"));
+    std::sort(due.begin(), due.end(), [](const Cand &a, const Cand &b) { return a.score > b.score; });
+    // CAN: up to six readings in one request (as long as the answer fits in the adapter's buffer)
+    const int most = m_batch ? 6 : 1;
+    QString cmd = QStringLiteral("01");
+    m_inFlight.clear();
+    int bytes = 0;
+    for (const Cand &c : due) {
+        if (m_inFlight.size() >= most) break;
+        const int b = pidInfo(c.pid)->bytes + 1;
+        if (m_inFlight.size() && bytes + b > 40) continue;
+        m_inFlight << c.pid;
+        bytes += b;
+        cmd += QStringLiteral("%1").arg(c.pid, 2, 16, QChar('0')).toUpper();
+    }
+    for (int pid : std::as_const(m_inFlight))
+        m_due.insert(pid, now + tierMs(pidInfo(pid)->tier));
+    m_sent = now;
+    send(cmd);
 }
 
 void ObdReader::decode01(int pid, const QStringList &b)
@@ -424,7 +549,41 @@ void ObdReader::decode01(int pid, const QStringList &b)
     case 0x11: set("throttle", A() * 100 / 255); break;
     case 0x14: set("o2", A() / 200); break;
     case 0x1F: set("runtime", (A() * 256 + B()) / 60); break;
-    case 0x23: set("fuelp", (A() * 256 + B()) * 10); break;
+    case 0x23: set("rail", (A() * 256 + B()) / 10.0); break;             // 10 kPa steps: bar
+    case 0x21: set("milkm", A() * 256 + B()); break;
+    case 0x24: case 0x34: set("lambda", (A() * 256 + B()) * 2.0 / 65536.0); break;
+    case 0x2C: set("egr", A() * 100 / 255); break;
+    case 0x3C: set("cat", (A() * 256 + B()) / 10 - 40); break;
+    case 0x44: set("lambdacmd", (A() * 256 + B()) * 2.0 / 65536.0); break;
+    case 0x49: set("pedal", A() * 100 / 255); break;
+    case 0x5E: m_fuelRate = (A() * 256 + B()) / 20.0; set("fuelrate", m_fuelRate); break;
+    case 0x62: set("torque", A() - 125); break;
+    case 0x63: m_torqueRef = A() * 256 + B(); break;
+    case 0x70: {        // boost control: [which are there] [wanted A] [actual A] ... in 1/32 kPa
+        const int have = b.value(0).toInt(nullptr, 16);
+        if ((have & 1) && b.size() >= 3)
+            set("boostcmd", (s16(b[1], b[2]) & 0xFFFF) / 32.0 / 100.0 - m_baro / 100.0);
+        if ((have & 2) && b.size() >= 5 && !m_pids.contains(0x0B))
+            set("boost", (s16(b[3], b[4]) & 0xFFFF) / 32.0 / 100.0 - m_baro / 100.0);
+        break;
+    }
+    case 0x78: {        // exhaust temperatures, bank 1: [which are there] then two bytes each, the first one shown
+        const int have = b.value(0).toInt(nullptr, 16);
+        for (int i = 0; i < 4; ++i)
+            if ((have & (1 << i)) && b.size() >= 3 + i * 2) {
+                set("egt", ((b[1 + i * 2].toUInt(nullptr, 16) << 8 | b[2 + i * 2].toUInt(nullptr, 16))) / 10.0 - 40);
+                break;
+            }
+        break;
+    }
+    case 0x7A:          // DPF bank 1: [which are there] [pressure difference across it, signed, 0.01 kPa] ...
+        if ((b.value(0).toInt(nullptr, 16) & 1) && b.size() >= 3)
+            set("dpfp", s16(b[1], b[2]) / 100.0);
+        break;
+    case 0x7C:          // DPF temperature bank 1: [which are there] [inlet] [outlet]
+        if ((b.value(0).toInt(nullptr, 16) & 1) && b.size() >= 3)
+            set("dpft", ((b[1].toUInt(nullptr, 16) << 8) | b[2].toUInt(nullptr, 16)) / 10.0 - 40);
+        break;
     case 0x2F: m_fuelPct = A() * 100 / 255; set("fuel", m_fuelPct); break;
     case 0x33: m_baro = A(); set("baro", m_baro); break;
     case 0x46: set("ext", A() - 40); break;
@@ -440,7 +599,9 @@ void ObdReader::trip(double dt)
         return;
     m_tripS += dt;
     m_tripKm += m_kmh * dt / 3600.0;
-    if (m_maf >= 0)
+    if (m_fuelRate >= 0)
+        m_tripL += m_fuelRate / 3600.0 * dt;          // the engine's own fuel rate (litres an hour), when it gives one
+    else if (m_maf >= 0)
         m_tripL += m_maf / 14.7 / 745.0 * dt;
     const double hours = m_tripS / 3600.0;
     QString spd = QStringLiteral("--"), cons = QStringLiteral("--");
@@ -448,7 +609,7 @@ void ObdReader::trip(double dt)
         const double avgKmh = m_tripKm / hours;
         spd = m_metric ? QString::asprintf("%.0f km/h", avgKmh) : QString::asprintf("%.0f mph", avgKmh * 0.621371);
     }
-    if (m_maf >= 0 && m_tripKm > 0.2 && m_tripL > 0) {
+    if ((m_maf >= 0 || m_fuelRate >= 0) && m_tripKm > 0.2 && m_tripL > 0) {
         const double l100 = m_tripL / m_tripKm * 100.0;
         cons = m_metric ? QString::asprintf("%.1f l/100km", l100) : QString::asprintf("%.1f mpg", 282.481 / l100);
     }
@@ -486,6 +647,48 @@ QStringList ObdReader::hexBytes(const QString &reply, const QString &header)
         return out;
     }
     return {};
+}
+
+// the answer to "01 0C 0D 11 ..." on CAN: "41" then each reading's number and its bytes, one after another.
+// A long answer comes in numbered lines ("0:41 0C ...", "1:...") after a line with its length; more than one
+// control unit can answer, each on its own line(s).
+QHash<int, QStringList> ObdReader::decodeMulti(const QString &reply)
+{
+    QHash<int, QStringList> out;
+    const QStringList lines = reply.split(QRegularExpression(QStringLiteral("[\\r\\n]+")), Qt::SkipEmptyParts);
+    QStringList groups;
+    QString joined;
+    for (QString line : lines) {
+        line = line.trimmed().toUpper();
+        static const QRegularExpression lead(QStringLiteral("^[0-9A-F]:"));
+        if (lead.match(line).hasMatch()) {
+            if (line.startsWith(QLatin1String("0:")) && !joined.isEmpty()) { groups << joined; joined.clear(); }
+            joined += line.mid(2);
+            continue;
+        }
+        const QString bare = QString(line).remove(' ');
+        if (bare.size() == 3) continue;            // the length line
+        if (!joined.isEmpty()) { groups << joined; joined.clear(); }
+        groups << line;
+    }
+    if (!joined.isEmpty()) groups << joined;
+    for (QString g : groups) {
+        g.remove(QRegularExpression(QStringLiteral("[^0-9A-F]")));
+        const int at = g.indexOf(QLatin1String("41"));
+        if (at < 0) continue;
+        int i = at + 2;
+        while (i + 2 <= g.size()) {
+            const int pid = g.mid(i, 2).toInt(nullptr, 16);
+            const Pid *p = pidInfo(pid);
+            const int n = p ? p->bytes : (pid == 0x01 ? 4 : -1);
+            if (n < 0 || i + 2 + n * 2 > g.size()) break;
+            QStringList b;
+            for (int k = 0; k < n; ++k) b << g.mid(i + 2 + k * 2, 2);
+            if (!out.contains(pid)) out.insert(pid, b);
+            i += 2 + n * 2;
+        }
+    }
+    return out;
 }
 
 QVariantList ObdReader::decodeDtcs(const QString &reply)
