@@ -156,6 +156,27 @@ public class AppWindow {
         });
     }
 
+    // S3k: the theme's Full screen button: the app in the window opens on the whole screen ("" = asked to)
+    public static String fullScreen(String pkg, String cls) {
+        final IBinder s = service;
+        if (s == null || !s.isBinderAlive()) return "the helper is not running";
+        final String comp = pkg + "/" + cls;
+        work().post(() -> {
+            Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+            try {
+                data.writeString(comp);
+                s.transact(VirtualDisplayService.TX_LAUNCH_MAIN, data, reply, 0);
+                String err = reply.readString();
+                if (err != null && !err.isEmpty()) lastError = err;
+            } catch (Throwable e) {
+                lastError = e.toString();
+            } finally {
+                data.recycle(); reply.recycle();
+            }
+        });
+        return "";
+    }
+
     // The app window moved or changed size (screen shape, theme)
     public static void move(Context ctx, int left, int top, int width, int height) {
         ui.post(() -> { if (view != null) place(ctx, left, top, width, height); });

@@ -129,6 +129,8 @@ public:
     // The app window's shape: AppBox.qml saves the card's shape and soft edge as a picture (maskPath) and hands it
     // over; the app's picture is then cut to it. "" = no cut (the whole rectangle)
     Q_INVOKABLE QString maskPath() const;
+    // S3k: the app in the window opens on the whole screen (the theme's Full screen button); "" = done
+    Q_INVOKABLE QString fullScreen();
     Q_INVOKABLE void setMask(const QString &path);
 
 signals:

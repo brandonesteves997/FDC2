@@ -203,7 +203,8 @@ var ctlButtons = {
     climate: [ { k: "ctemp", n: "Temperature" }, { k: "cfan", n: "Fan" }, { k: "cac", n: "A/C" }, { k: "crecirc", n: "Recirculation" }, { k: "cdef", n: "Defrost" } ],
     camera: [ { k: "cam", n: "Rear camera" } ],
     // Android app: the first is the Single button's default
-    android: [ { k: "aback", n: "Back" }, { k: "ahome", n: "Home (app list)" }, { k: "arecent", n: "Recent (the app before)" }, { k: "aexit", n: "Exit to head unit" } ] }
+    android: [ { k: "aback", n: "Back" }, { k: "ahome", n: "Home (app list)" }, { k: "arecent", n: "Recent (the app before)" }, { k: "aexit", n: "Exit to head unit" },
+               { k: "afull", n: "Full screen (the app in the window)" } ] }
 // S3k: every button there is, by set, for the Button setup list (a set's own buttons are its full set)
 var ctlFull = { roof: ["ropen", "rclose"], window: ["wdu", "wdd", "wpu", "wpd"], volume: ["vmute", "vvol", "vsrc"], bright: ["bday", "bri", "bnight"],
                 climate: ["ctemp", "cfan", "cac", "crecirc", "cdef"], camera: ["cam"], android: ["aback", "ahome", "arecent", "aexit"] }

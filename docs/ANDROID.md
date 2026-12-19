@@ -64,7 +64,11 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
 - **Android buttons for themes:** in the FDC2 Studio, Parts > Controls > **Android buttons** (Back, Home, Recent,
   Head unit), as a full set, a single button or a sub menu, in the controls' styles. Back goes back in the app in the
   app window, Home shows the window's app list, Recent swaps to the app before, Head unit opens the head unit's own
-  home screen. On FDC2 OS they do nothing.
+  home screen. Full screen (add it in the Studio's Button setup) opens the app in the window on the whole screen;
+  going back to FDC2 puts it back in the window. On FDC2 OS they do nothing.
+- **Keyboard:** an app in the window types with the on-screen keyboard on the main screen, full width along the
+  bottom, over the gauges. BlueStacks hides on-screen keyboards while it uses the PC's keyboard: turn its
+  on-screen keyboard on in BlueStacks' settings to see it there.
   BlueStacks: use an **Android 13 (Beta)** instance (Multi-instance Manager); the Android 9 instance is too old.
 - Settings are kept in `android.json` in the app's folder.
 - **Android versions:** built with Qt 6.12. It installs on Android 9 and newer (Android 13 head units, current phones

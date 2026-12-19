@@ -32,7 +32,8 @@ WidgetBase {
     readonly property var groupIcon: ({ roof: "roof", window: "window", volume: "speaker", bright: "sun", climate: "fan", camera: "camera", android: "home" })
     readonly property var groupName: ({ roof: "ROOF", window: "WINDOWS", volume: "VOLUME", bright: "BRIGHTNESS", climate: "CLIMATE", camera: "CAMERA", android: "ANDROID" })
     readonly property bool topOpen: Vehicle.top === 1 || Vehicle.top === 2
-    readonly property var knownKeys: { var a = ["rtoggle", "wtoggle"]; for (var g in fullKeys) a = a.concat(fullKeys[g]); return a }
+    // S3k: buttons that are not in any standard set but can be added in the Studio's Button setup
+    readonly property var knownKeys: { var a = ["rtoggle", "wtoggle", "afull"]; for (var g in fullKeys) a = a.concat(fullKeys[g]); return a }
 
     readonly property var keys: {
         if (showFull) {
@@ -67,6 +68,7 @@ WidgetBase {
         case "ahome": return "home"
         case "arecent": return "recent"
         case "aexit": return "exithu"
+        case "afull": return "fullscr"
         case "menu": return groupIcon[group]
         case "close": return "close"
         }
@@ -98,6 +100,7 @@ WidgetBase {
         case "ahome": return "HOME"
         case "arecent": return "RECENT"
         case "aexit": return "HEAD UNIT"
+        case "afull": return "FULL SCREEN"
         case "menu": return groupName[group]
         case "close": return "CLOSE"
         }
@@ -164,6 +167,7 @@ WidgetBase {
         case "ahome": android("home"); break
         case "arecent": android("recent"); break
         case "aexit": android("exit"); break
+        case "afull": android("full"); break
         case "menu": menuOpen = true; break
         case "close": menuOpen = false; slider = ""; break
         }

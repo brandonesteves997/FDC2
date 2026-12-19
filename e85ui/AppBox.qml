@@ -101,6 +101,18 @@ Item {
     // Apps inside the window (FDC2's helper): checked every few seconds, so a helper started meanwhile is noticed
     readonly property bool inside: Apps.inlineState === "ready"
     Timer { interval: 3000; running: ab.live; repeat: true; onTriggered: Apps.updateInline() }
+    // S3k: after Full screen, coming back to FDC2 (Home, or Back out of the app) puts the app back in the window
+    property bool wentFull: false
+    Connections {
+        target: Qt.application
+        function onStateChanged() {
+            if (ab.live && ab.wentFull && Qt.application.state === Qt.ApplicationActive) {
+                ab.wentFull = false
+                backTimer.restart()
+            }
+        }
+    }
+    Timer { id: backTimer; interval: 600; onTriggered: if (Apps.boxApp.pkg) ab.openApp(Apps.boxApp) }
     // the app's picture covers this box; hidden while the menu is open or the app list is showing
     readonly property bool pictureShown: live && !picking && !Apps.menuOpen
     onPictureShownChanged: Apps.setInlineVisible(pictureShown)
@@ -111,6 +123,10 @@ Item {
         function onNavRequested(what) {
             if (!ab.live) return
             if (what === "home") ab.startPicking()
+            else if (what === "full") {                     // S3k: the app in the window opens on the whole screen
+                if (ab.picking || !Apps.boxApp.pkg) return
+                if (Apps.fullScreen() === "") ab.wentFull = true
+            }
             else if (what === "recent") { if (Apps.prevApp.pkg) ab.openApp(Apps.prevApp) }
             else if (what === "back") {
                 if (ab.picking) { if (Apps.boxApp.pkg) ab.picking = false }

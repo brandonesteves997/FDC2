@@ -36,6 +36,7 @@ public class VirtualDisplayService extends Binder {
     static final int TX_TOUCH = 4;      // in: MotionEvent (one way)
     static final int TX_RELEASE = 5;    // the display is removed (its apps move back to the main screen)
     static final int TX_DETACH = 7;     // FDC2's picture went away (FDC2 in the background): stop drawing into it
+    static final int TX_LAUNCH_MAIN = 8; // S3k: in: "pkg/cls"  out: error text: the app moves onto the main screen (Full screen)
     static final int TX_KEY = 6;        // in: key code, display id (-1 = the app window's display) (one way)
     static final int TX_DESTROY = 16777115;      // "stop": the helper process exits (16777114 in aidl terms)
     static final int TX_DESTROY_AIDL = 16777114;
@@ -79,6 +80,11 @@ public class VirtualDisplayService extends Binder {
                 if (reply != null) reply.writeString(err);
                 return true;
             }
+            case TX_LAUNCH_MAIN: {
+                String err = launchOn(0, data.readString());
+                if (reply != null) reply.writeString(err);
+                return true;
+            }
             case TX_TOUCH: {
                 MotionEvent ev = MotionEvent.CREATOR.createFromParcel(data);
                 inject(ev);
@@ -105,7 +111,7 @@ public class VirtualDisplayService extends Binder {
         } catch (Throwable e) {
             Log.w(TAG, "transaction " + code + ": " + e);
             if (reply != null && (code == TX_CREATE)) { reply.writeInt(-1); reply.writeString(e.toString()); return true; }
-            if (reply != null && code == TX_LAUNCH) { reply.writeString(e.toString()); return true; }
+            if (reply != null && (code == TX_LAUNCH || code == TX_LAUNCH_MAIN)) { reply.writeString(e.toString()); return true; }
         }
         try {
             return super.onTransact(code, data, reply, flags);
@@ -134,12 +140,33 @@ public class VirtualDisplayService extends Binder {
         DisplayManager dm = c.newInstance(ctx);
         display = dm.createVirtualDisplay("FDC2 app window", w, h, dpi, surface, flags);
         Log.i(TAG, "display " + display.getDisplay().getDisplayId() + " " + w + "x" + h + "/" + dpi);
+        keyboardOnMainScreen(display.getDisplay().getDisplayId());
         return "";
+    }
+
+    // S3k: the on-screen keyboard for an app in the window shows on the main screen, full width along the bottom,
+    // over everything (a screen of its own would get no keyboard at all, or a tiny one inside the window)
+    private void keyboardOnMainScreen(int id) {
+        try {
+            Class<?> sm = Class.forName("android.os.ServiceManager");
+            android.os.IBinder b = (android.os.IBinder) sm.getMethod("getService", String.class).invoke(null, "window");
+            Object wm = Class.forName("android.view.IWindowManager$Stub").getMethod("asInterface", android.os.IBinder.class).invoke(null, b);
+            if (Build.VERSION.SDK_INT >= 31)
+                wm.getClass().getMethod("setDisplayImePolicy", int.class, int.class).invoke(wm, id, 1 /* DISPLAY_IME_POLICY_FALLBACK_DISPLAY */);
+            else
+                wm.getClass().getMethod("setShouldShowIme", int.class, boolean.class).invoke(wm, id, false);   // false: on the main screen
+            Log.i(TAG, "keyboard for display " + id + " on the main screen");
+        } catch (Throwable e) {
+            Log.w(TAG, "keyboard policy: " + e);
+        }
     }
 
     private String launch(String component) throws Exception {
         if (display == null) return "no display yet";
-        int id = display.getDisplay().getDisplayId();
+        return launchOn(display.getDisplay().getDisplayId(), component);
+    }
+
+    private String launchOn(int id, String component) throws Exception {
         // NEW_TASK | RESET_TASK_IF_NEEDED: an app already open elsewhere is brought onto this display
         // "action:..." opens a screen by its intent action (Android's Bluetooth or sound settings)
         boolean action = component.startsWith("action:");

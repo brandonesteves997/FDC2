@@ -494,3 +494,21 @@ void AppLauncher::setMask(const QString &path)
     Q_UNUSED(path)
 #endif
 }
+
+// S3k: the theme's Full screen button: the app in the window moves onto the whole screen. Coming back to FDC2
+// (AppBox.qml) puts it back in the window.
+QString AppLauncher::fullScreen()
+{
+#ifdef Q_OS_ANDROID
+    const QString pkg = m_box.value("pkg").toString(), cls = m_box.value("cls").toString();
+    if (pkg.isEmpty())
+        return QStringLiteral("no app in the window");
+    const QString err = QJniObject::callStaticObjectMethod(kWindowClass, "fullScreen",
+        "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+        QJniObject::fromString(pkg).object<jstring>(), QJniObject::fromString(cls).object<jstring>()).toString();
+    qInfo("Apps: full screen %s %s", qPrintable(pkg), err.isEmpty() ? "ok" : qPrintable(err));
+    return err;
+#else
+    return QStringLiteral("only on Android");
+#endif
+}
