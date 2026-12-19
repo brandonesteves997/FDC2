@@ -159,16 +159,19 @@ public class HelperStarter {
         boolean turnedOn = wirelessDebugging(ctx, true);
         if (turnedOn) Thread.sleep(2500);                   // give it a moment to come up
         Adb adb = null;
-        String why = "";
+        String why = "", tlsError = "";
         try {
             if (Build.VERSION.SDK_INT >= 30) {
                 Adb a = new Adb(ctx);
+                status = "Connecting to Wireless debugging ...";
                 try {
-                    if (a.connectTls(ctx, 7000)) adb = a;
+                    if (a.connectTls(ctx, 10000)) adb = a;
                 } catch (AdbPairingRequiredException e) {
                     why = "pair";
                 } catch (Throwable e) {
                     why = "wifi";
+                    Log.w(TAG, "Wireless debugging connection: " + e);
+                    tlsError = e.toString();
                 }
             }
             if (adb == null) {                                // plain adb over TCP (emulators, some head units)
@@ -182,8 +185,10 @@ public class HelperStarter {
             if (adb == null) {
                 if (Build.VERSION.SDK_INT < 30) return "Android 10: start it from a computer (see the right side)";
                 if (why.equals("pair") || !paired(ctx)) { setPaired(ctx, false); return "Pair FDC2 with Wireless debugging first"; }
-                return "Turn on Wireless debugging (Wi-Fi must be connected), then Start the helper";
+                return "Could not connect to Wireless debugging. Check it is still on and Wi-Fi is connected, then tap "
+                       + "START NOW" + (tlsError.isEmpty() ? "" : " (" + tlsError + ")");
             }
+            status = "Starting the helper ...";
             // sleep 2: the helper must have left this adb session before it closes, or Android stops it with it
             String out = shell(adb, "pm grant " + ctx.getPackageName() + " " + WSS + " 2>/dev/null; " + command(ctx)
                     + " sleep 2; echo FDC2-STARTED; pidof fdc2_helper");
@@ -337,25 +342,29 @@ public class HelperStarter {
     }
 
     // The code typed into the notification (PairReceiver)
+    // Pairing, then straight on to starting the helper, all on the one worker thread (busy the whole time, so the
+    // setup screen shows each stage instead of offering Start meanwhile)
     static void pairWithCode(Context ctx, String code) {
         final Context app = ctx.getApplicationContext();
-        notice(app, "FDC2: pairing...", "Looking for Wireless debugging", false);
+        if (busy) return;
         busy = true;
+        status = "Looking for the pairing screen ...";
+        notice(app, "FDC2: pairing ...", status, false);
         work().post(() -> {
             String result;
             try {
                 result = doPair(app, code);
+                if (result.isEmpty()) {
+                    notice(app, "FDC2: paired", "Starting the helper ...", false);
+                    result = doStart(app);
+                    if (result.isEmpty()) result = "Done: apps now open inside the app window";
+                }
             } catch (Throwable e) {
-                result = "Pairing failed: " + e.getMessage();
+                result = "Pairing failed: " + e;
             }
+            Log.i(TAG, "pair: " + result);
+            status = result.startsWith("Done") ? "" : result;
             busy = false;
-            if (result.isEmpty()) {
-                notice(app, "FDC2: paired", "Starting the helper...", false);
-                start(app);
-                for (int i = 0; i < 100 && busy; ++i) try { Thread.sleep(150); } catch (InterruptedException ignored) {}
-                result = status.isEmpty() ? "Done: apps now open inside the app window" : status;
-            }
-            status = result;
             notice(app, "FDC2", result, !result.startsWith("Done"));
         });
     }
@@ -375,7 +384,10 @@ public class HelperStarter {
         } finally {
             mdns.stop();
         }
-        new Adb(ctx).pair(host.get().getHostAddress(), port.get(), code);
+        status = "Pairing ...";
+        Log.i(TAG, "pairing with " + host.get().getHostAddress() + ":" + port.get());
+        if (!new Adb(ctx).pair(host.get().getHostAddress(), port.get(), code))
+            return "Pairing was refused: check the 6 digits and tap Pair again";
         setPaired(ctx, true);
         return "";
     }

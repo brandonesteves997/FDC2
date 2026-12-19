@@ -133,7 +133,8 @@ Item {
                          dev: "Turn on Developer options",
                          wifi: "Connect to Wi-Fi",
                          notify: "Allow FDC2's notification",
-                         pair: hs.st === "off" ? "Start the app window" : "Pair with Wireless debugging",
+                         pair: hs.st === "starting" ? "Connecting ..."
+                               : hs.st === "off" ? "Start the app window" : "Pair with Wireless debugging",
                          done: "All set",
                          old: "This device is too old",
                          pc: "Start it from a computer" })[hs.step]
@@ -157,7 +158,10 @@ Item {
                           + "and connect to it.\n\nTap OPEN WI-FI, connect, then press Home to come back here.",
                     notify: "In the next step you type a pairing code into FDC2's notification.\n\nTap ALLOW, then "
                             + "Allow in the question that appears.",
-                    pair: hs.st === "off"
+                    pair: hs.st === "starting"
+                          ? "FDC2 is pairing and starting the app window. This can take up to half a minute: leave "
+                            + "Wireless debugging on and wait here."
+                          : hs.st === "off"
                           ? "FDC2 is already paired. It starts the app window by itself whenever Wi-Fi connects. "
                             + "If it doesn't, tap START NOW."
                           : "1. Tap OPEN SETTINGS. In Developer options, switch Wireless debugging on (tap Allow).\n"
@@ -177,7 +181,7 @@ Item {
                 font.pixelSize: hs.u * 0.036; font.bold: true
                 color: hs.note !== "" ? "#FF6B6B" : Theme.dimText
                 text: hs.note !== "" ? hs.note
-                      : hs.st === "starting" ? "Starting the app window ..."
+                      : hs.st === "starting" ? (hs.avail && Apps.helperStatus !== "" ? Apps.helperStatus : "Starting the app window ...")
                       : (hs.step === "pair" && hs.avail) ? Apps.helperStatus
                       : (hs.stepNo > 0 ? "FDC2 moves on by itself when this step is done." : "")
             }
@@ -189,7 +193,7 @@ Item {
                     width: parent.bw; height: parent.bh; highlight: true
                     visible: label !== ""
                     label: ({ welcome: "START", home: "SET AS HOME", dev: "OPEN SETTINGS", wifi: "OPEN WI-FI", notify: "ALLOW",
-                              pair: hs.st === "off" ? "START NOW" : "OPEN SETTINGS",
+                              pair: hs.st === "starting" ? "" : hs.st === "off" ? "START NOW" : "OPEN SETTINGS",
                               done: "OK", old: "", pc: "" })[hs.step]
                     onClicked: {
                         switch (hs.step) {
