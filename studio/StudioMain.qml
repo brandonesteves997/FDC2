@@ -57,7 +57,22 @@ Window {
     property string tab: "file"             // parts | file | help (starts on FILE; Parts appears once a theme is open)
     property bool snapOn: true              // S2: snap to screen edges, centre lines and other items (hold Alt to place freely)
     property bool zonesOn: false            // S2: show the layout zones on the canvas
-    property string selId: ""               // S2: item selected on the canvas
+    property string selId: ""               // S2: item selected on the canvas (the one the settings panel shows)
+    // S3k: Shift+click adds or takes away items, so several move and resize together. selIds holds every selected
+    // item (selId among them); a plain click or any other way of selecting starts the set again.
+    property var selIds: []
+    property bool selKeep: false
+    onSelIdChanged: { if (!selKeep) selIds = selId === "" ? [] : [selId] }
+    readonly property bool multiSel: selIds.length > 1
+    function toggleSel(id) {
+        var a = selIds.slice(), i = a.indexOf(id)
+        if (i >= 0) a.splice(i, 1); else a.push(id)
+        if (a.length === 0 && selId !== "" && i < 0) a = [selId]
+        selKeep = true
+        selIds = a
+        selId = a.length ? (i >= 0 ? (a.indexOf(selId) >= 0 ? selId : a[a.length - 1]) : id) : ""
+        selKeep = false
+    }
     property bool testDrive: false          // S3: the Test Drive tab is showing instead of the editor
     // (reading Layouts.freeWidgets makes this follow every Layouts change; currentShapes() alone would not)
     readonly property var shapes: Studio.hasDoc && Layouts.activeKey === Studio.canvasKey && Layouts.freeWidgets !== null ? Layouts.currentShapes() : []
@@ -127,7 +142,7 @@ Window {
     // add a part from the gallery; cx, cy = where its centre goes (stage fractions), or -1 for its usual place
     function addItem(p, cx, cy) {
         if (!Studio.hasDoc) return
-        var n = M.newItemProps(p), r = M.defaultRect(p.type, win.pxW / win.pxH)
+        var n = M.newItemProps(p), r = M.defaultRect(n.style === "shift" ? "line" : p.type, win.pxW / win.pxH)     // S3k: the shift light strip starts as a thin strip
         if (p.type === "picture" && p.file) {               // S3g: the picture goes into the theme first
             var pic = Studio.useAsset("picture", p.file, "")
             if (pic === "") return
@@ -141,6 +156,7 @@ Window {
         var id = Layouts.placeWidget(n.type, r.x, r.y, r.w, r.h, n.shape, n.bare, n.style, n.clip, n.fade)
         if (id !== "" && Object.keys(n.cluster).length > 0) Layouts.updateWidget(id, { cluster: n.cluster })
         if (id !== "" && n.fx) Layouts.updateWidget(id, { fx: n.fx })
+        if (id !== "" && n.txt) Layouts.updateWidget(id, { txt: n.txt })          // S3k
         Layouts.setSnap(true)
         if (id !== "") selId = id
     }
@@ -250,7 +266,7 @@ Window {
                 current: win.realSize ? "real" : "fit"
                 enabled: !win.testDrive
                 tip: H.tip("fit")
-                onPicked: (k) => win.realSize = k === "real"
+                onPicked: (k) => { win.realSize = k === "real"; canvasArea.zoom = 1; canvasFlick.contentX = 0; canvasFlick.contentY = 0 }   // S3k: also undoes the zoom
             }
             Sep {}
             BarButton { id: previewBtn; label: "▶ Preview"; enabled: Studio.hasDoc; tip: H.tip("fullpreview"); onClicked: fullPreview.show() }
@@ -864,7 +880,20 @@ Window {
         readonly property real fitScale: Math.min(availW / win.pxW, availH / win.pxH)
         // Real size: the monitor's pixels per mm times the screen's physical width
         readonly property real realScale: Screen.pixelDensity > 0 && prof.width_mm > 0 ? Screen.pixelDensity * prof.width_mm / win.pxW : fitScale
-        readonly property real k: win.realSize ? realScale : fitScale
+        // S3k: the mouse wheel zooms the canvas in and out round the pointer (Fit or Real size, then zoomed);
+        // drag with the middle button, or on the empty space round the screen, to move round a zoomed canvas
+        property real zoom: 1
+        readonly property real k: (win.realSize ? realScale : fitScale) * zoom
+        function zoomAt(px, py, f) {                        // px, py: the pointer in canvasFlick's own space
+            var nz = Math.max(0.5, Math.min(12, zoom * f))
+            if (Math.abs(nz - zoom) < 1e-6) return
+            var fx = (canvasFlick.contentX + px - frame.x) / Math.max(1, frame.width)
+            var fy = (canvasFlick.contentY + py - frame.y) / Math.max(1, frame.height)
+            zoom = nz
+            canvasFlick.contentX = Math.max(0, Math.min(canvasFlick.contentWidth - canvasFlick.width, fx * frame.width + frame.x - px))
+            canvasFlick.contentY = Math.max(0, Math.min(canvasFlick.contentHeight - canvasFlick.height, fy * frame.height + frame.y - py))
+        }
+        Connections { target: win; function onRealSizeChanged() { canvasArea.zoom = 1 } }
 
         Flickable {
             id: canvasFlick
@@ -872,6 +901,19 @@ Window {
             contentWidth: Math.max(width, frame.width); contentHeight: Math.max(height, frame.height)
             clip: true
             boundsBehavior: Flickable.StopAtBounds
+            interactive: false                      // S3k: the wheel zooms; panning is the middle button or the empty space
+            MouseArea {                             // the empty space round the screen: wheel zooms, dragging pans
+                width: canvasFlick.contentWidth; height: canvasFlick.contentHeight
+                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                property real px: 0; property real py: 0
+                onPressed: (m) => { px = m.x - canvasFlick.contentX; py = m.y - canvasFlick.contentY }
+                onPositionChanged: (m) => { var nx = m.x - canvasFlick.contentX, ny = m.y - canvasFlick.contentY
+                                            canvasFlick.contentX = Math.max(0, Math.min(canvasFlick.contentWidth - canvasFlick.width, canvasFlick.contentX - (nx - px)))
+                                            canvasFlick.contentY = Math.max(0, Math.min(canvasFlick.contentHeight - canvasFlick.height, canvasFlick.contentY - (ny - py)))
+                                            px = m.x - canvasFlick.contentX; py = m.y - canvasFlick.contentY }
+                onClicked: (m) => { if (m.button === Qt.LeftButton && Studio.hasDoc) win.selId = "" }
+                onWheel: (w) => { canvasArea.zoomAt(w.x - canvasFlick.contentX, w.y - canvasFlick.contentY, w.angleDelta.y > 0 ? 1.15 : 1 / 1.15) }
+            }
 
             Rectangle {
                 id: frame
@@ -936,6 +978,9 @@ Window {
                         if (drag === null) Qt.callLater(function () { if (overlay.drag === null) Studio.liveId = "" })   // however the drag ended
                     }
                     property var live: null                              // { x, y, w, h, rot } while dragging (fractions)
+                    property var liveMulti: null                         // S3k: id -> { x, y, w, h } while several items are dragged
+                    property var gaps: []
+                    property var panFrom: null                           // S3k: middle-button pan                                // S3k: spacing marks while moving: { x0, y0, x1, y1, px, eq }
                     property var guidesX: []
                     property var guidesY: []
                     property string hoverId: ""
@@ -948,6 +993,7 @@ Window {
                         return o && o.fx && o.fx.rot ? Number(o.fx.rot) : 0
                     }
                     function rectOf(id) {
+                        if (liveMulti !== null && liveMulti[id] !== undefined) return liveMulti[id]
                         if (live !== null && drag !== null && drag.id === id) return live
                         var o = win.shapeById(id)
                         return o ? { x: o.x, y: o.y, w: o.w, h: o.h } : null
@@ -973,6 +1019,16 @@ Window {
                         }
                         return best
                     }
+                    // S3k: the box round every selected item (stage fractions); the selection box when several are selected
+                    function groupBox(ids) {
+                        var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9
+                        ids.forEach(function (id) { var b = boxOf(id); if (!b) return
+                                                    x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h) })
+                        return x1 < x0 ? null : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+                    }
+                    function selBoxNow() { return win.multiSel ? groupBox(win.selIds) : boxOf(win.selId) }
+                    function selRotNow() { return win.multiSel ? 0 : rotOf(win.selId) }
+                    function selCentre() { var b = selBoxNow(); return b ? { x: sx + (b.x + b.w / 2) * sw, y: sy + (b.y + b.h / 2) * sh } : { x: 0, y: 0 } }
                     function centreOf(id) { var b = boxOf(id); return { x: sx + (b.x + b.w / 2) * sw, y: sy + (b.y + b.h / 2) * sh } }
                     function turn(px, py, c, deg) {                      // a point turned by deg round c
                         var a = deg * Math.PI / 180, dx = px - c.x, dy = py - c.y
@@ -980,12 +1036,12 @@ Window {
                     }
                     function rotBelow(b) { return b.y * sh < 44 }        // no room above: the rotate handle goes under the box
                     function handleAt(px, py) {
-                        var b = boxOf(win.selId)
+                        var b = selBoxNow()
                         if (b === null) return ""
-                        var p = turn(px, py, centreOf(win.selId), -rotOf(win.selId))
+                        var p = turn(px, py, selCentre(), -selRotNow())
                         var x0 = sx + b.x * sw, y0 = sy + b.y * sh, x1 = x0 + b.w * sw, y1 = y0 + b.h * sh, t = 10
                         var ry = rotBelow(b) ? y1 + 28 : y0 - 28
-                        if (Math.abs(p.x - (x0 + x1) / 2) <= t + 2 && Math.abs(p.y - ry) <= t + 2) return "rot"
+                        if (!win.multiSel && Math.abs(p.x - (x0 + x1) / 2) <= t + 2 && Math.abs(p.y - ry) <= t + 2) return "rot"
                         var hs = [["tl", x0, y0], ["t", (x0 + x1) / 2, y0], ["tr", x1, y0], ["r", x1, (y0 + y1) / 2],
                                   ["br", x1, y1], ["b", (x0 + x1) / 2, y1], ["bl", x0, y1], ["l", x0, (y0 + y1) / 2]]
                         for (var i = 0; i < hs.length; ++i)
@@ -994,6 +1050,7 @@ Window {
                     }
                     // snap one moving edge set to the screen edges, the centre lines, the zones and the other items' drawn edges
                     function targets(axis, selfId) {
+                        var skip = Array.isArray(selfId) ? selfId : [selfId]
                         var t = [0, 0.5, 1], zs = M.zones(win.pxW / win.pxH)
                         for (var z = 0; z < zs.length; ++z) {
                             if (zs[z].n === "Whole screen") continue
@@ -1002,7 +1059,7 @@ Window {
                         }
                         for (var i = 0; i < win.shapes.length; ++i) {
                             var o = win.shapes[i]
-                            if (o.id === selfId || o.id === "viewport") continue
+                            if (skip.indexOf(o.id) >= 0 || o.id === "viewport") continue
                             var b = boxOf(o.id), a = axis === "x" ? b.x : b.y, l = axis === "x" ? b.w : b.h
                             t.push(a, a + l / 2, a + l)
                         }
@@ -1025,6 +1082,65 @@ Window {
                         var bx0 = i[0] * r.w, bx1 = i[2] * r.w, by0 = i[1] * r.h, by1 = i[3] * r.h
                         r.x = Math.max(-bx0, Math.min(1 - bx1, r.x)); r.y = Math.max(-by0, Math.min(1 - by1, r.y))
                         return r
+                    }
+                    // S3k: equal spacing. While moving, the gaps to the nearest items beside and above / below are shown in
+                    // screen pixels; when the gap matches the gap between those items and their own neighbours (3 or more in
+                    // a row), the item snaps to it and the matching gaps show in pink. Returns the snap { dx, dy }.
+                    function spacing(b, skip, tolX, tolY, doX, doY) {
+                        var others = [], out = [], snap = { dx: 0, dy: 0 }
+                        for (var i = 0; i < win.shapes.length; ++i) {
+                            var o = win.shapes[i]
+                            if (skip.indexOf(o.id) >= 0 || o.id === "viewport") continue
+                            var ob = boxOf(o.id); if (ob) others.push(ob)
+                        }
+                        var PW = canvasScreen.freeW, PH = canvasScreen.freeH
+                        function axis(ax) {
+                            var A = ax === "x" ? "x" : "y", L = ax === "x" ? "w" : "h", B = ax === "x" ? "y" : "x", M = ax === "x" ? "h" : "w"
+                            var row = others.filter(function (q) { return q[B] < b[B] + b[M] && q[B] + q[M] > b[B] })     // beside it on this axis
+                            var before = row.filter(function (q) { return q[A] + q[L] <= b[A] + 1e-6 }).sort(function (p, q) { return (q[A] + q[L]) - (p[A] + p[L]) })
+                            var after = row.filter(function (q) { return q[A] >= b[A] + b[L] - 1e-6 }).sort(function (p, q) { return p[A] - q[A] })
+                            var tol = ax === "x" ? tolX : tolY, best = null
+                            function chainGap(list, dir) {                  // the gap between the nearest item and the next one
+                                if (list.length < 2) return -1
+                                var n = list[0], m = list[1]
+                                return dir < 0 ? n[A] - (m[A] + m[L]) : m[A] - (n[A] + n[L])
+                            }
+                            var cands = []
+                            if (before.length) { var g1 = chainGap(before, -1); if (g1 > 0) cands.push(before[0][A] + before[0][L] + g1) }      // same gap as the pair behind
+                            if (after.length) { var g2 = chainGap(after, 1); if (g2 > 0) cands.push(after[0][A] - g2 - b[L]) }
+                            if (before.length && after.length) cands.push((before[0][A] + before[0][L] + after[0][A] - b[L]) / 2)          // centred between
+                            for (var c = 0; c < cands.length; ++c) { var d = cands[c] - b[A]; if (Math.abs(d) < tol && (!best || Math.abs(d) < Math.abs(best))) best = d }
+                            return { d: best, before: before, after: after, A: A, L: L, B: B, M: M }
+                        }
+                        var ax = doX ? axis("x") : null, ay = doY ? axis("y") : null
+                        if (ax && ax.d !== null) { snap.dx = ax.d; b = { x: b.x + ax.d, y: b.y, w: b.w, h: b.h } }
+                        if (ay && ay.d !== null) { snap.dy = ay.d; b = { x: b.x, y: b.y + ay.d, w: b.w, h: b.h } }
+                        // the marks: gap to the nearest neighbour each side, and that neighbour's own gap when they are equal
+                        function marks(r, ax2) {
+                            if (!r) return
+                            var A = r.A, L = r.L, B = r.B, M = r.M, P = ax2 === "x" ? PW : PH
+                            function mark(a0, a1, cross, eq) {
+                                var o = { px: Math.round((a1 - a0) * P), eq: eq }
+                                if (ax2 === "x") { o.x0 = a0; o.x1 = a1; o.y0 = o.y1 = cross } else { o.y0 = a0; o.y1 = a1; o.x0 = o.x1 = cross }
+                                out.push(o)
+                            }
+                            function mid(q) { var lo = Math.max(q[B], b[B]), hi = Math.min(q[B] + q[M], b[B] + b[M]); return (lo + hi) / 2 }
+                            var gb = r.before.length ? b[A] - (r.before[0][A] + r.before[0][L]) : -1
+                            var ga = r.after.length ? r.after[0][A] - (b[A] + b[L]) : -1
+                            var gb2 = r.before.length > 1 ? r.before[0][A] - (r.before[1][A] + r.before[1][L]) : -1
+                            var ga2 = r.after.length > 1 ? r.after[1][A] - (r.after[0][A] + r.after[0][L]) : -1
+                            var P1 = 0.5 / Math.max(1, P)
+                            function same(x, y) { return x > 0 && y > 0 && Math.abs(x - y) <= P1 * 2 }
+                            var eqB = same(gb, gb2) || same(gb, ga), eqA = same(ga, ga2) || same(ga, gb)
+                            if (gb > 0) mark(r.before[0][A] + r.before[0][L], b[A], mid(r.before[0]), eqB)
+                            if (ga > 0) mark(b[A] + b[L], r.after[0][A], mid(r.after[0]), eqA)
+                            if (same(gb, gb2)) mark(r.before[1][A] + r.before[1][L], r.before[0][A], mid(r.before[1]), true)
+                            if (same(ga, ga2)) mark(r.after[0][A] + r.after[0][L], r.after[1][A], mid(r.after[1]), true)
+                        }
+                        if (ax) { ax = axis("x"); ax.d = null; marks(ax, "x") }
+                        if (ay) { ay = axis("y"); marks(ay, "y") }
+                        gaps = out
+                        return snap
                     }
                     function dragTo(px, py, free) {
                         var d = drag, m = d.mode
@@ -1055,19 +1171,35 @@ Window {
                             if (m.indexOf("t") >= 0) { b.y = Math.min(b0.y + b0.h - mb, b0.y + dy); b.h = b0.y + b0.h - b.y }
                             if (m === "b" || m === "bl" || m === "br") b.h = Math.max(mb, b0.h + dy)
                         }
-                        var gx = [], gy = []
+                        var gx = [], gy = [], skip = d.group ? win.selIds : [d.id]
+                        gaps = []
                         if (win.snapOn && !free) {
                             var tx = 7 / Math.max(1, sw), ty = 7 / Math.max(1, sh)
                             if (m === "move") {
-                                var bx = bestSnap([b.x, b.x + b.w / 2, b.x + b.w], targets("x", d.id), tx)
-                                var by = bestSnap([b.y, b.y + b.h / 2, b.y + b.h], targets("y", d.id), ty)
+                                var bx = bestSnap([b.x, b.x + b.w / 2, b.x + b.w], targets("x", skip), tx)
+                                var by = bestSnap([b.y, b.y + b.h / 2, b.y + b.h], targets("y", skip), ty)
                                 b.x += bx.d; b.y += by.d; gx = bx.at; gy = by.at
+                                // S3k: equal spacing with the items beside it (only on an axis that did not snap to an edge)
+                                var sp = spacing(b, skip, tx, ty, bx.at.length === 0, by.at.length === 0)
+                                b.x += sp.dx; b.y += sp.dy
                             } else {
-                                if (m.indexOf("l") >= 0) { var sl = bestSnap([b.x], targets("x", d.id), tx); b.x += sl.d; b.w -= sl.d; gx = sl.at }
-                                if (m.indexOf("r") >= 0) { var sr = bestSnap([b.x + b.w], targets("x", d.id), tx); b.w += sr.d; gx = sr.at }
-                                if (m.indexOf("t") >= 0) { var st = bestSnap([b.y], targets("y", d.id), ty); b.y += st.d; b.h -= st.d; gy = st.at }
-                                if (m === "b" || m === "bl" || m === "br") { var sb = bestSnap([b.y + b.h], targets("y", d.id), ty); b.h += sb.d; gy = sb.at }
+                                if (m.indexOf("l") >= 0) { var sl = bestSnap([b.x], targets("x", skip), tx); b.x += sl.d; b.w -= sl.d; gx = sl.at }
+                                if (m.indexOf("r") >= 0) { var sr = bestSnap([b.x + b.w], targets("x", skip), tx); b.w += sr.d; gx = sr.at }
+                                if (m.indexOf("t") >= 0) { var st = bestSnap([b.y], targets("y", skip), ty); b.y += st.d; b.h -= st.d; gy = st.at }
+                                if (m === "b" || m === "bl" || m === "br") { var sb = bestSnap([b.y + b.h], targets("y", skip), ty); b.h += sb.d; gy = sb.at }
                             }
+                        } else if (m === "move") spacing(b, skip, 0, 0, true, true)        // marks only
+                        if (d.group) {                                     // S3k: several items: each keeps its place in the group box
+                            b.w = Math.min(1, b.w); b.h = Math.min(1, b.h)
+                            b.x = Math.max(0, Math.min(1 - b.w, b.x)); b.y = Math.max(0, Math.min(1 - b.h, b.y))
+                            var kx = b.w / Math.max(1e-6, b0.w), ky = b.h / Math.max(1e-6, b0.h), lm = {}
+                            d.items.forEach(function (it) {
+                                var nb = { x: b.x + (it.b.x - b0.x) * kx, y: b.y + (it.b.y - b0.y) * ky, w: it.b.w * kx, h: it.b.h * ky }
+                                var rr = rectFromBox(nb, it.ink); rr.rot = it.rot; lm[it.id] = rr
+                            })
+                            liveMulti = lm; guidesX = gx; guidesY = gy
+                            if (!pushTimer.running) pushTimer.start()
+                            return
                         }
                         // the drawn part stays on the screen
                         b.w = Math.min(1, b.w); b.h = Math.min(1, b.h)
@@ -1104,6 +1236,12 @@ Window {
                         pushTimer.stop(); drag = null; live = null
                         if (r !== null) commit(d.id, r)
                     }
+                    function commitAll(lm) {                       // S3k: several items as one undo step
+                        if (lm === null) return
+                        Layouts.beginBatch()
+                        for (var id in lm) commit(id, lm[id])
+                        Layouts.endBatch()
+                    }
                     function commit(id, r) {
                         if (r === null) return
                         Layouts.setSnap(false)              // the Studio did the snapping (with guides); place exactly here
@@ -1113,7 +1251,9 @@ Window {
                         Layouts.updateWidget(id, p)
                         Layouts.setSnap(true)
                     }
-                    Timer { id: pushTimer; interval: 80; onTriggered: if (overlay.drag !== null && overlay.live !== null) overlay.commit(overlay.drag.id, overlay.live) }
+                    Timer { id: pushTimer; interval: 80
+                            onTriggered: { if (overlay.drag !== null && overlay.drag.group) overlay.commitAll(overlay.liveMulti)
+                                           else if (overlay.drag !== null && overlay.live !== null) overlay.commit(overlay.drag.id, overlay.live) } }
 
                     // S3: an off-screen copy of the selected item (no card, no rotation) shows where it really draws
                     Item {
@@ -1196,15 +1336,51 @@ Window {
                         model: overlay.drag !== null ? overlay.guidesY : []
                         Rectangle { required property var modelData; x: 0; y: overlay.sy + modelData * overlay.sh; width: overlay.width; height: 1; color: S.guide }
                     }
+                    // S3k: each item of a multiple selection gets its own outline
+                    Repeater {
+                        model: win.multiSel ? win.selIds : []
+                        Rectangle {
+                            required property string modelData
+                            readonly property var b: { var x = overlay.liveMulti; return overlay.boxOf(modelData) }
+                            visible: b !== null
+                            x: b ? overlay.sx + b.x * overlay.sw : 0; y: b ? overlay.sy + b.y * overlay.sh : 0
+                            width: b ? b.w * overlay.sw : 0; height: b ? b.h * overlay.sh : 0
+                            rotation: overlay.rotOf(modelData)
+                            color: "transparent"; border.color: win.cAccent; border.width: 1; opacity: 0.8
+                        }
+                    }
+                    // S3k: spacing marks while moving: the gap in screen pixels; pink where gaps are equal
+                    Repeater {
+                        model: overlay.drag !== null ? overlay.gaps : []
+                        Item {
+                            required property var modelData
+                            readonly property bool across: modelData.y0 === modelData.y1
+                            readonly property color col: modelData.eq ? S.guide : S.dim
+                            x: overlay.sx + Math.min(modelData.x0, modelData.x1) * overlay.sw
+                            y: overlay.sy + Math.min(modelData.y0, modelData.y1) * overlay.sh
+                            width: Math.max(1, Math.abs(modelData.x1 - modelData.x0) * overlay.sw)
+                            height: Math.max(1, Math.abs(modelData.y1 - modelData.y0) * overlay.sh)
+                            Rectangle { anchors.centerIn: parent; width: parent.across ? parent.width : 1; height: parent.across ? 1 : parent.height; color: parent.col }
+                            Rectangle { visible: parent.across; x: 0; y: -5; width: 1; height: 11; color: parent.col }
+                            Rectangle { visible: parent.across; x: parent.width - 1; y: -5; width: 1; height: 11; color: parent.col }
+                            Rectangle { visible: !parent.across; x: -5; y: 0; width: 11; height: 1; color: parent.col }
+                            Rectangle { visible: !parent.across; x: -5; y: parent.height - 1; width: 11; height: 1; color: parent.col }
+                            Rectangle {
+                                anchors.centerIn: parent; anchors.verticalCenterOffset: parent.across ? -12 : 0; anchors.horizontalCenterOffset: parent.across ? 0 : 22
+                                width: gt.implicitWidth + 10; height: 18; radius: 9; color: parent.modelData.eq ? S.guide : S.tipBg
+                                Text { id: gt; anchors.centerIn: parent; text: parent.parent.modelData.px + " px"; color: S.white; font.pixelSize: S.fsSmall; font.bold: parent.parent.modelData.eq }
+                            }
+                        }
+                    }
                     // selection box, handles and the rotate handle
                     Item {
                         id: selBox
-                        readonly property var b: overlay.boxOf(win.selId)
+                        readonly property var b: { var x = overlay.liveMulti; return overlay.selBoxNow() }
                         readonly property bool below: b !== null && overlay.rotBelow(b)
                         visible: b !== null
                         x: b ? overlay.sx + b.x * overlay.sw : 0; y: b ? overlay.sy + b.y * overlay.sh : 0
                         width: b ? b.w * overlay.sw : 0; height: b ? b.h * overlay.sh : 0
-                        rotation: overlay.rotOf(win.selId)
+                        rotation: overlay.selRotNow()
                         Rectangle { anchors.fill: parent; anchors.margins: -1; color: "transparent"; border.color: win.cAccent; border.width: 2 }   // S3e: outline only, no tint over the design
                         Repeater {
                             model: [[0, 0], [0.5, 0], [1, 0], [1, 0.5], [1, 1], [0.5, 1], [0, 1], [0, 0.5]]
@@ -1215,11 +1391,13 @@ Window {
                             }
                         }
                         Rectangle {                     // stem of the rotate handle
+                            visible: !win.multiSel
                             x: selBox.width / 2 - 1; y: selBox.below ? selBox.height : -22
                             width: 2; height: 22; color: win.cAccent
                         }
                         Rectangle {                     // rotate handle: drag to turn the item
                             id: rotKnob
+                            visible: !win.multiSel
                             x: selBox.width / 2 - 11; y: selBox.below ? selBox.height + 17 : -39
                             width: 22; height: 22; radius: 11; color: S.white; border.color: win.cAccent; border.width: 2
                             Text { anchors.centerIn: parent; text: "↻"; color: win.cAccent; font.pixelSize: S.fs; font.bold: true }
@@ -1230,7 +1408,8 @@ Window {
                             y: selBox.below ? -24 : selBox.height + 6
                             height: 22; width: tagText.implicitWidth + 14; radius: 4; color: win.cAccent
                             Text { id: tagText; anchors.centerIn: parent; color: S.white; font.pixelSize: S.fsSmall; font.bold: true
-                                   text: { var o = win.shapeById(win.selId), r = overlay.rectOf(win.selId), a = overlay.rotOf(win.selId)
+                                   text: { if (win.multiSel) return win.selIds.length + " items: move or resize them together"
+                                           var o = win.shapeById(win.selId), r = overlay.rectOf(win.selId), a = overlay.rotOf(win.selId)
                                            return o && r ? M.itemName(o) + "  " + Math.round(r.w * 100) + " x " + Math.round(r.h * 100) + " %" + (a !== 0 ? "  " + a + "°" : "") : "" } }
                         }
                     }
@@ -1239,11 +1418,19 @@ Window {
                         id: ovMa
                         anchors.fill: parent
                         hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                         enabled: Studio.hasDoc && Studio.previewPath === "" && !inspector.ptsOnScreen
                         cursorShape: overlay.drag !== null ? (overlay.drag.mode === "rot" || overlay.drag.mode === "rotkey" ? Qt.CrossCursor : Qt.ClosedHandCursor)
                                      : (overlay.handleAt(mouseX, mouseY) === "rot" ? Qt.PointingHandCursor : Qt.ArrowCursor)
+                        onWheel: (w) => { var p = mapToItem(canvasFlick, w.x, w.y); canvasArea.zoomAt(p.x, p.y, w.angleDelta.y > 0 ? 1.15 : 1 / 1.15) }     // S3k
                         onPositionChanged: (mouse) => {
+                            if (overlay.panFrom !== null) {               // S3k: middle button pans a zoomed canvas
+                                var gp = mapToItem(canvasArea, mouse.x, mouse.y), g0 = overlay.panFrom
+                                if (g0.gx === undefined) { g0.gx = gp.x; g0.gy = gp.y }
+                                canvasFlick.contentX = Math.max(0, Math.min(canvasFlick.contentWidth - canvasFlick.width, g0.cx - (gp.x - g0.gx)))
+                                canvasFlick.contentY = Math.max(0, Math.min(canvasFlick.contentHeight - canvasFlick.height, g0.cy - (gp.y - g0.gy)))
+                                return
+                            }
                             if (overlay.drag !== null) { overlay.dragTo(mouse.x, mouse.y, (mouse.modifiers & Qt.AltModifier) !== 0); return }
                             var o = overlay.hit(mouse.x, mouse.y)
                             overlay.hoverId = o ? o.id : ""
@@ -1254,15 +1441,29 @@ Window {
                                 if (mouse.button === Qt.RightButton) overlay.cancelRotKey(); else overlay.finishRotKey()
                                 return
                             }
+                            if (mouse.button === Qt.MiddleButton) { overlay.panFrom = { x: mouse.x - canvasFlick.contentX * 0, y: mouse.y, cx: canvasFlick.contentX, cy: canvasFlick.contentY, mx: mouse.x, my: mouse.y }; return }
                             if (mouse.button === Qt.RightButton) return
                             overlay.forceActiveFocus()
                             var h = overlay.handleAt(mouse.x, mouse.y), id = win.selId
+                            // S3k: Shift+click adds an item to the selection (or takes it away); nothing moves
+                            if ((mouse.modifiers & Qt.ShiftModifier) && h === "") {
+                                var so = overlay.hit(mouse.x, mouse.y)
+                                if (so) win.toggleSel(so.id)
+                                return
+                            }
                             if (h === "") {
                                 var o = overlay.hit(mouse.x, mouse.y)
                                 id = o ? o.id : ""
-                                win.selId = id
+                                if (!(id !== "" && win.multiSel && win.selIds.indexOf(id) >= 0)) win.selId = id      // a click inside the group keeps it
                             }
                             if (id === "") return
+                            if (win.multiSel) {                          // S3k: move or resize every selected item together
+                                var gb = overlay.groupBox(win.selIds)
+                                overlay.drag = { id: win.selId, group: true, mode: h === "" ? "move" : h, x0: mouse.x, y0: mouse.y, b0: gb, rot0: 0,
+                                                 items: win.selIds.map(function (sid) { return { id: sid, b: overlay.boxOf(sid), ink: overlay.inkOf(sid), rot: overlay.rotOf(sid) } }) }
+                                overlay.live = null; overlay.liveMulti = null
+                                return
+                            }
                             var c = overlay.centreOf(id), rot = overlay.rotOf(id)
                             overlay.drag = { id: id, mode: h === "" ? "move" : h, x0: mouse.x, y0: mouse.y, r0: overlay.rectOf(id),
                                              b0: overlay.boxOf(id), ink: overlay.inkOf(id), rot0: rot, cx: c.x, cy: c.y,
@@ -1270,9 +1471,12 @@ Window {
                             overlay.live = null
                         }
                         onReleased: {
+                            overlay.panFrom = null
                             pushTimer.stop()
                             var d = overlay.drag, r = overlay.live
+                            if (d !== null && d.group) { var lm = overlay.liveMulti; overlay.drag = null; overlay.commitAll(lm); overlay.liveMulti = null; overlay.gaps = []; overlay.guidesX = []; overlay.guidesY = []; return }
                             overlay.drag = null
+                            overlay.gaps = []
                             if (d !== null && r !== null) overlay.commit(d.id, r)
                             Studio.liveId = ""                            // after the commit, so the item does not jump back
                             overlay.live = null; overlay.guidesX = []; overlay.guidesY = []
@@ -1368,9 +1572,11 @@ Window {
                         else if (event.key === Qt.Key_Up) dy = -step
                         else if (event.key === Qt.Key_Down) dy = step
                         else return
-                        var r = overlay.rectOf(win.selId)
-                        if (r === null) return
-                        overlay.commit(win.selId, overlay.clampRect({ x: r.x + dx * overlay.k / overlay.sw, y: r.y + dy * overlay.k / overlay.sh, w: r.w, h: r.h }))
+                        // S3k: every selected item moves together
+                        var lm = {}
+                        win.selIds.forEach(function (id) { var r = overlay.rectOf(id); if (r !== null)
+                            lm[id] = overlay.clampRect({ x: r.x + dx * overlay.k / overlay.sw, y: r.y + dy * overlay.k / overlay.sh, w: r.w, h: r.h, rot: overlay.rotOf(id) }, id) })
+                        overlay.commitAll(lm)
                         event.accepted = true
                     }
                 }
@@ -1485,6 +1691,7 @@ Window {
                   + (prof.width_mm || 0) + " x " + (prof.height_mm || 0) + " mm  ·  "
                   + (win.realSize ? "Real size (monitor " + Screen.pixelDensity.toFixed(2) + " px/mm, so check with a ruler)"
                                   : "Fit " + Math.round(canvasArea.k * 100) + " %")
+                  + (Math.abs(canvasArea.zoom - 1) > 0.01 ? "  ·  zoomed " + Math.round(canvasArea.zoom * 100) + " % (wheel to zoom, Fit to go back)" : "")
         }
     }
 

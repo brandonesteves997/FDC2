@@ -465,3 +465,62 @@ demos["zcprop"] = { where: "right.tabs" }
 demos["zcside"] = { where: "right.tabs" }
 demos["zcspacing"] = { where: "right.tabs" }
 demos["zceffects"] = { where: "right.tabs" }
+
+// S3k
+function lights(n, lit, cols) {                  // a row of shift lights: the first lit ones in their colours
+    var o = {}
+    for (var i = 0; i < n; ++i) o["s" + i] = { col: i < lit ? cols(i / n) : "#2A2E35" }
+    return o
+}
+function shcol(f) { return f < 0.6 ? "#33DD66" : (f < 0.85 ? "#FFB020" : "#FF3030") }
+demos["shiftlights"] = { where: "right", demo: (function () {
+    var items = scr({ l: { kind: "label", x: 90, y: 132, text: "revs rising", o: 1 } })
+    for (var i = 0; i < 10; ++i) items["s" + i] = { kind: "swatch", x: 44 + i * 22, y: 60, w: 16, h: 16, col: "#2A2E35", r: 8 }
+    var steps = []
+    for (var k = 1; k <= 10; ++k) steps.push([220, lights(10, k, shcol)])
+    var red = {}; for (var j = 0; j < 10; ++j) red["s" + j] = { col: "#FF2A1A" }
+    red.l = { text: "shift point: they flash" }
+    var off = lights(10, 0, shcol); off.l = { text: "shift point: they flash" }
+    steps.push([300, red], [200, off], [300, red], [200, off], [300, red])
+    var back = lights(10, 0, shcol); back.l = { text: "revs rising" }
+    steps.push([600, back])
+    return { items: items, steps: steps }
+})() }
+demos["shiftfill"] = { where: "right", demo: (function () {
+    var items = scr({ l: { kind: "label", x: 90, y: 132, text: "from both ends", o: 1 } })
+    for (var i = 0; i < 10; ++i) items["s" + i] = { kind: "swatch", x: 44 + i * 22, y: 60, w: 16, h: 16, col: "#2A2E35", r: 8 }
+    var steps = []
+    for (var k = 1; k <= 5; ++k) { var o = {}
+        for (var q = 0; q < 10; ++q) { var st = Math.min(q, 9 - q); o["s" + q] = { col: st < k ? shcol(st / 5) : "#2A2E35" } }
+        steps.push([300, o]) }
+    var z = {}; for (var m = 0; m < 10; ++m) z["s" + m] = { col: "#2A2E35" }
+    steps.push([700, z])
+    return { items: items, steps: steps }
+})() }
+demos["shiftcolours"] = { where: "right" }
+demos["shiftflash"] = { where: "right" }
+demos["barup"] = { where: "right", demo: {
+    items: scr({ a: { kind: "gauge", style: "bar", x: 70, y: 40, w: 160, h: 60, value: 0.6 }, l: { kind: "label", x: 100, y: 132, text: "lying down", o: 1 } }),
+    steps: [ [900, { a: { value: 0.85 } }], [500, { a: { x: 120, y: 26, w: 60, h: 90, value: 0.3 }, l: { text: "Upright" } }], [900, { a: { value: 0.85 } }],
+             [500, { a: { x: 70, y: 40, w: 160, h: 60, value: 0.6 }, l: { text: "lying down" } }] ] } }
+demos["artparts"] = { where: "right", demo: {
+    items: scr({ a: { kind: "gauge", x: 110, y: 28, w: 80, h: 80, value: 0.5, col: "#2FD9C4" }, l: { kind: "label", x: 96, y: 132, text: "its own needle", o: 1 } }),
+    steps: [ [900, { a: { col: "#FFD400" }, l: { text: "yellow needle" } }], [900, { a: { col: "#FF2A1A" }, l: { text: "red arc" } }], [900, { a: { col: "#2FD9C4" }, l: { text: "its own needle" } }] ] } }
+demos["artnums"] = { where: "right" }
+demos["partlayer"] = { where: "right", demo: {
+    items: scr({ p: { kind: "card", x: 90, y: 40, w: 90, h: 50, col: "#3A2466", text: "pattern" },
+                 t: { kind: "card", x: 120, y: 56, w: 90, h: 50, col: "#FF7A1A", text: "text" },
+                 l: { kind: "label", x: 96, y: 132, text: "text on top", o: 1 } }),
+    steps: [ [900, {}], [500, { t: { x: 150 }, l: { text: "Send back" } }], [500, { t: { col: "#5A3A1A" } }], [700, { l: { text: "Bring forward" } }], [500, { t: { col: "#FF7A1A", x: 120 }, l: { text: "text on top" } }] ] } }
+demos["btnsetup"] = { where: "right" }
+demos["multisel"] = { where: "canvas", demo: {
+    items: scr({ a: { kind: "card", x: 50, y: 50, w: 50, h: 36, col: "#3D8BFD", text: "A" }, b: { kind: "card", x: 120, y: 50, w: 50, h: 36, col: "#3D8BFD", text: "B" },
+                 c: { kind: "cursor", x: 70, y: 70 }, l: { kind: "label", x: 100, y: 132, text: "click A", o: 1 } }),
+    steps: [ [600, { c: { click: true } }], [300, { c: { click: false } }], [700, { c: { x: 140 }, l: { text: "Shift+click B" } }], [300, { c: { click: true } }],
+             [800, { a: { x: 90 }, b: { x: 160 }, c: { x: 180 }, l: { text: "move both" } }], [500, { c: { click: false } }],
+             [700, { a: { x: 50 }, b: { x: 120 }, c: { x: 70 }, l: { text: "click A" } }] ] } }
+demos["zoom"] = { where: "canvas" }
+demos["spacing"] = { where: "canvas", demo: {
+    items: scr({ a: { kind: "card", x: 40, y: 50, w: 40, h: 36, text: "1" }, b: { kind: "card", x: 100, y: 50, w: 40, h: 36, text: "2" },
+                 c: { kind: "card", x: 200, y: 50, w: 40, h: 36, text: "3" }, l: { kind: "label", x: 100, y: 132, text: "drag 3", o: 1 } }),
+    steps: [ [900, { c: { x: 160 }, l: { text: "20 px  =  20 px (pink): snaps" } }], [900, {}], [600, { c: { x: 200 }, l: { text: "drag 3" } }] ] } }

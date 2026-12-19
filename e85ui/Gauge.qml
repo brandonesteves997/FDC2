@@ -1,5 +1,6 @@
 import QtQuick
 import "FaceFx.js" as FX
+import "GaugeLayers.js" as GL
 
 // Gauge widget. cfg.type picks the quantity, cfg.style the look:
 //   dial | bar | digital | text | arc | segments | vbar | spark | minimal
@@ -50,9 +51,56 @@ WidgetBase {
     })
     // Invert: the scale runs the other way (0 on the right, the dial sweeps anticlockwise, a vertical bar fills from the top).
     // The whole drawn shape is mirrored; every readout and number counter-mirrors itself so text stays readable.
-    readonly property bool inv: lim.inv === true && ["dial", "bar", "arc", "segments", "vbar", "minimal"].indexOf(cfg.style || "digital") >= 0
-    readonly property real mirrorX: inv && (cfg.style || "digital") !== "vbar" ? -1 : 1
-    readonly property real mirrorY: inv && (cfg.style || "digital") === "vbar" ? -1 : 1
+    readonly property bool inv: lim.inv === true && ["dial", "bar", "arc", "segments", "vbar", "minimal", "shift"].indexOf(cfg.style || "digital") >= 0
+    readonly property real mirrorX: inv && !barUp ? -1 : 1
+    readonly property real mirrorY: inv && barUp ? -1 : 1
+    // ---- S3k: one Bar. Flat, rising ramp, LED blocks, hairline and slanted bar, each lying down or turned upright
+    // (cluster.barup). Older themes' "Upright bar" (style vbar) and "Segments" (style segments) are this bar too.
+    readonly property bool isBar: ["bar", "vbar", "segments"].indexOf(cfg.style || "digital") >= 0
+    readonly property bool barUp: (cfg.style || "") === "vbar" || (isBar && (cfg.cluster || {}).barup === true)
+    readonly property string barShape: (cfg.style || "") === "segments" ? "blocks"
+                                      : (["flat", "ramp", "blocks", "line", "slant"].indexOf((cfg.cluster || {}).barv || "flat") >= 0 ? ((cfg.cluster || {}).barv || "flat") : "flat")
+    // the bar's own box (its track), in the gauge's space: lying down along the bottom, upright down the middle
+    function barBox(w, h) {
+        var s = barShape
+        if (!barUp) {
+            var k = s === "flat" ? 0.3 : (s === "slant" ? 0.36 : (s === "ramp" ? 0.52 : (s === "line" ? 0.34 : Math.min(0.9, 0.5 * Math.min(1.8, segW)))))
+            return { x: 0, y: h * (1 - k), w: w, h: h * k, up: false }
+        }
+        var top = h * 0.21, len = h * 0.59
+        var t = s === "flat" ? Math.min(w * 0.4, h * 0.14) : (s === "line" ? Math.min(w * 0.4, h * 0.22)
+                : (s === "blocks" ? Math.min(w * 0.5, h * 0.2 * Math.min(1.8, segW)) : Math.min(w * 0.5, h * 0.3)))
+        return { x: (w - t) / 2, y: top, w: t, h: len, up: true }
+    }
+    // a point of the bar: u along it (0 = empty end, 1 = full end), v across it (0 = its base edge, 1 = its far edge)
+    function barPt(B, u, v) { return B.up ? [B.x + v * B.w, B.y + B.h - u * B.h] : [B.x + u * B.w, B.y + B.h - v * B.h] }
+    // the bar's outline between u = a and u = b. kind: "track" (the bar itself), "region" (what the face effects fill)
+    function barPath(c, w, h, a, b, kind) {
+        var B = barBox(w, h), s = barShape, L = B.up ? B.h : B.w, T = B.up ? B.w : B.h, p, i
+        function poly(P) { p = barPt(B, P[0][0], P[0][1]); c.moveTo(p[0], p[1])
+                           for (i = 1; i < P.length; ++i) { p = barPt(B, P[i][0], P[i][1]); c.lineTo(p[0], p[1]) }
+                           c.closePath() }
+        function rr(u0, u1, v0, v1, r) {
+            var p0 = barPt(B, u0, v0), p1 = barPt(B, u1, v1)
+            var x = Math.min(p0[0], p1[0]), y = Math.min(p0[1], p1[1]), rw = Math.abs(p1[0] - p0[0]), rh = Math.abs(p1[1] - p0[1])
+            r = Math.max(0, Math.min(r, rw / 2, rh / 2))
+            c.moveTo(x + r, y); c.lineTo(x + rw - r, y); c.arcTo(x + rw, y, x + rw, y + r, r)
+            c.lineTo(x + rw, y + rh - r); c.arcTo(x + rw, y + rh, x + rw - r, y + rh, r)
+            c.lineTo(x + r, y + rh); c.arcTo(x, y + rh, x, y + rh - r, r)
+            c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r); c.closePath()
+        }
+        if (s === "slant") {
+            var su = Math.min(0.45, T * 0.8 / Math.max(1, L))
+            poly([[su * 0 + (1 - su) * a, 0], [(1 - su) * b, 0], [su + (1 - su) * b, 1], [su + (1 - su) * a, 1]]); return
+        }
+        if (s === "ramp") { poly([[a, 0], [b, 0], [b, 0.12 + 0.88 * b], [a, 0.12 + 0.88 * a]]); return }
+        if (s === "line") {
+            if (kind === "region") { rr(a, b, 0, 1, T * 0.15); return }
+            rr(a, b, 0.46, 0.54, 0); return
+        }
+        if (s === "blocks") { rr(a, b, 0, 1, Math.min(2, T * 0.1)); return }
+        rr(a, b, 0, 1, T / 2)
+    }
     // face pattern: its own colour (role "pattern"); the default is a light touch of the track colour
     readonly property color patDefault: Theme.light ? Qt.darker(Theme.track, 1.5) : Qt.lighter(Theme.track, 2.0)
     readonly property color patColor: pc("pattern", patDefault)
@@ -61,13 +109,34 @@ WidgetBase {
     readonly property string pBgFit: "inside"
     // how strong the pattern is, 0..1 (cluster.bg_amt; not set = full strength)
     readonly property real pBgAmt: cl.bg_amt !== undefined && cl.bg_amt !== null && cl.bg_amt !== "" ? Math.max(0, Math.min(1, Number(cl.bg_amt))) : 1
+    // ---- S3k: artwork parts. Each part of an artwork (face, lit arc or lit part, needle) can come from another
+    // artwork of the same kind or be switched off ("off"); the scale numbers are drawn (cluster.art_nums "off" hides them).
+    function artPart(k, d) { var v = cl[k]; return v === undefined || v === null || v === "" ? d : "" + v }
+    readonly property var artNumCols: ({ retro: "#8FF0DF", jdm: "#F4F4F4", cockpit: "#F2F2F4", curved: "#ECECF0", future: "#B4ECFA",
+                                          race: "#E8F4EE", headunit: "#F5E6CC", classic: "#1E1E1E" })
+    readonly property string artFaceNow: artShape !== "" ? artPart("art_face", pArt.split("_")[1] || "") : artPart("art_face", pArt)
+    readonly property bool artNumsOn: (cl.art_nums || "") !== "off" && (artShape === "" || ["wing", "arcbar", "vbar"].indexOf(artShape) >= 0 || cl.art_nums === "on")
+    readonly property color artNumColour: pc("artNums", artShape !== "" ? "#F4F6FA" : (artNumCols[artFaceNow] || "#EEEEEE"))
+    readonly property real artNumSize: Math.max(0.4, Math.min(2.5, num(cl.art_numsz, 1)))
+    readonly property real artNumDist: Math.max(-1, Math.min(1, num(cl.art_numr, 0)))
+    // the number at mark i of n on the scale (thousands for rpm-sized scales: 0 1 2 ... 8)
+    function scaleLabel(i, n) { var v = spec.min + (maxV - spec.min) * i / n
+                                return maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v * 10) / 10 }
+    // S3k: text drawn on a canvas inside the gauge stays readable when the gauge is flipped
+    function readableText(c, t, x, y) { c.save(); c.translate(x, y); c.scale(g.mirrorX, g.mirrorY); c.fillText(t, 0, 0); c.restore() }
+    // S3k: the face's box for the effects (glass, glow, shading); the bars use their own box
+    function faceGeom(w, h) {
+        if (bgShape === "bar") { var B = barBox(w, h); return { round: false, cx: B.x + B.w / 2, cy: B.y + B.h / 2, r: 0, x: B.x, y: B.y, w: B.w, h: B.h } }
+        if (bgShape === "graph") return { round: false, cx: w / 2, cy: h * 0.69, r: 0, x: 0, y: h * 0.38, w: w, h: h * 0.62 }
+        return FX.geom(bgShape, w, h)
+    }
     // which outline the face pattern follows: a round dial / open arc / twin arcs / wing use a circle, the angled path uses its line
     readonly property string bgShape: {
         if (style === "arc") return "arc"                   // S3: the arc gauge is its band, not a box
         // S3g: the bars are their own shape too, so effects (sheen, pattern, glow ...) form to the bar, not a box
-        if (style === "vbar") return "vbar"
-        if (style === "segments" || (style === "bar" && pBar === "blocks")) return "segrow"
-        if (style === "bar" && (pBar === "" || pBar === "flat")) return "bartrack"
+        if (isBar) return "bar"                             // S3k: every bar shape, lying down or upright, is its own outline
+        if (style === "spark") return "graph"
+        if (style === "digital" && pDig === "boxed") return "digbox"
         if (style !== "dial") return "box"
         if (pArt !== "" && dialSrc === "" && artShape !== "")
             return artShape === "step" ? "step" : (artShape === "wing" ? "wing" : (["prog", "arcbar", "dots"].indexOf(artShape) >= 0 ? "semi"
@@ -99,11 +168,12 @@ WidgetBase {
             c.lineTo(x + rr, y + rh); c.arcTo(x, y + rh, x, y + rh - rr, rr)
             c.lineTo(x, y + rr); c.arcTo(x, y, x + rr, y, rr); c.closePath()
         }
-        if (s === "vbar") {                                  // as vbarC draws its track
-            var tw = Math.min(w * 0.4, h * 0.14); rrect(cx - tw / 2, h * 0.21, tw, h * 0.59, tw / 2); return
+        if (s === "bar") {                                   // S3k: the bar's own shape (as barAllC draws its track)
+            if (outside) { c.moveTo(0, 0); c.lineTo(0, h); c.lineTo(w, h); c.lineTo(w, 0); c.closePath() }
+            g.barPath(c, w, h, 0, 1, "region"); return
         }
-        if (s === "bartrack") { rrect(0, h * 0.7, w, h * 0.3, h * 0.15); return }          // as barC draws its track
-        if (s === "segrow") { var sh = h * 0.5 * Math.min(1.8, g.segW); rrect(0, h - sh, w, sh, 2); return }   // the segment row
+        if (s === "graph") { rrect(0, h * 0.38, w, h * 0.62, Math.min(w, h) * 0.03); return }        // the graph's own area
+        if (s === "digbox") { var dm = h * 0.04; rrect(dm, dm, w - 2 * dm, h - 2 * dm, Math.min(w - 2 * dm, h - 2 * dm) * 0.08); return }
         if (s === "step") {
             if (!outside) {                                   // inside: only the pocket under the path, stopping at the bar's own ends
                 // S3g: the same path as stepC draws (right into the corners)
@@ -325,6 +395,8 @@ WidgetBase {
     readonly property string pDig: cl.digv || "plain"
     readonly property string pText: cl.textv || "plain"
     readonly property bool glowOn: pGlow !== "off"
+    // S3k: the glow has its own colour (item colour "glow", the needle / bar colour as standard); warnings still take it over
+    readonly property color glowColor: danger ? redZone : (caution ? vivid(warningZone) : pc("glow", needle))
     // text editing (menu: Text page): show/hide value and label, size, and nudge up/down/left/right. Same for every shape.
     readonly property var tx: cfg.txt || ({})
     readonly property bool tVal: tx.val !== false
@@ -341,7 +413,7 @@ WidgetBase {
     readonly property real valDy: (tx.dy || 0) * height
     readonly property real bodyX: (tx.bx || 0) * width       // the shape (bar / dial) can be slid on its own; the value and label text stay where they are
     readonly property real bodyY: (tx.by || 0) * height
-    readonly property real zText: tx.layer === "under" ? -1 : 20       // value / label text: in front of the bar or dial (standard) or behind it
+    readonly property real zText: 20       // S3k: the text has its own layer now (GaugeLayers.js); inside the drawing it is always on top
     readonly property real tDy: tx.dy || 0
     // depth: flat | soft | rich. Layers on top of every shape: lit face, chrome bezel, needle shadow + highlight,
     // glass sheen, gloss on bar fills. No theme setting = soft.
@@ -467,12 +539,13 @@ WidgetBase {
     onFxNowChanged: fxReset()
     GlowFx {                                    // warning glow (S3: follows the element's outline, in the chosen direction)
         id: warnGlow
-        z: g.glowDir === "out" ? -1 : 15          // inside glows sit on the face, under the value text
+        z: g.lz("glow")
         visible: g.fxGlow > 0.01
         faceW: g.width; faceH: g.height
         faceShape: g.bgShape
         redrawKey: [g.mirrorX, g.mirrorY]
         pathFn: function (c, w, h) { g.regionPath(c, w, h, false) }
+        geomFn: function (w, h) { return g.faceGeom(w, h) }
         colour: g.danger ? g.redZone : g.warningZone
         strength: 0.55
         dir: g.glowDir
@@ -480,7 +553,7 @@ WidgetBase {
     }
     GlowFx {                                    // glow part: brighter as the value rises (S3: follows the outline)
         id: glowPart
-        z: g.layerZ("glow", g.glowDir === "out" ? -1 : 15)          // inside glows sit on the face, under the value text
+        z: g.lz("glow")
         // S3g: the angled path draws its glow along the bar itself (in stepC), not around the face
         visible: g.glowOn && !g.stepShape && (g.style === "dial" || g.style === "arc" || g.bgShape !== "box")   // S3g: dials and the shaped bars
         transform: Translate { x: g.bodyX; y: g.bodyY }
@@ -488,7 +561,8 @@ WidgetBase {
         faceShape: g.bgShape
         redrawKey: [g.mirrorX, g.mirrorY]
         pathFn: function (c, w, h) { g.regionPath(c, w, h, false) }
-        colour: g.mainColor
+        geomFn: function (w, h) { return g.faceGeom(w, h) }
+        colour: g.glowColor
         strength: g.pGlow === "strong" ? 0.42 : 0.22
         dir: g.glowDir
         opacity: 0.45 + 0.55 * Math.round(g.dfrac * 10) / 10        // S3g: steps of 10 %, not every frame
@@ -539,7 +613,7 @@ WidgetBase {
 
     // Shift light: the rpm element flashes above 6800 rpm when the theme asks for it
     property real flash: 1.0
-    readonly property bool shifting: cfg.type === "rpm" && Theme.shiftLight && !stale && value > 6800
+    readonly property bool shifting: cfg.type === "rpm" && Theme.shiftLight && !stale && shiftPoint > 0 && value >= shiftPoint      // S3k: at the shift point (was a fixed 6800)
     SequentialAnimation on flash {
         running: g.shifting
         loops: Animation.Infinite
@@ -558,6 +632,8 @@ WidgetBase {
     Loader {
         id: shapeLoader
         anchors.fill: parent
+        z: g.lz("gauge")
+        property bool textPass: false            // S3k: the drawing only; its value and label text are drawn by textLoader
         transform: [
             Scale { origin.x: shapeLoader.width / 2; origin.y: shapeLoader.height / 2; xScale: g.mirrorX; yScale: g.mirrorY },
             Translate { x: g.bodyX; y: g.bodyY }
@@ -573,20 +649,16 @@ WidgetBase {
                 if (g.pDial === "twin") return twinC
                 if (g.pDial === "step") return stepC
                 return dialC
-            case "bar":
-                if (g.pBar === "slant") return barSlantC
-                if (g.pBar === "ramp") return barRampC
-                if (g.pBar === "line") return barLineC
-                if (g.pBar === "blocks") return segC
-                return barC
+            case "bar": return barAllC          // S3k: every bar shape, lying down or upright
+            case "vbar": return barAllC
+            case "segments": return barAllC
             case "text":
                 if (g.pText === "caps") return textCapsC
                 if (g.pText === "rule") return textRuleC
                 return textC
             case "arc": return arcC
-            case "segments": return segC
-            case "vbar": return vbarC
             case "spark": return sparkC
+            case "shift": return shiftOnlyC        // S3k: the Shift lights gauge type (the lights are drawn by shiftLayer)
             case "minimal": return minC
             }
             if (g.pDig === "boxed") return digBoxC
@@ -595,6 +667,42 @@ WidgetBase {
             return digitalC
         }
     }
+    // S3k: the value and label text, as their own layer (on top by default). The same drawing is loaded again with
+    // everything but its text hidden, so the text sits exactly where the drawing puts it.
+    Loader {
+        id: textLoader
+        anchors.fill: parent
+        z: g.lz("text")
+        property bool textPass: true
+        opacity: shapeLoader.opacity
+        transform: [
+            Scale { origin.x: textLoader.width / 2; origin.y: textLoader.height / 2; xScale: g.mirrorX; yScale: g.mirrorY },
+            Translate { x: g.bodyX; y: g.bodyY }
+        ]
+        sourceComponent: shapeLoader.sourceComponent
+        function isText(o) { return o && o.offX !== undefined && o.isLabel !== undefined }
+        function hasText(o) { if (isText(o)) return true
+                              var ch = o ? o.children : []
+                              for (var i = 0; i < ch.length; ++i) if (hasText(ch[i])) return true
+                              return false }
+        function keepText(o) {                    // hides every part of the drawing that is not text (or does not hold any)
+            var ch = o.children
+            for (var i = 0; i < ch.length; ++i) {
+                var c = ch[i]
+                if (isText(c)) continue
+                if (hasText(c)) {
+                    if (c.color !== undefined && c.border !== undefined) { c.color = "transparent"; c.border.width = 0; c.gradient = null }
+                    keepText(c)
+                    watch(c)
+                } else c.visible = false
+            }
+        }
+        property var watched: []
+        function watch(o) { if (watched.indexOf(o) >= 0) return; watched.push(o)
+                            var me = textLoader
+                            o.childrenChanged.connect(function () { try { if (me && me.item) me.keepText(o) } catch (e) {} }) }
+        onLoaded: { watched = []; keepText(item); watch(item) }
+    }
     // Background pattern, glow bloom and scan lines for every dial shape that does not draw its own (arc, wing, twin, stepped, artwork).
     // The plain round drawn dial has its own versions inside dialC.
     // S3g: every gauge type (not only dials) gets the face overlays (pattern, scan lines), cut to its own shape
@@ -602,7 +710,7 @@ WidgetBase {
     Item {
         id: ovl
         anchors.fill: parent
-        z: g.layerZ("texture", 0)
+        z: g.lz("texture")
         transform: Translate { x: g.bodyX; y: g.bodyY }
         visible: g.dialOverlay && g.pTexture === "scan"       // S3g: only when there are scan lines to show
         Canvas {                          // scan lines (S3: inside the element's own outline)
@@ -627,7 +735,7 @@ WidgetBase {
         id: pcv1
         anchors.fill: parent
         transform: Translate { x: g.bodyX; y: g.bodyY }   // S3g: tilts with the gauge
-        z: g.pBgLayer === "under" ? -1 : 45
+        z: g.lz("pattern")
         visible: g.dialOverlay && g.pBg !== "plain"
         onPaint: {
             var c = getContext("2d"); c.reset()
@@ -646,6 +754,7 @@ WidgetBase {
         id: sheenCv
         anchors.fill: parent
         transform: Translate { x: g.bodyX; y: g.bodyY }
+        z: g.lz("gauge") + 1
         visible: g.lit3d && ["bar", "vbar", "segments", "arc"].indexOf(g.style) >= 0
         readonly property var key: [g.rich, g.bgShape, g.mirrorX, g.mirrorY, width, height, visible]
         onKeyChanged: requestPaint()
@@ -668,6 +777,12 @@ WidgetBase {
     readonly property string pTilt: cl.tilt || "off"
     readonly property real tiltA: pTilt === "left" ? -16 : (pTilt === "right" ? 16 : 0)     // S3g: every layer of the gauge tilts together
     // S3g: each effect has its own layer: "under" (below the gauge's own drawing) or "over" (above it); "" keeps its usual place
+    // S3k: the gauge's own layers, bottom to top (GaugeLayers.js): z of a part
+    readonly property string layerKey: JSON.stringify([cl.order || null, cl.bglayer || "", cl.shiftlayer || "", cl.fxlayer || "", tx.layer || "",
+                                                       cl.layer_glow || "", cl.layer_texture || "", cl.layer_glass || "", cl.layer_vignette || "",
+                                                       cl.layer_shimmer || "", cl.layer_trail || "", cl.layer_peak || ""])
+    readonly property var layerZs: { var k = layerKey, o = {}; GL.parts.forEach(function (p) { o[p] = GL.z(g.cl, g.tx, p) }); return o }
+    function lz(p) { return layerZs[p] || 0 }
     function layerZ(part, usual) {
         var v = cl["layer_" + part]
         if (v === undefined || v === "") v = (part === "glass" || part === "vignette" || part === "shimmer") ? (cl.fxlayer || "") : ""
@@ -675,7 +790,7 @@ WidgetBase {
     }
     readonly property string pTrail: cl.trail || "off"
     readonly property string pPeak: cl.peak || "off"
-    readonly property string pShift: cl.shift || "off"
+    readonly property string pShift: cl.shift || (style === "shift" ? "leds" : "off")      // S3k: the Shift lights gauge type has them on
     readonly property real zShift: cl.shiftlayer === "under" ? -1 : 41
     readonly property real zFx: cl.fxlayer === "under" ? -1 : 40
     readonly property bool shOuter: (cl.shiftside || "outer") === "outer"
@@ -702,12 +817,13 @@ WidgetBase {
     readonly property real shiftPoint: spec.shift > 0 ? spec.shift : spec.red
     readonly property real shiftFrac: shiftPoint > 0 ? Math.max(0.2, Math.min(1, (shiftPoint - spec.min) / (spec.max - spec.min))) : 1
     readonly property bool atLimit: cfg.type === "rpm" && !stale && shiftPoint > 0 && value >= shiftPoint
-    Timer { interval: 110; repeat: true; running: g.atLimit && g.pShift !== "off" && !Config.reduceMotion; onTriggered: g.shiftBlink = !g.shiftBlink; onRunningChanged: if (!running) g.shiftBlink = false }
+    Timer { interval: Math.round(500 / g.shRate); repeat: true; running: g.atLimit && g.pShift !== "off" && g.shFlash !== "off" && !Config.reduceMotion
+            onTriggered: g.shiftBlink = !g.shiftBlink; onRunningChanged: if (!running) g.shiftBlink = false }
     // S3g: glass and edge shading each have their own layer (they shared one before)
     Item {
         id: glassLayer
         anchors.fill: parent
-        z: g.layerZ("glass", 40)
+        z: g.lz("glass")
         enabled: false
         clip: true
         visible: g.pGlass !== "off"
@@ -721,7 +837,7 @@ WidgetBase {
             onPaint: {
                 var c = getContext("2d"); c.reset()
                 if (width < 4 || height < 4) return
-                var f = FX.geom(g.bgShape, width, height)
+                var f = g.faceGeom(width, height)
                 c.save(); g.regionPath(c, width, height, false); c.clip()
                 var gr = c.createLinearGradient(0, f.y, 0, f.y + f.h)
                 gr.addColorStop(0, Qt.rgba(1, 1, 1, g.pGlass === "strong" ? 0.30 : 0.14)); gr.addColorStop(0.5, Qt.rgba(1, 1, 1, 0))
@@ -734,7 +850,7 @@ WidgetBase {
     Item {
         id: vigLayer
         anchors.fill: parent
-        z: g.layerZ("vignette", 40)
+        z: g.lz("vignette")
         enabled: false
         clip: true
         visible: g.pVig !== "off"
@@ -752,6 +868,7 @@ WidgetBase {
             faceShape: g.bgShape
             redrawKey: [g.mirrorX, g.mirrorY]
             pathFn: function (c, w, h) { g.regionPath(c, w, h, false) }
+        geomFn: function (w, h) { return g.faceGeom(w, h) }
             readonly property color behind: g.cfg.bare === true ? Theme.bg
                                           : ((g.cfg.palette || "") !== "" && g.cfg.cols && g.cfg.cols.card !== undefined ? g.cfg.cols.card : Theme.card)
             tone: tn === "dark" ? "#000000"
@@ -763,7 +880,7 @@ WidgetBase {
     Item {
         id: fxLayer                                   // the light sweep
         anchors.fill: parent
-        z: g.layerZ("shimmer", 40)
+        z: g.lz("shimmer")
         enabled: false
         clip: true
         visible: g.pShim !== "off"
@@ -817,7 +934,7 @@ WidgetBase {
         id: trailLayer
         anchors.centerIn: parent
         width: Math.min(parent.width, parent.height); height: width
-        z: g.layerZ("trail", 39)
+        z: g.lz("trail")
         visible: g.pTrail !== "off" && g.roundShape
         Repeater {
             model: 3
@@ -839,7 +956,7 @@ WidgetBase {
         id: peakLayer
         anchors.centerIn: parent
         width: Math.min(parent.width, parent.height); height: width
-        z: g.layerZ("peak", 39)
+        z: g.lz("peak")
         visible: g.pPeak === "on" && g.roundShape
         rotation: g.mirrorX < 0 ? 135 - 270 * g.peakF : -135 + 270 * g.peakF
         Rectangle {
@@ -848,8 +965,17 @@ WidgetBase {
             color: g.redZone
         }
     }
-    // shift lights follow the shape of the gauge: along the angled path, around the dial, along the wing / arc, or along the bar
+    // ---- S3k: shift lights, reworked. They follow the gauge's shape (the angled path, round the dial, along the
+    // wing / arc, beside the bar) or, as the Shift lights gauge type, fill their own box as a strip.
+    // cluster: shift (look), sh_n (how many), sh_from (rpm of the first light), sh_fill (up | ends | centre | travel | solo),
+    // sh_place (rpm: each at its own rpm on the scale | even: spread over the whole scale), shiftside (outer | inner),
+    // sh_size, sh_dist (in / out), sh_mid / sh_high (where amber and red start, share of the lit range),
+    // sh_flash (all: they all flash at the shift point | off: they stay lit), sh_rate (flashes a second),
+    // sh_unlit (dim | hide | outline), sh_glow (a glow round each lit light). Colours: shLow, shMid, shHigh, shFlash.
+    // The shift point itself is the Data tab's "Shift lights flash at" (or the danger point).
     readonly property string shiftShape: {
+        if (style === "shift") return "strip"
+        if (isBar) return "bar"
         if (style === "dial") {
             if (pArt.indexOf("step_") === 0 || pDial === "step") return "step"
             if (artShape === "wing" || pDial === "wing") return "wing"
@@ -860,62 +986,118 @@ WidgetBase {
         if (style === "arc") return "circle"
         return "line"
     }
-    // shift light types: leds = Pearls, bar = Blocks, ribbon = one continuous Ribbon, ticks = Spikes, beacon = Beacon (dark until the limit, then the whole strip flashes)
+    readonly property string shFill: cl.sh_fill ? cl.sh_fill : (shQty === "travel" ? "travel" : (shQty === "solo" ? "solo" : "up"))
     readonly property int shiftBase: pShift === "leds" ? 12 : (pShift === "bar" ? 24 : (pShift === "ribbon" ? 60 : (pShift === "ticks" ? 20 : (pShift === "beacon" ? 40 : 0))))
-    readonly property int shiftCount: shQty === "few" ? Math.round(shiftBase / 2) : (shQty === "travel" ? Math.max(shiftBase, 24) : (shQty === "solo" ? 1 : shiftBase))
+    readonly property int shiftCount: shFill === "solo" ? 1 : Math.max(2, Math.min(80, Math.round(num(cl.sh_n, shQty === "few" ? Math.round(shiftBase / 2) : (shFill === "travel" ? Math.max(shiftBase, 24) : shiftBase)))))
     readonly property real shiftT0: pShift === "leds" ? 0.55 : (pShift === "ticks" ? 0.5 : (pShift === "beacon" ? 0.7 : 0.45))
-    readonly property real shiftBig: shQty === "solo" ? 2.2 : 1
-    readonly property real shiftW: shiftBig * (pShift === "leds" ? 1 : (pShift === "bar" ? 1.8 : (pShift === "ribbon" ? (shQty === "few" ? 2.6 : 1.3) : (pShift === "ticks" ? 0.35 : 1.0))))
+    readonly property real shFromV: { var d = spec.min + (shiftPoint - spec.min) * shiftT0; var v = num(cl.sh_from, d)
+                                      return Math.max(spec.min, Math.min(shiftPoint - 1, v)) }
+    readonly property real shFromFrac: Math.max(0, Math.min(1, (shFromV - spec.min) / (spec.max - spec.min)))
+    readonly property string shPlace: style === "shift" ? "even" : (cl.sh_place || "rpm")
+    readonly property real shSize: Math.max(0.3, Math.min(3, num(cl.sh_size, 1)))
+    readonly property real shDist: Math.max(-1, Math.min(1, num(cl.sh_dist, 0)))
+    readonly property real shMid: Math.max(0, Math.min(1, num(cl.sh_mid, 0.7)))
+    readonly property real shHigh: Math.max(shMid, Math.min(1, num(cl.sh_high, 0.85)))
+    readonly property string shFlash: cl.sh_flash || "all"
+    readonly property real shRate: Math.max(1, Math.min(15, num(cl.sh_rate, 4.5)))
+    readonly property string shUnlit: cl.sh_unlit || (pShift === "beacon" ? "dim" : "dim")
+    readonly property bool shGlow: cl.sh_glow === true
+    readonly property color shLow: pc("shLow", "#33DD66")
+    readonly property color shMidC: pc("shMid", "#FFB020")
+    readonly property color shHighC: pc("shHigh", "#FF3030")
+    readonly property color shFlashC: pc("shFlash", redZone)
+    // how far through the lit range the value is (0 at the first light, 1 at the shift point)
+    readonly property real shU: stale ? 0 : Math.max(0, Math.min(1, (value - shFromV) / Math.max(1, shiftPoint - shFromV)))
+    readonly property real shiftBig: shFill === "solo" ? 2.2 : 1
+    readonly property real shiftW: shiftBig * (pShift === "leds" ? 1 : (pShift === "bar" ? 1.8 : (pShift === "ribbon" ? 1.3 : (pShift === "ticks" ? 0.35 : 1.0))))
     readonly property real shiftH: shiftBig * (pShift === "leds" ? 1 : (pShift === "bar" ? 0.7 : (pShift === "ribbon" ? 0.7 : (pShift === "ticks" ? 2.4 : 0.9))))
-    // position of a light at fraction t of the scale: [x, y, rotation in degrees, size]
+    // the stage a light belongs to (lights in one stage come on together) and how many stages there are
+    readonly property int shStages: shFill === "ends" || shFill === "centre" ? Math.ceil(shiftCount / 2) : shiftCount
+    function shStage(i) {
+        var n = shiftCount
+        if (shFill === "ends") return Math.min(i, n - 1 - i)
+        if (shFill === "centre") return Math.ceil(n / 2) - 1 - Math.min(i, n - 1 - i)
+        return i
+    }
+    function shColour(f) { return f < shMid ? shLow : (f < shHigh ? shMidC : shHighC) }
+    // position of a light at fraction t (of the scale, or of the strip): [x, y, rotation in degrees, size]
     function shiftPos(t) {
-        var w = width, h = height, sz = Math.max(4, Math.min(w, h) * (pShift === "leds" ? 0.036 : 0.032)), x, y, rot, a, r, cx, cy
-        var k = shiftShape
-        if (k === "step") {
+        var w = width, h = height, sz = Math.max(4, Math.min(w, h) * (pShift === "leds" ? 0.036 : 0.032)) * shSize, x, y, rot, a, r, cx, cy
+        var k = shiftShape, out = shDist * sz * 4
+        if (k === "strip") {
+            var across = w >= h
+            sz = Math.max(4, (across ? Math.min(h * 0.8, w / Math.max(1, shiftCount) * 0.7) : Math.min(w * 0.8, h / Math.max(1, shiftCount) * 0.7))) * shSize / Math.max(shiftW, 0.6) / shiftBig * (shFill === "solo" ? 0.7 : 1)
+            if (across) { x = w * (0.04 + 0.92 * t); y = h / 2 + shDist * h * 0.4; rot = 0 }
+            else { x = w / 2 + shDist * w * 0.4; y = h * (0.96 - 0.92 * t); rot = 90 }
+        } else if (k === "bar") {
+            var B = barBox(w, h), p = barPt(B, Math.max(0, Math.min(1, t)), shOuter ? 1 : 0)
+            var n0 = B.up ? [shOuter ? 1 : -1, 0] : [0, shOuter ? -1 : 1], gap = sz * 1.3 + out
+            x = p[0] + n0[0] * gap; y = p[1] + n0[1] * gap; rot = B.up ? 90 : 0
+        } else if (k === "step") {
             var pad0 = Math.max(3, h * 0.07) * 0.7, topY = Math.max(3, h * 0.07) * 2.3 + h * 0.05     // S3g: as stepC draws it
             var P = [[pad0, h - pad0], [w * 0.34, topY], [w - pad0, topY]]
             var dx = P[1][0] - P[0][0], dy = P[1][1] - P[0][1], l1 = Math.sqrt(dx * dx + dy * dy), l2 = P[2][0] - P[1][0], d = t * (l1 + l2)
-            var lw = Math.max(3, h * 0.07), off = (shOuter ? -1 : 1) * lw * 1.5, ux, uy, bx, by
+            var lw = Math.max(3, h * 0.07), off = (shOuter ? -1 : 1) * (lw * 1.5 + out), ux, uy, bx, by
             if (d <= l1) { ux = dx / l1; uy = dy / l1; bx = P[0][0] + ux * d; by = P[0][1] + uy * d }
             else { ux = 1; uy = 0; bx = P[1][0] + (d - l1); by = P[1][1] }
             x = bx - uy * off; y = by + ux * off
             rot = Math.atan2(uy, ux) * 180 / Math.PI
         } else if (k === "line") {
-            x = w * (0.1 + 0.8 * t); y = shOuter ? h * 0.96 : h * 0.96 - sz * 3; rot = 0
+            x = w * (0.1 + 0.8 * t); y = (shOuter ? h * 0.96 : h * 0.96 - sz * 3) - out; rot = 0
         } else {
             if (k === "wing") { cx = w / 2; cy = h * 0.97; r = Math.min(w * 0.47, h * 0.85) - (shOuter ? 0 : sz * 3); a = (195 + 150 * t) * Math.PI / 180 }
             else if (k === "semi") { cx = w / 2; cy = h * 0.9; r = Math.min(w * 0.47, h * 0.82) - (shOuter ? 0 : sz * 3); a = (180 + 180 * t) * Math.PI / 180 }
             else { cx = w / 2; cy = h / 2; r = Math.min(w, h) * 0.5 - (shOuter ? sz * 0.6 : sz * 3.4); a = (-225 + 270 * t) * Math.PI / 180 }
+            r += out
             x = cx + r * Math.cos(a); y = cy + r * Math.sin(a); rot = a * 180 / Math.PI + 90
         }
         if (mirrorX < 0) { x = w - x; rot = 180 - rot }
+        if (mirrorY < 0) { y = h - y; rot = -rot }
         return [x, y, rot, sz]
     }
-    Item {                                            // shift lights (rpm only): green, amber, red; all flash red at the limit
+    Item {                                            // shift lights (rpm only)
         id: shiftLayer
         anchors.fill: parent
         transform: Translate { x: g.bodyX; y: g.bodyY }
-        z: g.zShift
+        z: g.lz("shift")
         visible: g.pShift !== "off" && g.cfg.type === "rpm"
         Repeater {
-            model: g.shiftCount
-            delegate: Rectangle {
-                readonly property real fs: g.shiftFrac
-                readonly property real t0: g.shiftT0 * fs
-                readonly property real u: g.shQty === "solo" ? 0.9 : (index + 0.5) / g.shiftCount
-                readonly property real tt: g.shQty === "solo" ? fs * 0.96 : t0 + (fs - t0) * u
-                readonly property real step: (fs - t0) / g.shiftCount
-                readonly property real uf: Math.max(0, Math.min(1, (g.dfrac - t0) / (fs - t0)))   // how far through the lit range the needle is
+            model: shiftLayer.visible ? g.shiftCount : 0
+            delegate: Item {
+                id: sl
+                required property int index
+                readonly property int stage: g.shStage(index)
+                readonly property real sf: (stage + 0.5) / g.shStages                    // this light's place in the lit range
+                readonly property real tt: g.shPlace === "even" ? (index + 0.5) / g.shiftCount
+                                           : g.shFromFrac + (g.shiftFrac - g.shFromFrac) * (g.shFill === "solo" ? 0.96 : (index + 0.5) / g.shiftCount)
                 readonly property var p: g.shiftPos(tt)
-                readonly property bool on: g.stale ? false : (g.shQty === "solo" ? g.dfrac >= t0 : (g.shQty === "travel" ? Math.abs(g.dfrac - tt) <= step * 0.75 : (g.pShift !== "beacon" && g.dfrac >= tt - 0.5 * step)))
-                readonly property bool lit: g.atLimit ? g.shiftBlink : on
-                readonly property real cu: g.shQty === "solo" ? uf : u
-                width: p[3] * g.shiftW
-                height: p[3] * g.shiftH
+                readonly property bool on: g.stale ? false
+                                           : (g.pShift === "beacon" ? false
+                                           : (g.shFill === "solo" ? g.value >= g.shFromV
+                                           : (g.shFill === "travel" ? Math.min(g.shStages - 1, Math.floor(g.shU * g.shStages)) === stage && g.value >= g.shFromV
+                                           : g.shU >= sf - 0.5 / g.shStages && g.value >= g.shFromV)))
+                readonly property bool flashing: g.atLimit && g.shFlash !== "off"
+                readonly property bool lit: flashing ? g.shiftBlink : (g.atLimit ? true : on)
+                readonly property color litCol: flashing ? g.shFlashC : (g.shFill === "solo" ? g.shColour(g.shU) : g.shColour(sf))
+                width: p[3] * g.shiftW; height: p[3] * g.shiftH
                 x: p[0] - width / 2; y: p[1] - height / 2
                 rotation: p[2]
-                radius: g.pShift === "leds" ? width / 2 : (g.pShift === "ribbon" ? 0 : 1)
-                color: !lit ? Qt.rgba(1, 1, 1, g.pShift === "beacon" ? 0.05 : 0.10) : (g.atLimit ? g.redZone : (cu < 0.7 ? "#33DD66" : (cu < 0.85 ? "#FFB020" : "#FF3030")))
+                Rectangle {                                // glow round a lit light
+                    visible: g.shGlow && sl.lit
+                    anchors.centerIn: parent
+                    width: parent.width + parent.height * 1.6; height: parent.height * 2.6
+                    radius: height / 2
+                    color: sl.litCol
+                    opacity: 0.28
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: g.pShift === "leds" ? width / 2 : (g.pShift === "ribbon" ? 0 : 1)
+                    visible: sl.lit || g.shUnlit !== "hide"
+                    color: sl.lit ? sl.litCol : (g.shUnlit === "outline" ? "transparent" : Qt.rgba(1, 1, 1, g.pShift === "beacon" ? 0.05 : 0.10))
+                    border.width: !sl.lit && g.shUnlit === "outline" ? Math.max(1, Math.min(width, height) * 0.14) : 0
+                    border.color: Qt.rgba(1, 1, 1, 0.3)
+                }
             }
         }
     }
@@ -967,102 +1149,180 @@ WidgetBase {
         }
     }
 
-    // ---------------------------------------------------------------- bar
-    Gradient {
-        id: glossGrad
-        GradientStop { position: 0.0; color: Qt.lighter(g.tickColor, 1.5) }
-        GradientStop { position: 0.5; color: g.tickColor }
-        GradientStop { position: 1.0; color: Qt.darker(g.tickColor, 1.5) }
-    }
+
+    // ---------------------------------------------------------------- S3k: Shift lights gauge type: only the lights
+    // (drawn by shiftLayer across the whole box) and, if switched on in the Text tab, the rpm and its label
     Component {
-        id: barC
+        id: shiftOnlyC
         Item {
+            FitText {
+                visible: g.tVal
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                anchors.centerIn: parent
+                width: parent.width * 0.5; height: parent.height * 0.5
+                horizontalAlignment: Text.AlignHCenter
+                font.bold: true
+                text: g.valueText
+                color: g.valueColor
+            }
             FitText {
                 isLabel: true
                 visible: g.tLab
                 scale: g.tScale
                 offX: g.tDx * g.width; offY: g.tDy * g.height
-                anchors { left: parent.left; top: parent.top }
-                width: parent.width * 0.55
-                height: parent.height * 0.5
-                text: g.labelOut
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
+                width: parent.width * 0.4; height: parent.height * 0.2
+                horizontalAlignment: Text.AlignHCenter
+                text: g.labelOut + "  " + g.unitText
+                color: g.labelColor
+            }
+        }
+    }
+    // ---------------------------------------------------------------- S3k: the one Bar
+    // Flat, rising ramp, LED blocks, hairline, slanted; lying down (label and value above it) or upright
+    // (value above, label below). Everything is drawn from barPath, so the face effects use the very same outline.
+    Component {
+        id: barAllC
+        Item {
+            id: baRoot
+            readonly property bool up: g.barUp
+            readonly property var box: { var b = g.barBox(width, height); return b }
+            readonly property real textH: Math.min(height * 0.5, Math.max(height * 0.18, box.y - height * 0.04))
+            FitText {
+                isLabel: true
+                visible: g.tLab
+                scale: g.tScale
+                offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: 0; y: baRoot.up ? baRoot.height * 0.83 : 0
+                width: baRoot.up ? baRoot.width : baRoot.width * 0.55
+                height: baRoot.up ? baRoot.height * 0.17 : baRoot.textH
+                horizontalAlignment: baRoot.up ? Text.AlignHCenter : Text.AlignLeft
+                text: baRoot.up ? g.labelOut + " " + g.unitText : g.labelOut
                 color: g.labelColor
             }
             FitText {
                 visible: g.tVal
                 scale: g.tScale
                 offX: g.tDx * g.width; offY: g.tDy * g.height
-                anchors { right: parent.right; top: parent.top }
-                width: parent.width * 0.45
-                height: parent.height * 0.5
-                horizontalAlignment: Text.AlignRight
+                x: baRoot.up ? 0 : baRoot.width * 0.55; y: 0
+                width: baRoot.up ? baRoot.width : baRoot.width * 0.45
+                height: baRoot.up ? baRoot.height * 0.18 : baRoot.textH
+                horizontalAlignment: baRoot.up ? Text.AlignHCenter : Text.AlignRight
                 font.bold: true
-                text: g.valueText + " " + g.unitText
+                text: baRoot.up ? g.valueText : g.valueText + " " + g.unitText
                 color: g.valueColor
             }
-            Rectangle {
-                id: track
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: parent.height * 0.3
-                radius: height / 2
-                color: g.pBarTrack === "outline" ? "transparent" : g.dimColor
-                border.color: g.dimColor
-                border.width: g.pBarTrack === "outline" ? Math.max(1, height * 0.1) : 0
-                Rectangle {
-                    height: parent.height
-                    radius: height / 2
-                    width: parent.width * g.dfrac
-                    visible: width > 1
-                    color: g.lit3d ? "transparent" : g.tickColor
-                    gradient: g.lit3d ? glossGrad : null
-                    opacity: g.flash
-                }
-                Item {                       // bar marks part: ticks / numbers along the bar
-                    anchors.fill: parent
-                    visible: g.pBarMarks !== "none"
-                    Repeater {
-                        model: 11
-                        delegate: Rectangle {
-                            required property int index
-                            x: track.width * index / 10 - width / 2
-                            width: Math.max(1, track.height * 0.06)
-                            height: track.height * (index % 5 === 0 ? 0.55 : 0.3)
-                            y: track.height - height
-                            color: Theme.bg
-                            opacity: 0.8
+            // what does not move: the empty bar, the danger zone, marks and numbers, the extra marker
+            Canvas {
+                id: baTrack
+                anchors.fill: parent
+                readonly property string key: [g.barShape, g.barUp, width, height, g.limKey, g.segKey, g.pBarTrack, g.pBarMarks,
+                                               "" + g.dimColor, "" + g.redZone, "" + g.markColor, "" + Theme.bg, g.mirrorX, g.mirrorY].join("|")
+                onKeyChanged: requestPaint()
+                onPaint: {
+                    var c = getContext("2d"); c.reset()
+                    var w = width, h = height
+                    if (w < 4 || h < 4) return
+                    var B = g.barBox(w, h), s = g.barShape, L = B.up ? B.h : B.w, T = B.up ? B.w : B.h
+                    var redF = g.spec.red >= 0 ? Math.max(0, Math.min(1, (g.spec.red - g.spec.min) / (g.maxV - g.spec.min))) : -1
+                    function band(a, b, kind) { c.beginPath(); g.barPath(c, w, h, a, b, kind || "track") }
+                    var dim = g.dimColor
+                    if (s === "blocks") {                       // the unlit blocks
+                        var n = g.segN > 0 ? g.segN : 24, gp = L * 0.012 * (g.segGap / 0.25), bl = (L - (n - 1) * gp) / n
+                        c.fillStyle = "" + Qt.tint(Theme.light ? "#FFFFFF" : "#000000", Qt.rgba(dim.r, dim.g, dim.b, 0.9))
+                        for (var i = 0; i < n; ++i) { var u0 = i * (bl + gp) / L; band(u0, u0 + bl / L); c.fill() }
+                    } else if (s === "flat" && g.pBarTrack === "outline") {
+                        band(0, 1); c.strokeStyle = "" + dim; c.lineWidth = Math.max(1, T * 0.1); c.stroke()
+                    } else { band(0, 1); c.fillStyle = "" + dim; c.fill() }
+                    if (s === "line") {                         // ticks beside the hairline
+                        c.fillStyle = "" + dim
+                        for (var t = 0; t <= 10; ++t) {
+                            var tl = t % 5 === 0 ? 0.4 : 0.22, tw = Math.max(1, T * 0.05) / L
+                            c.beginPath()
+                            var q0 = g.barPt(B, Math.max(0, t / 10 - tw / 2), 0.38 - tl), q1 = g.barPt(B, Math.min(1, t / 10 + tw / 2), 0.38)
+                            c.rect(Math.min(q0[0], q1[0]), Math.min(q0[1], q1[1]), Math.max(1, Math.abs(q1[0] - q0[0])), Math.max(1, Math.abs(q1[1] - q0[1])))
+                            c.fill()
                         }
                     }
-                    Repeater {
-                        model: g.pBarMarks === "numbers" ? g.nLab(5) + 1 : 0
-                        delegate: Text {
-                            id: bn
-                            required property int index
-                            transform: Scale { origin.x: bn.width / 2; origin.y: bn.height / 2; xScale: g.mirrorX; yScale: g.mirrorY }
-                            width: track.height * 1.6; height: track.height * 0.6
-                            x: Math.max(0, Math.min(track.width - width, track.width * index / g.nLab(5) - width / 2))
-                            y: 0
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            font.pixelSize: Math.max(6, track.height * 0.5)
-                            text: g.maxV >= 1000 ? "" + Math.round((g.spec.min + (g.maxV - g.spec.min) * index / g.nLab(5)) / 100) / 10 : "" + Math.round(g.spec.min + (g.maxV - g.spec.min) * index / g.nLab(5))
-                            color: Theme.bg
-                        }
+                    if (redF >= 0) {                            // the danger zone: a band on the solid shapes, a line on the thin ones
+                        if (s === "slant" || s === "ramp") { band(redF, 1); c.fillStyle = Qt.rgba(g.redZone.r, g.redZone.g, g.redZone.b, 0.4); c.fill() }
+                        else if (s !== "blocks") { var rw = Math.max(2, T * 0.14) / L; band(Math.min(1 - rw, redF), Math.min(1, redF + rw), "region")
+                                                   c.fillStyle = Qt.rgba(g.redZone.r, g.redZone.g, g.redZone.b, 0.85); c.fill() }
+                    }
+                    if (g.markFrac >= 0) {
+                        var mw = Math.max(2, T * 0.12) / L
+                        band(Math.max(0, g.markFrac - mw / 2), Math.min(1, g.markFrac + mw / 2), s === "line" ? "region" : "track")
+                        c.fillStyle = "" + g.markColor; c.fill()
                     }
                 }
-                Rectangle {          // the extra marker
-                    visible: g.markFrac >= 0
-                    x: track.width * g.markFrac - width / 2
-                    width: Math.max(2, track.height * 0.12)
-                    height: track.height
-                    color: g.markColor
-                }
-                Rectangle {          // start of the red zone
-                    visible: g.spec.red >= 0
-                    x: track.width * Math.max(0, Math.min(1, (g.spec.red - g.spec.min) / (g.maxV - g.spec.min)))
-                    width: Math.max(2, track.height * 0.15)
-                    height: track.height
-                    color: g.redZone
-                    opacity: 0.8
+            }
+            // what moves: the lit part (and the hairline's marker)
+            Canvas {
+                id: baFill
+                anchors.fill: parent
+                opacity: g.flash
+                readonly property string key: [g.barShape, g.barUp, width, height, Math.round(g.dfrac * 1000), g.segKey, g.lit3d, g.stale,
+                                               "" + g.tickColor, "" + g.mainColor, g.limKey, g.pBarMarks, "" + Theme.bg, g.mirrorX, g.mirrorY].join("|")
+                onKeyChanged: requestPaint()
+                onPaint: {
+                    var c = getContext("2d"); c.reset()
+                    var w = width, h = height, f = g.dfrac
+                    if (w < 4 || h < 4) return
+                    var B = g.barBox(w, h), s = g.barShape, L = B.up ? B.h : B.w, T = B.up ? B.w : B.h
+                    function band(a, b, kind) { c.beginPath(); g.barPath(c, w, h, a, b, kind || "track") }
+                    function lit(col) {                       // gloss across the bar when Depth is on
+                        if (!g.lit3d) return "" + col
+                        var p0 = g.barPt(B, 0, 1), p1 = g.barPt(B, 0, 0)
+                        var gr = c.createLinearGradient(p0[0], p0[1], p1[0], p1[1])
+                        gr.addColorStop(0, Qt.lighter(col, 1.5)); gr.addColorStop(0.5, col); gr.addColorStop(1, Qt.darker(col, 1.5))
+                        return gr
+                    }
+                    if (s === "blocks") {
+                        if (g.stale) return
+                        var n = g.segN > 0 ? g.segN : 24, gp = L * 0.012 * (g.segGap / 0.25), bl = (L - (n - 1) * gp) / n
+                        var redF = g.spec.red >= 0 ? (g.spec.red - g.spec.min) / (g.maxV - g.spec.min) : 2
+                        for (var i = 0; i < n; ++i) {
+                            var pos = (i + 1) / n
+                            if (pos - 0.5 / n > f) break
+                            var u0 = i * (bl + gp) / L
+                            band(u0, u0 + bl / L); c.fillStyle = lit(pos > redF ? g.segRed : g.tickColor); c.fill()
+                        }
+                        return
+                    }
+                    if (s === "line") {
+                        if (f > 0.002) { c.beginPath(); var q0 = g.barPt(B, 0, 0.44), q1 = g.barPt(B, f, 0.56)
+                                         c.rect(Math.min(q0[0], q1[0]), Math.min(q0[1], q1[1]), Math.abs(q1[0] - q0[0]), Math.abs(q1[1] - q0[1]))
+                                         c.fillStyle = "" + g.tickColor; c.fill() }
+                        var mk = Math.max(3, T * 0.12) / L
+                        band(Math.max(0, f - mk / 2), Math.min(1, f + mk / 2), "region"); c.save(); c.clip()
+                        c.beginPath(); var r0 = g.barPt(B, Math.max(0, f - mk / 2), 0.15), r1 = g.barPt(B, Math.min(1, f + mk / 2), 1)
+                        c.rect(Math.min(r0[0], r1[0]), Math.min(r0[1], r1[1]), Math.abs(r1[0] - r0[0]), Math.abs(r1[1] - r0[1]))
+                        c.fillStyle = "" + g.mainColor; c.fill(); c.restore()
+                        return
+                    }
+                    if (f >= 0.004) { band(0, f); c.fillStyle = lit(g.tickColor); c.fill() }
+                    // marks along the flat bar sit over the lit part and the empty part alike
+                    if (s === "flat" && g.pBarMarks !== "none") {      // marks along the flat bar
+                        c.fillStyle = Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.8)
+                        for (var m = 0; m <= 10; ++m) {
+                            var ml = m % 5 === 0 ? 0.55 : 0.3, mt = Math.max(1, T * 0.06) / L
+                            var a0 = g.barPt(B, Math.max(0, m / 10 - mt / 2), 0), a1 = g.barPt(B, Math.min(1, m / 10 + mt / 2), ml)
+                            c.fillRect(Math.min(a0[0], a1[0]), Math.min(a0[1], a1[1]), Math.abs(a1[0] - a0[0]), Math.abs(a1[1] - a0[1]))
+                        }
+                        if (g.pBarMarks === "numbers") {
+                            var nn = g.nLab(5), cw = (g.maxV >= 1000 ? 3 : ("" + Math.round(g.maxV)).length) * 0.62
+                            var fs = Math.max(6, Math.min(T * 0.5, L / (nn + 1) / cw))
+                            c.font = "bold " + Math.round(fs) + "px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"
+                            c.fillStyle = "" + Theme.bg
+                            for (var k = 0; k <= nn; ++k) {
+                                var v = g.spec.min + (g.maxV - g.spec.min) * k / nn
+                                var tx = g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v)
+                                var uu = Math.max(fs * 0.9 / L, Math.min(1 - fs * 0.9 / L, k / nn)), pp = g.barPt(B, uu, 0.68)
+                                g.readableText(c, tx, pp[0], pp[1])
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1146,7 +1406,7 @@ WidgetBase {
                 }
                 Item {                        // dial background part
                     anchors.fill: parent
-                    z: g.pBgLayer === "top" ? 50 : (g.pBgLayer === "under" ? -1 : 0)
+                    z: g.lz("pattern") < g.lz("gauge") ? -1 : 50       // S3k: the face pattern below or above the dial drawing
                     visible: g.dialSrc === "" && g.pBg !== "plain"
                     Canvas {
                         id: pcv4
@@ -1322,8 +1582,9 @@ WidgetBase {
                         var col = g.mainColor
                         var lw = k === "bar" ? w * 0.04 : (k === "line" ? w * 0.014 : w * 0.02)
                         var tail = g.needleIn > 0 ? -w * g.needleIn : w * 0.04       // S3g: a needle that starts away from the centre has no tail
-                        function body(width_, a) {
-                            c.strokeStyle = Qt.rgba(col.r, col.g, col.b, a)
+                        function body(width_, a, cc) {
+                            if (!cc) cc = col
+                            c.strokeStyle = Qt.rgba(cc.r, cc.g, cc.b, a)
                             c.lineWidth = width_
                             c.lineCap = k === "bar" ? "butt" : "round"
                             c.beginPath(); c.moveTo(cx, cy + tail); c.lineTo(cx, cy - L); c.stroke()
@@ -1338,7 +1599,7 @@ WidgetBase {
                         if (gl !== "off") {
                             var m = gl === "strong" ? [3, 0.30, 6, 0.15, 9, 0.07] : [2.5, 0.18, 4, 0.08]
                             for (var i = m.length - 2; i >= 0; i -= 2)
-                                body(lw * m[i], m[i + 1])
+                                body(lw * m[i], m[i + 1], g.glowColor)
                         }
                         if (k === "blade") {
                             c.fillStyle = Qt.rgba(col.r, col.g, col.b, 1)
@@ -1370,6 +1631,7 @@ WidgetBase {
                         function onMainColorChanged() { needleCv.requestPaint() }
                         function onPNeedleChanged() { needleCv.requestPaint() }
                         function onPGlowChanged() { needleCv.requestPaint() }
+                        function onGlowColorChanged() { needleCv.requestPaint() }
                         function onPDepthChanged() { needleCv.requestPaint() }
                         function onNeedleInChanged() { needleCv.requestPaint() } function onNeedleOutChanged() { needleCv.requestPaint() }
                     }
@@ -1534,6 +1796,7 @@ WidgetBase {
                                                 if (g.segN <= 0 || k !== cv.litN) { cv.litN = k; cv.requestPaint() } }
                     function onLimKeyChanged() { cv.requestPaint() }
                     function onMainColorChanged() { cv.requestPaint() }
+                    function onGlowColorChanged() { cv.requestPaint() } function onGlowOnChanged() { cv.requestPaint() }
                     function onStaleChanged() { cv.requestPaint() }
                     function onSegKeyChanged() { cv.litN = -1; cv.requestPaint() }              // S3g: segments
                 }
@@ -1565,116 +1828,8 @@ WidgetBase {
     }
 
     // ---------------------------------------------------------------- segments (shift-light / LED bar)
-    Component {
-        id: segC
-        Item {
-            id: segRoot
-            readonly property int n: g.segN > 0 ? g.segN : 24                 // S3g: the segment settings apply here too
-            FitText {
-                isLabel: true
-                visible: g.tLab
-                scale: g.tScale
-                offX: g.tDx * g.width; offY: g.tDy * g.height
-                anchors { left: parent.left; top: parent.top }
-                width: parent.width * 0.5; height: parent.height * 0.34
-                text: g.labelOut
-                color: g.labelColor
-            }
-            FitText {
-                visible: g.tVal
-                scale: g.tScale
-                offX: g.tDx * g.width; offY: g.tDy * g.height
-                anchors { right: parent.right; top: parent.top }
-                width: parent.width * 0.5; height: parent.height * 0.4
-                horizontalAlignment: Text.AlignRight
-                font.bold: true
-                text: g.valueText + " " + g.unitText
-                color: g.valueColor
-            }
-            Row {
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: parent.height * 0.5 * Math.min(1.8, g.segW)
-                spacing: width * 0.012 * (g.segGap / 0.25)
-                Repeater {
-                    model: segRoot.n
-                    delegate: Rectangle {
-                        required property int index
-                        readonly property real pos: (index + 1) / segRoot.n
-                        readonly property bool inRed: g.spec.red >= 0 && pos > (g.spec.red - g.spec.min) / (g.maxV - g.spec.min)
-                        readonly property bool lit: !g.stale && pos - 0.5 / segRoot.n <= g.dfrac
-                        width: (segRoot.width - (segRoot.n - 1) * segRoot.width * 0.012 * (g.segGap / 0.25)) / segRoot.n
-                        height: parent.height
-                        radius: width * 0.25
-                        color: lit ? (inRed ? g.segRed : g.tickColor)
-                                   : Qt.tint(Theme.light ? "#FFFFFF" : "#000000", Qt.rgba(g.dimColor.r, g.dimColor.g, g.dimColor.b, 0.9))
-                        opacity: lit ? g.flash : 1
-                    }
-                }
-            }
-        }
-    }
 
     // ---------------------------------------------------------------- vbar (upright thermometer)
-    Component {
-        id: vbarC
-        Item {
-            id: vbRoot
-            FitText {
-                visible: g.tVal
-                scale: g.tScale
-                offX: g.tDx * g.width; offY: g.tDy * g.height
-                anchors { left: parent.left; right: parent.right; top: parent.top }
-                height: parent.height * 0.18
-                horizontalAlignment: Text.AlignHCenter
-                font.bold: true
-                text: g.valueText
-                color: g.valueColor
-                opacity: g.flash
-            }
-            Rectangle {
-                id: vTrack
-                anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; bottom: parent.bottom
-                          topMargin: parent.height * 0.21; bottomMargin: parent.height * 0.2 }
-                width: Math.min(parent.width * 0.4, parent.height * 0.14)
-                radius: width / 2
-                color: g.dimColor
-                Rectangle {
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                    height: parent.height * g.dfrac
-                    visible: height > 1
-                    radius: width / 2
-                    color: g.mainColor
-                    opacity: g.flash
-                }
-                Rectangle {                                  // the extra marker
-                    visible: g.markFrac >= 0
-                    anchors { left: parent.left; right: parent.right }
-                    y: parent.height * (1 - g.markFrac) - height / 2
-                    height: Math.max(2, parent.width * 0.1)
-                    color: g.markColor
-                }
-                Rectangle {                                  // start of the red zone
-                    visible: g.spec.red >= 0
-                    anchors { left: parent.left; right: parent.right }
-                    y: parent.height * (1 - Math.max(0, Math.min(1, (g.spec.red - g.spec.min) / (g.maxV - g.spec.min))))
-                    height: Math.max(2, parent.width * 0.12)
-                    color: g.redZone
-                    opacity: 0.85
-                }
-            }
-            FitText {
-                isLabel: true
-                visible: g.tLab
-                scale: g.tScale
-                offX: g.tDx * g.width; offY: g.tDy * g.height
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: parent.height * 0.17
-                horizontalAlignment: Text.AlignHCenter
-                text: g.labelOut + " " + g.unitText
-                color: g.labelColor
-            }
-        }
-    }
 
     // ---------------------------------------------------------------- spark (last 60 seconds)
     Component {
@@ -1815,7 +1970,7 @@ WidgetBase {
                     var f = g.dfrac
                     if (f > 0.004) {
                         if (g.glowOn) {
-                            c.fillStyle = Qt.rgba(g.mainColor.r, g.mainColor.g, g.mainColor.b, g.pGlow === "strong" ? 0.28 : 0.16)
+                            c.fillStyle = Qt.rgba(g.glowColor.r, g.glowColor.g, g.glowColor.b, g.pGlow === "strong" ? 0.28 : 0.16)
                             band(0, f, R * 0.05)
                         }
                         c.fillStyle = "" + g.mainColor
@@ -1852,6 +2007,7 @@ WidgetBase {
                     target: g
                     function onDfracChanged() { wcv.requestPaint() } function onLimKeyChanged() { wcv.requestPaint() }
                     function onMainColorChanged() { wcv.requestPaint() }
+                    function onGlowColorChanged() { wcv.requestPaint() } function onGlowOnChanged() { wcv.requestPaint() }
                     function onStaleChanged() { wcv.requestPaint() }
                     function onPGlowChanged() { wcv.requestPaint() }
                 }
@@ -1977,7 +2133,7 @@ WidgetBase {
                     }
                     if (g.dfrac > 0.004) {
                         if (g.glowOn) {                            // S3g: the glow is part of the bar: soft wider strokes along the lit part
-                            var gs = g.pGlow === "strong" ? 1 : 0.6, gm = g.mainColor
+                            var gs = g.pGlow === "strong" ? 1 : 0.6, gm = g.glowColor
                             c.save(); c.lineCap = "round"
                             for (var gi = 2; gi >= 1; --gi)               // two strokes: light enough to draw on every value change
                                 stroke(g.dfrac, Qt.rgba(gm.r, gm.g, gm.b, gs * (0.08 + 0.08 * (2 - gi)) * (0.5 + 0.5 * g.dfrac)), lw * (1 + gi * (g.pGlow === "strong" ? 1.0 : 0.65)))
@@ -2019,6 +2175,7 @@ WidgetBase {
                     target: g
                     function onDfracChanged() { stcv.requestPaint() } function onLimKeyChanged() { stcv.requestPaint() }
                     function onMainColorChanged() { stcv.requestPaint() }
+                    function onGlowColorChanged() { stcv.requestPaint() } function onGlowOnChanged() { stcv.requestPaint() }
                     function onArtFromChanged() { stcv.requestPaint() } function onArtToChanged() { stcv.requestPaint() }
                     function onPDepthChanged() { stcv.requestPaint() } function onPArtChanged() { stcv.requestPaint() }
                     function onStaleChanged() { stcv.requestPaint() }
@@ -2071,7 +2228,7 @@ WidgetBase {
                     if (f > 0.004) {
                         if (g.glowOn) {
                             c.lineWidth = lw * 1.8
-                            c.strokeStyle = Qt.rgba(g.mainColor.r, g.mainColor.g, g.mainColor.b, 0.18)
+                            c.strokeStyle = Qt.rgba(g.glowColor.r, g.glowColor.g, g.glowColor.b, 0.18)
                             c.beginPath(); c.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 0.75 + span * f); c.stroke()
                             c.beginPath(); c.arc(cx, cy, r, Math.PI * 0.25, Math.PI * 0.25 - span * f, true); c.stroke()
                             c.lineWidth = lw
@@ -2088,6 +2245,7 @@ WidgetBase {
                     target: g
                     function onDfracChanged() { tcv.requestPaint() } function onLimKeyChanged() { tcv.requestPaint() }
                     function onMainColorChanged() { tcv.requestPaint() }
+                    function onGlowColorChanged() { tcv.requestPaint() } function onGlowOnChanged() { tcv.requestPaint() }
                     function onStaleChanged() { tcv.requestPaint() }
                     function onPGlowChanged() { tcv.requestPaint() }
                 }
@@ -2119,193 +2277,10 @@ WidgetBase {
     }
 
     // slanted bar: parallelogram track and fill (race look)
-    Component {
-        id: barSlantC
-        Item {
-            id: bsRoot
-            FitText {
-                isLabel: true
-                visible: g.tLab
-                scale: g.tScale
-                offX: g.tDx * g.width; offY: g.tDy * g.height
-                anchors { left: parent.left; top: parent.top }
-                width: parent.width * 0.55; height: parent.height * 0.5
-                text: g.labelOut
-                color: g.labelColor
-            }
-            FitText {
-                visible: g.tVal
-                scale: g.tScale
-                offX: g.tDx * g.width; offY: g.tDy * g.height
-                anchors { right: parent.right; top: parent.top }
-                width: parent.width * 0.45; height: parent.height * 0.5
-                horizontalAlignment: Text.AlignRight
-                font.bold: true
-                text: g.valueText + " " + g.unitText
-                color: g.valueColor
-            }
-            Canvas {
-                id: bscv
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: parent.height * 0.36
-                onPaint: {
-                    var c = getContext("2d"); c.reset()
-                    var w = width, h = height, sk = h * 0.8
-                    function para(xr) {
-                        c.beginPath(); c.moveTo(sk, 0); c.lineTo(xr, 0); c.lineTo(xr - sk, h); c.lineTo(0, h); c.closePath(); c.fill()
-                    }
-                    c.fillStyle = "" + g.dimColor
-                    para(w)
-                    if (g.spec.red >= 0) {
-                        var rx = w * (g.spec.red - g.spec.min) / (g.maxV - g.spec.min)
-                        c.fillStyle = Qt.rgba(g.redZone.r, g.redZone.g, g.redZone.b, 0.4)
-                        c.beginPath(); c.moveTo(rx + sk, 0); c.lineTo(w, 0); c.lineTo(w - sk, h); c.lineTo(rx, h); c.closePath(); c.fill()
-                    }
-                    if (g.markFrac >= 0) {
-                        var mx = sk + (w - sk) * g.markFrac
-                        c.strokeStyle = "" + g.markColor; c.lineWidth = Math.max(2, h * 0.12)
-                        c.beginPath(); c.moveTo(mx, 0); c.lineTo(mx - sk, h); c.stroke()
-                    }
-                    var xr = sk + (w - sk) * g.dfrac
-                    if (g.dfrac > 0.01) { c.fillStyle = "" + g.tickColor; para(xr) }
-                }
-                Component.onCompleted: requestPaint()
-                onWidthChanged: requestPaint()
-                onHeightChanged: requestPaint()
-                Connections {
-                    target: g
-                    function onDfracChanged() { bscv.requestPaint() } function onLimKeyChanged() { bscv.requestPaint() }
-                    function onTickColorChanged() { bscv.requestPaint() }
-                }
-            }
-        }
-    }
 
     // ramp: a wedge that rises left to right (80s tachometer bar)
-    Component {
-        id: barRampC
-        Item {
-            id: brRoot
-            FitText {
-                isLabel: true
-                visible: g.tLab
-                scale: g.tScale
-                offX: g.tDx * g.width; offY: g.tDy * g.height
-                anchors { left: parent.left; top: parent.top }
-                width: parent.width * 0.55; height: parent.height * 0.34
-                text: g.labelOut
-                color: g.labelColor
-            }
-            FitText {
-                visible: g.tVal
-                scale: g.tScale
-                offX: g.tDx * g.width; offY: g.tDy * g.height
-                anchors { right: parent.right; top: parent.top }
-                width: parent.width * 0.45; height: parent.height * 0.4
-                horizontalAlignment: Text.AlignRight
-                font.bold: true
-                text: g.valueText + " " + g.unitText
-                color: g.valueColor
-            }
-            Canvas {
-                id: brcv
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: parent.height * 0.52
-                onPaint: {
-                    var c = getContext("2d"); c.reset()
-                    var w = width, h = height
-                    function wedge(x0, x1) {
-                        c.beginPath(); c.moveTo(x0, h); c.lineTo(x1, h)
-                        c.lineTo(x1, h - h * (0.12 + 0.88 * x1 / w)); c.lineTo(x0, h - h * (0.12 + 0.88 * x0 / w)); c.closePath(); c.fill()
-                    }
-                    c.fillStyle = "" + g.dimColor
-                    wedge(0, w)
-                    if (g.spec.red >= 0) {
-                        c.fillStyle = Qt.rgba(g.redZone.r, g.redZone.g, g.redZone.b, 0.4)
-                        wedge(w * (g.spec.red - g.spec.min) / (g.maxV - g.spec.min), w)
-                    }
-                    if (g.markFrac >= 0) {
-                        c.fillStyle = "" + g.markColor
-                        wedge(Math.max(0, w * g.markFrac - w * 0.008), Math.min(w, w * g.markFrac + w * 0.008))
-                    }
-                    if (g.dfrac > 0.01) { c.fillStyle = "" + g.tickColor; wedge(0, w * g.dfrac) }
-                }
-                Component.onCompleted: requestPaint()
-                onWidthChanged: requestPaint()
-                onHeightChanged: requestPaint()
-                Connections {
-                    target: g
-                    function onDfracChanged() { brcv.requestPaint() } function onLimKeyChanged() { brcv.requestPaint() }
-                    function onTickColorChanged() { brcv.requestPaint() }
-                }
-            }
-        }
-    }
 
     // hairline with a marker and ticks
-    Component {
-        id: barLineC
-        Item {
-            id: blRoot
-            FitText {
-                isLabel: true
-                visible: g.tLab
-                scale: g.tScale
-                offX: g.tDx * g.width; offY: g.tDy * g.height
-                anchors { left: parent.left; top: parent.top }
-                width: parent.width * 0.55; height: parent.height * 0.5
-                text: g.labelOut
-                color: g.labelColor
-            }
-            FitText {
-                visible: g.tVal
-                scale: g.tScale
-                offX: g.tDx * g.width; offY: g.tDy * g.height
-                anchors { right: parent.right; top: parent.top }
-                width: parent.width * 0.45; height: parent.height * 0.5
-                horizontalAlignment: Text.AlignRight
-                font.bold: true
-                text: g.valueText + " " + g.unitText
-                color: g.valueColor
-            }
-            Item {
-                id: blTrack
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: parent.height * 0.34
-                Rectangle {
-                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                    height: Math.max(1, parent.height * 0.08)
-                    color: g.dimColor
-                }
-                Rectangle {
-                    anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                    width: parent.width * g.dfrac
-                    height: Math.max(2, parent.height * 0.12)
-                    color: g.tickColor
-                }
-                Repeater {
-                    model: 11
-                    delegate: Rectangle {
-                        required property int index
-                        x: blTrack.width * index / 10 - width / 2
-                        width: Math.max(1, blTrack.height * 0.05)
-                        height: blTrack.height * (index % 5 === 0 ? 0.4 : 0.22)
-                        y: blTrack.height / 2 + blTrack.height * 0.12
-                        color: g.dimColor
-                    }
-                }
-                Rectangle {                      // marker
-                    x: blTrack.width * g.dfrac - width / 2
-                    y: 0
-                    width: Math.max(3, blTrack.height * 0.12)
-                    height: blTrack.height * 0.7
-                    radius: width / 2
-                    color: g.mainColor
-                    opacity: g.flash
-                }
-            }
-        }
-    }
 
     // boxed LCD readout
     Component {
@@ -2494,16 +2469,44 @@ WidgetBase {
             id: aRoot
             readonly property real d: Math.min(width, height)
             readonly property string kind: g.cfg.type === "speed" ? "speed" : (g.cfg.type === "rpm" ? "rpm" : "gen")
-            readonly property bool hasArc: g.pArt !== "cockpit" && g.pArt !== "classic"
-            readonly property bool hasNeedle: g.pArt !== "curved"
-            readonly property url arcUrl: g.artUrl(g.pArt + "_arc")
-            readonly property color tx: g.pArt === "classic" ? "#1d1d1d" : g.valueColor
+            // S3k: the artwork is split into parts that can each come from another artwork or be switched off:
+            // its face (always the face without numbers), its lit arc, its needle, and the scale numbers, which are
+            // drawn here so they follow the gauge's own scale and stay readable when flipped.
+            readonly property string facePack: g.artPart("art_face", g.pArt)
+            readonly property string arcPack: g.artPart("art_arc", g.pArt)
+            readonly property string needlePack: g.artPart("art_needle", g.pArt)
+            readonly property bool hasArc: arcPack !== "off" && arcPack !== "cockpit" && arcPack !== "classic"
+            readonly property bool hasNeedle: needlePack !== "off" && needlePack !== "curved"
+            readonly property url arcUrl: g.artUrl(arcPack + "_arc")
+            readonly property color tx: aRoot.facePack === "classic" && !g.danger && !g.caution ? "#1d1d1d" : g.valueColor
             Image {
+                visible: aRoot.facePack !== "off"
                 anchors.centerIn: parent
                 width: aRoot.d; height: aRoot.d
-                source: g.artUrl(g.pArt + "_face_" + aRoot.kind + (g.cleanFace ? "_clean" : ""))
+                source: aRoot.facePack === "off" ? "" : g.artUrl(aRoot.facePack + "_face_gen")
                 sourceSize.width: 560; sourceSize.height: 560
                 smooth: true
+            }
+            Canvas {                                          // S3k: the scale numbers, drawn (they used to be painted into the face)
+                id: artNums
+                visible: g.artNumsOn
+                anchors.centerIn: parent
+                width: aRoot.d; height: aRoot.d
+                readonly property string key: [width, g.limKey, "" + g.artNumColour, g.artNumSize, g.artNumDist, aRoot.facePack, g.mirrorX, g.useKmh, g.cfg.type].join("|")
+                onKeyChanged: requestPaint()
+                onPaint: {
+                    var c = getContext("2d"); c.reset()
+                    var w = width, R = w / 2, n = g.nLab(8)
+                    if (w < 16) return
+                    var far = ["cockpit", "classic"].indexOf(aRoot.facePack) >= 0
+                    var r = w * ((far ? 0.346 : 0.3) + g.artNumDist * 0.12), fs = Math.max(6, w * 0.046 * g.artNumSize)
+                    c.font = (aRoot.facePack === "jdm" ? "italic " : "") + "bold " + Math.round(fs) + "px sans-serif"
+                    c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "" + g.artNumColour
+                    for (var i = 0; i <= n; ++i) {
+                        var a = (-225 + 270 * i / n) * Math.PI / 180
+                        g.readableText(c, g.scaleLabel(i, n), R + r * Math.cos(a), R + r * Math.sin(a))
+                    }
+                }
             }
             Canvas {
                 id: arcMask
@@ -2527,12 +2530,16 @@ WidgetBase {
                     function onDfracChanged() { arcMask.requestPaint() } function onLimKeyChanged() { arcMask.requestPaint() }
                     function onPArtChanged() { arcMask.loadImage(aRoot.arcUrl); arcMask.requestPaint() }
                 }
+                Connections {
+                    target: aRoot
+                    function onArcUrlChanged() { arcMask.loadImage(aRoot.arcUrl); arcMask.requestPaint() }
+                }
             }
             Image {
                 visible: aRoot.hasNeedle
                 anchors.centerIn: parent
                 width: aRoot.d; height: aRoot.d
-                source: g.artUrl(g.pArt + "_needle")
+                source: aRoot.hasNeedle ? g.artUrl(aRoot.needlePack + "_needle") : ""
                 sourceSize.width: 560; sourceSize.height: 560
                 smooth: true
                 opacity: g.flash
@@ -2561,7 +2568,7 @@ WidgetBase {
                 width: aRoot.d * 0.4; height: aRoot.d * 0.07
                 horizontalAlignment: Text.AlignHCenter
                 text: g.labelOut + "  " + g.unitText
-                color: g.pArt === "classic" ? "#555" : g.labelColor
+                color: aRoot.facePack === "classic" ? "#555" : g.labelColor
             }
         }
     }
@@ -2615,7 +2622,7 @@ WidgetBase {
                             c.beginPath(); c.arc(cx, cy, R * 0.885, vRoot.ang(vRoot.redF), vRoot.ang(1)); c.stroke()
                         }
                         c.fillStyle = vRoot.rc(g.dialText, 1); c.font = "bold " + Math.round(R * 0.115) + "px sans-serif"
-                        for (i = 0; i <= n; ++i) { a = vRoot.ang(i / n); c.fillText(vRoot.lab(i, n), cx + R * 0.58 * Math.cos(a), cy + R * 0.58 * Math.sin(a)) }
+                        for (i = 0; i <= n; ++i) { a = vRoot.ang(i / n); g.readableText(c, vRoot.lab(i, n), cx + R * 0.58 * Math.cos(a), cy + R * 0.58 * Math.sin(a)) }
                     } else if (k === "vecferrari") {
                         c.fillStyle = Qt.darker(Theme.bg, 1.6); c.beginPath(); c.arc(cx, cy, R * 0.99, 0, 2 * Math.PI); c.fill()
                         var fr = c.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 0.98)
@@ -2636,7 +2643,7 @@ WidgetBase {
                             c.beginPath(); c.moveTo(cx + r0 * Math.cos(a), cy + r0 * Math.sin(a)); c.lineTo(cx + r1 * Math.cos(a), cy + r1 * Math.sin(a)); c.stroke()
                         }
                         c.fillStyle = vRoot.rc(g.infill, 1); c.font = "bold " + Math.round(R * 0.15) + "px sans-serif"
-                        for (i = 0; i <= n; ++i) { a = vRoot.ang(i / n); c.fillText(vRoot.lab(i, n), cx + R * 0.6 * Math.cos(a), cy + R * 0.6 * Math.sin(a)) }
+                        for (i = 0; i <= n; ++i) { a = vRoot.ang(i / n); g.readableText(c, vRoot.lab(i, n), cx + R * 0.6 * Math.cos(a), cy + R * 0.6 * Math.sin(a)) }
                     } else if (k === "veclambo") {
                         c.fillStyle = Qt.darker(Theme.bg, 1.5); c.beginPath()
                         for (i = 0; i < 6; ++i) { a = Math.PI / 6 + i * Math.PI / 3; c.lineTo(cx + R * 0.97 * Math.cos(a), cy + R * 0.97 * Math.sin(a)) }
@@ -2656,7 +2663,7 @@ WidgetBase {
                             c.closePath(); c.fill()
                         }
                         c.fillStyle = vRoot.rc(g.gaugeLabels, 1); c.font = "bold " + Math.round(R * 0.095) + "px sans-serif"
-                        for (i = 0; i <= n; ++i) { a = vRoot.ang(i / n); c.fillText(vRoot.lab(i, n), cx + R * 0.62 * Math.cos(a), cy + R * 0.62 * Math.sin(a)) }
+                        for (i = 0; i <= n; ++i) { a = vRoot.ang(i / n); g.readableText(c, vRoot.lab(i, n), cx + R * 0.62 * Math.cos(a), cy + R * 0.62 * Math.sin(a)) }
                     } else {                                                   // vecbmw: thin progressive arc
                         c.strokeStyle = vRoot.rc(g.dimColor, 1); c.lineWidth = R * 0.05; c.lineCap = "round"
                         c.beginPath(); c.arc(cx, cy, R * 0.88, vRoot.ang(0), vRoot.ang(1)); c.stroke()
@@ -2672,7 +2679,7 @@ WidgetBase {
                             c.beginPath(); c.moveTo(cx + r0 * Math.cos(a), cy + r0 * Math.sin(a)); c.lineTo(cx + r1 * Math.cos(a), cy + r1 * Math.sin(a)); c.stroke()
                         }
                         c.fillStyle = vRoot.rc(g.gaugeLabels, 1); c.font = Math.round(R * 0.085) + "px sans-serif"
-                        for (i = 0; i <= n; ++i) { a = vRoot.ang(i / n); c.fillText(vRoot.lab(i, n), cx + R * 0.60 * Math.cos(a), cy + R * 0.60 * Math.sin(a)) }
+                        for (i = 0; i <= n; ++i) { a = vRoot.ang(i / n); g.readableText(c, vRoot.lab(i, n), cx + R * 0.60 * Math.cos(a), cy + R * 0.60 * Math.sin(a)) }
                     }
                 }
                 Component.onCompleted: requestPaint()
@@ -2793,13 +2800,49 @@ WidgetBase {
             readonly property string litKind: sh.lit.length === 0 ? "gen" : (sh.lit.indexOf(kind) >= 0 ? kind : sh.lit[0])
             readonly property bool mirror: g.artShape === "wing" && kind === "rpm"
             readonly property real sc: Math.min(width / sh.iw, height / sh.ih)
-            readonly property url litUrl: g.artUrl(g.pArt + "_lit_" + litKind)
+            // S3k: face and lit part can each come from another colour of the same shape, or be switched off;
+            // the face is the one without numbers, the numbers are drawn (they follow the scale and Flip)
+            readonly property string palette: g.pArt.split("_")[1] || "bmw"
+            readonly property string facePal: g.artPart("art_face", palette)
+            readonly property string litPal: g.artPart("art_arc", palette)
+            readonly property url litUrl: litPal === "off" ? "" : g.artUrl(g.artShape + "_" + litPal + "_lit_" + litKind)
+            onLitUrlChanged: { litMask.loadImage(litUrl); litMask.requestPaint() }
             Image {
                 id: faceImg
                 anchors.centerIn: parent
                 width: sRoot.sh.iw * sRoot.sc; height: sRoot.sh.ih * sRoot.sc
-                source: g.artUrl(g.pArt + "_face_" + sRoot.faceKind)
+                opacity: sRoot.facePal === "off" ? 0 : 1
+                source: sRoot.facePal === "off" ? "" : g.artUrl(g.artShape + "_" + sRoot.facePal + "_face_gen")
                 smooth: true
+            }
+            Canvas {                                          // S3k: the scale numbers, drawn
+                id: shapeNums
+                anchors.centerIn: parent
+                width: faceImg.width; height: faceImg.height
+                visible: g.artNumsOn
+                readonly property string key: [width, height, g.limKey, "" + g.artNumColour, g.artNumSize, g.artNumDist, g.artShape, g.mirrorX, g.useKmh, g.cfg.type].join("|")
+                onKeyChanged: requestPaint()
+                onPaint: {
+                    var c = getContext("2d"); c.reset()
+                    var sh = sRoot.sh, k = width / sh.iw, n = g.nLab(8), i, a, x, y
+                    if (width < 16) return
+                    c.scale(k, k)
+                    c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "" + g.artNumColour
+                    if (g.artShape === "vbar") {
+                        c.font = "italic bold " + Math.round(33 * g.artNumSize) + "px sans-serif"
+                        for (i = 0; i <= n; ++i) g.readableText(c, g.scaleLabel(i, n), sh.iw * 0.2 + g.artNumDist * 40, sh.ih * (0.916 - 0.84 * i / n))
+                        return
+                    }
+                    var cx = 400, cy = 450, r = 369, st = 180, sw = 180
+                    if (g.artShape === "wing") { cx = 400; cy = 485; r = 391; st = sh.ang[2]; sw = sh.ang[3]; if (sRoot.mirror) { st = st + sw; sw = -sw } }
+                    else if (g.artShape === "prog" || g.artShape === "dots") { cx = sh.ang[0]; cy = sh.ang[1]; r = 395 }
+                    r += g.artNumDist * 60
+                    c.font = (g.artShape === "wing" ? "italic " : "") + "bold " + Math.round(35 * g.artNumSize) + "px sans-serif"
+                    for (i = 0; i <= n; ++i) {
+                        a = (st + sw * i / n) * Math.PI / 180
+                        g.readableText(c, g.scaleLabel(i, n), cx + r * Math.cos(a), cy + r * Math.sin(a))
+                    }
+                }
             }
             Canvas {
                 id: litMask
@@ -2809,7 +2852,7 @@ WidgetBase {
                 onPaint: {
                     var c = getContext("2d"); c.reset()
                     var f = g.dfrac
-                    if (!isImageLoaded(sRoot.litUrl) || f < 0.004) return
+                    if (sRoot.litPal === "off" || !isImageLoaded(sRoot.litUrl) || f < 0.004) return
                     var s = width / sRoot.sh.iw
                     c.scale(s, s)
                     c.beginPath()

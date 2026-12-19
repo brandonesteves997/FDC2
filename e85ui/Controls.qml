@@ -32,10 +32,13 @@ WidgetBase {
     readonly property var groupIcon: ({ roof: "roof", window: "window", volume: "speaker", bright: "sun", climate: "fan", camera: "camera", android: "home" })
     readonly property var groupName: ({ roof: "ROOF", window: "WINDOWS", volume: "VOLUME", bright: "BRIGHTNESS", climate: "CLIMATE", camera: "CAMERA", android: "ANDROID" })
     readonly property bool topOpen: Vehicle.top === 1 || Vehicle.top === 2
+    readonly property var knownKeys: { var a = ["rtoggle", "wtoggle"]; for (var g in fullKeys) a = a.concat(fullKeys[g]); return a }
 
     readonly property var keys: {
         if (showFull) {
-            var k = (fullKeys[group] || []).slice()
+            // S3k: the theme can set its own buttons (cluster.buttons: any buttons, from any set, in its order)
+            var own = (cl.buttons && cl.buttons.length) ? cl.buttons.filter(function (x) { return c.knownKeys.indexOf(x) >= 0 }) : []
+            var k = own.length ? own : (fullKeys[group] || []).slice()
             if (variant === "menu") k.push("close")
             return k
         }

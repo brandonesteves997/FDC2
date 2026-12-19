@@ -19,6 +19,7 @@ Canvas {
     property color tone: "#000000"
     property string faceShape: "box"
     property var pathFn: null
+    property var geomFn: null                   // S3k: the face's box when it is not a standard one (the bars)
     property real offX: 0
     property real offY: 0
     property real faceW: 0
@@ -31,7 +32,7 @@ Canvas {
     onHeightChanged: requestPaint()
     Component.onCompleted: requestPaint()
     function n(k) { return cl && cl[k] !== undefined && cl[k] !== null && cl[k] !== "" ? Number(cl[k]) : 1 }
-    function geom(w, h) { return FX.geom(faceShape, w, h) }
+    function geom(w, h) { return geomFn ? geomFn(w, h) : FX.geom(faceShape, w, h) }
     onPaint: {
         var c = getContext("2d"); c.reset()
         if (width < 2 || height < 2) return

@@ -1,4 +1,4 @@
-FDC2 Studio | ARTWORK | edition 3
+FDC2 Studio | ARTWORK | edition 4
 ======================================
 
 WHAT THIS FOLDER IS
@@ -11,9 +11,10 @@ WHAT YOU NEED
 A picture program that keeps see-through: GIMP, Krita or Paint.NET (all free).
 
 WHAT IS IN A DESIGN'S FOLDER (only the ones that design uses)
-  face_rpm.png    the dial face for the rev counter
-  face_speed.png  the dial face for the speedo
-  face_gen.png    the dial face for any other gauge, and the picture in the menus
+  face_gen.png    the dial face, WITHOUT numbers: the Studio draws the scale numbers itself, so they follow
+                  each gauge's own scale and stay readable when a gauge is flipped
+  face_rpm.png    older faces with the numbers painted in; no longer used (kept so nothing breaks)
+  face_speed.png  the same, for the speedo
   needle.png      the needle, pointing straight up, turning about the picture's centre
   arc.png         the lit arc that grows round a round dial
   lit_gen.png     the lit version of a bar design's face, shown as the value rises
@@ -29,12 +30,14 @@ FOR AN AGENT OR HELPER: EXACT RULES
   Deliver      PNG files with transparency, named exactly as the ones they replace, the SAME size:
                round designs 560 x 560 pixels; bar designs (arcbar_, dots_, hex_, prog_, wing_) 640 x 400;
                upright bars (vbar_) 240 x 400. Open the one you replace to be sure.
-  Round        face_rpm / face_speed / face_gen: dial faces, 270 degree sweep (7:30 to 4:30) about the centre;
+  Round        face_gen: the dial face with ticks but NO numbers, 270 degree sweep (7:30 to 4:30) about the centre;
                needle: pointing straight up from the exact centre; arc: the lit arc on the same sweep.
-  Bar          face_*: the unlit bar; lit_gen: the same picture lit (shown up to the value).
+  Bar          face_gen: the unlit bar, no numbers; lit_*: the same picture lit (shown up to the value).
   Check        [ ] same names  [ ] same sizes  [ ] PNG with transparency
 
 GOOD TO KNOW
 - You can change the designs that are here; a new design folder does not add a new design to the list.
+- A gauge can mix parts of different designs (Style tab > Artwork parts): face from one, lit arc and needle from
+  others. Each part is still read from its own design's folder.
 - The car has its own copy in its data folder (artwork): copy a design's folder there to see your pictures
   in the car.

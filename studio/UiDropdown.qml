@@ -26,7 +26,8 @@ Column {
                         anchors.verticalCenter: parent.verticalCenter; color: dd.nameOf(dd.current) ? (dd.nameOf(dd.current).c1 || "transparent") : "transparent" }
             Rectangle { visible: dd.nameOf(dd.current) !== null && (dd.nameOf(dd.current).c2 || "") !== ""; width: 14; height: 14; radius: 3
                         anchors.verticalCenter: parent.verticalCenter; color: dd.nameOf(dd.current) ? (dd.nameOf(dd.current).c2 || "transparent") : "transparent" }
-            Text { text: dd.nameOf(dd.current) ? dd.nameOf(dd.current).n : "Choose ..."; color: S.text; font.pixelSize: S.fs }
+            Text { text: dd.nameOf(dd.current) ? dd.nameOf(dd.current).n : "Choose ..."; color: S.text; font.pixelSize: S.fs
+                   width: dd.width - 48; elide: Text.ElideRight }
         }
         Text { anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
                text: dd.open ? "▴" : "▾"; color: S.dim; font.pixelSize: S.fs }

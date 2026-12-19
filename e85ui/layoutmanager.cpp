@@ -24,7 +24,7 @@ const QStringList kShapes{"", "rect", "slant", "slantr", "pod", "podv", "pill", 
                            "diamond", "oval", "halfl", "halfr", "vcutl", "vcutr",
                            "octagon", "chamfer", "trapup", "trapdown", "triangle", "shield", "tab", "ticket"};   // S3: more shapes
 bool isBuiltinKey(const QString &key);
-const QStringList kStyles{"dial", "bar", "digital", "text", "arc", "segments", "vbar", "spark", "minimal"};
+const QStringList kStyles{"dial", "bar", "digital", "text", "arc", "segments", "vbar", "spark", "minimal", "shift"};   // S3k: shift = Shift lights (RPM)
 const QStringList kGaugeTypes{"rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost"};
 
 struct Builtin { const char *key; const char *json; };
@@ -930,8 +930,11 @@ void LayoutManager::cycleStyle(const QString &id)
     mutateWidget(id, [](QVariantMap &m) {
         if (!kGaugeTypes.contains(m.value("type").toString()))
             return;                          // clock / obc / lamps / roof have no style
-        const int i = kStyles.indexOf(m.value("style").toString());
-        m["style"] = kStyles.at((i + 1) % kStyles.size());
+        int i = kStyles.indexOf(m.value("style").toString());
+        i = (i + 1) % kStyles.size();
+        if (kStyles.at(i) == QLatin1String("shift") && m.value("type").toString() != QLatin1String("rpm"))
+            i = (i + 1) % kStyles.size();    // S3k: shift lights are for the rpm gauge only
+        m["style"] = kStyles.at(i);
     });
 }
 

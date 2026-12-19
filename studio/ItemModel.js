@@ -30,6 +30,8 @@ var parts = [
     { id: "fuel", type: "fuel", cat: "gauges", n: "Fuel", h: "Fuel level", kw: "petrol tank" },
     { id: "volt", type: "volt", cat: "gauges", n: "Battery", h: "Battery voltage", kw: "volt voltage" },
     { id: "throttle", type: "throttle", cat: "gauges", n: "Throttle", h: "Throttle position", kw: "pedal accelerator" },
+    { id: "shiftlights", type: "rpm", style: "shift", cat: "gauges", n: "Shift lights", h: "A strip of shift lights driven by the rpm", kw: "shift light lights leds strip rev limiter f1 race",
+      cluster: { shift: "leds" }, txt: { val: false, lab: false } },          // S3k
     { id: "boost", type: "boost", cat: "gauges", n: "Boost", h: "Boost or vacuum (add-on sensor), psi or bar", kw: "turbo supercharger boost vacuum psi bar pressure manifold" },
     { id: "lmp_all", type: "lamps", cat: "lamps", n: "All lamps", h: "Every lamp in one row", kw: "warning tell tale telltale", cluster: { group: "all", look: "oem", show: "always" } },
     { id: "lmp_signals", type: "lamps", cat: "lamps", n: "Indicator lamps", h: "Left, hazard, right", kw: "turn signal indicator hazard", cluster: { group: "signals", look: "oem", show: "always" } },
@@ -114,8 +116,10 @@ function newItemProps(p) {
     if (t === "shape") return { type: t, style: "", bare: false, shape: p.shape || "rect", clip: false, fade: 0, cluster: ({}), fx: { card: "gradient" } }
     if (t === "picture" || t === "line") return { type: t, style: "", bare: true, shape: "", clip: false, fade: 0, cluster: p.cluster ? copy(p.cluster) : ({}) }   // S3g
     var bare = ["carplay", "obc", "roof", "volume", "controls", "camera"].indexOf(t) < 0
-    return { type: t, style: (t === "rpm" || t === "speed") ? "dial" : "bar", bare: bare, shape: bare ? "" : (t === "camera" ? "" : "slant"),
-             clip: t === "carplay" || t === "camera", fade: t === "carplay" ? 0.15 : 0, cluster: p.cluster ? copy(p.cluster) : ({}) }
+    var o = { type: t, style: p.style ? p.style : ((t === "rpm" || t === "speed") ? "dial" : "bar"), bare: bare, shape: bare ? "" : (t === "camera" ? "" : "slant"),
+              clip: t === "carplay" || t === "camera", fade: t === "carplay" ? 0.15 : 0, cluster: p.cluster ? copy(p.cluster) : ({}) }
+    if (p.txt) o.txt = copy(p.txt)                     // S3k: e.g. the shift light strip starts without its numbers
+    return o
 }
 // where a new item goes when it is added with a click (fractions of the stage), by the screen's shape
 function defaultRect(t, aspect) {
@@ -200,8 +204,40 @@ var ctlButtons = {
     camera: [ { k: "cam", n: "Rear camera" } ],
     // Android app: the first is the Single button's default
     android: [ { k: "aback", n: "Back" }, { k: "ahome", n: "Home (app list)" }, { k: "arecent", n: "Recent (the app before)" }, { k: "aexit", n: "Exit to head unit" } ] }
+// S3k: every button there is, by set, for the Button setup list (a set's own buttons are its full set)
+var ctlFull = { roof: ["ropen", "rclose"], window: ["wdu", "wdd", "wpu", "wpd"], volume: ["vmute", "vvol", "vsrc"], bright: ["bday", "bri", "bnight"],
+                climate: ["ctemp", "cfan", "cac", "crecirc", "cdef"], camera: ["cam"], android: ["aback", "ahome", "arecent", "aexit"] }
+function ctlAllButtons() {
+    var out = []
+    ctlGroups.forEach(function (g) { (ctlButtons[g.k] || []).forEach(function (b) { out.push({ k: b.k, n: g.n + ": " + b.n }) }) })
+    return out
+}
+function ctlButtonsNow(cl) { cl = cl || {}; return cl.buttons && cl.buttons.length ? cl.buttons.slice() : (ctlFull[cl.group || "roof"] || []).slice() }
 var ctlLooks = [ { k: "oem", n: "OEM iDrive", h: "Notched buttons, slider beside" }, { k: "glass", n: "Round glass", h: "Round buttons grow into a slider" },
                  { k: "pill", n: "Flat pill", h: "Flat pills, slider beside" }, { k: "retro", n: "Retro hardware", h: "Chunky buttons grow into a fader" } ]
+// S3k: an item's whole look for Copy look: everything but where it is, what it shows and its turn
+function lookOf(o) {
+    if (!o) return null
+    var fx = copy(o.fx || {}); delete fx.rot
+    var l = { type: o.type, style: o.style || "", cluster: copy(o.cluster || {}), txt: copy(o.txt || {}), palette: o.palette || "", cols: copy(o.cols || {}),
+              bare: o.bare === true, shape: o.shape || "", shapeadj: copy(o.shapeadj || {}), clip: o.clip === true, fade: o.fade || 0, fx: fx, w: o.w, h: o.h }
+    if (o.lim && o.lim.inv !== undefined) l.inv = o.lim.inv        // which way it runs is part of the look; its scale is not
+    return l
+}
+function lookFits(l, o) { return !!l && !!o && (l.type === o.type || (isGauge(l.type) && isGauge(o.type))) }
+// the changes that put look l on item o; withSize: also its size, keeping o's middle where it is
+function lookPut(l, o, withSize) {
+    var p = { cluster: copy(l.cluster), txt: copy(l.txt), palette: l.palette, cols: copy(l.cols), bare: l.bare, shape: l.shape,
+              shapeadj: copy(l.shapeadj), clip: l.clip, fade: l.fade }
+    var fx = copy(l.fx); if (o.fx && o.fx.rot) fx.rot = o.fx.rot; p.fx = fx
+    if (l.style !== "" && (l.style !== "shift" || o.type === "rpm")) p.style = l.style
+    if (l.inv !== undefined) p.lim = with1(o.lim || {}, "inv", l.inv === true ? true : "")
+    if (withSize) {
+        var cx = o.x + o.w / 2, cy = o.y + o.h / 2, w = Math.min(1, l.w), h = Math.min(1, l.h)
+        p.w = w; p.h = h; p.x = Math.max(0, Math.min(1 - w, cx - w / 2)); p.y = Math.max(0, Math.min(1 - h, cy - h / 2))
+    }
+    return p
+}
 function nameIn(list, k, d) { for (var i = 0; i < list.length; ++i) if (list[i].k === k) return list[i].n; return d }
 
 function itemName(o) {
@@ -226,9 +262,28 @@ var styleKeys = ["dial", "bar", "digital", "text", "arc", "segments", "vbar", "s
 var typeList = [
     { n: "Dial", s: "dial", dv: "" }, { n: "Wing", s: "dial", dv: "wing" }, { n: "Open arc", s: "dial", dv: "arc" },
     { n: "Twin arcs", s: "dial", dv: "twin" }, { n: "Angled path", s: "dial", dv: "step" },
-    { n: "Bar", s: "bar", dv: "" }, { n: "Segments", s: "segments", dv: "" }, { n: "Upright bar", s: "vbar", dv: "" },
+    { n: "Bar", s: "bar", dv: "" },          // S3k: one Bar (its shapes include LED blocks; Upright turns it on its end)
     { n: "Graph", s: "spark", dv: "" }, { n: "Minimal", s: "minimal", dv: "" },
-    { n: "Digital", s: "digital", dv: "" }, { n: "Text", s: "text", dv: "" } ]
+    { n: "Digital", s: "digital", dv: "" }, { n: "Text", s: "text", dv: "" },
+    { n: "Shift lights", s: "shift", dv: "", rpm: true } ]          // S3k: RPM only: a strip of shift lights
+// S3k: the Bar's shape and whether it stands upright (older themes' upright bar and segments are the Bar too)
+function isBarStyle(o) { return ["bar", "vbar", "segments"].indexOf((o && o.style) || "") >= 0 }
+function barShapeOf(o) { var st = (o && o.style) || "", b = ((o && o.cluster) || {}).barv || "flat"
+                         return st === "segments" ? "blocks" : (["flat", "ramp", "blocks", "line", "slant"].indexOf(b) >= 0 ? b : "flat") }
+function barUp(o) { return ((o && o.style) || "") === "vbar" || (isBarStyle(o) && ((o.cluster || {}).barup === true)) }
+// the settings for turning the bar upright or lying it down (an older upright bar / segments becomes the Bar)
+function withBarUp(o, up) { var cl = copy(o.cluster || {}), st = o.style || "bar"
+                            if (st === "segments") cl.barv = "blocks"
+                            if (up) cl.barup = true; else delete cl.barup
+                            return { style: "bar", cluster: cl } }
+// S3k: the colours each shape artwork comes in (its face and lit part can each be any of them)
+var artPalettes = [ { k: "bmw", n: "Blue to red" }, { k: "ice", n: "Ice blue" }, { k: "fire", n: "Orange to red" }, { k: "neon", n: "Cyan to violet" } ]
+// the scale numbers' standard colour (as Gauge.qml's artNumCols)
+function artNumDefault(c) { var a = (c && c.art) || "", f = (c && c.art_face) || ""
+                            if (a.indexOf("_") > 0) return "#F4F6FA"
+                            var t = { retro: "#8FF0DF", jdm: "#F4F4F4", cockpit: "#F2F2F4", curved: "#ECECF0", future: "#B4ECFA", race: "#E8F4EE", headunit: "#F5E6CC", classic: "#1E1E1E" }
+                            return t[f !== "" && f !== "off" ? f : a] || "#EEEEEE" }
+function artPartsChanged(c) { return ["art_face", "art_arc", "art_needle", "art_nums", "art_numsz", "art_numr"].some(function (k) { return c && c[k] !== undefined && c[k] !== "" }) }
 function artShapeOf(k) {
     if (k.indexOf("wing_") === 0) return "wing"
     if (k.indexOf("prog_") === 0 || k.indexOf("dots_") === 0 || k.indexOf("arcbar_") === 0) return "arc"
@@ -244,6 +299,7 @@ function typeIndex(o) {
         return 0
     }
     if (st === "arc") return 2
+    if (st === "vbar" || st === "segments") st = "bar"          // S3k: older themes' upright bar and segments are the Bar
     for (i = 5; i < typeList.length; ++i) if (typeList[i].s === st) return i
     return 0
 }
@@ -251,6 +307,8 @@ function typeIndex(o) {
 function withType(o, i) {
     var t = typeList[i], cl = copy(o.cluster || {})
     delete cl.art
+    if (t.s !== "bar") delete cl.barup
+    if (t.s === "shift" && (!cl.shift || cl.shift === "off")) cl.shift = "leds"
     if (t.dv === "") delete cl.dialv; else cl.dialv = t.dv
     return { style: t.s, cluster: cl }
 }
@@ -264,7 +322,7 @@ function renderer(o) {
         if (art !== "" && d === "round") return "artDial"
         return d === "round" ? "dial" : d
     }
-    if (st === "bar") return (cl.barv || "flat") === "flat" ? "barflat" : "bar"
+    if (st === "bar" || st === "vbar" || st === "segments") return barShapeOf(o) === "flat" ? "barflat" : "bar"
     return "s_" + st
 }
 function isDialRenderer(r) { return ["dial", "artDial", "artShape", "wing", "arc", "twin", "step"].indexOf(r) >= 0 }
@@ -282,16 +340,16 @@ function relevant(o, cat) {
         barflat: ["barv", "barmarks", "bartrack", "depth"],
         bar: ["barv", "depth"],
         s_digital: ["digv"], s_text: ["textv"],
-        s_arc: ["depth"], s_segments: ["depth"], s_vbar: ["depth"], s_minimal: ["depth"], s_spark: ["depth"] }
+        s_arc: ["depth"], s_minimal: ["depth"], s_spark: ["depth"], s_shift: ["shift"] }
     var cl = o.cluster || {}
     if (cat === "shiftside" || cat === "shiftqty") return relevant(o, "shift") && !!cl.shift && cl.shift !== "off"
     if (cat === "bglayer") return relevant(o, "bg") && !!cl.bg && cl.bg !== "plain"
     var r = renderer(o), list = (caps[r] || ["depth"]).slice()
     if (isDialRenderer(r)) list = list.concat(["glass", "vignette", "shimmer", "tilt"])
     // S3g: every other gauge type gets the same effects, each cut to the gauge's own shape (bar, upright bar ...)
-    else if (r !== "gforce") list = list.concat(["glow", "startup", "bg", "texture", "glass", "vignette", "shimmer", "tilt", "depth"]).filter(function (x, i, a) { return a.indexOf(x) === i })
+    else if (r !== "gforce" && r !== "s_shift") list = list.concat(["glow", "startup", "bg", "texture", "glass", "vignette", "shimmer", "tilt", "depth"]).filter(function (x, i, a) { return a.indexOf(x) === i })
     if (r === "dial") list = list.concat(["trail", "peak"])
-    if ((isDialRenderer(r) || r === "barflat" || r === "bar") && o.type === "rpm") list.push("shift")
+    if ((isDialRenderer(r) || r === "barflat" || r === "bar" || r === "s_arc") && o.type === "rpm") list.push("shift")
     return list.indexOf(cat) >= 0
 }
 // the standard choice of each part (what you get when nothing is picked)
@@ -350,7 +408,7 @@ function bgFitText(o) {
     else n = ["Inside the edge", "Outside the edge"]
     return [{ k: "inside", n: n[0] }, { k: "outside", n: n[1] }, { k: "fill", n: "Whole item" }]
 }
-function invertRelevant(o) { return isGauge(o.type) && ["dial", "bar", "arc", "segments", "vbar", "minimal"].indexOf(o.style || "dial") >= 0 }
+function invertRelevant(o) { return isGauge(o.type) && ["dial", "bar", "arc", "segments", "vbar", "minimal", "shift"].indexOf(o.style || "dial") >= 0 }
 
 // ------------------------------------------------------------------ limits
 var limTab = {
@@ -543,13 +601,14 @@ function shapeMore(f) {                                     // a new point in th
 // which colour roles an item really uses, worded for it: [{ k, n, d }]
 var gaugeRoles = {
     dial: ["needle", "needleHub", "infill", "dialText", "gaugeLabels", "track"],
-    artDial: ["dialText", "gaugeLabels"], artShape: ["dialText", "gaugeLabels"],
+    artDial: ["dialText", "gaugeLabels", "artNums"], artShape: ["dialText", "gaugeLabels", "artNums"],
     arc: ["needle", "dialText", "gaugeLabels", "track"], twin: ["needle", "dialText", "gaugeLabels", "track"], step: ["needle", "dialText", "gaugeLabels", "track"],
     wing: ["needle", "infill", "dialText", "gaugeLabels", "track"],
-    bar: ["needle", "infill", "dialText", "gaugeLabels", "track"], barLine: ["needle", "infill", "dialText", "gaugeLabels", "track"],
+    bar: ["infill", "dialText", "gaugeLabels", "track"], barLine: ["needle", "infill", "dialText", "gaugeLabels", "track"],
     barSlant: ["infill", "dialText", "gaugeLabels", "track"], barRamp: ["infill", "dialText", "gaugeLabels", "track"],
     seg: ["infill", "dialText", "gaugeLabels", "track"],
     vbar: ["needle", "dialText", "gaugeLabels", "track"], spark: ["needle", "dialText", "gaugeLabels", "track"], minimal: ["needle", "dialText", "gaugeLabels", "track"],
+    shiftStrip: ["dialText", "gaugeLabels"],
     text: ["text"], textCaps: ["text", "gaugeLabels"], textRule: ["needle", "text", "gaugeLabels"],
     digital: ["dialText", "gaugeLabels"], digSplit: ["dialText", "gaugeLabels"], digBox: ["dialText", "gaugeLabels", "track"], digGhost: ["dialText", "gaugeLabels", "track"] }
 function gaugeComp(o) {
@@ -560,13 +619,13 @@ function gaugeComp(o) {
         if (art.indexOf("_") > 0) return "artShape"
         if (art !== "" && d === "round") return "artDial"
         return d === "wing" ? "wing" : (d === "arc" ? "arc" : (d === "twin" ? "twin" : (d === "step" ? "step" : "dial")))
-    case "bar": { var b = cl.barv || "flat"; return b === "slant" ? "barSlant" : (b === "ramp" ? "barRamp" : (b === "line" ? "barLine" : (b === "blocks" ? "seg" : "bar"))) }
+    case "vbar": case "segments":
+    case "bar": { var b = barShapeOf(o); return b === "slant" ? "barSlant" : (b === "ramp" ? "barRamp" : (b === "line" ? "barLine" : (b === "blocks" ? "seg" : "bar"))) }
     case "text": { var t = cl.textv || "plain"; return t === "caps" ? "textCaps" : (t === "rule" ? "textRule" : "text") }
     case "arc": return "arc"
-    case "segments": return "seg"
-    case "vbar": return "vbar"
     case "spark": return "spark"
     case "minimal": return "minimal"
+    case "shift": return "shiftStrip"
     }
     var g = cl.digv || "plain"
     return g === "boxed" ? "digBox" : (g === "ghost" ? "digGhost" : (g === "split" ? "digSplit" : "digital"))
@@ -589,18 +648,24 @@ function gaugeRoleName(r, c) {
     var arcy = c === "arc" || c === "wing" || c === "step" || c === "twin", bary = c === "bar" || c === "barLine" || c === "barSlant" || c === "barRamp"
     var dig = c === "digital" || c === "digSplit" || c === "digBox" || c === "digGhost"
     switch (r) {
-    case "needle": return c === "dial" ? "Needle" : (arcy ? "Arc fill" : (bary || c === "vbar" ? "Bar fill" : (c === "spark" ? "Graph line" : (c === "minimal" ? "Marker" : "Rule"))))
+    case "needle": return c === "dial" ? "Needle" : (arcy ? "Arc fill" : (c === "barLine" || c === "minimal" ? "Marker" : (bary ? "Bar fill" : (c === "spark" ? "Graph line" : "Rule"))))
+    case "glow": return "Glow"
+    case "shLow": return "Shift lights, first"
+    case "shMid": return "Shift lights, middle"
+    case "shHigh": return "Shift lights, last"
+    case "shFlash": return "Shift lights, flash"
+    case "artNums": return "Scale numbers"
     case "artFrom": return "Start colour"
     case "artTo": return "End colour"
     case "pattern": return "Face pattern"
     case "patSky": return "Pattern sky"
     case "patSun": return "Sunset sun"
     case "needleHub": return "Needle cap"
-    case "infill": return c === "seg" ? "Lit segments" : (c === "textRule" ? "Rule" : "Lit marks")
+    case "infill": return c === "seg" ? "Lit blocks" : (c === "textRule" ? "Rule" : (bary ? "Bar fill" : "Lit marks"))
     case "dialText": return dig ? "Digits" : "Big number"
     case "text": return "Text"
     case "gaugeLabels": return isDialRenderer(c) ? "Dial names and numbers" : "Label"
-    case "track": return dig ? "Unlit digits" : (bary || c === "vbar" ? "Empty bar" : "Empty marks")
+    case "track": return dig ? "Unlit digits" : (bary || c === "seg" ? "Empty bar" : "Empty marks")
     case "warningZone": return "Caution"
     case "redZone": return "Danger"
     }
@@ -639,10 +704,12 @@ function zcarColourKeys(cl, models) {
 function colourRoles(o, models) {
     var t = o.type, keys = [], cl = o.cluster || {}
     if (isGauge(t)) {
-        var c = gaugeComp(o), have = gaugeRoles[c] || [], order = ["needle", "needleHub", "infill", "dialText", "text", "gaugeLabels", "track"]
+        var c = gaugeComp(o), have = gaugeRoles[c] || [], order = ["needle", "needleHub", "infill", "dialText", "text", "gaugeLabels", "artNums", "track"]
         var stepArt = cl.art && cl.art.indexOf("step_") === 0
         if (stepArt) keys.push("artFrom", "artTo")
         for (var i = 0; i < order.length; ++i) if (have.indexOf(order[i]) >= 0 && !(stepArt && order[i] === "needle")) keys.push(order[i])
+        if (cl.glow && cl.glow !== "off" && relevant(o, "glow")) keys.push("glow")        // S3k: the glow's own colour
+        if (t === "rpm" && ((cl.shift && cl.shift !== "off") || o.style === "shift")) keys.push("shLow", "shMid", "shHigh", "shFlash")   // S3k
         if (cl.bg && cl.bg !== "plain" && cl.bg !== "picture") keys.push("pattern")      // S3g: every gauge type has patterns
         if (cl.bg === "persp" || cl.bg === "sunset") keys.push("patSky")
         if (cl.bg === "sunset") keys.push("patSun")
@@ -676,7 +743,7 @@ function colourRoles(o, models) {
 // Flip mirrors the drawn gauge (numbers stay readable). Named for what this gauge does.
 function flipLabel(o) {
     var inv = (o.lim || {}).inv === true, r = renderer(o), st = o.style || "dial"
-    if (st === "vbar") return inv ? "Fills top to bottom" : "Fills bottom to top"
+    if (barUp(o)) return inv ? "Fills top to bottom" : "Fills bottom to top"
     if (r === "dial" || r === "artDial") return inv ? "Needle sweeps right to left" : "Needle sweeps left to right"
     if (["wing", "arc", "twin", "step", "artShape", "s_arc"].indexOf(r) >= 0) return inv ? "Arc grows right to left" : "Arc grows left to right"
     return inv ? "Fills right to left" : "Fills left to right"

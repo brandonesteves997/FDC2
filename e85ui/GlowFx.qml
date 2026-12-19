@@ -9,6 +9,7 @@ Canvas {
     id: gf
     property string faceShape: "box"
     property var pathFn: null
+    property var geomFn: null                   // S3k: the face's box when it is not a standard one (the bars)
     property color colour: "#FFFFFF"
     property real strength: 0.3
     property string dir: "in"
@@ -25,7 +26,7 @@ Canvas {
         var c = getContext("2d"); c.reset()
         var w = faceW, h = faceH
         if (w < 4 || h < 4) return
-        var f = FX.geom(faceShape, w, h), pf = pathFn
+        var f = geomFn ? geomFn(w, h) : FX.geom(faceShape, w, h), pf = pathFn
         c.save(); c.translate(mg, mg)
         FX.glow(c, { dir: dir, col: colour, a: strength, g: f, M: mg,
                      rgba: function (r, g, b, a) { return Qt.rgba(r, g, b, a) },

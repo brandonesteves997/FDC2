@@ -4,6 +4,7 @@ import "UiStyle.js" as S
 import "ItemModel.js" as M
 import "HelpText.js" as H
 import "qrc:/E85/ZcSlots.js" as Z
+import "qrc:/E85/GaugeLayers.js" as GL
 
 // Settings panel (S2), right of the canvas.
 // With an item selected: a toolbar, a live preview, then tabs (Layout, Style, Shape, Text, Colours, Data) showing
@@ -155,6 +156,23 @@ Rectangle {
         Layouts.setSnap(true)
     }
     function tryOrUse(tag, p) { clearTry(); put(p) }
+    // ---- S3k: the layers inside a gauge (GaugeLayers.js). Bring forward / Send back move a part one step past the
+    // next part that is switched on; pressing again keeps going.
+    function layerActive() {
+        if (!item || !gauge) return []
+        var it = item
+        return GL.active(cl(), it.type === "rpm", GL.parts.filter(function (p) {
+            return p === "gauge" || p === "text" || M.relevant(it, p === "pattern" ? "bg" : p) }))
+    }
+    function layerMove(p, dir) {
+        var c = GL.move(cl(), txt(), p, dir, layerActive())
+        if (!c) return
+        clearTry()
+        var t = M.copy(txt()); delete t.layer
+        put({ cluster: c, txt: t })
+    }
+    function layerNote(p) { var a = layerActive(), pl = GL.place(cl(), txt(), p, a)
+                            return pl.at <= 0 ? "" : (pl.at === pl.of ? "On top" : (pl.at === 1 ? "At the back" : "Layer " + pl.at + " of " + pl.of)) }
     // the item as the preview shows it (with an option being previewed on top)
     readonly property var shownItem: {
         if (!item) return null
@@ -316,6 +334,12 @@ Rectangle {
     function themeColour(k) {
         if (k === "artFrom" || k === "artTo") { var sp = stepPresetCols[cl().art || ""]; return sp ? sp[k === "artFrom" ? 0 : 1] : (k === "artFrom" ? Theme.needle : Theme.redZone) }
         if (k === "pattern") return Theme.light ? Qt.darker(Theme.track, 1.5) : Qt.lighter(Theme.track, 2.0)
+        if (k === "artNums") return M.artNumDefault(cl())
+        if (k === "glow") return Theme.needle
+        if (k === "shLow") return "#33DD66"
+        if (k === "shMid") return "#FFB020"
+        if (k === "shHigh") return "#FF3030"
+        if (k === "shFlash") return Theme.redZone
         return Theme[k]
     }
     function roleColour(k) {
@@ -390,10 +414,15 @@ Rectangle {
                        onClicked: ins.flipItem() }
             UiButton { label: "Duplicate"; visible: M.singleTypes.indexOf(ins.type) < 0; tip: H.tip("duplicate")
                        onClicked: ins.duplicateItem() }
-            UiButton { visible: ins.gauge || ins.type === "gforce"; label: "Copy look"; tip: H.tip("copylook")
-                       onClicked: ins.lookClip = { cluster: ins.item.cluster || ({}), txt: ins.item.txt || ({}), palette: ins.item.palette || "", cols: ins.item.cols || ({}) } }
-            UiButton { visible: ins.gauge || ins.type === "gforce"; enabled: ins.lookClip !== null; label: "Paste look"; tip: H.tip("copylook")
-                       onClicked: ins.put(ins.lookClip) }
+            // S3k: Copy look works on every item and takes the whole look (type, design, card, text, colours) and its size;
+            // Paste look gives the look only, Paste look and size the size too (the item keeps its middle where it is).
+            // Gauges paste onto any gauge, other items onto the same kind of item.
+            UiButton { label: "Copy look"; tip: H.tip("copylook")
+                       onClicked: ins.lookClip = M.lookOf(ins.item) }
+            UiButton { visible: ins.lookClip !== null; enabled: M.lookFits(ins.lookClip, ins.item); label: "Paste look"; tip: H.tip("copylook")
+                       onClicked: ins.put(M.lookPut(ins.lookClip, ins.item, false)) }
+            UiButton { visible: ins.lookClip !== null; enabled: M.lookFits(ins.lookClip, ins.item); label: "Paste look and size"; tip: H.tip("copylook")
+                       onClicked: ins.put(M.lookPut(ins.lookClip, ins.item, true)) }
             UiButton { visible: ins.gauge; label: "To all gauges"; tip: H.tip("lookall")
                        onClicked: {
                            var all = Layouts.currentShapes(), lk = { cluster: ins.item.cluster || ({}), txt: ins.item.txt || ({}), palette: ins.item.palette || "", cols: ins.item.cols || ({}) }
@@ -610,6 +639,7 @@ Rectangle {
                             id: tcell
                             required property var modelData
                             required property int index
+                            visible: !modelData.rpm || ins.type === "rpm"          // S3k: Shift lights is for the RPM gauge only
                             readonly property bool now: ins.item && M.typeIndex(ins.item) === index
                             readonly property bool trying: ins.tryTag === "type:" + index
                             width: (parent.width - 12) / 3; height: width * 0.8 + 18; radius: S.radius
@@ -631,6 +661,15 @@ Rectangle {
                         }
                     }
                 }
+                // S3k: the Bar lies down or stands upright (every bar shape turns with it)
+                UiSwitch {
+                    visible: ins.item !== null && M.isBarStyle(ins.item)
+                    width: parent.width
+                    label: "Upright"; hint: checked ? "Stands on its end, fills bottom to top" : "Lies down, fills left to right"
+                    tip: H.tip("barup")
+                    checked: ins.item !== null && M.barUp(ins.item)
+                    onToggled: (on) => { ins.clearTry(); ins.put(M.withBarUp(ins.item, on)) }
+                }
             }
 
             // ================================================================ ITEM: design (one part open at a time)
@@ -650,7 +689,7 @@ Rectangle {
                 readonly property bool isStep: ins.item !== null && ins.gauge && M.gaugeComp(ins.item) === "step"
                 // S3g: settings that belong to another part sit inside that part's section (the pattern's layer inside
                 // Face pattern, the shift lights' side and number inside Shift lights), not as sections of their own
-                readonly property var subOf: ({ bg: ["bglayer"], shift: ["shiftside", "shiftqty"] })
+                readonly property var subOf: ({})      // S3k: the shift lights have their own settings block (shiftBox)
                 function subRows(k) { var a = subOf[k] || [], out = []
                                       for (var i = 0; i < groups.length; ++i) if (a.indexOf(groups[i].key) >= 0) out.push(groups[i])
                                       return out }
@@ -705,7 +744,7 @@ Rectangle {
                                 return c
                             }
                             columns: 3
-                            options: ed.row.options.filter(function (op) { return !fxSwitch.fxPart || op.key !== "off" }).map(function (op) {
+                            options: ed.row.options.filter(function (op) { return (!fxSwitch.fxPart || op.key !== "off") && !(part === "shift" && op.key === "off" && ins.item && ins.item.style === "shift") }).map(function (op) {
                                 return { k: op.key, n: op.label, h: op.family !== "" ? op.family : "Standard",
                                          cfg: ins.cfgWith({ cluster: partTiles.clFor(op.key) }, partTiles.moves ? { loopdemo: true } : {}) } })
                             // S3g: parts that move play on a loop in their thumbnails while this section is open
@@ -727,16 +766,77 @@ Rectangle {
                                 onPicked: (k) => { var d = M.partDefault[modelData.key] || ""; ins.setCl(modelData.key, k === d ? "" : k) }
                             }
                         }
-                        UiChoice {
-                            readonly property string lk: ed.row.key === "shift" ? "shiftlayer" : "layer_" + ed.row.key
-                            visible: ed.partOn && ["glow", "texture", "glass", "vignette", "shimmer", "trail", "peak", "shift"].indexOf(ed.row.key) >= 0
-                            width: ed.width
-                            label: "Layer"; tip: H.tip("fxlayer")
-                            options: ed.row.key === "shift" ? [{ k: "", n: "Above the gauge" }, { k: "under", n: "Below the gauge" }]
-                                                            : [{ k: "", n: "Usual place" }, { k: "under", n: "Below the gauge" }, { k: "over", n: "Above the gauge" }]
-                            current: ins.item ? ("" + (ins.cl()[lk] || "")) : ""
-                            onPicked: (k) => ins.setCl(lk, k)
+                        // S3k: the shift lights' own settings (only once they are on)
+                        Column {
+                            id: shiftBox
+                            visible: ed.row.key === "shift" && ed.partOn
+                            width: ed.width; spacing: S.sp1
+                            readonly property bool strip: ins.item !== null && ins.item.style === "shift"
+                            function v(k, d) { var c = ins.cl(); return c[k] !== undefined && c[k] !== "" ? Number(c[k]) : d }
+                            readonly property string fill: ins.cl().sh_fill || ({ travel: "travel", solo: "solo" })[ins.cl().shiftqty || ""] || "up"
+                            readonly property real lo: ins.item ? M.limVal(ins.item, "min", ins.limUnit) : 0
+                            readonly property real sp: { if (!ins.item) return 6500; var a = M.limVal(ins.item, "shift", ins.limUnit)
+                                                         return a > 0 ? a : Math.max(lo + 100, M.limVal(ins.item, "red", ins.limUnit)) }
+                            readonly property int stdN: ({ leds: 12, bar: 24, ribbon: 60, ticks: 20, beacon: 40 })[ins.cl().shift || "leds"] || 12
+                            UiChoice { tip: H.tip("shiftfill"); label: "How they come on"; width: parent.width
+                                       options: [{ k: "up", n: "One after another" }, { k: "ends", n: "From both ends" }, { k: "centre", n: "From the middle" },
+                                                 { k: "travel", n: "One light travels" }, { k: "solo", n: "One light, changing colour" }]
+                                       current: shiftBox.fill
+                                       onPicked: (k) => { var c = M.with1(ins.cl(), "sh_fill", k === "up" ? "" : k); delete c.shiftqty; ins.clearTry(); ins.put({ cluster: c }) } }
+                            UiSlider { tip: H.tip("shiftlights"); visible: shiftBox.fill !== "solo"; label: "How many lights"; width: parent.width
+                                       readonly property int n: Math.round(shiftBox.v("sh_n", shiftBox.stdN))
+                                       value: (n - 2) / 58; valueText: "" + n
+                                       onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "sh_n", Math.round(2 + x * 58)) }
+                                       onReleased: (x) => { ins.tryProps = null; var c = M.with1(ins.cl(), "sh_n", Math.round(2 + x * 58)); delete c.shiftqty; ins.put({ cluster: c }) } }
+                            UiSlider { tip: H.tip("shiftlights"); label: "First light comes on at"; width: parent.width
+                                       readonly property real t0: ({ leds: 0.55, ticks: 0.5, beacon: 0.7 })[ins.cl().shift || "leds"] || 0.45
+                                       readonly property real now: shiftBox.v("sh_from", shiftBox.lo + (shiftBox.sp - shiftBox.lo) * t0)
+                                       value: (now - shiftBox.lo) / Math.max(1, shiftBox.sp - shiftBox.lo); valueText: Math.round(now) + " rpm"
+                                       function at(x) { return Math.round((shiftBox.lo + x * (shiftBox.sp - shiftBox.lo) * 0.98) / 50) * 50 }
+                                       onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "sh_from", at(x)) }
+                                       onReleased: (x) => { ins.tryProps = null; ins.setCl("sh_from", at(x)) } }
+                            Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                                   text: "They all reach the end at the shift point: " + Math.round(shiftBox.sp) + " rpm (Data tab, \"Shift lights flash at\")." }
+                            UiChoice { tip: H.tip("shiftlights"); visible: !shiftBox.strip; label: "Where they sit"; width: parent.width
+                                       options: [{ k: "", n: "Each at its own rpm" }, { k: "even", n: "Spread over the whole scale" }]
+                                       current: ins.cl().sh_place || ""; onPicked: (k) => ins.setCl("sh_place", k) }
+                            UiChoice { tip: H.tip("shiftlights"); visible: !shiftBox.strip; label: "Edge"; width: parent.width
+                                       options: [{ k: "outer", n: "Outer edge" }, { k: "inner", n: "Inner edge" }]
+                                       current: ins.cl().shiftside || "outer"; onPicked: (k) => ins.setCl("shiftside", k === "outer" ? "" : k) }
+                            UiSlider { tip: H.tip("shiftlights"); label: "Light size"; width: parent.width
+                                       value: (shiftBox.v("sh_size", 1) - 0.3) / 2.7; valueText: Math.round(shiftBox.v("sh_size", 1) * 100) + " %"
+                                       onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "sh_size", Math.round((0.3 + x * 2.7) * 100) / 100) }
+                                       onReleased: (x) => { ins.tryProps = null; var n = Math.round((0.3 + x * 2.7) * 100) / 100; ins.setCl("sh_size", Math.abs(n - 1) < 0.03 ? "" : n) } }
+                            UiSlider { tip: H.tip("shiftlights"); label: shiftBox.strip ? "Position across" : "Distance from the edge (in / out)"; width: parent.width
+                                       value: (shiftBox.v("sh_dist", 0) + 1) / 2; valueText: Math.round(shiftBox.v("sh_dist", 0) * 100) + " %"
+                                       onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "sh_dist", Math.round((x * 2 - 1) * 100) / 100) }
+                                       onReleased: (x) => { ins.tryProps = null; var n = Math.round((x * 2 - 1) * 100) / 100; ins.setCl("sh_dist", Math.abs(n) < 0.03 ? "" : n) } }
+                            UiSlider { tip: H.tip("shiftcolours"); label: "Middle colour from"; width: parent.width
+                                       value: shiftBox.v("sh_mid", 0.7); valueText: Math.round(shiftBox.v("sh_mid", 0.7) * 100) + " % of the way"
+                                       onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "sh_mid", Math.round(x * 100) / 100) }
+                                       onReleased: (x) => { ins.tryProps = null; ins.setCl("sh_mid", Math.round(x * 100) / 100) } }
+                            UiSlider { tip: H.tip("shiftcolours"); label: "Last colour from"; width: parent.width
+                                       value: shiftBox.v("sh_high", 0.85); valueText: Math.round(shiftBox.v("sh_high", 0.85) * 100) + " % of the way"
+                                       onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "sh_high", Math.round(x * 100) / 100) }
+                                       onReleased: (x) => { ins.tryProps = null; ins.setCl("sh_high", Math.round(x * 100) / 100) } }
+                            UiChoice { tip: H.tip("shiftflash"); label: "At the shift point"; width: parent.width
+                                       options: [{ k: "", n: "All flash" }, { k: "off", n: "Stay lit" }]
+                                       current: ins.cl().sh_flash || ""; onPicked: (k) => ins.setCl("sh_flash", k) }
+                            UiSlider { tip: H.tip("shiftflash"); visible: (ins.cl().sh_flash || "") !== "off"; label: "Flash speed"; width: parent.width
+                                       value: (shiftBox.v("sh_rate", 4.5) - 1) / 14; valueText: shiftBox.v("sh_rate", 4.5).toFixed(1) + " a second"
+                                       onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "sh_rate", Math.round((1 + x * 14) * 2) / 2) }
+                                       onReleased: (x) => { ins.tryProps = null; var n = Math.round((1 + x * 14) * 2) / 2; ins.setCl("sh_rate", Math.abs(n - 4.5) < 0.1 ? "" : n) } }
+                            UiChoice { tip: H.tip("shiftlights"); label: "Unlit lights"; width: parent.width
+                                       options: [{ k: "", n: "Dim" }, { k: "outline", n: "Outline" }, { k: "hide", n: "Hidden" }]
+                                       current: ins.cl().sh_unlit || ""; onPicked: (k) => ins.setCl("sh_unlit", k) }
+                            UiSwitch { tip: H.tip("shiftlights"); label: "Glow round lit lights"; width: parent.width
+                                       checked: ins.cl().sh_glow === true; onToggled: (on) => ins.setCl("sh_glow", on ? true : "") }
+                            Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                                   text: "Their four colours (first, middle, last, flash) are in the Colours tab." }
                         }
+                        // S3k: its layer inside the gauge: one step forward or back each press
+                        LayerSteps { insp: ins; part: ed.row.key === "bg" ? "pattern" : ed.row.key; width: ed.width
+                                     visible: ed.partOn && ["bg", "glow", "texture", "glass", "vignette", "shimmer", "trail", "peak", "shift"].indexOf(ed.row.key) >= 0 }
                         // S3g: Pattern size (how many lines or cells fit across the face)
                         UiSlider {
                             visible: ed.row.key === "bg" && ed.partOn && (ins.cl().bg || "") !== "picture"
@@ -889,18 +989,97 @@ Rectangle {
                            onClicked: { var a = JSON.parse(JSON.stringify(barCol.pts)), last = a.length ? Number(a[a.length - 1].v) : barCol.lo
                                         a.push({ v: Math.min(barCol.hi, Math.round(last + (barCol.hi - last) / 2)), c: "" + Theme.warningZone }); barCol.setPts(a) } }
             }
+            // S3k: every layer inside the gauge, front first, each with its own forward / back step
+            UiSection {
+                id: layersSec
+                title: "Layers in this gauge"
+                tip: H.tip("partlayer")
+                shown: designSec.shownHere && ins.gauge
+                readonly property var act: shown ? ins.layerActive() : []
+                note: shown ? act.length + " layers" : ""
+                Repeater {
+                    model: layersSec.act.slice().reverse()
+                    Row {
+                        required property string modelData
+                        width: parent ? parent.width : 280; spacing: S.sp2
+                        Text { width: parent.width - upB.width - dnB.width - 2 * S.sp2; anchors.verticalCenter: parent.verticalCenter
+                               text: GL.names[parent.modelData] || parent.modelData; color: S.text; font.pixelSize: S.fs; elide: Text.ElideRight }
+                        UiButton { id: upB; icon: "\u25B2"; tip: H.tip("partlayer"); enabled: parent.modelData !== layersSec.act[layersSec.act.length - 1]
+                                   onClicked: ins.layerMove(parent.modelData, 1) }
+                        UiButton { id: dnB; icon: "\u25BC"; tip: H.tip("partlayer"); enabled: parent.modelData !== layersSec.act[0]
+                                   onClicked: ins.layerMove(parent.modelData, -1) }
+                    }
+                }
+                UiButton { visible: ins.cl().order !== undefined; label: "Standard order"; tip: H.tip("partlayer")
+                           onClicked: { var c = M.copy(ins.cl()); delete c.order; ins.put({ cluster: c }) } }
+            }
+            // S3k: an artwork's parts, each its own choice: face, lit arc (or lit part), needle and the scale numbers.
+            // Any part can come from another artwork of the same kind or be switched off.
+            UiSection {
+                id: artSec
+                title: "Artwork parts"
+                tip: H.tip("artparts")
+                readonly property string comp: ins.item !== null && ins.gauge ? M.gaugeComp(ins.item) : ""
+                shown: designSec.shownHere && ins.gauge && (comp === "artDial" || comp === "artShape")
+                readonly property bool round: comp === "artDial"
+                readonly property string art: ins.cl().art || ""
+                note: shown ? (M.artPartsChanged(ins.cl()) ? "Mixed" : "As the artwork") : ""
+                readonly property var packs: designSec.catalogue.filter(function (c) { return c.key === "art" }).map(function (c) { return c.items })[0] || []
+                readonly property var roundPacks: packs.filter(function (a) { return M.artShapeOf(a.key) === "round" && a.key.indexOf("vec") !== 0 && a.key.indexOf("step_") !== 0 })
+                                                       .map(function (a) { return { k: a.key, n: a.label } })
+                function opts(drop) {
+                    var base = round ? roundPacks : M.artPalettes
+                    return [{ k: "", n: "Its own" }].concat(base.filter(function (o) { return drop.indexOf(o.k) < 0 })).concat([{ k: "off", n: "None" }])
+                }
+                UiDropdown { tip: H.tip("artparts"); width: parent.width; label: "Face"
+                             options: artSec.shown ? artSec.opts([]) : []
+                             current: ins.cl().art_face || ""; onPicked: (k) => ins.setCl("art_face", k) }
+                UiDropdown { tip: H.tip("artparts"); width: parent.width; label: artSec.round ? "Lit arc" : "Lit part"
+                             options: artSec.shown ? artSec.opts(artSec.round ? ["cockpit", "classic"] : []) : []      // these two have no lit arc
+                             current: ins.cl().art_arc || ""; onPicked: (k) => ins.setCl("art_arc", k) }
+                UiDropdown { tip: H.tip("artparts"); width: parent.width; label: "Needle"; visible: artSec.round
+                             options: artSec.shown && artSec.round ? artSec.opts(["curved"]) : []                         // the red glow arc has no needle
+                             current: ins.cl().art_needle || ""; onPicked: (k) => ins.setCl("art_needle", k) }
+                UiSwitch {
+                    width: parent.width
+                    readonly property bool std: artSec.round || ["wing", "arcbar", "vbar"].indexOf(artSec.art.split("_")[0]) >= 0
+                    readonly property bool hasGeom: std || ["prog", "dots"].indexOf(artSec.art.split("_")[0]) >= 0
+                    visible: hasGeom
+                    label: "Scale numbers"; hint: checked ? "Drawn, so they follow the scale (Data tab)" : "Off"
+                    tip: H.tip("artnums")
+                    checked: std ? (ins.cl().art_nums || "") !== "off" : ins.cl().art_nums === "on"
+                    onToggled: (on) => ins.setCl("art_nums", std ? (on ? "" : "off") : (on ? "on" : ""))
+                }
+                Column {
+                    width: parent.width; spacing: S.sp1
+                    visible: ins.item !== null && artSec.shown && (artSec.round || ["wing", "arcbar", "vbar"].indexOf(artSec.art.split("_")[0]) >= 0 ? (ins.cl().art_nums || "") !== "off" : ins.cl().art_nums === "on")
+                    function v(k, d) { var c = ins.cl(); return c[k] !== undefined && c[k] !== "" ? Number(c[k]) : d }
+                    UiSlider { tip: H.tip("artnums"); label: "Number size"; width: parent.width
+                               value: (parent.v("art_numsz", 1) - 0.4) / 2.1; valueText: Math.round(parent.v("art_numsz", 1) * 100) + " %"
+                               onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "art_numsz", Math.round((0.4 + x * 2.1) * 100) / 100) }
+                               onReleased: (x) => { ins.tryProps = null; var n = Math.round((0.4 + x * 2.1) * 100) / 100; ins.setCl("art_numsz", Math.abs(n - 1) < 0.03 ? "" : n) } }
+                    UiSlider { tip: H.tip("artnums"); label: "Number distance (in / out)"; width: parent.width
+                               value: (parent.v("art_numr", 0) + 1) / 2; valueText: Math.round(parent.v("art_numr", 0) * 100) + " %"
+                               onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "art_numr", Math.round((x * 2 - 1) * 100) / 100) }
+                               onReleased: (x) => { ins.tryProps = null; var n = Math.round((x * 2 - 1) * 100) / 100; ins.setCl("art_numr", Math.abs(n) < 0.03 ? "" : n) } }
+                    Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                           text: "Their colour is \"Scale numbers\" in the Colours tab. How many there are is set in the Data tab (Numbers on scale)." }
+                }
+                UiButton { visible: M.artPartsChanged(ins.cl()); label: "Back to the artwork as it came"; tip: H.tip("artparts")
+                           onClicked: { var c = M.copy(ins.cl()); ["art_face", "art_arc", "art_needle", "art_nums", "art_numsz", "art_numr"].forEach(function (k) { delete c[k] }); ins.put({ cluster: c }) } }
+            }
             UiSection {
                 title: "Design position"
                 tip: H.tip("shapepos")
                 shown: designSec.shownHere && ins.gauge
                 UiSlider { label: "Shape position left / right"; tip: H.tip("shapepos")
-                           value: ((ins.txt().bx || 0) + 0.3) / 0.6; valueText: Math.round((ins.txt().bx || 0) * 100) + " %"
-                           onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), "bx", Math.round((v * 0.6 - 0.3) * 100) / 100) }
-                           onReleased: (v) => { ins.tryProps = null; ins.setTxt("bx", Math.round((v * 0.6 - 0.3) * 100) / 100) } }
+                           value: ((ins.txt().bx || 0) + 0.6) / 1.2; valueText: Math.round((ins.txt().bx || 0) * 100) + " %"
+                           onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), "bx", Math.round((v * 1.2 - 0.6) * 100) / 100) }
+                           onReleased: (v) => { ins.tryProps = null; ins.setTxt("bx", Math.round((v * 1.2 - 0.6) * 100) / 100) } }
                 UiSlider { label: "Shape position up / down"; tip: H.tip("shapepos")
-                           value: ((ins.txt().by || 0) + 0.3) / 0.6; valueText: Math.round((ins.txt().by || 0) * 100) + " %"
-                           onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), "by", Math.round((v * 0.6 - 0.3) * 100) / 100) }
-                           onReleased: (v) => { ins.tryProps = null; ins.setTxt("by", Math.round((v * 0.6 - 0.3) * 100) / 100) } }
+                           value: ((ins.txt().by || 0) + 0.6) / 1.2; valueText: Math.round((ins.txt().by || 0) * 100) + " %"
+                           onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), "by", Math.round((v * 1.2 - 0.6) * 100) / 100) }
+                           onReleased: (v) => { ins.tryProps = null; ins.setTxt("by", Math.round((v * 1.2 - 0.6) * 100) / 100) } }
                 UiButton { label: "Reset design"; tip: H.tip("resetdesign"); onClicked: { ins.clearTry(); ins.put({ cluster: ({}) }) } }
             }
 
@@ -1015,12 +1194,14 @@ Rectangle {
                         required property var modelData
                         visible: modelData.on
                         label: modelData.t
-                        value: ((ins.txt()[modelData.k] || 0) + 0.5) / 1.0
+                        // S3k: twice the reach it had (a whole item's width or height either way)
+                        value: ((ins.txt()[modelData.k] || 0) + 1) / 2
                         valueText: Math.round((ins.txt()[modelData.k] || 0) * 100) + " %"
-                        onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), modelData.k, Math.round((v - 0.5) * 100) / 100) }
-                        onReleased: (v) => { ins.tryProps = null; ins.setTxt(modelData.k, Math.round((v - 0.5) * 100) / 100) }
+                        onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), modelData.k, Math.round((v * 2 - 1) * 100) / 100) }
+                        onReleased: (v) => { ins.tryProps = null; ins.setTxt(modelData.k, Math.round((v * 2 - 1) * 100) / 100) }
                     }
                 }
+                LayerSteps { insp: ins; part: "text"; label: "Text layer"; visible: ins.gauge }      // S3k
                 UiButton { tip: H.tip("tab_text"); label: "Reset text"
                            onClicked: { var t = ({}), o = ins.txt()           // the shape position belongs to the design, so it stays
                                         if (o.bx) t.bx = o.bx
@@ -1258,8 +1439,8 @@ Rectangle {
                 tip: H.tip("controlsitem")
                 shown: ins.isTab("style") && ins.type === "controls"
                 UiTiles { tip: H.tip("controlsitem"); label: "Control group"; columns: 3
-                          options: !(ins.curTab === "style" && ins.type === "controls") ? [] : M.ctlGroups.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "group", g.k) }) } })
-                          current: ins.cl().group || "roof"; onPicked: (k) => ins.setCl("group", k) }
+                          options: !(ins.curTab === "style" && ins.type === "controls") ? [] : M.ctlGroups.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(M.with1(ins.bcl(), "buttons", ""), "group", g.k) }) } })
+                          current: ins.cl().group || "roof"; onPicked: (k) => { var c = M.with1(ins.cl(), "group", k); delete c.buttons; ins.clearTry(); ins.put({ cluster: c }) } }
                 UiTiles { tip: H.tip("controlsitem"); label: "Buttons"; columns: 3
                           options: !(ins.curTab === "style" && ins.type === "controls") ? [] : M.ctlVariants.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "variant", g.k) }) } })
                           current: ins.cl().variant || "full"; onPicked: (k) => ins.setCl("variant", k) }
@@ -1268,6 +1449,45 @@ Rectangle {
                           options: !(ins.curTab === "style" && ins.type === "controls") ? [] : (M.ctlButtons[ins.cl().group || "roof"] || []).map(function (b) { return { k: b.k, n: b.n } })
                           current: ins.cl().button || ((M.ctlButtons[ins.cl().group || "roof"] || [{ k: "" }])[0].k)
                           onPicked: (k) => ins.setCl("button", k === M.ctlButtons[ins.cl().group || "roof"][0].k ? "" : k) }
+                // S3k: Button setup: add or take away buttons and pick what each one is (any button from any set)
+                Column {
+                    id: btnSetup
+                    width: parent.width; spacing: S.sp1
+                    visible: ins.type === "controls" && (ins.cl().variant || "full") !== "single"
+                    readonly property var list: ins.type === "controls" ? M.ctlButtonsNow(ins.cl()) : []
+                    readonly property var all: M.ctlAllButtons()
+                    function setList(a) {
+                        var own = M.ctlButtonsNow({ group: ins.cl().group || "roof" })
+                        ins.setCl("buttons", JSON.stringify(a) === JSON.stringify(own) ? "" : a)        // the set's own buttons again: nothing stored
+                    }
+                    Text { text: "Button setup  ·  " + btnSetup.list.length + (btnSetup.list.length === 1 ? " button" : " buttons"); color: S.text; font.pixelSize: S.fs }
+                    Repeater {
+                        model: btnSetup.list.length
+                        Row {
+                            id: brow
+                            required property int index
+                            width: btnSetup.width; spacing: S.sp1
+                            Text { width: 22; anchors.verticalCenter: parent.verticalCenter; text: (brow.index + 1) + "."; color: S.dim; font.pixelSize: S.fs }
+                            UiDropdown { tip: H.tip("btnsetup"); width: parent.width - 22 - upb.width - dnb.width - rmb.width - 4 * S.sp1
+                                         options: btnSetup.all; current: btnSetup.list[brow.index] || ""
+                                         onPicked: (k) => { var a = btnSetup.list.slice(); a[brow.index] = k; btnSetup.setList(a) } }
+                            UiButton { id: upb; icon: "\u25B2"; tip: H.tip("btnsetup"); enabled: brow.index > 0
+                                       onClicked: { var a = btnSetup.list.slice(), t = a[brow.index]; a[brow.index] = a[brow.index - 1]; a[brow.index - 1] = t; btnSetup.setList(a) } }
+                            UiButton { id: dnb; icon: "\u25BC"; tip: H.tip("btnsetup"); enabled: brow.index < btnSetup.list.length - 1
+                                       onClicked: { var a = btnSetup.list.slice(), t = a[brow.index]; a[brow.index] = a[brow.index + 1]; a[brow.index + 1] = t; btnSetup.setList(a) } }
+                            UiButton { id: rmb; icon: "\u2715"; tip: H.tip("btnsetup"); enabled: btnSetup.list.length > 1
+                                       onClicked: { var a = btnSetup.list.slice(); a.splice(brow.index, 1); btnSetup.setList(a) } }
+                        }
+                    }
+                    Row {
+                        spacing: S.sp2
+                        UiButton { icon: "+"; label: "Add a button"; tip: H.tip("btnsetup"); enabled: btnSetup.list.length < 8
+                                   onClicked: { var a = btnSetup.list.slice(), own = M.ctlButtonsNow({ group: ins.cl().group || "roof" })
+                                                var next = own.filter(function (k) { return a.indexOf(k) < 0 })[0] || btnSetup.all.filter(function (b) { return a.indexOf(b.k) < 0 })[0].k
+                                                a.push(next); btnSetup.setList(a) } }
+                        UiButton { visible: (ins.cl().buttons || "") !== ""; label: "The set's own buttons"; tip: H.tip("btnsetup"); onClicked: ins.setCl("buttons", "") }
+                    }
+                }
                 UiTiles { tip: H.tip("controlsitem"); label: "Style"; columns: 2
                           options: !(ins.curTab === "style" && ins.type === "controls") ? [] : M.ctlLooks.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "look", g.k) }) } })
                           current: ins.cl().look || "oem"; onPicked: (k) => ins.setCl("look", k) }

@@ -286,6 +286,8 @@ Item {
         faceShape: contentLoader.item && contentLoader.item.bgShape !== undefined ? contentLoader.item.bgShape : "box"
         pathFn: contentLoader.item && contentLoader.item.regionPath !== undefined
                 ? function (c, w, h) { contentLoader.item.regionPath(c, w, h, false) } : null
+        geomFn: contentLoader.item && contentLoader.item.faceGeom !== undefined
+                ? function (w, h) { return contentLoader.item.faceGeom(w, h) } : null
     }
     ShaderEffectSource { id: vigSrc; visible: false; live: true; hideSource: true
                          sourceItem: host.gaugeMask ? vigAlpha : null; sourceRect: host.tileRect }

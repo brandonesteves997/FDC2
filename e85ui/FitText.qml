@@ -61,7 +61,10 @@ Text {
     wrapMode: Text.NoWrap
     elide: Text.ElideNone
     verticalAlignment: Text.AlignVCenter
+    // S3k: a gauge draws its text as a layer of its own (its text loader); in the drawing itself the text is hidden
+    readonly property real passK: upProp("textPass") === false ? 0 : 1
     transform: [
+        Scale { origin.x: ft.width / 2; origin.y: ft.height / 2; xScale: ft.passK; yScale: ft.passK },
         Scale { origin.x: ft.width / 2; origin.y: ft.height / 2; xScale: ft.isLabel ? ft.labRatio : 1; yScale: ft.isLabel ? ft.labRatio : 1 },
         Scale { origin.x: ft.width / 2; origin.y: ft.height / 2; xScale: ft.mx; yScale: ft.my },
         Translate { x: ft.offX; y: ft.offY },

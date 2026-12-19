@@ -25,7 +25,7 @@ Rectangle {
     function previewCfg(p) {
         var n = M.newItemProps(p)
         var c = { id: "pv_" + p.id, type: n.type, style: n.style, region: "free", bare: n.bare, shape: n.shape, clip: n.clip, fade: n.fade,
-                  cluster: n.cluster, palette: "", cols: ({}), lim: ({}), txt: ({}), x: 0, y: 0, w: 1, h: 1, z: 0 }
+                  cluster: n.cluster, palette: "", cols: ({}), lim: ({}), txt: n.txt || ({}), x: 0, y: 0, w: 1, h: 1, z: 0 }
         if (n.type === "lamps") c.testlit = true           // lit, so the set can be seen (placed lamps follow the car)
         // a still value: the gallery does not follow the car (drawing 30 moving previews is slow without a graphics card)
         if (M.isGauge(n.type)) c.testv = M.limVal(c, "min", "mph") + (M.limVal(c, "max", "mph") - M.limVal(c, "min", "mph")) * 0.62
