@@ -186,7 +186,8 @@ Window {
     Shortcut { sequences: [StandardKey.Copy]; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.copyItem() }
     Shortcut { sequences: [StandardKey.Paste]; enabled: win.itemKeys && inspector.itemClip !== null; onActivated: { var nid = inspector.pasteItem(); if (nid !== "") win.selId = nid } }
     Shortcut { sequences: ["Ctrl+D"]; enabled: win.itemKeys && win.selId !== ""; onActivated: { var nid = inspector.duplicateItem(); if (nid !== "") win.selId = nid } }
-    Shortcut { sequence: "F"; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.flipItem() }
+    Shortcut { sequence: "F"; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.flipItem(false) }
+    Shortcut { sequence: "Shift+F"; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.flipItem(true) }
     Shortcut { sequence: "R"; enabled: win.itemKeys && win.selId !== "" && overlay.drag === null && !inspector.ptsOnScreen; onActivated: overlay.startRotKey() }
     Shortcut { sequences: [StandardKey.Save]; onActivated: win.doSave("") }
 

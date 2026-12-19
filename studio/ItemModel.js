@@ -325,6 +325,7 @@ function lookOf(o) {
     var fx = copy(o.fx || {}); delete fx.rot
     var l = { type: o.type, style: o.style || "", cluster: copy(o.cluster || {}), txt: copy(o.txt || {}), palette: o.palette || "", cols: copy(o.cols || {}),
               bare: o.bare === true, shape: o.shape || "", shapeadj: copy(o.shapeadj || {}), clip: o.clip === true, fade: o.fade || 0, fx: fx, w: o.w, h: o.h }
+    if (o.lim && o.lim.inv2 !== undefined) l.inv2 = o.lim.inv2
     if (o.lim && o.lim.inv !== undefined) l.inv = o.lim.inv        // which way it runs is part of the look; its scale is not
     return l
 }
@@ -336,6 +337,7 @@ function lookPut(l, o, withSize) {
     var fx = copy(l.fx); if (o.fx && o.fx.rot) fx.rot = o.fx.rot; p.fx = fx
     if (l.style !== "" && (l.style !== "shift" || o.type === "rpm")) p.style = l.style
     if (l.inv !== undefined) p.lim = with1(o.lim || {}, "inv", l.inv === true ? true : "")
+    if (l.inv2 !== undefined) p.lim = with1(p.lim || o.lim || {}, "inv2", l.inv2 === true ? true : "")
     if (withSize) {
         var cx = o.x + o.w / 2, cy = o.y + o.h / 2, w = Math.min(1, l.w), h = Math.min(1, l.h)
         p.w = w; p.h = h; p.x = Math.max(0, Math.min(1 - w, cx - w / 2)); p.y = Math.max(0, Math.min(1 - h, cy - h / 2))

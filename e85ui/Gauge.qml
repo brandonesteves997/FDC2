@@ -79,8 +79,11 @@ WidgetBase {
     // Invert: the scale runs the other way (0 on the right, the dial sweeps anticlockwise, a vertical bar fills from the top).
     // The whole drawn shape is mirrored; every readout and number counter-mirrors itself so text stays readable.
     readonly property bool inv: lim.inv === true && ["dial", "bar", "arc", "segments", "vbar", "minimal", "shift"].indexOf(cfg.style || "digital") >= 0
-    readonly property real mirrorX: inv && !barUp ? -1 : 1
-    readonly property real mirrorY: inv && barUp ? -1 : 1
+    // S3s: inv2 flips the other way (up/down on a lying gauge, left/right on an upright bar)
+    readonly property bool inv2: lim.inv2 === true && ["dial", "bar", "arc", "segments", "vbar", "minimal", "shift"].indexOf(cfg.style || "digital") >= 0
+    readonly property real mirrorX: (inv && !barUp) !== (inv2 && barUp) ? -1 : 1
+    readonly property real mirrorY: (inv && barUp) !== (inv2 && !barUp) ? -1 : 1
+    function needleRot(f) { var r = -135 + 270 * f; if (mirrorX < 0) r = -r; if (mirrorY < 0) r = 180 - r; return r }
     // ---- S3k: one Bar. Flat, rising ramp, LED blocks, hairline and slanted bar, each lying down or turned upright
     // (cluster.barup). Older themes' "Upright bar" (style vbar) and "Segments" (style segments) are this bar too.
     readonly property bool isBar: ["bar", "vbar", "segments"].indexOf(cfg.style || "digital") >= 0
@@ -981,7 +984,7 @@ WidgetBase {
                 property real f: g.dfrac
                 Behavior on f { NumberAnimation { duration: (index + 1) * (g.pTrail === "long" ? 380 : 170); easing.type: Easing.OutCubic } }
                 anchors.fill: parent
-                rotation: g.mirrorX < 0 ? 135 - 270 * f : -135 + 270 * f
+                rotation: g.needleRot(f)
                 Rectangle {
                     x: (parent.width - width) / 2; y: parent.height * 0.14
                     width: Math.max(2, parent.width * 0.014); height: parent.height * 0.34; radius: width / 2
@@ -996,7 +999,7 @@ WidgetBase {
         width: Math.min(parent.width, parent.height); height: width
         z: g.lz("peak")
         visible: g.pPeak === "on" && g.roundShape
-        rotation: g.mirrorX < 0 ? 135 - 270 * g.peakF : -135 + 270 * g.peakF
+        rotation: g.needleRot(g.peakF)
         Rectangle {
             x: (parent.width - width) / 2; y: parent.height * 0.015
             width: Math.max(3, parent.width * 0.022); height: parent.height * 0.06; radius: 1

@@ -95,9 +95,15 @@ Rectangle {
         if (nid !== "") { var c = JSON.parse(JSON.stringify(itemClip)); c.x = Math.min(1 - c.w, c.x + 0.03); c.y = Math.min(1 - c.h, c.y + 0.03); itemClip = c }
         return nid
     }
-    function flipItem() {
+    // S3s: Flip = left/right, Flip up/down = up/down, whichever way the gauge lies (an upright bar keeps its
+    // "fills from the top" in inv, so old themes look the same)
+    function flipKey(vertical) { return (vertical !== M.barUp(item)) ? "inv2" : "inv" }
+    function flipped(vertical) { return item !== null && item.lim !== undefined && item.lim[flipKey(vertical)] === true }
+    function keepFlips(l) { var o = {}; for (var k in l) if (l[k] !== "") o[k] = l[k]; if (item && item.lim) { if (item.lim.inv === true) o.inv = true; if (item.lim.inv2 === true) o.inv2 = true } return o }
+    function flipItem(vertical) {
         if (!item || !M.invertRelevant(item)) return
-        put({ lim: M.with1(item.lim || ({}), "inv", item.lim && item.lim.inv === true ? "" : true) })
+        var k = flipKey(vertical === true)
+        put({ lim: M.with1(item.lim || ({}), k, item.lim && item.lim[k] === true ? "" : true) })
     }
     function removeItem() { if (!item) return; var id = itemId; removed(); Layouts.removePlaced(id) }
 
@@ -422,9 +428,12 @@ Rectangle {
         Flow {
             visible: ins.item !== null
             x: 12; width: parent.width - 24; spacing: S.sp1; bottomPadding: S.sp2
-            UiButton { visible: ins.item !== null && M.invertRelevant(ins.item); icon: "\u21C4"; label: "Flip"; active: ins.item !== null && ins.item.lim !== undefined && ins.item.lim.inv === true
-                       tip: ins.item && M.invertRelevant(ins.item) ? "Now: " + M.flipLabel(ins.item).toLowerCase() + ". Click to flip it (the numbers stay readable). Key: F" : ""
-                       onClicked: ins.flipItem() }
+            UiButton { visible: ins.item !== null && M.invertRelevant(ins.item); icon: "\u21C4"; label: "Flip"; active: ins.flipped(false)
+                       tip: ins.item && M.invertRelevant(ins.item) ? "Flip it left to right (the numbers stay readable). Key: F" : ""
+                       onClicked: ins.flipItem(false) }
+            UiButton { visible: ins.item !== null && M.invertRelevant(ins.item); icon: "\u21C5"; label: "Flip"; active: ins.flipped(true)
+                       tip: ins.item && M.invertRelevant(ins.item) ? "Flip it upside down (the numbers stay readable). Key: Shift+F" : ""
+                       onClicked: ins.flipItem(true) }
             UiButton { label: "Duplicate"; visible: M.singleTypes.indexOf(ins.type) < 0; tip: H.tip("duplicate")
                        onClicked: ins.duplicateItem() }
             // S3k: Copy look works on every item and takes the whole look (type, design, card, text, colours) and its size;
@@ -1109,7 +1118,7 @@ Rectangle {
                     options: M.boostUnits
                     current: ins.item && ins.item.lim && ins.item.lim.unit === "psi" ? "psi" : "bar"
                     // the scale numbers belong to one unit, so a unit change starts the limits again
-                    onPicked: (k) => ins.put({ lim: ins.item.lim && ins.item.lim.inv === true ? ({ unit: k === "psi" ? "psi" : "", inv: true }) : (k === "psi" ? ({ unit: "psi" }) : ({})) })
+                    onPicked: (k) => ins.put({ lim: ins.keepFlips({ unit: k === "psi" ? "psi" : "" }) })
                 }
                 Repeater {
                     model: ins.gauge ? M.limRows(ins.type) : []
@@ -1178,7 +1187,7 @@ Rectangle {
                     }
                 }
                 UiButton { label: "Back to normal limits"; tip: H.tip("normallimits")
-                           onClicked: ins.put({ lim: ins.item.lim && ins.item.lim.inv === true ? ({ inv: true }) : ({}) }) }
+                           onClicked: ins.put({ lim: ins.keepFlips({}) }) }
             }
 
             // ================================================================ ITEM: text and label
