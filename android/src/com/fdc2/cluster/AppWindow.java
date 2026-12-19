@@ -9,6 +9,15 @@ package com.fdc2.cluster;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.SurfaceTexture;
 import android.os.Binder;
 import android.os.Build;
@@ -33,6 +42,8 @@ public class AppWindow {
     private static final Handler ui = new Handler(Looper.getMainLooper());
     private static Handler work;                    // binder calls that may take a moment (starting an app)
     private static TextureView view;
+    private static MaskFrame frame;                 // holds the picture and cuts it to the card's shape and soft edge
+    private static Bitmap maskBmp;                  // the card's shape as a picture (white = shown), from FDC2's screen
     private static Surface surface;
     private static volatile IBinder service;
     private static volatile int displayId = -1;
@@ -153,13 +164,68 @@ public class AppWindow {
     // Hidden while the side menu covers the window (the picture would sit on top of the menu)
     public static void setVisible(boolean on) {
         visible = on;
-        ui.post(() -> { if (view != null) view.setVisibility(on ? View.VISIBLE : View.INVISIBLE); });
+        ui.post(() -> { if (frame != null) frame.setVisibility(on ? View.VISIBLE : View.INVISIBLE); });
+    }
+
+    // The card's shape with its soft edge, as a picture file (white where the app shows, see-through where it does
+    // not). "" = no cut: the whole rectangle shows.
+    public static void setMask(String path) {
+        Bitmap b = null;
+        if (path != null && !path.isEmpty()) {
+            try {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+                b = BitmapFactory.decodeFile(path, o);
+            } catch (Throwable e) {
+                Log.w(TAG, "mask: " + e);
+            }
+        }
+        final Bitmap nb = b;
+        ui.post(() -> { maskBmp = nb; if (frame != null) frame.setMask(nb); });
+    }
+
+    // Cuts what it holds to the mask (DST_IN keeps only what lies under the mask's white), and lets touches on the
+    // cut-away parts through to FDC2's screen underneath (the gauges beside the window).
+    static class MaskFrame extends FrameLayout {
+        private Bitmap mask;
+        private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+        private final Rect src = new Rect();
+        private final RectF dst = new RectF();
+        private boolean passing;
+        MaskFrame(Context c) {
+            super(c);
+            setWillNotDraw(false);
+            setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+        }
+        void setMask(Bitmap b) { mask = b; invalidate(); }
+        @Override protected void dispatchDraw(Canvas c) {
+            if (mask == null) { super.dispatchDraw(c); return; }
+            int sc = c.saveLayer(0, 0, getWidth(), getHeight(), null);
+            super.dispatchDraw(c);
+            src.set(0, 0, mask.getWidth(), mask.getHeight());
+            dst.set(0, 0, getWidth(), getHeight());
+            c.drawBitmap(mask, src, dst, paint);
+            c.restoreToCount(sc);
+        }
+        private int alphaAt(float px, float py) {
+            if (mask == null || getWidth() <= 0 || getHeight() <= 0) return 255;
+            int mx = Math.max(0, Math.min(mask.getWidth() - 1, (int) (px * mask.getWidth() / getWidth())));
+            int my = Math.max(0, Math.min(mask.getHeight() - 1, (int) (py * mask.getHeight() / getHeight())));
+            return Color.alpha(mask.getPixel(mx, my));
+        }
+        @Override public boolean dispatchTouchEvent(MotionEvent ev) {
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) passing = alphaAt(ev.getX(), ev.getY()) < 110;
+            if (passing) return false;
+            return super.dispatchTouchEvent(ev);
+        }
     }
 
     // Take the picture away; the app keeps running on its display until FDC2 closes
     public static void close() {
         ui.post(() -> {
-            if (view != null && view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+            if (frame != null && frame.getParent() instanceof ViewGroup) ((ViewGroup) frame.getParent()).removeView(frame);
+            frame = null;
             view = null;
         });
     }
@@ -196,7 +262,8 @@ public class AppWindow {
         // FDC2's screen was rebuilt (Android recreated it, after Back or Home): the old picture belongs to the old
         // screen, so start a new one there (the app keeps running on its display meanwhile)
         if (view != null && (view.getContext() != a || !view.isAttachedToWindow())) {
-            if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+            if (frame != null && frame.getParent() instanceof ViewGroup) ((ViewGroup) frame.getParent()).removeView(frame);
+            frame = null;
             view = null;
         }
         if (view == null) {
@@ -222,14 +289,17 @@ public class AppWindow {
             });
             view.setOnTouchListener((v, ev) -> { sendTouch(ev); return true; });
             ViewGroup root = (ViewGroup) a.findViewById(android.R.id.content);
-            root.addView(view, new FrameLayout.LayoutParams(w, h));
-            view.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
+            frame = new MaskFrame(a);
+            frame.addView(view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            frame.setMask(maskBmp);
+            root.addView(frame, new FrameLayout.LayoutParams(w, h));
+            frame.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
         }
-        ViewGroup.LayoutParams lp = view.getLayoutParams();
+        ViewGroup.LayoutParams lp = frame.getLayoutParams();
         lp.width = w; lp.height = h;
-        view.setLayoutParams(lp);
-        view.setX(x);
-        view.setY(y);
+        frame.setLayoutParams(lp);
+        frame.setX(x);
+        frame.setY(y);
         if (resized && view.getSurfaceTexture() != null) {
             view.getSurfaceTexture().setDefaultBufferSize(w, h);
             resizeDisplay();

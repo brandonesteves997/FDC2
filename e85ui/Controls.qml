@@ -203,13 +203,25 @@ WidgetBase {
         readonly property string shown: c.look === "glass" ? valueText : (valueText !== "" ? c.label(k) + "  " + valueText : c.label(k))
         readonly property bool wide: c.look === "pill"
 
-        ShapeCard {
-            visible: c.look === "oem"
+        // The plate and the icon are drawn on canvases. When the screen lays itself out (the Test tab, the car, the
+        // Android app), a canvas resized while the layout settles could stop drawing for good, leaving only the text:
+        // so they are made afresh once the button's size has settled.
+        readonly property string sizeKey: Math.round(width) + "x" + Math.round(height)
+        onSizeKeyChanged: remake.restart()
+        Timer { id: remake; interval: 120; onTriggered: { plateL.active = false; plateL.active = true } }
+        Loader {
+            id: plateL
             anchors.fill: parent
-            shape: "notch"
-            fill: b.hot ? c.accent : Theme.button
-            stroke: b.hot ? Qt.lighter(c.accent, 1.3) : Theme.outline
-            strokeW: b.hot ? 1.6 : 1
+            sourceComponent: Item {
+                ShapeCard {
+                    visible: c.look === "oem"
+                    anchors.fill: parent
+                    shape: "notch"
+                    fill: b.hot ? c.accent : Theme.button
+                    stroke: b.hot ? Qt.lighter(c.accent, 1.3) : Theme.outline
+                    strokeW: b.hot ? 1.6 : 1
+                }
+            }
         }
         Rectangle {
             visible: c.look !== "oem"
@@ -219,13 +231,18 @@ WidgetBase {
             border.color: c.look === "retro" ? c.textColor : (b.hot ? Qt.lighter(c.accent, 1.3) : Theme.outline)
             border.width: c.look === "retro" ? Math.max(2, Math.min(width, height) * 0.05) : (c.look === "glass" && b.on ? 3 : 1)
         }
-        MenuIcon {
+        Item {
             id: ico
             readonly property bool txt: b.shown !== ""
             width: b.wide ? parent.height * 0.5 : Math.min(parent.width, parent.height) * (txt ? 0.42 : 0.5); height: width
             x: b.wide ? parent.height * 0.32 : (parent.width - width) / 2
             y: b.wide ? (parent.height - height) / 2 : (txt ? parent.height * 0.12 : (parent.height - height) / 2)
-            name: c.icon(b.k); color: b.fg; lineW: 2.4
+            Loader {
+                id: icoL
+                anchors.fill: parent
+                sourceComponent: MenuIcon { name: c.icon(b.k); color: b.fg; lineW: 2.4 }
+            }
+            Connections { target: remake; function onTriggered() { icoL.active = false; icoL.active = true } }
         }
         FitText {
             visible: b.shown !== ""

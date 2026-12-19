@@ -126,6 +126,10 @@ public:
     Q_INVOKABLE bool sendBack();
     // AppBox.qml says whether a live app window is on screen (it then gets navRequested)
     Q_INVOKABLE void attachBox(bool on) { m_boxes = qMax(0, m_boxes + (on ? 1 : -1)); }
+    // The app window's shape: AppBox.qml saves the card's shape and soft edge as a picture (maskPath) and hands it
+    // over; the app's picture is then cut to it. "" = no cut (the whole rectangle)
+    Q_INVOKABLE QString maskPath() const;
+    Q_INVOKABLE void setMask(const QString &path);
 
 signals:
     void appsChanged();

@@ -22,8 +22,43 @@ Item {
     // shape the way the Studio draws the box. It fills only the clear middle: inside the item's soft edge (Card >
     // Edge fade, with its reach on each side), so it never spills over the items beside it.
     function hostOf() { var it = box; while (it) { if (it.fadeAmt !== undefined && it.edgeK !== undefined) return it; it = it.parent } return null }
+    // S3k: the app's picture is cut to the card's own shape and soft edge (maskCard, saved as a picture and handed
+    // to AppWindow.java), so it looks as the box does in the Studio. Then the picture covers the whole item and the
+    // cut does the rest. A turned item keeps the plain clear area instead.
+    readonly property var host: hostOf()
+    readonly property bool maskOn: live && host !== null && Number((host.fx || {}).rot || 0) === 0 && (host.clipOn || host.fadeAmt > 0.01)
+    readonly property string maskKey: !maskOn ? "" : JSON.stringify([host.shape, host.fadeAmt, host.edgeK, host.adjPts, host.adjSize, host.adjTs,
+                                                                    host.adjTip, host.adjTe, host.adjSmooth, host.rad, Math.round(host.width), Math.round(host.height)])
+    property string maskSent: "-"
+    function sendMask() {
+        if (!live) return
+        if (!maskOn) { if (maskSent !== "") { maskSent = ""; Apps.setMask("") } return }
+        if (maskKey === maskSent || maskCard.width < 4) return
+        var key = maskKey
+        maskCard.grabToImage(function (res) {
+            var path = Apps.maskPath()
+            if (res.saveToFile(path)) { ab.maskSent = key; Apps.setMask(path) }
+        })
+    }
+    onMaskKeyChanged: maskTimer.restart()
+    Timer { id: maskTimer; interval: 300; onTriggered: ab.sendMask() }
+    ShapeCard {                              // the mask: white where the app shows, fading out at a soft edge
+        id: maskCard
+        x: -30000; y: 0
+        visible: ab.maskOn
+        width: ab.host ? ab.host.width : 0; height: ab.host ? ab.host.height : 0
+        alphaMask: true
+        cornerScale: ab.host ? ab.host.rad : 1
+        shape: !ab.host || ab.host.shape === "" ? "rect" : ab.host.shape
+        fullRect: ab.host ? !ab.host.clipOn && ab.host.fadeAmt <= 0.01 : true
+        adjPts: ab.host ? ab.host.adjPts : []; adjSmooth: ab.host ? ab.host.adjSmooth : false; adjSize: ab.host ? ab.host.adjSize : 1
+        adjTs: ab.host ? ab.host.adjTs : 0; adjTip: ab.host ? ab.host.adjTip : 0.5; adjTe: ab.host ? ab.host.adjTe : 1
+        fade: ab.host ? ab.host.fadeAmt : 0
+        edgeK: ab.host ? ab.host.edgeK : [1, 1, 1, 1]
+    }
     function clearArea() {                  // [item, x, y, w, h] in that item's own space
         var h = hostOf()
+        if (h && maskOn) return [h, 0, 0, h.width, h.height]        // cut to the shape: the whole item
         if (!h || h.fadeAmt <= 0.01) return [box, 0, 0, box.width, box.height]
         var k = h.edgeK && h.edgeK.length === 4 ? h.edgeK : [1, 1, 1, 1], span = Math.min(0.48, h.fadeAmt * 0.5)
         var l = h.width * span * 0.5 * k[0], r = h.width * span * 0.5 * k[1], t = h.height * span * 0.5 * k[2], b = h.height * span * 0.5 * k[3]
@@ -52,6 +87,7 @@ Item {
         if (inside) restored = true          // else it comes back by itself once the helper runs
         var r = screenRect()
         Apps.setBoxRect(r.x, r.y, r.w, r.h)
+        sendMask()
         if (Apps.open(app, r.x, r.y, r.w, r.h))
             picking = false
     }
@@ -83,7 +119,7 @@ Item {
         }
     }
     // keep Apps told where the box is, so Settings > Bluetooth can open in it too
-    function reportRect() { if (live) { var r = screenRect(); Apps.setBoxRect(r.x, r.y, r.w, r.h) } }
+    function reportRect() { if (live) { var r = screenRect(); Apps.setBoxRect(r.x, r.y, r.w, r.h); sendMask() } }
     onWidthChanged: rectTimer.restart()
     onHeightChanged: rectTimer.restart()
     Timer { id: rectTimer; interval: 1500; running: ab.live; repeat: true; onTriggered: ab.reportRect() }      // the picture follows the box if the theme moves it

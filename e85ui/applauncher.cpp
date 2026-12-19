@@ -1,6 +1,7 @@
 #include "applauncher.h"
 
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -475,5 +476,21 @@ void AppLauncher::setInlineVisible(bool on)
         QJniObject::callStaticMethod<void>(kWindowClass, "setVisible", "(Z)V", jboolean(on));
 #else
     Q_UNUSED(on)
+#endif
+}
+
+// ---- the app window's shape (AppBox.qml) ----
+QString AppLauncher::maskPath() const
+{
+    return QFileInfo(m_file).absolutePath() + QStringLiteral("/appwindow_mask.png");
+}
+
+void AppLauncher::setMask(const QString &path)
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>(kWindowClass, "setMask", "(Ljava/lang/String;)V",
+                                       QJniObject::fromString(path).object<jstring>());
+#else
+    Q_UNUSED(path)
 #endif
 }
