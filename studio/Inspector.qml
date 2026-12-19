@@ -1447,19 +1447,33 @@ Rectangle {
             }
 
             // ================================================================ ITEM: controls
+            // S3p: the Buttons item, in fold-out sections like the gauges (each shows its value on the right). The
+            // effects (glow, glass, finish, rim, tilt, start-up) are set for the whole tray and drawn on every button.
             UiSection {
-                title: "Controls"
-                tip: H.tip("controlsitem")
+                id: ctlGroupSec
+                title: "Group"; tip: H.tip("controlsitem")
                 shown: ins.isTab("style") && ins.type === "controls"
-                // S3o: one tidy list: the group (a starting set), Buttons (full set, single, sub menu), the amount and what
-                // each button is (any button from any group, apps included), what app buttons show, layout, look
-                UiDropdown { tip: H.tip("controlsitem"); label: "Group"; width: parent.width
-                          options: M.ctlGroups
+                note: M.nameIn(M.ctlGroups, ins.cl().group || "roof", "Roof")
+                UiTiles { tip: H.tip("controlsitem"); columns: 3
+                          options: !(ctlGroupSec.open && ins.type === "controls") ? [] : M.ctlGroups.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(M.with1(ins.bcl(), "buttons", ""), "group", g.k) }) } })
                           current: ins.cl().group || "roof"
-                          onPicked: (k) => { var c = M.with1(ins.cl(), "group", k); delete c.buttons; delete c.button; ins.clearTry(); ins.put({ cluster: c }) } }
-                UiDropdown { tip: H.tip("controlsitem"); label: "Buttons"; width: parent.width
-                          options: M.ctlVariants.map(function (g) { return { k: g.k, n: g.n + "  ·  " + g.h } })
+                          onPicked: (k) => { var c = M.with1(ins.cl(), "group", k); delete c.buttons; delete c.button; delete c.appCount; ins.clearTry(); ins.put({ cluster: c }) } }
+            }
+            UiSection {
+                id: ctlTypeSec
+                title: "Button type"; tip: H.tip("controlsitem")
+                shown: ins.isTab("style") && ins.type === "controls"
+                note: M.nameIn(M.ctlVariants, ins.cl().variant || "full", "Full set")
+                UiTiles { tip: H.tip("controlsitem"); columns: 3
+                          options: !(ctlTypeSec.open && ins.type === "controls") ? [] : M.ctlVariants.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "variant", g.k) }) } })
                           current: ins.cl().variant || "full"; onPicked: (k) => ins.setCl("variant", k) }
+            }
+            UiSection {
+                id: ctlBtnSec
+                title: "Buttons"; tip: H.tip("btnsetup")
+                shown: ins.isTab("style") && ins.type === "controls"
+                note: (ins.cl().variant || "full") === "single" ? M.nameIn(M.ctlAllButtons(), ins.cl().button || ((M.ctlButtons[ins.cl().group || "roof"] || [{ k: "" }])[0].k), "")
+                                                              : btnSetup.list.length + (btnSetup.list.length === 1 ? " button" : " buttons")
                 UiDropdown { tip: H.tip("controlsitem"); visible: (ins.cl().variant || "full") === "single"; label: "Button shown"; width: parent.width
                           options: M.ctlAllButtons()
                           current: ins.cl().button || ((M.ctlButtons[ins.cl().group || "roof"] || [{ k: "" }])[0].k)
@@ -1476,19 +1490,19 @@ Rectangle {
                         delete c.appCount
                         ins.put({ cluster: c })
                     }
-                    UiDropdown { tip: H.tip("btnsetup"); label: "Amount"; width: parent.width
-                              options: [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return { k: String(n), n: n + (n === 1 ? " button" : " buttons") } })
-                              current: String(btnSetup.list.length)
-                              onPicked: (k) => {
-                                  var n = parseInt(k), a = btnSetup.list.slice(), own = M.ctlButtonsNow({ group: ins.cl().group || "roof" })
-                                  while (a.length > n) a.pop()
-                                  while (a.length < n) {
-                                      var next = own.filter(function (x) { return a.indexOf(x) < 0 })[0]
-                                                 || btnSetup.all.filter(function (b) { return a.indexOf(b.k) < 0 })[0].k
-                                      a.push(next)
-                                  }
-                                  btnSetup.setList(a)
-                              } }
+                    function resize(n) {
+                        var a = list.slice(), own = M.ctlButtonsNow({ group: ins.cl().group || "roof" })
+                        while (a.length > n) a.pop()
+                        while (a.length < n) a.push(own.filter(function (x) { return a.indexOf(x) < 0 })[0] || all.filter(function (b) { return a.indexOf(b.k) < 0 })[0].k)
+                        setList(a)
+                    }
+                    Row {
+                        spacing: S.sp2
+                        Text { anchors.verticalCenter: parent.verticalCenter; color: S.text; font.pixelSize: S.fs
+                               text: btnSetup.list.length + (btnSetup.list.length === 1 ? " button" : " buttons") }
+                        UiButton { icon: "\u2212"; label: "Fewer"; tip: H.tip("btnsetup"); enabled: btnSetup.list.length > 1; onClicked: btnSetup.resize(btnSetup.list.length - 1) }
+                        UiButton { icon: "+"; label: "More"; tip: H.tip("btnsetup"); enabled: btnSetup.list.length < 8; onClicked: btnSetup.resize(btnSetup.list.length + 1) }
+                    }
                     Repeater {
                         model: btnSetup.list.length
                         UiDropdown {
@@ -1500,23 +1514,106 @@ Rectangle {
                         }
                     }
                 }
-                UiDropdown { tip: H.tip("appbuttons"); label: "App buttons show"; width: parent.width
-                          visible: M.ctlButtonsNow(ins.cl()).concat([ins.cl().button || ""]).some(function (k) { return /^app[1-8]$/.test(k) })
-                          options: M.appShows.map(function (g) { return { k: g.k, n: g.n + "  ·  " + g.h } })
+            }
+            UiSection {
+                id: ctlAppSec
+                title: "App buttons show"; tip: H.tip("appbuttons")
+                shown: ins.isTab("style") && ins.type === "controls"
+                       && M.ctlButtonsNow(ins.cl()).concat([ins.cl().button || ""]).some(function (k) { return /^app[1-8]$/.test(k) })
+                note: M.nameIn(M.appShows, ins.cl().appShow || "last", "Last apps")
+                UiTiles { tip: H.tip("appbuttons"); columns: 2
+                          options: !(ctlAppSec.open && ins.type === "controls") ? [] : M.appShows.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "appShow", g.k) }) } })
                           current: ins.cl().appShow || "last"; onPicked: (k) => ins.setCl("appShow", k) }
-                UiDropdown { tip: H.tip("traylayout"); label: "Layout"; width: parent.width
-                          visible: (ins.cl().variant || "full") === "full"
-                          options: M.ctlLayouts; current: ins.cl().layout || "grid"; onPicked: (k) => ins.setCl("layout", k) }
-                UiDropdown { tip: H.tip("traylayout"); label: "Sub menu opens with"; width: parent.width
-                          visible: (ins.cl().variant || "full") === "menu"
-                          options: M.ctlAnims; current: ins.cl().anim || "pop"; onPicked: (k) => ins.setCl("anim", k) }
-                UiDropdown { tip: H.tip("controlsitem"); label: "Look"; width: parent.width
-                          options: M.ctlLooks.map(function (g) { return { k: g.k, n: g.n + "  ·  " + g.h } })
+            }
+            UiSection {
+                id: ctlLaySec
+                title: "Layout"; tip: H.tip("traylayout")
+                shown: ins.isTab("style") && ins.type === "controls" && (ins.cl().variant || "full") === "full"
+                note: M.nameIn(M.ctlLayouts, ins.cl().layout || "grid", "Grid")
+                UiTiles { tip: H.tip("traylayout"); columns: 3
+                          options: !(ctlLaySec.open && ins.type === "controls") ? [] : M.ctlLayouts.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "layout", g.k) }) } })
+                          current: ins.cl().layout || "grid"; onPicked: (k) => ins.setCl("layout", k) }
+            }
+            UiSection {
+                id: ctlAnimSec
+                title: "Sub menu animation"; tip: H.tip("traylayout")
+                shown: ins.isTab("style") && ins.type === "controls" && (ins.cl().variant || "full") === "menu"
+                note: M.nameIn(M.ctlAnims, ins.cl().anim || "pop", "Pop")
+                UiChoice { tip: H.tip("traylayout"); options: M.ctlAnims; current: ins.cl().anim || "pop"; onPicked: (k) => ins.setCl("anim", k) }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "Press Test it here and tap the menu button to watch it open." }
+            }
+            UiSection {
+                id: ctlLookSec
+                title: "Look"; tip: H.tip("controlsitem")
+                shown: ins.isTab("style") && ins.type === "controls"
+                note: M.nameIn(M.ctlLooks, ins.cl().look || "oem", "OEM iDrive")
+                UiTiles { tip: H.tip("controlsitem"); columns: 2
+                          options: !(ctlLookSec.open && ins.type === "controls") ? [] : M.ctlLooks.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "look", g.k) }) } })
                           current: ins.cl().look || "oem"; onPicked: (k) => ins.setCl("look", k) }
-                UiDropdown { tip: H.tip("controlsitem"); label: "Tile shape"; width: parent.width
-                          visible: (ins.cl().look || "oem") === "tile"
-                          options: M.shapeList.filter(function (g) { return g.k !== "" })
+            }
+            UiSection {
+                id: ctlTileSec
+                title: "Tile shape"; tip: H.tip("controlsitem")
+                shown: ins.isTab("style") && ins.type === "controls" && (ins.cl().look || "oem") === "tile"
+                note: M.nameIn(M.shapeList, ins.cl().tileShape || "pod", "Hex pod")
+                UiTiles { tip: H.tip("controlsitem"); columns: 3
+                          options: !(ctlTileSec.open && ins.type === "controls") ? [] : M.shapeList.filter(function (g) { return g.k !== "" }).map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "tileShape", g.k) }) } })
                           current: ins.cl().tileShape || "pod"; onPicked: (k) => ins.setCl("tileShape", k) }
+            }
+            UiSection {
+                id: ctlFx_bglow
+                title: "Glow"; tip: H.tip("btneffects")
+                shown: ins.isTab("style") && ins.type === "controls"
+                note: M.nameIn(M.btnGlows, ins.cl().bglow || "", "Off")
+                UiTiles { tip: H.tip("btneffects"); columns: 2
+                          options: !(ctlFx_bglow.open && ins.type === "controls") ? [] : M.btnGlows.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "bglow", g.k) }) } })
+                          current: ins.cl().bglow || M.btnGlows[0].k; onPicked: (k) => ins.setCl("bglow", k === M.btnGlows[0].k ? "" : k) }
+            }
+            UiSection {
+                id: ctlFx_bglass
+                title: "Glass reflection"; tip: H.tip("btneffects")
+                shown: ins.isTab("style") && ins.type === "controls"
+                note: M.nameIn(M.btnGlass, ins.cl().bglass || "", "Off")
+                UiTiles { tip: H.tip("btneffects"); columns: 2
+                          options: !(ctlFx_bglass.open && ins.type === "controls") ? [] : M.btnGlass.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "bglass", g.k) }) } })
+                          current: ins.cl().bglass || M.btnGlass[0].k; onPicked: (k) => ins.setCl("bglass", k === M.btnGlass[0].k ? "" : k) }
+            }
+            UiSection {
+                id: ctlFx_bfin
+                title: "Surface finish"; tip: H.tip("btneffects")
+                shown: ins.isTab("style") && ins.type === "controls"
+                note: M.nameIn(M.btnFinishes, ins.cl().bfin || "", "Flat")
+                UiTiles { tip: H.tip("btneffects"); columns: 2
+                          options: !(ctlFx_bfin.open && ins.type === "controls") ? [] : M.btnFinishes.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "bfin", g.k) }) } })
+                          current: ins.cl().bfin || M.btnFinishes[0].k; onPicked: (k) => ins.setCl("bfin", k === M.btnFinishes[0].k ? "" : k) }
+            }
+            UiSection {
+                id: ctlFx_brim
+                title: "Rim"; tip: H.tip("btneffects")
+                shown: ins.isTab("style") && ins.type === "controls"
+                note: M.nameIn(M.btnRims, ins.cl().brim || "", "None")
+                UiTiles { tip: H.tip("btneffects"); columns: 2
+                          options: !(ctlFx_brim.open && ins.type === "controls") ? [] : M.btnRims.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "brim", g.k) }) } })
+                          current: ins.cl().brim || M.btnRims[0].k; onPicked: (k) => ins.setCl("brim", k === M.btnRims[0].k ? "" : k) }
+            }
+            UiSection {
+                id: ctlFx_btilt
+                title: "3D tilt"; tip: H.tip("btneffects")
+                shown: ins.isTab("style") && ins.type === "controls"
+                note: M.nameIn(M.btnTilts, ins.cl().btilt || "", "Off")
+                UiTiles { tip: H.tip("btneffects"); columns: 2
+                          options: !(ctlFx_btilt.open && ins.type === "controls") ? [] : M.btnTilts.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "btilt", g.k) }) } })
+                          current: ins.cl().btilt || M.btnTilts[0].k; onPicked: (k) => ins.setCl("btilt", k === M.btnTilts[0].k ? "" : k) }
+            }
+            UiSection {
+                id: ctlFx_bstart
+                title: "Start-up"; tip: H.tip("btneffects")
+                shown: ins.isTab("style") && ins.type === "controls"
+                note: M.nameIn(M.btnStarts, ins.cl().bstart || "none", "None")
+                UiChoice { tip: H.tip("btneffects"); options: M.btnStarts; current: ins.cl().bstart || "none"; onPicked: (k) => ins.setCl("bstart", k === "none" ? "" : k) }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "The buttons appear one after another when the screen comes on. Pick it again to watch." }
             }
 
             // ================================================================ ITEM: info text

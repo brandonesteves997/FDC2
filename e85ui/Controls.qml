@@ -28,6 +28,24 @@ WidgetBase {
     readonly property string layoutK: cl.layout || "grid"
     readonly property string anim: cl.anim || "pop"
     property int dockIdx: -1               // dock: the button being touched
+    // S3p: effects set for the whole tray, drawn on each button: bglow off|soft|strong, bglass off|top|diagonal,
+    // bfin flat|satin|gloss|brushed, brim none|thin|chrome|double, btilt off|slight|strong (leans back),
+    // bstart none|cascade|pop|fade (the buttons appear one after another when the tray first shows)
+    readonly property string bglow: cl.bglow || "off"
+    readonly property string bglass: cl.bglass || "off"
+    readonly property string bfin: cl.bfin || "flat"
+    readonly property string brim: cl.brim || "none"
+    readonly property string btilt: cl.btilt || "off"
+    readonly property string bstart: cl.bstart || "none"
+    property real startT: bstart === "none" ? 1 : 0
+    NumberAnimation on startT { id: startAnim; running: false; from: 0; to: 1; duration: 650; easing.type: Easing.OutCubic }
+    Component.onCompleted: if (bstart !== "none") startAnim.restart()
+    onBstartChanged: if (bstart !== "none") startAnim.restart(); else startT = 1
+    // the plate's corner rounding, for the effects drawn over it
+    function plateR(w, h) {
+        var m = Math.min(w, h)
+        return look === "glass" ? m / 2 : look === "pill" ? h / 2 : look === "neon" ? m * 0.16 : look === "retro" ? m * 0.1 : m * 0.08
+    }
 
     // ---------------------------------------------------------------- what each set contains
     readonly property var fullKeys: ({
@@ -245,6 +263,36 @@ WidgetBase {
         readonly property string valueText: c.isSlider(k) ? c.sTxt(k) : ""
         readonly property string shown: c.look === "glass" ? valueText : (valueText !== "" ? c.label(k) + "  " + valueText : c.label(k))
         readonly property bool wide: c.look === "pill"
+        // S3p: start-up (one after another) and 3D tilt
+        readonly property real st: c.bstart === "none" ? 1 : Math.max(0, Math.min(1, c.startT * (1 + 0.3 * Math.max(0, c.keys.length - 1)) - 0.3 * Math.max(0, idx)))
+        opacity: (c.isApp(k) && !c.favMode && !app.pkg && typeof Apps !== "undefined" && Apps.available ? 0.4 : 1) * (c.bstart === "pop" || c.bstart === "cascade" || c.bstart === "fade" ? st : 1)
+        transform: [
+            Translate { y: c.bstart === "cascade" ? (1 - b.st) * b.height * 0.5 : 0 },
+            Scale { origin.x: b.width / 2; origin.y: b.height / 2; xScale: c.bstart === "pop" ? 0.3 + 0.7 * b.st : 1; yScale: xScale },
+            Rotation { origin.x: b.width / 2; origin.y: b.height; axis { x: 1; y: 0; z: 0 }
+                       angle: c.btilt === "strong" ? 28 : c.btilt === "slight" ? 14 : 0 }
+        ]
+        readonly property real pr: c.plateR(width, height)
+        readonly property bool plated: c.look !== "minimal"
+        Item {                                 // S3p: glow round the button
+            visible: c.bglow !== "off" && b.plated
+            anchors.fill: parent
+            z: -1
+            readonly property real k: c.bglow === "strong" ? 1 : 0.55
+            Repeater {
+                model: 4
+                delegate: Rectangle {
+                    required property int index
+                    anchors.fill: parent
+                    anchors.margins: -(index + 1) * Math.max(1.5, Math.min(b.width, b.height) * 0.025)
+                    radius: b.pr + (index + 1) * 2
+                    color: "transparent"
+                    border.color: c.accent
+                    border.width: Math.max(1.5, Math.min(b.width, b.height) * 0.03)
+                    opacity: (b.hot ? 0.5 : 0.28) * parent.k * (1 - index / 4)
+                }
+            }
+        }
 
         // The plate and the icon are drawn on canvases. When the screen lays itself out (the Test tab, the car, the
         // Android app), a canvas resized while the layout settles could stop drawing for good, leaving only the text:
@@ -261,8 +309,11 @@ WidgetBase {
                     anchors.fill: parent
                     shape: c.look === "tile" ? (c.cl.tileShape || "pod") : "notch"     // S3o: tiles take any card shape
                     fill: b.hot ? c.accent : Theme.button
-                    stroke: b.hot ? Qt.lighter(c.accent, 1.3) : Theme.outline
-                    strokeW: b.hot ? 1.6 : 1
+                    // S3p: a rim follows the card shape itself
+                    stroke: c.brim === "chrome" ? "#D8DCE2" : c.brim !== "none" ? Qt.rgba(c.textColor.r, c.textColor.g, c.textColor.b, 0.7)
+                            : (b.hot ? Qt.lighter(c.accent, 1.3) : Theme.outline)
+                    strokeW: c.brim === "chrome" ? Math.max(2, Math.min(width, height) * 0.05) : c.brim === "double" ? 3
+                             : c.brim === "thin" ? Math.max(1.5, Math.min(width, height) * 0.025) : (b.hot ? 1.6 : 1)
                 }
             }
         }
@@ -297,10 +348,64 @@ WidgetBase {
             border.color: c.look === "retro" ? c.textColor : (b.hot ? Qt.lighter(c.accent, 1.3) : Theme.outline)
             border.width: c.look === "retro" ? Math.max(2, Math.min(width, height) * 0.05) : (c.look === "glass" && b.on ? 3 : 1)
         }
+        Item {                                 // S3p: surface finish, glass reflection and rim, over the plate
+            visible: b.plated
+            anchors.fill: parent
+            Rectangle {                        // finish: satin (soft light to shade) or gloss (a bright band)
+                visible: c.bfin === "satin" || c.bfin === "gloss"
+                anchors.fill: parent; radius: b.pr
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, c.bfin === "gloss" ? 0.22 : 0.10) }
+                    GradientStop { position: c.bfin === "gloss" ? 0.48 : 0.5; color: Qt.rgba(1, 1, 1, c.bfin === "gloss" ? 0.08 : 0.02) }
+                    GradientStop { position: c.bfin === "gloss" ? 0.52 : 0.55; color: Qt.rgba(0, 0, 0, c.bfin === "gloss" ? 0.10 : 0.04) }
+                    GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, c.bfin === "gloss" ? 0.22 : 0.14) }
+                }
+            }
+            Item {                             // finish: brushed metal lines
+                visible: c.bfin === "brushed"
+                anchors.fill: parent; anchors.margins: b.pr * 0.3
+                clip: true
+                Repeater {
+                    model: c.bfin === "brushed" ? Math.max(6, Math.round(b.height / 3)) : 0
+                    delegate: Rectangle { required property int index; y: index * 3; width: parent.width; height: 1
+                                          color: Qt.rgba(1, 1, 1, index % 2 ? 0.035 : 0.06) }
+                }
+            }
+            Item {                             // glass reflection
+                visible: c.bglass !== "off"
+                anchors.fill: parent; anchors.margins: Math.max(1, b.pr * 0.15)
+                clip: true
+                Rectangle {
+                    width: parent.width * (c.bglass === "diagonal" ? 1.6 : 1); height: parent.height * (c.bglass === "diagonal" ? 0.5 : 0.46)
+                    x: c.bglass === "diagonal" ? -parent.width * 0.3 : 0; y: c.bglass === "diagonal" ? -parent.height * 0.05 : 0
+                    rotation: c.bglass === "diagonal" ? -28 : 0
+                    radius: c.bglass === "diagonal" ? 0 : Math.max(0, b.pr - 1)
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, b.hot ? 0.18 : 0.26) }
+                        GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.0) }
+                    }
+                }
+            }
+            Rectangle {                        // rim (card-shaped plates draw theirs on the shape)
+                visible: c.brim !== "none" && c.look !== "oem" && c.look !== "tile"
+                anchors.fill: parent; anchors.margins: c.brim === "double" ? -3 : 0
+                radius: b.pr + (c.brim === "double" ? 3 : 0)
+                color: "transparent"
+                border.width: c.brim === "chrome" ? Math.max(2, Math.min(b.width, b.height) * 0.05) : Math.max(1, Math.min(b.width, b.height) * 0.025)
+                border.color: c.brim === "chrome" ? "#D8DCE2" : Qt.rgba(c.textColor.r, c.textColor.g, c.textColor.b, 0.7)
+                Rectangle {                    // chrome: a darker inner edge; double: a second ring inside
+                    visible: c.brim === "chrome" || c.brim === "double"
+                    anchors.fill: parent; anchors.margins: parent.border.width + (c.brim === "double" ? 3 : 0)
+                    radius: Math.max(0, parent.radius - parent.border.width - (c.brim === "double" ? 3 : 0))
+                    color: "transparent"
+                    border.width: Math.max(1, parent.border.width * 0.5)
+                    border.color: c.brim === "chrome" ? "#5A606A" : parent.border.color
+                }
+            }
+        }
         // S3n: an app button: the app's own icon
         readonly property var app: c.isApp(k) ? c.appOf(k) : ({})
         readonly property bool appIcon: !!(app.icon)
-        opacity: c.isApp(k) && !c.favMode && !app.pkg && typeof Apps !== "undefined" && Apps.available ? 0.4 : 1   // a Last button with no app yet
         Item {
             id: ico
             readonly property bool txt: b.shown !== ""

@@ -300,6 +300,13 @@ var ctlLooks = [ { k: "oem", n: "OEM iDrive", h: "Notched buttons, slider beside
 // S3o: how a tray lays out its buttons, and how a sub menu opens
 var ctlLayouts = [ { k: "grid", n: "Grid" }, { k: "row", n: "Single row" }, { k: "column", n: "Single column" },
                    { k: "arc", n: "Arc" }, { k: "dock", n: "Dock (grows when touched)" } ]
+// S3p: effects for a whole tray of buttons, drawn on each button
+var btnGlows = [ { k: "off", n: "Off" }, { k: "soft", n: "Soft" }, { k: "strong", n: "Strong" } ]
+var btnGlass = [ { k: "off", n: "Off" }, { k: "top", n: "Top shine" }, { k: "diagonal", n: "Diagonal" } ]
+var btnFinishes = [ { k: "flat", n: "Flat" }, { k: "satin", n: "Satin" }, { k: "gloss", n: "Gloss" }, { k: "brushed", n: "Brushed metal" } ]
+var btnRims = [ { k: "none", n: "None" }, { k: "thin", n: "Thin" }, { k: "chrome", n: "Chrome" }, { k: "double", n: "Double" } ]
+var btnTilts = [ { k: "off", n: "Off" }, { k: "slight", n: "Slight" }, { k: "strong", n: "Strong" } ]
+var btnStarts = [ { k: "none", n: "None" }, { k: "cascade", n: "Rise one by one" }, { k: "pop", n: "Pop one by one" }, { k: "fade", n: "Fade one by one" } ]
 var ctlAnims = [ { k: "pop", n: "Pop" }, { k: "fade", n: "Fade" }, { k: "slide", n: "Slide out" }, { k: "fan", n: "Fan out" } ]
 // S3k: an item's whole look for Copy look: everything but where it is, what it shows and its turn
 function lookOf(o) {
