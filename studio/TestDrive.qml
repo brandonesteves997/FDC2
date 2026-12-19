@@ -284,6 +284,18 @@ Item {
                     UiButton { label: "Reset (engine running, parked)"; tip: H.tip("td_reset"); onClicked: { Drive.reset(); Drive.active = true } }
                 }
                 UiSection {
+                    title: "Car data"; tip: H.tip("td_source")
+                    Text { text: "Show the theme as it looks with"; color: S.text; font.pixelSize: S.fs }
+                    UiSegment {
+                        options: [{ k: "all", n: "Everything" }, { k: "can", n: "CAN bus" }, { k: "obd", n: "OBD-II" }]
+                        current: Vehicle.source; tip: H.tip("td_source")
+                        onPicked: (k) => Vehicle.setSource(k)
+                    }
+                    Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                           text: Vehicle.source === "obd" ? "Greyed items have nothing to show on OBD-II: most lamps, roof, parking sensors. Steering and g-force come from the phone."
+                               : (Vehicle.source === "can" ? "Greyed items are OBD-II readings: the Z4's CAN bus does not give them." : "Every item shows, whichever car data it needs.") }
+                }
+                UiSection {
                     title: "Engine and road"
                     Val { label: "Engine speed"; key: "rpm"; lo: 0; hi: 7500; unit: "rpm"; dec: 0 }
                     Val { label: "Road speed"; key: "speed"; lo: 0; hi: 160; unit: "mph"; dec: 0 }
@@ -305,6 +317,19 @@ Item {
                     Val { label: "Battery"; key: "volt"; lo: 9; hi: 16; unit: "V"; dec: 1 }
                     Val { label: "Boost (add-on sensor)"; key: "boost"; lo: -1; hi: 2.5; unit: "bar"; dec: 2 }
                     Val { label: "Outside"; key: "ext"; lo: -20; hi: 45; unit: "°C"; dec: 0 }
+                }
+                UiSection {
+                    title: "OBD-II readings"
+                    Val { label: "Intake air"; key: "iat"; lo: -20; hi: 80; unit: "°C"; dec: 0 }
+                    Val { label: "Airflow"; key: "maf"; lo: 0; hi: 250; unit: "g/s"; dec: 1 }
+                    Val { label: "Engine load"; key: "load"; lo: 0; hi: 100; unit: "%"; dec: 0 }
+                    Val { label: "Ignition timing"; key: "timing"; lo: -10; hi: 50; unit: "°"; dec: 1 }
+                    Val { label: "Short fuel trim"; key: "stft"; lo: -25; hi: 25; unit: "%"; dec: 1 }
+                    Val { label: "Long fuel trim"; key: "ltft"; lo: -25; hi: 25; unit: "%"; dec: 1 }
+                    Val { label: "O2 sensor"; key: "o2"; lo: 0; hi: 1.1; unit: "V"; dec: 2 }
+                    Val { label: "Fuel pressure"; key: "fuelp"; lo: 0; hi: 700; unit: "kPa"; dec: 0 }
+                    Val { label: "Outside pressure"; key: "baro"; lo: 70; hi: 110; unit: "kPa"; dec: 0 }
+                    Val { label: "Run time"; key: "runtime"; lo: 0; hi: 240; unit: "min"; dec: 0 }
                 }
                 UiSection {
                     title: "Ignition and car"

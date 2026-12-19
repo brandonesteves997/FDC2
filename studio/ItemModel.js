@@ -10,14 +10,19 @@
 var names = { rpm: "RPM", speed: "Speed", coolant: "Coolant", oil: "Oil", fuel: "Fuel", volt: "Battery", throttle: "Throttle",
               clock: "Clock", obc: "Trip info", lamps: "Lamps", roof: "Roof and windows", zcar: "Model", carplay: "CarPlay",
               volume: "Volume", gforce: "G-force", laptimer: "Lap timer", gear: "Gear", controls: "Controls",
-              boost: "Boost", shape: "Shape", camera: "Camera" }
+              boost: "Boost", shape: "Shape", camera: "Camera",
+              iat: "Intake air", maf: "Airflow", baro: "Outside pressure", load: "Engine load", timing: "Ignition timing",
+              runtime: "Run time", stft: "Short fuel trim", ltft: "Long fuel trim", o2: "O2 sensor", fuelp: "Fuel pressure",
+              dtc: "Fault codes" }
 
-var gaugeTypes = ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost"]
+// S3m: OBD-II readings (any car, through an OBD adapter); the CAN bus does not give these
+var obdGaugeTypes = ["iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp"]
+var gaugeTypes = ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost"].concat(obdGaugeTypes)
 function isGauge(t) { return gaugeTypes.indexOf(t) >= 0 }
-var singleTypes = ["zcar", "carplay", "roof", "clock", "obc", "volume", "gforce", "laptimer", "gear", "camera"]
+var singleTypes = ["zcar", "carplay", "roof", "clock", "obc", "volume", "gforce", "laptimer", "gear", "camera", "dtc"]
 
 // S3: Designs left the gallery (Layout and Style do that job); Shapes are their own group
-var categories = [ { k: "all", n: "All" }, { k: "gauges", n: "Gauges" }, { k: "lamps", n: "Lamps" }, { k: "car", n: "Car" },
+var categories = [ { k: "all", n: "All" }, { k: "can", n: "CAN bus" }, { k: "obd", n: "OBD" }, { k: "gauges", n: "Gauges" }, { k: "lamps", n: "Lamps" }, { k: "car", n: "Car" },
                    { k: "info", n: "Info" }, { k: "media", n: "Media" }, { k: "controls", n: "Controls" }, { k: "shapes", n: "Shapes" },
                    { k: "pictures", n: "Pictures" } ]       // S3g: Pictures come from the pictures folder
 
@@ -33,6 +38,18 @@ var parts = [
     { id: "shiftlights", type: "rpm", style: "shift", cat: "gauges", n: "Shift lights", h: "A strip of shift lights driven by the rpm", kw: "shift light lights leds strip rev limiter f1 race",
       cluster: { shift: "leds" }, txt: { val: false, lab: false } },          // S3k
     { id: "boost", type: "boost", cat: "gauges", n: "Boost", h: "Boost or vacuum (add-on sensor), psi or bar", kw: "turbo supercharger boost vacuum psi bar pressure manifold" },
+    // S3m: OBD-II readings: the same gauge styles as every other gauge
+    { id: "iat", type: "iat", cat: "gauges", n: "Intake air", h: "Intake air temperature (OBD)", kw: "obd intake air temperature iat" },
+    { id: "maf", type: "maf", cat: "gauges", n: "Airflow", h: "Airflow sensor, grams a second (OBD)", kw: "obd maf airflow mass air flow" },
+    { id: "baro", type: "baro", cat: "gauges", n: "Outside pressure", h: "Outside air pressure (OBD)", kw: "obd barometric pressure baro altitude" },
+    { id: "load", type: "load", cat: "gauges", n: "Engine load", h: "How hard the engine is working (OBD)", kw: "obd engine load" },
+    { id: "timing", type: "timing", cat: "gauges", n: "Ignition timing", h: "Spark advance, degrees (OBD)", kw: "obd ignition timing advance spark" },
+    { id: "runtime", type: "runtime", cat: "gauges", n: "Run time", h: "Minutes since the engine started (OBD)", kw: "obd run time engine running minutes", style: "digital" },
+    { id: "stft", type: "stft", cat: "gauges", n: "Short fuel trim", h: "Short-term fuel trim, bank 1 (OBD)", kw: "obd fuel trim stft short term lean rich" },
+    { id: "ltft", type: "ltft", cat: "gauges", n: "Long fuel trim", h: "Long-term fuel trim, bank 1 (OBD)", kw: "obd fuel trim ltft long term lean rich" },
+    { id: "o2", type: "o2", cat: "gauges", n: "O2 sensor", h: "First O2 sensor voltage (OBD)", kw: "obd o2 oxygen lambda sensor" },
+    { id: "fuelp", type: "fuelp", cat: "gauges", n: "Fuel pressure", h: "Fuel pressure, kPa (OBD)", kw: "obd fuel pressure rail" },
+    { id: "dtc", type: "dtc", cat: "info", n: "Fault codes", h: "Engine light codes with their meaning; tap to read, hold to clear (OBD)", kw: "obd fault codes dtc engine light check engine mil diagnostic" },
     { id: "lmp_all", type: "lamps", cat: "lamps", n: "All lamps", h: "Every lamp in one row", kw: "warning tell tale telltale", cluster: { group: "all", look: "oem", show: "always" } },
     { id: "lmp_signals", type: "lamps", cat: "lamps", n: "Indicator lamps", h: "Left, hazard, right", kw: "turn signal indicator hazard", cluster: { group: "signals", look: "oem", show: "always" } },
     { id: "lmp_lights", type: "lamps", cat: "lamps", n: "Light lamps", h: "Low beam, high beam, fog", kw: "headlight beam fog", cluster: { group: "lights", look: "oem", show: "always" } },
@@ -101,8 +118,27 @@ function galleryParts(cat, q, pics) {
     }
     return out
 }
+// S3m: which car data source can drive a part: CAN bus (the Z4's own buses) and OBD-II ("yes", "maybe" = only if
+// the car gives that reading, "" = no). The CAN bus and OBD groups show what works on each.
+var canOnlyTypes = ["roof"]
+var obdMaybe = ["oil", "fuel", "boost", "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp"]
+function onCan(p) { return obdGaugeTypes.indexOf(p.type) < 0 && p.type !== "dtc" }
+function onObd(p) {
+    var t = p.type, c = p.cluster || ({})
+    if (canOnlyTypes.indexOf(t) >= 0) return ""
+    if (t === "lamps") return c.group === "one" ? "maybe" : ""              // only the engine light comes over OBD
+    if (t === "controls") return ["roof", "window", "climate"].indexOf(c.group) >= 0 ? "" : "yes"
+    if (obdMaybe.indexOf(t) >= 0) return "maybe"
+    return "yes"
+}
+function sourceNote(p, cat) {
+    if (cat === "obd" && onObd(p) === "maybe") return p.type === "lamps" ? "Only the engine lamp works on OBD" : "If your car gives this reading"
+    return ""
+}
 function partMatches(p, cat, q) {
-    if (cat !== "all" && cat !== p.cat) return false
+    if (cat === "can") { if (!onCan(p) || p.cat === "shapes" || p.cat === "pictures") return false }
+    else if (cat === "obd") { if (onObd(p) === "" || p.cat === "shapes" || p.cat === "pictures") return false }
+    else if (cat !== "all" && cat !== p.cat) return false
     if (q === "") return true
     var s = (p.n + " " + p.h + " " + p.kw + " " + p.cat).toLowerCase()
     var words = q.toLowerCase().split(/\s+/)
@@ -420,6 +456,16 @@ var limTab = {
     fuel:     { min: 0,  max: 100,  red: -1,   low: 15,   lo: 0,  hi: 100,   st: 1,   unit: "%" },
     volt:     { min: 9,  max: 16,   red: -1,   low: 11.5, lo: 6,  hi: 20,    st: 0.5, unit: "V" },
     throttle: { min: 0,  max: 100,  red: -1,   low: -1,   lo: 0,  hi: 100,   st: 1,   unit: "%" },
+    iat:      { min: -20, max: 80,  red: 60,   low: -1,   lo: -40, hi: 150,  st: 1,   unit: "°C" },
+    maf:      { min: 0,  max: 250,  red: -1,   low: -1,   lo: 0,  hi: 650,   st: 5,   unit: "g/s" },
+    baro:     { min: 70, max: 110,  red: -1,   low: -1,   lo: 50, hi: 120,   st: 1,   unit: "kPa" },
+    load:     { min: 0,  max: 100,  red: -1,   low: -1,   lo: 0,  hi: 100,   st: 1,   unit: "%" },
+    timing:   { min: -10, max: 50,  red: -1,   low: -1,   lo: -64, hi: 64,   st: 1,   unit: "°" },
+    runtime:  { min: 0,  max: 240,  red: -1,   low: -1,   lo: 0,  hi: 1000,  st: 5,   unit: "min" },
+    stft:     { min: -25, max: 25,  red: -1,   low: -1,   lo: -100, hi: 100, st: 1,   unit: "%" },
+    ltft:     { min: -25, max: 25,  red: -1,   low: -1,   lo: -100, hi: 100, st: 1,   unit: "%" },
+    o2:       { min: 0,  max: 1.1,  red: -1,   low: -1,   lo: 0,  hi: 1.3,   st: 0.05, unit: "V" },
+    fuelp:    { min: 0,  max: 700,  red: -1,   low: -1,   lo: 0,  hi: 1000,  st: 10,  unit: "kPa" },
     boost:    { min: -1, max: 2,    red: -1,   low: -1,   lo: -1, hi: 3,     st: 0.1, unit: "bar" },
     boostpsi: { min: -15, max: 30,  red: -1,   low: -1,   lo: -15, hi: 45,   st: 1,   unit: "psi" } }
 // S3: boost is shown in bar or psi (1 bar = 14.5038 psi); the gauge's own lim.unit says which
@@ -634,6 +680,7 @@ function gaugeComp(o) {
 var otherTexts = {
     laptimer: { accent: "Running time", dialText: "Stopped time", dimText: "Previous times" },
     gear: { dialText: "Gear number", dimText: "Caption", redZone: "Reverse" },
+    dtc: { accent: "Fault codes", dialText: "Heading", dimText: "Meanings and hints", redZone: "Engine light on" },
     gforce: { accent: "Dot glow and rings", needle: "G dot", dialText: "G number", dimText: "Outer ring and labels", track: "Grid lines", redZone: "Hard cornering" },
     clock: { text: "Time", dimText: "Date" },
     obc: { text: "Trip numbers", dimText: "Trip headings" },
@@ -723,6 +770,7 @@ function colourRoles(o, models) {
         case "volume": keys = ["accent", "dialText", "track"]; break
         case "laptimer": keys = ["accent", "dialText", "dimText"]; break
         case "gear": keys = ["dialText", "dimText", "redZone"]; break
+        case "dtc": keys = ["accent", "dialText", "dimText", "redZone"]; break
         case "controls": keys = cl.look === "retro" ? ["accent", "text", "track", "dimText"] : ["accent", "text", "track"]; break
         case "carplay": keys = ["accent"]; break
         case "zcar": keys = zcarColourKeys(cl, models); break

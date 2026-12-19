@@ -26,6 +26,9 @@ class BusCommands;
 class AudioState;
 class Projection;
 class AppLauncher;
+class ObdReader;
+class PhoneMotion;
+class DriveSim;
 
 struct E85Options {
     QStringList canIfaces;      // tried in order
@@ -84,5 +87,9 @@ private:
     std::unique_ptr<ScreenProfiles> m_profiles;
     std::unique_ptr<VehicleProfiles> m_vehicles;
     std::unique_ptr<ThemeImporter> m_importer;
+    std::unique_ptr<ObdReader> m_obd;           // OBD-II adapter (the Android app's "Car data: OBD-II")
+    std::unique_ptr<PhoneMotion> m_motion;      // the phone's gyro and accelerometer, with OBD
+    std::unique_ptr<DriveSim> m_demo;           // the head unit's 3-minute demo drive (the Studio has its own, "Drive")
+    void applyCarData();
     std::unique_ptr<AppLauncher> m_apps;        // Android step 2: apps in the CarPlay box, screen shape
 };

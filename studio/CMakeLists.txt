@@ -1,4 +1,4 @@
-qt_add_executable(e85-studio main.cpp studiobackend.cpp studiobackend.h drivesim.cpp drivesim.h studiochecks.cpp studiochecks.h)
+qt_add_executable(e85-studio main.cpp studiobackend.cpp studiobackend.h studiochecks.cpp studiochecks.h)
 # qmlcachegen in Qt 6.4.2 has crashed on large files here (see e85ui); the Studio window is compiled at start-up instead
 set_source_files_properties(StudioMain.qml Inspector.qml TestDrive.qml PROPERTIES QT_QML_SKIP_CACHEGEN TRUE)
 qt_add_qml_module(e85-studio

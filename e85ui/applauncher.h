@@ -32,6 +32,9 @@ class AppLauncher : public QObject
     Q_PROPERTY(QString carData READ carData NOTIFY carDataChanged)   // "can" | "obd"
     Q_PROPERTY(QString obdLink READ obdLink NOTIFY carDataChanged)   // "bt" | "usb"
     Q_PROPERTY(QString obdUsb READ obdUsb NOTIFY carDataChanged)     // "std" | "esp32"
+    Q_PROPERTY(QString obdDevice READ obdDevice NOTIFY carDataChanged)     // Bluetooth adapter's address ("" = none chosen)
+    Q_PROPERTY(QString obdDeviceName READ obdDeviceName NOTIFY carDataChanged)
+    Q_PROPERTY(QString obdWifi READ obdWifi NOTIFY carDataChanged)         // Wi-Fi adapter host:port ("" = 192.168.0.10:35000)
     Q_PROPERTY(int volume READ volume NOTIFY volumeChanged)          // Android media volume, 0..100 %
     Q_PROPERTY(bool volumeMuted READ volumeMuted NOTIFY volumeChanged)
     Q_PROPERTY(QVariantMap prevApp READ prevApp NOTIFY boxAppChanged) // the app before it ({} = none)
@@ -63,6 +66,12 @@ public:
     QString carData() const { return m_carData; }
     QString obdLink() const { return m_obdLink; }
     QString obdUsb() const { return m_obdUsb; }
+    QString obdDevice() const { return m_obdDev; }
+    QString obdDeviceName() const { return m_obdDevName; }
+    QString obdWifi() const { return m_obdWifi; }
+    Q_INVOKABLE QVariantList obdDevices();                            // paired Bluetooth devices [{ name, address }]
+    Q_INVOKABLE void setObdDevice(const QString &address, const QString &name);
+    Q_INVOKABLE void setObdWifi(const QString &hostPort);
     int appScale() const { return m_appScale; }
     void setAppScale(int percent);
     int volume() const { return m_volMax > 0 ? qRound(100.0 * m_vol / m_volMax) : 0; }
@@ -156,7 +165,7 @@ private:
     QString m_file;
     QVariantList m_apps;
     QVariantMap m_box, m_prev;
-    QString m_error, m_profile, m_carData = "can", m_obdLink = "bt", m_obdUsb = "std";
+    QString m_error, m_profile, m_carData = "can", m_obdLink = "bt", m_obdUsb = "std", m_obdDev, m_obdDevName, m_obdWifi;
     int m_w = 0, m_h = 0;
     int m_bx = 0, m_by = 0, m_bw = 0, m_bh = 0;   // the box on screen
     int m_vol = 9, m_volMax = 15;                 // media volume in Android's steps (desktop: a pretend value)

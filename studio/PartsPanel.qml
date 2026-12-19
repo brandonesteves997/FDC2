@@ -124,7 +124,8 @@ Rectangle {
                 Text { x: 8; y: parent.height - 32; width: parent.width - 16; elide: Text.ElideRight
                        text: card.modelData.n; color: S.text; font.pixelSize: S.fs }
                 Text { x: 8; y: parent.height - 16; width: parent.width - 16; elide: Text.ElideRight
-                       text: card.modelData.h; color: S.faint; font.pixelSize: S.fsSmall }
+                       text: M.sourceNote(card.modelData, pp.cat) !== "" ? M.sourceNote(card.modelData, pp.cat) : card.modelData.h
+                       color: M.sourceNote(card.modelData, pp.cat) !== "" ? S.warn : S.faint; font.pixelSize: S.fsSmall }
             }
             UiTip { text: card.modelData.group === true ? "Click to see every shape" : "Click to add, or drag onto the canvas"; hovered: cma.containsMouse && !cma.pressed }
             MouseArea {

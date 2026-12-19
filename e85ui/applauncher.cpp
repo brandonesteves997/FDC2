@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
+#include <QTimer>
 
 #ifdef Q_OS_ANDROID
 #include <QCoreApplication>
@@ -20,6 +21,20 @@ AppLauncher::AppLauncher(const QString &dataDir, QObject *parent)
     : QObject(parent), m_file(dataDir + "/android.json")
 {
     load();
+#ifdef Q_OS_ANDROID
+    // the whole screen, behind the camera cut-out too, with Android's own bars hidden (themes with no app window too)
+    auto *full = new QTimer(this);
+    full->setInterval(3000);
+    connect(full, &QTimer::timeout, this, [] {
+        QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+        QJniObject::callStaticMethod<void>(kWindowClass, "keepFullScreen", "(Landroid/content/Context;)V", ctx.object());
+    });
+    full->start();
+    QTimer::singleShot(300, this, [] {
+        QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+        QJniObject::callStaticMethod<void>(kWindowClass, "keepFullScreen", "(Landroid/content/Context;)V", ctx.object());
+    });
+#endif
 }
 
 bool AppLauncher::available() const
@@ -47,7 +62,13 @@ void AppLauncher::load()
     m_homeSkip = o.value("home_skip").toBool();
     m_appScale = qBound(40, o.value("app_scale").toInt(70), 150);
     m_carData = o.value("car_data").toString() == "obd" ? "obd" : "can";
-    m_obdLink = o.value("obd_link").toString() == "usb" ? "usb" : "bt";
+    {
+        const QString l = o.value("obd_link").toString();
+        m_obdLink = (l == "usb" || l == "wifi") ? l : "bt";
+    }
+    m_obdDev = o.value("obd_bt").toString();
+    m_obdDevName = o.value("obd_bt_name").toString();
+    m_obdWifi = o.value("obd_wifi").toString();
     m_obdUsb = o.value("obd_usb").toString() == "esp32" ? "esp32" : "std";
 }
 
@@ -65,6 +86,9 @@ void AppLauncher::save() const
     o.insert("car_data", m_carData);
     o.insert("obd_link", m_obdLink);
     o.insert("obd_usb", m_obdUsb);
+    o.insert("obd_bt", m_obdDev);
+    o.insert("obd_bt_name", m_obdDevName);
+    o.insert("obd_wifi", m_obdWifi);
     QSaveFile f(m_file);
     if (f.open(QIODevice::WriteOnly)) {
         f.write(QJsonDocument(o).toJson());
@@ -220,12 +244,12 @@ QString AppLauncher::openBluetooth()
 
 void AppLauncher::setObdLink(const QString &link)
 {
-    const QString v = link == "usb" ? "usb" : "bt";
+    const QString v = (link == "usb" || link == "wifi") ? link : "bt";
     if (v == m_obdLink)
         return;
     m_obdLink = v;
     save();
-    qInfo("Apps: OBD adapter %s", v == "usb" ? "USB" : "ELM327 Bluetooth");
+    qInfo("Apps: OBD adapter %s", v == "usb" ? "USB" : (v == "wifi" ? "ELM327 Wi-Fi" : "ELM327 Bluetooth"));
     emit carDataChanged();
 }
 
@@ -237,6 +261,37 @@ void AppLauncher::setObdUsb(const QString &kind)
     m_obdUsb = v;
     save();
     qInfo("Apps: USB adapter %s", v == "esp32" ? "ESP32 + ELM327" : "standard OBD USB");
+    emit carDataChanged();
+}
+
+QVariantList AppLauncher::obdDevices()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    const QString json = QJniObject::callStaticObjectMethod("com/fdc2/cluster/ObdLink", "paired",
+        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
+    return QJsonDocument::fromJson(json.toUtf8()).array().toVariantList();
+#else
+    return {};
+#endif
+}
+
+void AppLauncher::setObdDevice(const QString &address, const QString &name)
+{
+    if (address == m_obdDev && name == m_obdDevName)
+        return;
+    m_obdDev = address;
+    m_obdDevName = name;
+    save();
+    emit carDataChanged();
+}
+
+void AppLauncher::setObdWifi(const QString &hostPort)
+{
+    if (hostPort == m_obdWifi)
+        return;
+    m_obdWifi = hostPort.trimmed();
+    save();
     emit carDataChanged();
 }
 

@@ -1,5 +1,7 @@
 #include "vehiclestate.h"
 
+#include <QTime>
+
 namespace {
 constexpr qint64 kWatchdogMs = 500;     // spec: >500 ms without CAN frames = stale
 constexpr qint64 kIbusStaleMs = 3000;   // sim repeats full I-Bus state every 1 s
@@ -25,6 +27,7 @@ double approachFine(double cur, double target)
 VehicleState::VehicleState(QObject *parent) : QObject(parent)
 {
     m_clock.start();
+    updateAvail();
     connect(&m_timer, &QTimer::timeout, this, &VehicleState::tick);
     m_timer.start(16);
 }
@@ -154,10 +157,181 @@ void VehicleState::processTelegram(const QByteArray &p)
     }
 }
 
+// ---------------------------------------------------------------- where the data comes from
+QStringList VehicleState::availKeys()
+{
+    return { "rpm", "speed", "throttle", "coolant", "oil", "fuel", "volt", "boost", "steer", "gforce", "gear",
+             "sport", "mil", "cruise", "overheat", "brake", "dscOff", "dscActive", "ignition", "handbrake", "reverse",
+             "extTemp", "lowBeam", "highBeam", "fogLight", "leftInd", "rightInd", "dimmer", "doors", "locked",
+             "top", "windows", "pdc", "obc", "obcRange", "clock", "volumeKeys",
+             "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp", "dtc" };
+}
+
+void VehicleState::setSource(const QString &source)
+{
+    const QString v = (source == QLatin1String("obd") || source == QLatin1String("all")) ? source : QStringLiteral("can");
+    if (v == m_source)
+        return;
+    m_source = v;
+    m_dirty = true;
+    updateAvail();
+}
+
+void VehicleState::updateAvail()
+{
+    QVariantMap a;
+    const QStringList all = availKeys();
+    // OBD-II readings that only some cars give: shown once the car says it has them
+    static const QStringList kMaybe = { "oil", "fuel", "extTemp", "boost", "iat", "maf", "baro", "load", "timing",
+                                        "runtime", "stft", "ltft", "o2", "fuelp" };
+    static const QStringList kObdAlways = { "rpm", "speed", "throttle", "coolant", "volt", "mil", "overheat",
+                                            "ignition", "clock", "gear", "dtc" };
+    static const QStringList kObdOnly = { "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp", "dtc" };
+    for (const QString &k : all) {
+        bool on = true;
+        if (m_source == QLatin1String("can"))
+            on = !kObdOnly.contains(k);
+        else if (m_source == QLatin1String("obd")) {
+            // the demo drive with no car connected: what a typical car gives (most have no oil temperature)
+            static const QStringList kTypical = { "fuel", "extTemp", "iat", "maf", "baro", "load", "timing", "runtime",
+                                                  "stft", "ltft", "o2" };
+            // (also the Studio's simulator, and the demo drive: a phone in the car gives steering and g-force)
+            const bool sim = (m_demo || m_muted) && m_obdSupported.isEmpty();
+            const QStringList &sup = sim ? kTypical : m_obdSupported;
+            on = kObdAlways.contains(k) || (kMaybe.contains(k) && sup.contains(k));
+            if (k == QLatin1String("obc"))        // average speed and consumption are worked out from speed and airflow
+                on = sup.contains(QStringLiteral("maf"));
+            if (k == QLatin1String("steer"))
+                on = m_steerOk || sim;
+            if (k == QLatin1String("gforce"))
+                on = m_gOk || sim;
+        }
+        a.insert(k, on);
+    }
+    if (a == m_avail)
+        return;
+    m_avail = a;
+    emit availChanged();
+}
+
+void VehicleState::setObd(const QString &key, double value)
+{
+    if (!m_muted)
+        applyObd(key, value);
+}
+
+void VehicleState::applyObd(const QString &k, double v)
+{
+    m_lastObd = m_clock.elapsed();
+    m_dirty = true;
+    if (k == QLatin1String("rpm")) m_tRpm = v;
+    else if (k == QLatin1String("speed")) m_tSpeed = v * kKmhToMph;          // OBD gives km/h
+    else if (k == QLatin1String("throttle")) m_tThrottle = v;
+    else if (k == QLatin1String("coolant")) { m_coolant = v; m_overheat = v >= 118; }
+    else if (k == QLatin1String("oil")) m_oil = v;
+    else if (k == QLatin1String("fuel")) m_fuel = v;
+    else if (k == QLatin1String("volt")) m_volt = v;
+    else if (k == QLatin1String("ext")) m_ext = int(qRound(v));
+    else if (k == QLatin1String("boost")) { m_tBoost = qBound(-1.0, v, 3.0); m_boostSeen = true; }   // bar above outside air
+    else if (k == QLatin1String("mil")) m_mil = v > 0.5;
+    else if (k == QLatin1String("ign")) m_ign = int(v);
+    else if (k == QLatin1String("iat")) m_iat = v;
+    else if (k == QLatin1String("maf")) m_maf = v;
+    else if (k == QLatin1String("baro")) m_baro = v;
+    else if (k == QLatin1String("load")) m_load = v;
+    else if (k == QLatin1String("timing")) m_timing = v;
+    else if (k == QLatin1String("runtime")) m_runtime = v;
+    else if (k == QLatin1String("stft")) m_stft = v;
+    else if (k == QLatin1String("ltft")) m_ltft = v;
+    else if (k == QLatin1String("o2")) m_o2 = v;
+    else if (k == QLatin1String("fuelp")) m_fuelp = v;
+}
+
+void VehicleState::injectMotion(double steerDeg, double gLat, double gLong)
+{
+    if (m_source == QLatin1String("obd"))
+        m_steer = steerDeg;
+    m_gLat = gLat;
+    m_gLong = gLong;
+    m_dirty = true;
+}
+
+void VehicleState::setDemo(bool on)
+{
+    if (on == m_demo)
+        return;
+    m_demo = on;
+    updateAvail();
+}
+
+void VehicleState::setObdSupported(const QStringList &keys)
+{
+    if (keys == m_obdSupported)
+        return;
+    m_obdSupported = keys;
+    updateAvail();
+}
+
+void VehicleState::setDtcs(const QVariantList &codes)
+{
+    if (codes == m_dtcs)
+        return;
+    m_dtcs = codes;
+    m_dirty = true;
+}
+
+void VehicleState::setObdStatus(const QString &text)
+{
+    if (text == m_obdStatus)
+        return;
+    m_obdStatus = text;
+    m_dirty = true;
+}
+
+void VehicleState::setObdTrip(const QString &avgSpeed, const QString &cons, const QString &range)
+{
+    if (m_muted)
+        return;
+    if (avgSpeed == m_obcSpeed && cons == m_obcCons && range == m_obcRange)
+        return;
+    m_obcSpeed = avgSpeed; m_obcCons = cons; m_obcRange = range;
+    m_dirty = true;
+}
+
+QString VehicleState::clockText() const
+{
+    if (m_source != QLatin1String("can") || m_clockText.isEmpty())
+        return QTime::currentTime().toString(QStringLiteral("HH:mm"));
+    return m_clockText;
+}
+
+void VehicleState::setPhoneMotion(bool steerOk, double steerDeg, bool gOk, double gLat, double gLong)
+{
+    const bool was1 = m_steerOk, was2 = m_gOk;
+    m_steerOk = steerOk;
+    m_gOk = gOk;
+    if (!m_muted) {           // the demo drive feeds the steering itself
+        if (steerOk && m_source == QLatin1String("obd"))
+            m_steer = steerDeg;
+        m_gLat = gOk ? gLat : 0;
+        m_gLong = gOk ? gLong : 0;
+    }
+    m_dirty = true;
+    if (was1 != steerOk || was2 != gOk)
+        updateAvail();
+}
+
 void VehicleState::tick()
 {
     const qint64 now = m_clock.elapsed();
-    const bool stale = (now - m_lastFrame) > kWatchdogMs, ibusStale = (now - m_lastIbus) > kIbusStaleMs;
+    bool stale = (now - m_lastFrame) > kWatchdogMs, ibusStale = (now - m_lastIbus) > kIbusStaleMs;
+    if (m_source == QLatin1String("obd")) {
+        // an OBD adapter answers a few times a second: the data is old after 3 s without an answer
+        const qint64 last = qMax(m_lastObd, qMax(m_lastFrame, m_lastIbus));
+        stale = ibusStale = (now - last) > 3000;
+    }
+    const int minute = QTime::currentTime().minute();       // the phone's clock moves on
+    if (minute != m_lastMinute) { m_lastMinute = minute; m_dirty = true; }
     if (stale != m_stale || ibusStale != m_ibusStale)
         m_dirty = true;
     m_stale = stale;

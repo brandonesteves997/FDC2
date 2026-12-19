@@ -80,7 +80,12 @@ WidgetBase {
                                     hand: "parking_brake", brake: "brake_warning", engine: "check_engine", dsc: "dsc", dscoff: "dsc_off",
                                     sport: "sport", cruise: "cruise", doorR: "door_open", doorL: "door_open" })
     function artOf(id) { var k = setId[id]; return (k && TA.icons[k]) ? TA.icons[k] : null }
-    function litOf(id) {
+    function availKey(id) {
+        return ({ left: "leftInd", right: "rightInd", hazard: "leftInd", beam: "lowBeam", high: "highBeam", fog: "fogLight",
+                  hand: "handbrake", brake: "brake", engine: "mil", dsc: "dscActive", dscoff: "dscOff", sport: "sport",
+                  cruise: "cruise", doorR: "doors", doorL: "doors", lock: "locked", rev: "reverse" })[id] || id
+    }
+        function litOf(id) {
         var k = setId[id]
         if (k && TA.lit[k]) return TA.lit[k]
         return id === "hazard" ? TA.colours.red : TA.colours.white       // ISO 2575: hazard red, information white
@@ -163,7 +168,9 @@ WidgetBase {
                 readonly property color lit: tt.litOf(modelData)
                 readonly property real box: tt.look === "chip" ? tt.s * 1.35 : tt.s
                 width: box; height: tt.look === "led" ? tt.s * 1.15 : box
-                opacity: tt.onlyLit && !on ? 0 : 1
+                // S3m: a lamp the car data source cannot give (most of them on OBD-II) is greyed out
+                readonly property bool noData: !tt.testLit && Vehicle.avail[tt.availKey(modelData)] === false
+                opacity: tt.onlyLit && (!on || noData) ? 0 : (noData ? 0.25 : 1)
                 Rectangle {                                    // glow look: a soft halo behind a lit lamp
                     visible: tt.look === "glow"
                     anchors.centerIn: lamp

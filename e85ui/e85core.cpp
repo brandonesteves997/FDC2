@@ -14,6 +14,9 @@
 #include <QUrl>
 
 #include "applauncher.h"
+#include "drivesim.h"
+#include "obdreader.h"
+#include "phonemotion.h"
 #include "audio.h"
 #ifdef E85_QUICK3D
 #include <QtQml/qqml.h>
@@ -130,6 +133,14 @@ E85Core::E85Core(const E85Options &opt)
     m_vehicles = std::make_unique<VehicleProfiles>(opt.dataDir);
     m_importer = std::make_unique<ThemeImporter>(m_config.get(), m_layouts.get());
     m_apps = std::make_unique<AppLauncher>(opt.dataDir);
+    // where the car data comes from: CAN bus, or an OBD-II adapter with the phone's motion sensors
+    m_obd = std::make_unique<ObdReader>(m_vehicle.get());
+    m_motion = std::make_unique<PhoneMotion>(m_vehicle.get());
+    m_demo = std::make_unique<DriveSim>(m_vehicle.get(), m_projection.get());
+    QObject::connect(m_apps.get(), &AppLauncher::carDataChanged, m_obd.get(), [this] { applyCarData(); });
+    QObject::connect(m_config.get(), &Config::settingsChanged, m_obd.get(), [this] { m_obd->setMetric(m_config->speedUnit() == "kmh"); });
+    m_obd->setMetric(m_config->speedUnit() == "kmh");
+    applyCarData();
     // S3e: the gauges use the ranges of the car the theme on screen was made for
     VehicleProfiles *vehicles = m_vehicles.get();
     QObject::connect(layouts, &LayoutManager::changed, vehicles, [layouts, vehicles] { vehicles->setThemeCar(layouts->activeCar()); });
@@ -297,6 +308,30 @@ void E85Core::publishArtwork(QQmlContext *ctx, const QString &root)
     ctx->setContextProperty("ArtFiles", files);
 }
 
+void E85Core::applyCarData()
+{
+    QString source = QStringLiteral("can"), link, target;
+#ifdef Q_OS_ANDROID
+    source = m_apps->carData();
+    link = m_apps->obdLink();
+    target = link == QLatin1String("wifi") ? m_apps->obdWifi() : m_apps->obdDevice();
+#else
+    // on a computer: E85_OBD_TCP=host:port reads an OBD adapter (or tools/fake_elm327.py) over the network
+    const QString tcp = qEnvironmentVariable("E85_OBD_TCP");
+    if (!tcp.isEmpty()) { source = QStringLiteral("obd"); link = QStringLiteral("wifi"); target = tcp; }
+#endif
+    if (m_vehicle->source() == QLatin1String("all"))      // the Studio shows everything, whatever the setting
+        return;
+    m_vehicle->setSource(source);
+    if (source == QLatin1String("obd")) {
+        m_obd->start(link, target);
+        m_motion->setOn(true);
+    } else {
+        m_obd->stop();
+        m_motion->setOn(false);
+    }
+}
+
 void E85Core::publishModels(QQmlContext *ctx, const QString &modelsDir)
 {
     ctx->setContextProperty("CarModels", sceneItems(modelsDir, "model"));       // what drives along
@@ -334,6 +369,11 @@ void E85Core::publish(QQmlContext *ctx, bool editorEnabled, const QString &model
     if (modelsDir.isEmpty())                       // the head unit: a theme that brings its own 3D models shows them straight away
         QObject::connect(m_importer.get(), &ThemeImporter::modelsAdded, ctx, [this, ctx] { publishModels(ctx, m_config->dataDir() + "/models"); });
     ctx->setContextProperty("Apps", m_apps.get());           // Android step 2 (does nothing on the desktop)
+    ctx->setContextProperty("Obd", m_obd.get());
+    if (modelsDir.isEmpty())
+        ctx->setContextProperty("Demo", m_demo.get());       // the head unit's demo drive (menu: Demo drive)
+    else
+        m_vehicle->setSource(QStringLiteral("all"));         // the Studio: every item shows
 
     // E85_PROFILE=<id> opens the window with that screen profile's shape (spec: sim backend for the display);
     // E85_SCREEN=1920x720 still works. Shrunk to fit your monitor, same aspect ratio.

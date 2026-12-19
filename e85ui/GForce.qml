@@ -33,10 +33,16 @@ WidgetBase {
             var ms = v * 0.44704
             var dv = (v - gf.lastV) * 0.44704 / 0.05
             gf.lastV = v
-            var delta = (Vehicle.steer / 14.0) * Math.PI / 180
-            var ay = ms * ms * Math.tan(delta) / 2.5 / 9.81
+            var ay, ax
+            if (Vehicle.gMeasured) {           // S3m: the phone's own accelerometer (OBD-II), not an estimate
+                ay = Vehicle.gLat; ax = Vehicle.gLong
+            } else {
+                var delta = (Vehicle.steer / 14.0) * Math.PI / 180
+                ay = ms * ms * Math.tan(delta) / 2.5 / 9.81
+                ax = dv / 9.81
+            }
             gf.lat += (gf.clamp(-ay, -1.2, 1.2) - gf.lat) * 0.2      // felt force: opposite to the turn
-            gf.lon += (gf.clamp(dv / 9.81, -1.2, 1.2) - gf.lon) * 0.2
+            gf.lon += (gf.clamp(ax, -1.2, 1.2) - gf.lon) * 0.2
             var t = gf.trail.slice(-17)
             t.push([gf.lat, gf.lon])
             gf.trail = t
@@ -173,7 +179,7 @@ WidgetBase {
         x: gf.tVal ? gf.width * 0.5 + gf.width * 0.02 : 0; width: gf.tVal ? gf.width * 0.48 : gf.width
         y: gf.height - gf.textH; height: gf.textH * 0.8
         horizontalAlignment: gf.tVal ? Text.AlignLeft : Text.AlignHCenter
-        text: "estimate"
+        text: Vehicle.gMeasured ? "measured" : "estimate"
         color: gf.dimText
     }
 }

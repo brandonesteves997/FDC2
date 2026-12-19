@@ -37,6 +37,7 @@ class DriveSim : public QObject
     Q_PROPERTY(double rate READ rate WRITE setRate NOTIFY driveChanged)              // 0.5 .. 4
     Q_PROPERTY(QString step READ step NOTIFY positionChanged)                        // what the drive is doing now
     Q_PROPERTY(QString gear READ gear NOTIFY valuesChanged)                          // auto | N | 1..6 | R
+    Q_PROPERTY(bool demo READ demo NOTIFY driveChanged)                              // the head unit's demo drive is on
 
 public:
     DriveSim(VehicleState *vehicle, Projection *projection, QObject *parent = nullptr);
@@ -53,6 +54,10 @@ public:
     void setRate(double r);
     QString step() const { return m_step; }
     QString gear() const { return m_v.value("gear").toString(); }
+    bool demo() const { return m_demo; }
+    // the head unit's demo drive: 3 minutes (B road, motorway, twisty road) shown on the theme, then back to the car
+    Q_INVOKABLE void startDemo();
+    Q_INVOKABLE void stopDemo();
 
     Q_INVOKABLE void set(const QString &key, const QVariant &value);  // a manual control (pauses a playing drive)
     Q_INVOKABLE void setGear(const QString &g);                       // auto = rpm is set by hand; N, 1..6, R
@@ -91,7 +96,8 @@ private:
     Projection *m_projection;
     QList<Drive> m_drives;
     QVariantMap m_v;
-    bool m_active = false;
+    bool m_active = false, m_demo = false;
+    double m_gLat = 0, m_gLong = 0, m_lastMph = 0;
     QString m_scenario;
     bool m_playing = false;
     double m_pos = 0, m_length = 0, m_rate = 1;

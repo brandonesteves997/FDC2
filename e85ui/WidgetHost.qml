@@ -8,7 +8,7 @@ Item {
     property var cfg: ({})
     property var editor: null                  // edit controller from Main.qml
     readonly property bool editing: Layouts.editing && editor !== null
-    readonly property bool isGauge: ["clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "gforce", "controls", "laptimer", "gear", "shape", "camera", "picture", "line"].indexOf(cfg.type) < 0
+    readonly property bool isGauge: ["clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "gforce", "controls", "laptimer", "gear", "dtc", "shape", "camera", "picture", "line"].indexOf(cfg.type) < 0
     // S3: fx = { rot: degrees, edge: { h, v } or { split: true, l, r, t, b } (soft-edge distance, 1 = standard),
     //            card: card effect (see ShapeCard.fx) }
     readonly property var fx: cfg.fx || ({})
@@ -84,6 +84,23 @@ Item {
                                          : ["speed", "gear"].indexOf(cfg.type) >= 0)
     opacity: viewShown ? 1 : 0
     visible: opacity > 0.01
+    // S3m: the readings this item needs; when the car data source (CAN bus or OBD-II) cannot give one, the item
+    // greys out (its numbers show dashes) so the theme keeps its layout on both
+    readonly property var needs: {
+        var t = cfg.type, c = cfg.cluster || ({})
+        if (isGauge) return [t]
+        if (t === "roof") return ["top"]
+        if (t === "obc") return ["obc"]
+        if (t === "gforce" || t === "gear" || t === "dtc") return [t]
+        if (t === "controls") return c.group === "roof" ? ["top"] : (c.group === "window" ? ["windows"] : [])
+        return []
+    }
+    readonly property bool noData: {
+        var a = Vehicle.avail
+        for (var i = 0; i < needs.length; ++i)
+            if (a[needs[i]] === false) return true
+        return false
+    }
     Behavior on opacity { NumberAnimation { duration: 350; easing.type: Easing.InOutQuad } }
     // optional (menu: Drive modes > Shrink dials with CarPlay): dials get smaller while a phone is projecting
     transformOrigin: Item.Center
@@ -201,6 +218,7 @@ Item {
         anchors.topMargin: pad + host.inset[2]
         anchors.bottomMargin: pad + host.inset[3]
         transform: Scale { origin.x: contentLoader.width / 2; origin.y: contentLoader.height / 2; xScale: host.cscale; yScale: host.cscale }
+        opacity: host.noData ? 0.35 : 1
         sourceComponent: {
             switch (host.cfg.type) {
             case "lamps": return lampsC
@@ -211,6 +229,7 @@ Item {
             case "gforce": return gforceC
             case "laptimer": return lapC
             case "gear": return gearC
+            case "dtc": return dtcC                        // S3m: OBD-II fault codes
             case "controls": return controlsC
             case "clock":
             case "obc": return infoC
@@ -354,6 +373,7 @@ Item {
     Component { id: controlsC; Controls { anchors.fill: parent; cfg: host.cfg } }
     Component { id: lapC; LapTimer { anchors.fill: parent; cfg: host.cfg } }
     Component { id: gearC; GearIndicator { anchors.fill: parent; cfg: host.cfg } }
+    Component { id: dtcC; FaultCodes { anchors.fill: parent; cfg: host.cfg } }
     Component { id: gforceC; GForce { anchors.fill: parent; cfg: host.cfg } }
     Component { id: infoC; InfoText { anchors.fill: parent; cfg: host.cfg } }
     Component { id: cameraC; CameraView { anchors.fill: parent } }

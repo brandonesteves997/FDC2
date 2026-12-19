@@ -10,7 +10,10 @@
 namespace {
 // Values that ease between key frames; every other key is a switch that changes at its key frame.
 const QSet<QString> kContinuous = { "speed", "rpm", "throttle", "coolant", "oil", "fuel", "volt", "ext", "steer", "boost",
-                                    "dimmer", "pdc1", "pdc2", "pdc3", "pdc4" };
+                                    "dimmer", "pdc1", "pdc2", "pdc3", "pdc4",
+                                    "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp" };
+// OBD-II only readings: sent straight to the car data (VehicleState::injectObd), worked out from the drive
+const char *kObdKeys[] = { "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp" };
 // rpm per km/h in gears 1 to 6: the same table the gear indicator uses (GearIndicator.qml), so the gear it shows
 // during a drive matches the gear the drive is in
 const double kRatios[6] = { 123, 72.7, 48.5, 36.2, 29.2, 24.2 };
@@ -26,6 +29,8 @@ QVariantMap defaults()
     return QVariantMap{
         { "speed", 0.0 }, { "rpm", 800.0 }, { "throttle", 0.0 }, { "coolant", 88.0 }, { "oil", 95.0 }, { "fuel", 62.0 },
         { "volt", 14.1 }, { "ext", 14.0 }, { "steer", 0.0 }, { "dimmer", 0.0 }, { "boost", 0.0 },
+        { "iat", 24.0 }, { "maf", 3.5 }, { "baro", 101.0 }, { "load", 18.0 }, { "timing", 12.0 }, { "runtime", 3.0 },
+        { "stft", 0.0 }, { "ltft", -2.3 }, { "o2", 0.45 }, { "fuelp", 380.0 },
         { "pdc1", 255.0 }, { "pdc2", 255.0 }, { "pdc3", 255.0 }, { "pdc4", 255.0 },
         { "ign", 2 }, { "gear", QStringLiteral("N") },
         { "sport", false }, { "reverse", false }, { "lowbeam", false }, { "high", false }, { "fog", false },
@@ -206,6 +211,64 @@ void DriveSim::buildDrives()
         { 28, KV{ { "speed", 30 }, { "gear", "3" }, { "left", false }, { "steer", 150 } }, "Left turn" },
         { 32, KV{ { "speed", 45 }, { "gear", "4" }, { "steer", 0 } }, "Night, dipped beam" },
         { 40, KV{ { "speed", 50 }, { "gear", "5" } }, "Night, dipped beam" } });
+
+    // ---- the head unit's demo drive: a minute each of B road, motorway and a twisty road
+    QList<Frame> demo;
+    auto at = [&demo](double t, KV v, const QString &tag) { demo << Frame{ t, v, tag }; };
+    at(0, KV{ { "speed", 0 }, { "gear", "1" }, { "lowbeam", true }, { "coolant", 88 }, { "oil", 96 }, { "steer", 0 } }, "B road: pulling away");
+    at(4, KV{ { "speed", 24 }, { "gear", "2" } }, "B road: pulling away");
+    at(8, KV{ { "speed", 42 }, { "gear", "3" } }, "B road");
+    at(12, KV{ { "speed", 50 }, { "gear", "4" }, { "steer", 0 } }, "B road");
+    at(15, KV{ { "speed", 52 }, { "steer", 70 } }, "B road: a long right bend");
+    at(19, KV{ { "speed", 50 }, { "steer", 0 } }, "B road");
+    at(22, KV{ { "speed", 55 }, { "steer", -90 } }, "B road: a left bend");
+    at(25, KV{ { "speed", 54 }, { "steer", 0 } }, "B road");
+    at(28, KV{ { "speed", 55 }, { "brake", true } }, "B road: braking for a junction");
+    at(31, KV{ { "speed", 30 }, { "gear", "3" } }, "B road: braking for a junction");
+    at(32, KV{ { "brake", false }, { "left", true }, { "steer", -40 } }, "B road: turning left");
+    at(34, KV{ { "speed", 22 }, { "gear", "2" }, { "steer", -320 } }, "B road: turning left");
+    at(36.5, KV{ { "speed", 28 }, { "steer", 0 }, { "left", false } }, "B road");
+    at(40, KV{ { "speed", 45 }, { "gear", "3" } }, "B road: accelerating");
+    at(44, KV{ { "speed", 58 }, { "gear", "4" }, { "steer", 50 } }, "B road");
+    at(48, KV{ { "speed", 60 }, { "steer", -60 } }, "B road: an S bend");
+    at(52, KV{ { "speed", 58 }, { "steer", 0 } }, "B road");
+    at(56, KV{ { "speed", 50 }, { "right", true } }, "Indicating right for the motorway");
+    // motorway
+    at(60, KV{ { "speed", 48 }, { "right", false }, { "steer", 25 } }, "Motorway: slip road");
+    at(64, KV{ { "speed", 62 }, { "gear", "5" }, { "steer", 0 } }, "Motorway: slip road");
+    at(66, KV{ { "speed", 64 }, { "right", true }, { "steer", 15 } }, "Motorway: merging");
+    at(69, KV{ { "speed", 70 }, { "gear", "6" }, { "right", false }, { "steer", 0 } }, "Motorway, 70 mph");
+    at(78, KV{ { "speed", 70 }, { "cruise", true } }, "Motorway: cruise control");
+    at(92, KV{ { "speed", 70 }, { "right", true }, { "cruise", false } }, "Motorway: overtaking");
+    at(93.5, KV{ { "steer", 12 } }, "Motorway: overtaking");
+    at(95, KV{ { "speed", 76 }, { "right", false }, { "steer", 0 } }, "Motorway: overtaking");
+    at(102, KV{ { "speed", 78 } }, "Motorway: passing");
+    at(104, KV{ { "left", true }, { "steer", -12 } }, "Motorway: back in lane");
+    at(106, KV{ { "speed", 71 }, { "left", false }, { "steer", 0 } }, "Motorway");
+    at(112, KV{ { "speed", 70 }, { "left", true } }, "Motorway: the exit");
+    at(115, KV{ { "speed", 56 }, { "gear", "5" }, { "left", false }, { "steer", -20 }, { "brake", true } }, "Motorway: slip road");
+    at(118, KV{ { "speed", 40 }, { "gear", "4" }, { "steer", 0 }, { "brake", false } }, "Slip road");
+    // a twisty road: bend after bend, braking into each and back on the power out of it
+    double t = 120;
+    double dir = 1;
+    int n = 0;
+    while (t < 174) {
+        const double sharp = (n % 3 == 2) ? 360 : (n % 2 ? 220 : 160);
+        at(t, KV{ { "speed", 42 }, { "gear", "3" }, { "steer", 0 }, { "brake", false } }, "Twisty road");
+        at(t + 1.4, KV{ { "speed", 30 }, { "brake", true } }, "Twisty road: braking into a bend");
+        at(t + 2.3, KV{ { "speed", 26 }, { "gear", "2" }, { "brake", false }, { "steer", dir * sharp } },
+           dir > 0 ? "Twisty road: right-hander" : "Twisty road: left-hander");
+        at(t + 4.0, KV{ { "speed", 30 }, { "steer", dir * sharp * 0.6 } }, dir > 0 ? "Twisty road: right-hander" : "Twisty road: left-hander");
+        at(t + 5.0, KV{ { "speed", 38 }, { "gear", "3" }, { "steer", 0 } }, "Twisty road: out of the bend");
+        t += 6.0;
+        dir = -dir;
+        ++n;
+    }
+    at(174, KV{ { "speed", 30 }, { "gear", "3" }, { "brake", true }, { "steer", 0 } }, "Slowing down");
+    at(177, KV{ { "speed", 6 }, { "gear", "1" } }, "Stopping");
+    at(178.5, KV{ { "speed", 0 }, { "gear", "N" }, { "rpm", 800 } }, "Stopped");
+    at(180, KV{ { "speed", 0 }, { "brake", false } }, "Demo over");
+    add("demo", "Demo drive", "Three minutes: B road, motorway, twisty road", demo);
 }
 
 QVariantList DriveSim::scenarios() const
@@ -286,6 +349,21 @@ QVariantMap DriveSim::sample(const QString &key, double t) const
         else if (dv > -0.3 && spd > 5) thr = 18;
         v.insert("throttle", ign == 2 ? thr : 0.0);
     }
+    // OBD-II readings, made up from the drive where it gives none: load and airflow follow throttle and revs
+    {
+        const double rpm = v.value("rpm").toDouble(), thr = v.value("throttle").toDouble(), mph = v.value("speed").toDouble();
+        const bool run = ign == 2;
+        auto fill = [&v, &keys](const char *k, double x) { if (!keys.contains(QLatin1String(k))) v.insert(QLatin1String(k), x); };
+        const double load = run ? qBound(0.0, 16 + thr * 0.72, 100.0) : 0;
+        fill("load", load);
+        fill("maf", run ? rpm / 1000.0 * (6 + load * 0.45) : 0);
+        fill("iat", 22 + qMin(12.0, mph * 0.08) + 3 * qSin(t / 11));
+        fill("timing", run ? qBound(-5.0, 8 + rpm / 400 - thr / 12, 45.0) : 0);
+        fill("stft", run ? 2.5 * qSin(t * 1.7) + 1.2 * qSin(t * 4.3) : 0);
+        fill("o2", run ? 0.45 + 0.38 * qSin(t * 6.1) : 0.1);
+        fill("runtime", run ? 3 + t / 60.0 : 0);
+        fill("fuelp", run ? 380 + thr * 0.4 : 0);
+    }
     for (const Frame &f : d->frames)
         if (f.t <= t)
             v.insert("_tag", f.tag);
@@ -310,6 +388,28 @@ void DriveSim::setActive(bool on)
         emit driveChanged();
     }
     emit activeChanged();
+}
+
+void DriveSim::startDemo()
+{
+    load(QStringLiteral("demo"));
+    m_rate = 1;
+    m_demo = true;
+    m_vehicle->setDemo(true);
+    play();
+    qInfo("Demo drive: on");
+}
+
+void DriveSim::stopDemo()
+{
+    if (!m_demo)
+        return;
+    m_demo = false;
+    m_vehicle->setDemo(false);
+    setActive(false);
+    reset();
+    qInfo("Demo drive: off");
+    emit driveChanged();
 }
 
 void DriveSim::setRate(double r)
@@ -474,6 +574,20 @@ void DriveSim::tick()
         }
         apply(sample(m_scenario, m_pos));
         emit positionChanged();
+        if (!m_playing && m_demo) {       // the demo drive is over: back to the car's own data
+            stopDemo();
+            return;
+        }
+    }
+    // g-force, as a phone in the car would feel it: sideways from speed and steering, forward from the change in speed
+    if (dt > 0) {
+        const double mph = m_v.value("speed").toDouble(), ms = mph * 0.44704;
+        const double delta = qDegreesToRadians(m_v.value("steer").toDouble() / 14.0);
+        const double lat = qBound(-1.2, ms * ms * qTan(delta) / 2.5 / 9.81, 1.2);
+        const double lon = qBound(-1.2, (mph - m_lastMph) * 0.44704 / dt / 9.81, 1.2);
+        m_lastMph = mph;
+        m_gLat += (lat - m_gLat) * 0.2;
+        m_gLong += (lon - m_gLong) * 0.2;
     }
     sendCan();
     if (now - m_lastIbus >= 250) {                    // the I-Bus repeats its state; 250 ms keeps lamps responsive
@@ -526,6 +640,10 @@ void DriveSim::sendCan()
     f.fill(0);
     f[0] = char(flag("brake") ? 0x01 : 0);
     m_vehicle->injectFrame(0x1F8, f);
+    // the OBD-II only readings, and the g-force a phone would feel
+    for (const char *k : kObdKeys)
+        m_vehicle->injectObd(QLatin1String(k), num(k));
+    m_vehicle->injectMotion(num("steer"), m_gLat, m_gLong);
     // 0x6A0 add-on boost sensor (project-defined): signed millibar above outside air
     f.fill(0);
     const qint16 mb = qint16(qBound(-1000.0, num("boost") * 1000, 3000.0));

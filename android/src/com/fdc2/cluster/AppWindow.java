@@ -73,13 +73,23 @@ public class AppWindow {
     // FDC2 fills the whole screen: Android's own navigation buttons and status bar are hidden (a swipe in from the
     // edge shows them for a moment). Done again every few seconds, as Android shows them again after some screens.
     @SuppressWarnings("deprecation")
-    static void keepFullScreen(Context ctx) {
+    public static void keepFullScreen(Context ctx) {
         final Activity a = activity(ctx);
         if (a == null) return;
         ui.post(() -> {
             try {
                 android.view.Window win = a.getWindow();
                 if (win == null) return;
+                // draw behind the camera cut-out too (Android leaves a black strip there otherwise)
+                if (Build.VERSION.SDK_INT >= 28) {
+                    android.view.WindowManager.LayoutParams lp = win.getAttributes();
+                    final int mode = Build.VERSION.SDK_INT >= 30 ? 3 /* ALWAYS */ : 1 /* SHORT_EDGES */;
+                    if (lp.layoutInDisplayCutoutMode != mode) {
+                        lp.layoutInDisplayCutoutMode = mode;
+                        win.setAttributes(lp);
+                    }
+                }
+                if (Build.VERSION.SDK_INT >= 30) win.setDecorFitsSystemWindows(false);
                 if (Build.VERSION.SDK_INT >= 30) {
                     android.view.WindowInsetsController c = win.getInsetsController();
                     if (c != null) {

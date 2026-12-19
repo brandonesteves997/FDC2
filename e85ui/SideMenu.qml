@@ -34,10 +34,17 @@ Item {
                                      lamps: "Lamps", roof: "Roof and window panel", zcar: "Model", carplay: "CarPlay", volume: "Volume", gforce: "G-force", laptimer: "Lap timer", gear: "Gear", controls: "Controls",
                                      ctl_roof: "Roof controls", ctl_window: "Window controls", ctl_volume: "Volume controls",
                                      ctl_bright: "Brightness controls", ctl_climate: "Climate controls",
+                                     boost: "Boost", iat: "Intake air", maf: "Airflow", baro: "Outside pressure", load: "Engine load",
+                                     timing: "Ignition timing", runtime: "Run time", stft: "Short fuel trim", ltft: "Long fuel trim",
+                                     o2: "O2 sensor", fuelp: "Fuel pressure", dtc: "Fault codes",
                                      lmp_all: "All lamps", lmp_signals: "Indicator lamps", lmp_lights: "Light lamps", lmp_warn: "Warning lamps", lmp_status: "Status lamps", lmp_one: "Single lamp" })
     readonly property var wHints: ({ rpm: "Engine speed dial", speed: "Road speed dial or digits", coolant: "Coolant temperature",
                                      oil: "Oil temperature", fuel: "Fuel level", volt: "Battery voltage", throttle: "Throttle position",
                                      clock: "Time and date", obc: "Range, average and consumption",
+                                     iat: "Intake air temperature (OBD)", maf: "Airflow sensor, g/s (OBD)", baro: "Outside air pressure (OBD)",
+                                     load: "Engine load (OBD)", timing: "Ignition timing (OBD)", runtime: "Engine running time (OBD)",
+                                     stft: "Short-term fuel trim (OBD)", ltft: "Long-term fuel trim (OBD)", o2: "O2 sensor voltage (OBD)",
+                                     fuelp: "Fuel pressure (OBD)", dtc: "Engine fault codes, read and clear (OBD)",
                                      lamps: "Indicators, lights and warnings", roof: "Roof and window status and buttons",
                                      zcar: "3D Z4 that reacts to the car",
                                      carplay: "Phone screen (video needs the dongle)",
@@ -79,7 +86,9 @@ Item {
                                       { k: "glass", n: "Round glass", h: "Round buttons grow into a slider" },
                                       { k: "pill", n: "Flat pill", h: "Flat pills, slider beside" },
                                       { k: "retro", n: "Retro hardware", h: "Chunky buttons grow into a fader" } ]
-    function typeIcon(t) { return t.indexOf("ctl_") === 0 ? ctlIcon[t.slice(4)] : (t.indexOf("lmp_") === 0 ? "lamps" : t) }
+    readonly property var obdIcons: ({ iat: "coolant", maf: "throttle", baro: "boost", load: "rpm", timing: "rpm", runtime: "clock",
+                                       stft: "fuel", ltft: "fuel", o2: "obc", fuelp: "fuel", dtc: "lamps" })
+    function typeIcon(t) { return t.indexOf("ctl_") === 0 ? ctlIcon[t.slice(4)] : (t.indexOf("lmp_") === 0 ? "lamps" : (obdIcons[t] || t)) }
     function ctlVal(cat) { return wCl[cat] || (cat === "group" ? "roof" : (cat === "variant" ? "full" : "oem")) }
     function ctlList(cat) { return cat === "group" ? ctlGroups : (cat === "variant" ? ctlVariants : ctlLooks) }
     function ctlName(cat) { var l = ctlList(cat), v = ctlVal(cat); for (var i = 0; i < l.length; ++i) if (l[i].k === v) return l[i].n; return v }
@@ -87,15 +96,16 @@ Item {
     function wTypeName() { return wType === "controls" ? (ctlName("group") + " controls") : (wType === "lamps" ? lmpTitleFor(wCl) : (wNames[wType] || "")) }
     function itemName(o) { return o.type === "controls" ? (ctlLabelFor(o.cluster) + " controls") : (o.type === "lamps" ? lmpTitleFor(o.cluster) : (wNames[o.type] || o.type)) }
     function ctlLabelFor(cl) { var g = (cl && cl.group) || "roof"; for (var i = 0; i < ctlGroups.length; ++i) if (ctlGroups[i].k === g) return ctlGroups[i].n; return g }
-    function itemIcon(o) { return o.type === "laptimer" ? "clock" : (o.type === "gear" ? "rpm" : o.type === "controls" ? ctlIcon[(o.cluster && o.cluster.group) || "roof"] : o.type) }
+    function itemIcon(o) { return o.type === "laptimer" ? "clock" : (o.type === "gear" ? "rpm" : o.type === "controls" ? ctlIcon[(o.cluster && o.cluster.group) || "roof"] : (obdIcons[o.type] || o.type)) }
     readonly property var cats: ({
         w_gauges: { title: "Gauges", types: ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle"] },
+        w_obd:    { title: "OBD readings", types: ["iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp", "dtc"] },
         w_car:    { title: "Car",    types: ["zcar", "roof", "gforce"] },
         w_lamps:  { title: "Lamps",  types: ["lmp_all", "lmp_signals", "lmp_lights", "lmp_warn", "lmp_status", "lmp_one"] },
         w_info:   { title: "Info",   types: ["clock", "obc", "laptimer", "gear"] },
         w_media:  { title: "Media",  types: ["carplay", "volume"] },
         w_ctrl:   { title: "Controls", types: ["ctl_roof", "ctl_window", "ctl_volume", "ctl_bright", "ctl_climate"] } })
-    readonly property var titles: ({ root: "MENU", o_datasrc: "CAR DATA", appwin: "APP WINDOW", avolume: "VOLUME", o_avlevel: "VOLUME LEVEL", o_obdlink: "OBD ADAPTER", o_obdusb: "USB ADAPTER", o_appscale: "APP SIZE", o_screen: "SCREEN SIZE", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", usbimport: "IMPORT FROM STORAGE", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "MODEL GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", cwidgets: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_car: "CAR",
+    readonly property var titles: ({ root: "MENU", o_datasrc: "CAR DATA", appwin: "APP WINDOW", avolume: "VOLUME", o_avlevel: "VOLUME LEVEL", o_obdlink: "OBD ADAPTER", o_obdusb: "USB ADAPTER", o_obdbt: "BLUETOOTH ADAPTER", o_obdwifi: "WI-FI ADAPTER", o_appscale: "APP SIZE", o_screen: "SCREEN SIZE", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", usbimport: "IMPORT FROM STORAGE", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "MODEL GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", cwidgets: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_obd: "OBD READINGS", w_car: "CAR",
                                      w_info: "INFO", w_media: "MEDIA", w_ctrl: "CONTROLS", w_lamps: "LAMPS", p_lgroup: "LAMP GROUP", p_llamp: "SINGLE LAMP", p_llook: "STYLE", p_lshow: "WHEN TO SHOW", p_cgroup: "CONTROL GROUP", p_cvar: "BUTTONS", p_clook: "STYLE", themes: "THEME COLOURS", place: "PLACE WIDGET", shapes: "SHAPE",
                                      items: "WHAT'S ON SCREEN", zones: "POSITION", scale: "WIDTH AND HEIGHT", fine: "NUDGE" })
     readonly property var sizes: [ { n: "Small", f: 0.7 }, { n: "Medium", f: 1.0 }, { n: "Large", f: 1.25 } ]
@@ -280,7 +290,7 @@ Item {
     function fineLabel() { return (wDx === 0 && wDy === 0) ? "Snapped" : "x " + Math.round(wDx * 1000) / 10 + "  y " + Math.round(wDy * 1000) / 10 }
     function sizeLabel() { return wSize < 0 ? "Keep" : sizes[wSize].n }
     function shapeLabel() { return shapeList[wShape].n }
-    function isGauge(t) { return cats.w_gauges.types.indexOf(t) >= 0 }
+    function isGauge(t) { return cats.w_gauges.types.indexOf(t) >= 0 || t === "boost" || (cats.w_obd.types.indexOf(t) >= 0 && t !== "dtc") }
     function shapeIndex(k) {
         for (var i = 0; i < shapeList.length; ++i)
             if (shapeList[i].k === (k || "")) return i
@@ -363,7 +373,17 @@ Item {
         oil:      { min: 40, max: 150,  red: 135,  low: -1,   lo: 0,  hi: 200,   st: 5,   unit: "°C" },
         fuel:     { min: 0,  max: 100,  red: -1,   low: 15,   lo: 0,  hi: 100,   st: 1,   unit: "%" },
         volt:     { min: 9,  max: 16,   red: -1,   low: 11.5, lo: 6,  hi: 20,    st: 0.5, unit: "V" },
-        throttle: { min: 0,  max: 100,  red: -1,   low: -1,   lo: 0,  hi: 100,   st: 1,   unit: "%" }
+        throttle: { min: 0,  max: 100,  red: -1,   low: -1,   lo: 0,  hi: 100,   st: 1,   unit: "%" },
+        iat:      { min: -20, max: 80,  red: 60,   low: -1,   lo: -40, hi: 150,  st: 1,   unit: "°C" },
+        maf:      { min: 0,  max: 250,  red: -1,   low: -1,   lo: 0,  hi: 650,   st: 5,   unit: "g/s" },
+        baro:     { min: 70, max: 110,  red: -1,   low: -1,   lo: 50, hi: 120,   st: 1,   unit: "kPa" },
+        load:     { min: 0,  max: 100,  red: -1,   low: -1,   lo: 0,  hi: 100,   st: 1,   unit: "%" },
+        timing:   { min: -10, max: 50,  red: -1,   low: -1,   lo: -64, hi: 64,   st: 1,   unit: "°" },
+        runtime:  { min: 0,  max: 240,  red: -1,   low: -1,   lo: 0,  hi: 1000,  st: 5,   unit: "min" },
+        stft:     { min: -25, max: 25,  red: -1,   low: -1,   lo: -100, hi: 100, st: 1,   unit: "%" },
+        ltft:     { min: -25, max: 25,  red: -1,   low: -1,   lo: -100, hi: 100, st: 1,   unit: "%" },
+        o2:       { min: 0,  max: 1.1,  red: -1,   low: -1,   lo: 0,  hi: 1.3,   st: 0.05, unit: "V" },
+        fuelp:    { min: 0,  max: 700,  red: -1,   low: -1,   lo: 0,  hi: 1000,  st: 10,  unit: "kPa" }
     })
     readonly property var limRowList: [
         { k: "min",  t: "Scale starts at",   off: false },
@@ -1102,6 +1122,10 @@ Item {
                     add("page", "Phone", "carplay", "phone", "Phone status and test connection")
                 }
                 add("page", "Settings", "settings", "settings", "Units, camera, menu, display")
+                if (typeof Demo !== "undefined" && Demo)          // S3m: the 3-minute demo drive on this theme
+                    add("action", Demo.demo ? "Stop demo drive" : "Demo drive", "speed", "demo",
+                        Demo.demo ? "Back to the car's own data" : "3 minutes: B road, motorway, twisty road"
+                                    + ((typeof Apps !== "undefined" && Apps.carData === "obd" && onAndroid) ? " (what OBD gives)" : ""))
                 if (onAndroid) {                    // Android app only: the app window, back to the head unit (the screen's
                     Apps.updateInline()             // size comes from the device itself)
                     add("page", "App window", "carplay", "appwin", appWinHint())
@@ -1204,7 +1228,7 @@ Item {
             if (zw.length === 0) add("head", "THIS THEME HAS NO MOVING WIDGETS", "", "", "")
             else add("action", "Back to theme default", "back", "wgreset", "Undo your changes to these widgets")
         } else if (page === "winfo") {
-            var cs = ["w_gauges", "w_car", "w_lamps", "w_info", "w_media", "w_ctrl"]
+            var cs = ["w_gauges", "w_obd", "w_car", "w_lamps", "w_info", "w_media", "w_ctrl"]
             for (var c = 0; c < cs.length; ++c) {
                 add("head", cats[cs[c]].title.toUpperCase(), "", "", "")
                 var wt = cats[cs[c]].types
@@ -1273,6 +1297,19 @@ Item {
                 add("page", "OBD adapter", "obc", "o_obdlink", "Now: " + optLabel("obdlink"))
                 if (Apps.obdLink === "usb")
                     add("page", "USB adapter", "obc", "o_obdusb", "Now: " + optLabel("obdusb"))
+                if (Apps.obdLink === "bt")
+                    add("page", "Bluetooth adapter", "phone", "o_obdbt", "Now: " + optLabel("obdbt"))
+                if (Apps.obdLink === "wifi")
+                    add("page", "Wi-Fi adapter address", "obc", "o_obdwifi", "Now: " + optLabel("obdwifi"))
+                add("head", "STATUS: " + (Vehicle.obdStatus || "OFF").toUpperCase(), "", "", "")
+                if (Obd.connected) {
+                    add("action", "Read fault codes", "lamps", "obdcodes", Vehicle.dtcs.length ? Vehicle.dtcs.length + " stored" : "None stored")
+                    if (Obd.protocol !== "") add("head", Obd.protocol.toUpperCase(), "", "", "")
+                }
+            }
+            if (onAndroid && k === "obdbt") {
+                add("head", "PAIR THE ADAPTER IN BLUETOOTH FIRST (CODE IS USUALLY 1234 OR 0000)", "", "", "")
+                add("action", "Bluetooth settings", "phone", "bt", "Pair a new adapter")
             }
             if (onAndroid && k === "obdlink" && Apps.obdLink === "usb") {     // USB: which kind
                 add("head", "USB", "", "", "")
@@ -1307,6 +1344,7 @@ Item {
             add("action", "Apply & restart", "check", "apply", "Needed after rotation or dual display")
         } else if (page === "w_root") {
             add("page", "Gauges", "speed", "w_gauges", "Dials and bars for engine data")
+            add("page", "OBD readings", "rpm", "w_obd", "Intake air, airflow, load, timing, fuel trims, fault codes")
             add("page", "Car", "zcar", "w_car", "3D Z4, roof and windows, G-force")
             add("page", "Info", "clock", "w_info", "Clock and trip computer")
             add("page", "Media", "carplay", "w_media", "CarPlay / Android Auto")
@@ -1572,8 +1610,10 @@ Item {
         case "iconpack": return packNames[Theme.iconPack] || "FDC2 OEM"
         case "reduce": return Config.reduceMotion ? "On" : "Off"
         case "datasrc": return !(onAndroid && Apps.carData === "obd") ? "CAN bus"
-                               : (Apps.obdLink !== "usb" ? "OBD-II, ELM327 Bluetooth" : (Apps.obdUsb === "esp32" ? "OBD-II, USB, ESP32" : "OBD-II, USB"))
-        case "obdlink": return onAndroid && Apps.obdLink === "usb" ? "USB" : "ELM327 Bluetooth"
+                               : (Apps.obdLink === "wifi" ? "OBD-II, ELM327 Wi-Fi" : (Apps.obdLink !== "usb" ? "OBD-II, ELM327 Bluetooth" : (Apps.obdUsb === "esp32" ? "OBD-II, USB, ESP32" : "OBD-II, USB")))
+        case "obdlink": return onAndroid && Apps.obdLink === "usb" ? "USB" : (onAndroid && Apps.obdLink === "wifi" ? "ELM327 Wi-Fi" : "ELM327 Bluetooth")
+        case "obdbt": return onAndroid && Apps.obdDevice !== "" ? (Apps.obdDeviceName || Apps.obdDevice) : "None chosen"
+        case "obdwifi": return onAndroid && Apps.obdWifi !== "" ? Apps.obdWifi : "192.168.0.10:35000"
         case "avlevel": return onAndroid ? (Apps.volumeMuted ? "Muted" : Apps.volume + "%") : ""
         case "obdusb": return onAndroid && Apps.obdUsb === "esp32" ? "ESP32 (ELM327 over USB)" : "Standard OBD USB"
         case "appscale": return (onAndroid ? Apps.appScale : 70) + "%"
@@ -1627,7 +1667,11 @@ Item {
         case "reduce": return onOff
         case "datasrc": return pairs(["can", "obd"], ["CAN bus", "OBD-II"])
         case "avlevel": return pairs([0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100], ["0%", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"])
-        case "obdlink": return pairs(["bt", "usb"], ["ELM327 Bluetooth", "USB"])
+        case "obdlink": return pairs(["bt", "wifi", "usb"], ["ELM327 Bluetooth", "ELM327 Wi-Fi", "USB (not supported yet)"])
+        case "obdbt": { btList = onAndroid ? Apps.obdDevices() : []
+                        return btList.map(function(d) { return { v: d.address, n: d.name } }) }
+        case "obdwifi": return pairs(["192.168.0.10:35000", "192.168.4.1:35000", "192.168.1.10:35000"],
+                                     ["192.168.0.10 (most adapters)", "192.168.4.1 (ESP32 and some others)", "192.168.1.10"])
         case "obdusb": return pairs(["std", "esp32"], ["Standard OBD USB", "ESP32 (ELM327 over USB)"])
         case "appscale": return pairs(["50", "60", "70", "80", "90", "100"],
                                       ["50% (smallest)", "60%", "70% (default)", "80%", "90%", "100% (as on the phone)"])
@@ -1670,6 +1714,8 @@ Item {
         case "reduce": return Config.reduceMotion
         case "datasrc": return onAndroid ? Apps.carData : "can"
         case "obdlink": return onAndroid ? Apps.obdLink : "bt"
+        case "obdbt": return onAndroid ? Apps.obdDevice : ""
+        case "obdwifi": return onAndroid && Apps.obdWifi !== "" ? Apps.obdWifi : "192.168.0.10:35000"
         case "avlevel": return onAndroid ? Math.round(Apps.volume / 10) * 10 : 0
         case "obdusb": return onAndroid ? Apps.obdUsb : "std"
         case "appscale": return String(onAndroid ? Apps.appScale : 70)
@@ -1716,6 +1762,9 @@ Item {
         case "datasrc": Apps.setCarData(v); Qt.callLater(refillKeep); break     // OBD shows its adapter rows
         case "obdlink": Apps.setObdLink(v); Qt.callLater(refillKeep); break     // USB shows its own row
         case "obdusb": Apps.setObdUsb(v); break
+        case "obdbt": { var bn = ""; for (var bi = 0; bi < btList.length; ++bi) if (btList[bi].address === v) bn = btList[bi].name
+                        Apps.setObdDevice(v, bn); break }
+        case "obdwifi": Apps.setObdWifi(v); break
         case "appscale": Apps.appScale = parseInt(v); break
         case "avlevel": Apps.setVolumePercent(v); break
         case "screen": setScreen(v); break
@@ -1785,6 +1834,7 @@ Item {
     }
     // Android app: plain words for the right-hand window
     readonly property bool onAndroid: typeof Apps !== "undefined" && Apps.available
+    property var btList: []                     // OBD: the paired Bluetooth devices last listed
     readonly property string canText: "CAN bus: reads the car's own network through a CAN adapter. Every value the car shares, "
                                       + "updated quickly. Best for the Z4's gauges, lamps and controls."
     readonly property string obdText: "OBD-II: reads the diagnostic socket under the dashboard through a plug-in OBD adapter. "
@@ -1863,6 +1913,8 @@ Item {
             return "Android's media volume: what Maps, Spotify and the other apps play at.\n\nNow: "
                    + (Apps.volumeMuted ? "muted" : Apps.volume + "%")
         case "sndset": return "Opens Android's sound settings in the app window: ringtone, alarm and notification volumes."
+        case "demo": return "Plays a 3-minute drive on this theme: a minute on a B road, a minute on the motorway and a minute on a twisty road. Only what your car data source gives moves (on OBD-II most lamps stay grey). It goes back to the car by itself at the end, or tap again to stop."
+        case "obdcodes": return "Asks the engine computer for its stored fault codes and shows them with their meaning."
         case "exithu": return "Opens the head unit's own home screen. Press Home to come back to FDC2."
         case "bt": return "Opens Android's Bluetooth settings in the app window. Pair your OBD adapter there, or connect a "
                           + "phone. Tap the app window afterwards to bring your app back."
@@ -2149,6 +2201,8 @@ Item {
         // head unit: the theme editor actions do nothing (they live in the FDC2 Studio)
         if (!editorOn && ["create", "editstyle", "colours", "newpreset", "discard", "savecurrent", "namesave"].indexOf(a) >= 0) return
         if (a === "hstart") { Apps.startHelper(); refillKeep(); return }
+        if (a === "obdcodes") { Obd.readCodes(); toastShow(Vehicle.dtcs.length ? Vehicle.dtcs.map(function(d) { return d.code + " " + d.text }).join("\n") : "No fault codes stored"); return }
+        if (a === "demo") { if (Demo.demo) Demo.stopDemo(); else { Demo.startDemo(); close() } return }
         if (a === "hsetup") { close(); Apps.requestSetup(); return }
         if (a === "hpair") { var pe = Apps.pairHelper(); if (pe !== "") toastShow(pe); else close(); return }
         if (a === "hpc") return

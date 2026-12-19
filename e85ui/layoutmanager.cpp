@@ -19,13 +19,16 @@ const QStringList kRegions{"top", "left", "right", "bottom", "free"};
 const QStringList kTypes{"rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost",
                          "clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "gforce", "controls", "laptimer", "gear",
                          "shape", "camera",       // S3: boost gauge, a plain shape, an always-on camera picture
-                         "picture", "line"};      // S3g: a picture from the theme, a straight line
+                         "picture", "line",       // S3g: a picture from the theme, a straight line
+                         "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp",     // S3m: OBD-II readings
+                         "dtc"};                  // S3m: OBD-II fault codes
 const QStringList kShapes{"", "rect", "slant", "slantr", "pod", "podv", "pill", "notch", "notchr", "chevr", "chevl", "cap", "cup",
                            "diamond", "oval", "halfl", "halfr", "vcutl", "vcutr",
                            "octagon", "chamfer", "trapup", "trapdown", "triangle", "shield", "tab", "ticket"};   // S3: more shapes
 bool isBuiltinKey(const QString &key);
 const QStringList kStyles{"dial", "bar", "digital", "text", "arc", "segments", "vbar", "spark", "minimal", "shift"};   // S3k: shift = Shift lights (RPM)
-const QStringList kGaugeTypes{"rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost"};
+const QStringList kGaugeTypes{"rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost",
+                              "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp"};
 
 struct Builtin { const char *key; const char *json; };
 // S3g: themes are no longer built in. This one plain layout stays so the car's screen is never blank before a

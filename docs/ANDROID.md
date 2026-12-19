@@ -36,11 +36,23 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
 - **Bluetooth:** Menu > Settings > **Bluetooth** opens Android's Bluetooth settings in the app window (full screen until
   the app window is set up), to pair the OBD adapter or a phone.
 - **Exit to head unit:** Menu > **Exit to head unit** opens the head unit's own home screen. Home brings FDC2 back.
-- **Car data:** Menu > Settings > **Car data**: CAN bus or OBD-II. With OBD-II picked, two more rows appear:
-  **OBD adapter** (ELM327 Bluetooth or USB) and, for USB, **USB adapter** (standard OBD USB, or ESP32: an ESP32 wired
-  to the ELM327 and connected to the head unit over USB).
-  (The setting is stored now; reading the data comes in
-  the next step.)
+- **Car data:** Menu > Settings > **Car data**: CAN bus or OBD-II. With OBD-II picked, more rows appear:
+  **OBD adapter** (ELM327 Bluetooth, ELM327 Wi-Fi, or USB, which is not read yet), then for Bluetooth the
+  **Bluetooth adapter** (pick it from the paired devices; pair it in Bluetooth first, the code is usually 1234 or
+  0000) or for Wi-Fi the adapter's **address** (most are 192.168.0.10, port 35000; join the adapter's Wi-Fi first).
+  The status line says what the adapter is doing; **Read fault codes** shows the engine light's codes.
+  - OBD-II gives the standard readings any car has: rpm, speed, throttle, coolant, battery, the engine light, and,
+    when the car has them, oil and fuel level, intake air, airflow, engine load, timing, fuel trims, O2, fuel
+    pressure, outside pressure and run time. The trip computer's average speed and consumption are worked out from
+    speed and airflow (OBD has no range).
+  - Steering (the Model widget turning) comes from the phone's gyro, and the G-force widget from its accelerometer.
+    The phone can sit in its holder at any angle.
+  - Items a theme has that OBD cannot give (most lamps, the roof, parking sensors, window controls) stay where they
+    are, greyed out with dashes. On CAN bus the OBD-only gauges and the fault codes grey out instead.
+- **Demo drive:** Menu > **Demo drive** plays 3 minutes on the theme: a B road, the motorway, then a twisty road.
+  Only what the car data source gives moves. It goes back to the car by itself; tap again to stop early.
+- **Full screen:** FDC2 fills the whole screen, behind a camera cut-out too, with Android's own bars hidden (a swipe
+  in from the edge shows them for a moment).
 - **Import from storage:** Menu > Themes > Library > **Import from storage** finds FDC2 theme files (`.e85theme`) on
   the device's own storage, an SD card or a USB stick, in `E85/themes`, `Download` or `Documents`. The first time,
   tap **Allow access to storage**: Android opens FDC2's "All files access" switch; turn it on and come back.
@@ -86,4 +98,5 @@ libadb-android 3.1.1 (Apache-2.0, by Muntashir Al-Islam), spake2-android 2.2.1 (
 Bouncy Castle 1.81 (MIT-style), Conscrypt 2.5.3 (Apache-2.0).
 
 ## What is not there yet
-Car data (the sources are switched off on Android until they are built).
+USB OBD adapters (Bluetooth and Wi-Fi ELM327 adapters work). Testing on a computer: `python3 tools/fake_elm327.py`
+is a pretend car; start the head unit with `E85_OBD_TCP=127.0.0.1:35000`.

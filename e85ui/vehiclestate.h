@@ -62,9 +62,61 @@ class VehicleState : public QObject
     Q_PROPERTY(QString clockText READ clockText NOTIFY changed)
     Q_PROPERTY(bool ibusStale READ ibusStale NOTIFY changed)
     Q_PROPERTY(QString ibusInterface READ ibusInterface NOTIFY changed)
+    // --- where the car data comes from: "can" (PT-CAN + I-Bus), "obd" (an OBD-II adapter, plus the phone's own
+    // motion sensors) or "all" (the Studio: everything can be shown). avail says, per reading, whether the chosen
+    // source can give it (keys: see VehicleState::availKeys), so a widget with nothing to show greys out with dashes.
+    Q_PROPERTY(QString source READ source NOTIFY availChanged)
+    Q_PROPERTY(QVariantMap avail READ avail NOTIFY availChanged)
+    // --- OBD-II only (standard readings) ---
+    Q_PROPERTY(double iat READ iat NOTIFY changed)              // intake air, °C
+    Q_PROPERTY(double maf READ maf NOTIFY changed)              // airflow, g/s
+    Q_PROPERTY(double baro READ baro NOTIFY changed)            // outside air pressure, kPa
+    Q_PROPERTY(double load READ load NOTIFY changed)            // engine load, %
+    Q_PROPERTY(double timing READ timing NOTIFY changed)        // ignition timing, degrees before top dead centre
+    Q_PROPERTY(double runtime READ runtime NOTIFY changed)      // engine running time this trip, minutes
+    Q_PROPERTY(double stft READ stft NOTIFY changed)            // short-term fuel trim, bank 1, %
+    Q_PROPERTY(double ltft READ ltft NOTIFY changed)            // long-term fuel trim, bank 1, %
+    Q_PROPERTY(double o2 READ o2 NOTIFY changed)                // first O2 sensor, volts
+    Q_PROPERTY(double fuelp READ fuelp NOTIFY changed)          // fuel pressure, kPa
+    Q_PROPERTY(QVariantList dtcs READ dtcs NOTIFY changed)      // stored fault codes [{ code, text }]
+    Q_PROPERTY(QString obdStatus READ obdStatus NOTIFY changed)  // the adapter, in words ("Connected", "Searching" ...)
+    // --- the phone's motion sensors (OBD) or the estimate from steering (CAN): sideways and forward g ---
+    Q_PROPERTY(double gLat READ gLat NOTIFY changed)
+    Q_PROPERTY(double gLong READ gLong NOTIFY changed)
+    Q_PROPERTY(bool gMeasured READ gMeasured NOTIFY changed)    // gLat / gLong are measured (the phone), not estimated
 
 public:
     explicit VehicleState(QObject *parent = nullptr);
+
+    QString source() const { return m_source; }
+    QVariantMap avail() const { return m_avail; }
+    Q_INVOKABLE bool has(const QString &key) const { return m_avail.value(key).toBool(); }
+    static QStringList availKeys();
+    Q_INVOKABLE void setSource(const QString &source);           // can | obd | all (the Studio previews each)
+    // OBD-II: the adapter reader sets readings by name (rpm, speed, throttle, coolant, oil, fuel, volt, ext, boost,
+    // iat, maf, baro, load, timing, runtime, stft, ltft, o2, fuelp, mil) and says which ones this car supports
+    void setObd(const QString &key, double value);
+    void setObdSupported(const QStringList &keys);
+    void setDtcs(const QVariantList &codes);
+    void setObdStatus(const QString &text);
+    void setObdTrip(const QString &avgSpeed, const QString &cons, const QString &range);   // the trip computer, worked out on OBD
+    // the phone's motion sensors (OBD): steering wheel angle in degrees (right +), and g sideways / forward
+    void setPhoneMotion(bool steerOk, double steerDeg, bool gOk, double gLat, double gLong);
+    double iat() const { return m_iat; }
+    double maf() const { return m_maf; }
+    double baro() const { return m_baro; }
+    double load() const { return m_load; }
+    double timing() const { return m_timing; }
+    double runtime() const { return m_runtime; }
+    double stft() const { return m_stft; }
+    double ltft() const { return m_ltft; }
+    double o2() const { return m_o2; }
+    double fuelp() const { return m_fuelp; }
+    QVariantList dtcs() const { return m_dtcs; }
+    QString obdStatus() const { return m_obdStatus; }
+    double gLat() const { return m_gLat; }
+    double gLong() const { return m_gLong; }
+    bool gMeasured() const { return m_gOk; }
 
     double rpm() const { return m_rpm; }
     double boost() const { return m_boost; }
@@ -105,8 +157,8 @@ public:
     QVariantList pdc() const { return m_pdc; }
     QString obcSpeed() const { return m_obcSpeed; }
     QString obcCons() const { return m_obcCons; }
-    QString obcRange() const { return m_obcRange; }
-    QString clockText() const { return m_clockText; }
+    QString obcRange() const { return m_source == QLatin1String("obd") ? QStringLiteral("--") : m_obcRange; }   // OBD-II has no range
+    QString clockText() const;        // the car's clock (I-Bus); on OBD (or with no clock seen) the phone's own time
     bool ibusStale() const { return m_ibusStale; }
     QString ibusInterface() const { return m_ibusName; }
 
@@ -116,20 +168,36 @@ public:
     // same code as the bus, while the real buses (vcan0 / e85_sim.py) are muted so the two never mix.
     void injectFrame(quint32 id, const QByteArray &data) { processFrame(id, data); }
     void injectTelegram(const QByteArray &pkt) { processTelegram(pkt); }
-    void setExternalMuted(bool on) { m_muted = on; }
+    void injectObd(const QString &key, double value) { applyObd(key, value); }     // the demo / Test Drive's OBD-only readings
+    void injectMotion(double steerDeg, double gLat, double gLong);                  // and the phone's steering and g-force
+    void setDemo(bool on);            // the demo drive: on OBD with no car connected, it shows what a typical car gives
+    void setExternalMuted(bool on) { m_muted = on; updateAvail(); }
     bool externalMuted() const { return m_muted; }
     void setCanInterface(const QString &name) { m_ifName = name; }
     void setIbusInterface(const QString &name) { m_ibusName = name; }
 
 signals:
     void changed();
+    void availChanged();
     void volumeButton(int dir);           // steering-wheel volume key on the I-Bus: +1 up, -1 down
 
 private:
     void tick();
     void processFrame(quint32 id, const QByteArray &data);
     void processTelegram(const QByteArray &pkt);
-    bool m_muted = false;
+    void applyObd(const QString &key, double value);
+    void updateAvail();
+    bool m_muted = false, m_demo = false;
+    QString m_source = QStringLiteral("can");
+    QVariantMap m_avail;
+    QStringList m_obdSupported;
+    qint64 m_lastObd = -1000000;
+    double m_iat = 0, m_maf = 0, m_baro = 0, m_load = 0, m_timing = 0, m_runtime = 0, m_stft = 0, m_ltft = 0, m_o2 = 0, m_fuelp = 0;
+    QVariantList m_dtcs;
+    QString m_obdStatus;
+    int m_lastMinute = -1;
+    bool m_steerOk = false, m_gOk = false;
+    double m_gLat = 0, m_gLong = 0;
     bool m_dirty = true;
     QHash<quint32, QByteArray> m_lastCan, m_lastIbusData;
 

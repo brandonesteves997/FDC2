@@ -2,7 +2,8 @@
 # A static library that also holds the QML module "E85" (loaded as qrc:/E85/...).
 qt_add_library(e85ui STATIC
     e85core.cpp e85core.h
-    vehiclestate.cpp vehiclestate.h cansource.cpp cansource.h ibussource.cpp ibussource.h
+    vehiclestate.cpp vehiclestate.h obdreader.cpp obdreader.h phonemotion.cpp phonemotion.h drivesim.cpp drivesim.h
+    cansource.cpp cansource.h ibussource.cpp ibussource.h
     config.cpp config.h powermanager.cpp powermanager.h thememanager.cpp thememanager.h
     layoutmanager.cpp layoutmanager.h buscommands.cpp buscommands.h audio.cpp audio.h
     projection.cpp projection.h applauncher.cpp applauncher.h
@@ -27,7 +28,7 @@ if(ANDROID)
 endif()
 
 target_include_directories(e85ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(e85ui PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
+target_link_libraries(e85ui PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Network)
 
 file(GLOB E85_ART RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} art/*.png)
 
@@ -49,7 +50,7 @@ qt_add_qml_module(e85ui
               TellTales.qml TelltaleArt.js RoofPanel.qml InfoText.qml PresetBar.qml PdcPanel.qml
               ActionButton.qml EditPanel.qml WidgetPicker.qml ThemePicker.qml SettingsPanel.qml ThemeEditor.qml TouchSlider.qml ClusterWindow.qml ZCar.qml
               MenuIcon.qml ShapeCard.qml EdgeShade.qml GlowFx.qml FaceFx.js GaugeLayers.js ZcSlots.js ZcBehaviour.js CarPlayPanel.qml AppBox.qml HelperSetup.qml MiniScreen.qml SideMenu.qml OSK.qml StyleGlyph.qml Controls.qml ItemColours.qml
-              VolumeBar.qml VolumeWidget.qml VolumeStrip.qml CameraView.qml GForce.qml LapTimer.qml GearIndicator.qml
+              VolumeBar.qml VolumeWidget.qml VolumeStrip.qml CameraView.qml GForce.qml LapTimer.qml GearIndicator.qml FaultCodes.qml
               ${E85_QML_3D}
 )
 

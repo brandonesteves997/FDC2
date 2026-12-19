@@ -20,8 +20,21 @@ WidgetBase {
         "throttle": { label: "THROTTLE", unit: "%",   min: 0,  max: 100,  red: -1,   low: -1,   dec: 0, stale: "none" },
         // S3: boost from an add-on sensor, relative to outside air (below 0 = vacuum). bar, or psi (1 bar = 14.5038 psi)
         "boost":    { label: "BOOST",    unit: "bar", min: -1, max: 2,    red: -1,   low: -1,   dec: 1, stale: "boost" },
-        "boostpsi": { label: "BOOST",    unit: "psi", min: -15, max: 30,  red: -1,   low: -1,   dec: 0, stale: "boost" }
+        "boostpsi": { label: "BOOST",    unit: "psi", min: -15, max: 30,  red: -1,   low: -1,   dec: 0, stale: "boost" },
+        // OBD-II readings (any car with an OBD adapter)
+        "iat":      { label: "INTAKE",   unit: "°C",  min: -20, max: 80,  red: 60,   low: -1,   dec: 0, stale: "can" },
+        "maf":      { label: "AIRFLOW",  unit: "g/s", min: 0,  max: 250,  red: -1,   low: -1,   dec: 1, stale: "can" },
+        "baro":     { label: "PRESSURE", unit: "kPa", min: 70, max: 110,  red: -1,   low: -1,   dec: 0, stale: "can" },
+        "load":     { label: "LOAD",     unit: "%",   min: 0,  max: 100,  red: -1,   low: -1,   dec: 0, stale: "can" },
+        "timing":   { label: "TIMING",   unit: "°",   min: -10, max: 50,  red: -1,   low: -1,   dec: 1, stale: "can" },
+        "runtime":  { label: "RUN TIME", unit: "min", min: 0,  max: 240,  red: -1,   low: -1,   dec: 0, stale: "can" },
+        "stft":     { label: "SHORT TRIM", unit: "%", min: -25, max: 25,  red: -1,   low: -1,   dec: 1, stale: "can" },
+        "ltft":     { label: "LONG TRIM", unit: "%",  min: -25, max: 25,  red: -1,   low: -1,   dec: 1, stale: "can" },
+        "o2":       { label: "O2",       unit: "V",   min: 0,  max: 1.1,  red: -1,   low: -1,   dec: 2, stale: "can" },
+        "fuelp":    { label: "FUEL PRESS", unit: "kPa", min: 0, max: 700, red: -1,   low: -1,   dec: 0, stale: "can" }
     })
+    // S3m: the car data source (CAN bus or OBD-II) cannot give this reading: greyed out, showing dashes
+    readonly property bool noData: !testing && Vehicle.avail[cfg.type] === false
     // this gauge's own limits (cfg.lim: min, max, red, low, high, divs, mark, markCol) sit over the car's normal ones
     readonly property var lim: cfg.lim || ({})
     readonly property string limKey: JSON.stringify(lim)
@@ -346,7 +359,7 @@ WidgetBase {
     // Stale data is shown as "--" (never a believable-looking old value)
     // S3: the Studio's item preview can show a test value instead of the car's (cfg.testv, preview only)
     readonly property bool testing: cfg.testv !== undefined && cfg.testv !== null && cfg.testv !== ""
-    readonly property bool stale: testing ? false
+    readonly property bool stale: testing ? false : noData ? true
                                   : (spec.stale === "can" ? Vehicle.canStale
                                   : (spec.stale === "ibus" ? Vehicle.ibusStale
                                   : (spec.stale === "boost" ? (!Vehicle.boostFitted || Vehicle.canStale) : false)))
@@ -361,6 +374,16 @@ WidgetBase {
         case "volt": return Vehicle.volt
         case "throttle": return Vehicle.throttle
         case "boost": return Vehicle.boost * (psi ? 14.5038 : 1)
+        case "iat": return Vehicle.iat
+        case "maf": return Vehicle.maf
+        case "baro": return Vehicle.baro
+        case "load": return Vehicle.load
+        case "timing": return Vehicle.timing
+        case "runtime": return Vehicle.runtime
+        case "stft": return Vehicle.stft
+        case "ltft": return Vehicle.ltft
+        case "o2": return Vehicle.o2
+        case "fuelp": return Vehicle.fuelp
         }
         return 0
     }
