@@ -67,6 +67,9 @@ void AppLauncher::load()
         m_obdLink = (l == "usb" || l == "wifi") ? l : "bt";
     }
     m_shapes = o.value("app_shapes").toObject().toVariantMap();
+    m_views = o.value("app_views").toObject().toVariantMap();
+    m_recent = o.value("recent_apps").toArray().toVariantList();
+    m_favs = o.value("app_favourites").toObject().toVariantMap();
     m_obdDev = o.value("obd_bt").toString();
     m_obdDevName = o.value("obd_bt_name").toString();
     m_obdWifi = o.value("obd_wifi").toString();
@@ -88,6 +91,9 @@ void AppLauncher::save() const
     o.insert("obd_link", m_obdLink);
     o.insert("obd_usb", m_obdUsb);
     o.insert("app_shapes", QJsonObject::fromVariantMap(m_shapes));
+    o.insert("app_views", QJsonObject::fromVariantMap(m_views));
+    o.insert("recent_apps", QJsonArray::fromVariantList(m_recent));
+    o.insert("app_favourites", QJsonObject::fromVariantMap(m_favs));
     o.insert("obd_bt", m_obdDev);
     o.insert("obd_bt_name", m_obdDevName);
     o.insert("obd_wifi", m_obdWifi);
@@ -129,6 +135,7 @@ bool AppLauncher::open(const QVariantMap &app, int x, int y, int w, int h)
         QJniObject::callStaticMethod<void>(kWindowClass, "setScale", "(I)V", jint(m_appScale));
         QJniObject::callStaticMethod<void>(kWindowClass, "setShape", "(Ljava/lang/String;)V",
                                            QJniObject::fromString(shapeFor(pkg)).object<jstring>());
+        applyView(pkg);
         QJniObject ctx = QNativeInterface::QAndroidApplication::context();
         QJniObject::callStaticMethod<void>(kWindowClass, "open",
             "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;IIII)V", ctx.object(),
@@ -140,6 +147,7 @@ bool AppLauncher::open(const QVariantMap &app, int x, int y, int w, int h)
         m_bx = x; m_by = y; m_bw = w; m_bh = h;
         rememberPrev(app);
         m_box = app;
+        pushRecent(app);
         save();
         emit boxAppChanged();
         return true;
@@ -270,20 +278,124 @@ void AppLauncher::setObdUsb(const QString &kind)
 
 QString AppLauncher::shapeFor(const QString &pkg) const
 {
-    const QString s = m_shapes.value(pkg).toString();
-    if (!s.isEmpty())
-        return s;
-    // map and sat-nav apps: portrait, so the directions sit at the top and bottom and the car in the middle
-    static const QStringList kMaps = { "com.google.android.apps.maps", "com.waze", "com.here.app.maps", "net.osmand",
-                                       "net.osmand.plus", "com.sygic.aura", "com.tomtom.gplay.navapp", "cz.seznam.mapy",
-                                       "com.mapswithme.maps.pro", "app.organicmaps", "ru.yandex.yandexnavi" };
-    return kMaps.contains(pkg) ? QStringLiteral("portrait") : QStringLiteral("fill");
+    // landscape (the box's own shape) unless set to portrait for this app
+    return m_shapes.value(pkg).toString() == QLatin1String("portrait") ? QStringLiteral("portrait") : QStringLiteral("fill");
+}
+
+QVariantMap AppLauncher::viewFor(const QString &pkg) const
+{
+    const QVariantMap v = m_views.value(pkg).toMap();
+    return { { "zoom", v.value("zoom", 1.0) }, { "x", v.value("x", 0.0) }, { "y", v.value("y", 0.0) } };
+}
+
+void AppLauncher::applyView(const QString &pkg)
+{
+#ifdef Q_OS_ANDROID
+    const QVariantMap v = viewFor(pkg);
+    QJniObject::callStaticMethod<void>(kWindowClass, "setView", "(FFF)V", jfloat(v.value("zoom").toDouble()),
+                                       jfloat(v.value("x").toDouble()), jfloat(v.value("y").toDouble()));
+#else
+    Q_UNUSED(pkg)
+#endif
+}
+
+void AppLauncher::setBoxView(double zoom, double x, double y)
+{
+    const QString pkg = m_box.value("pkg").toString();
+    if (pkg.isEmpty())
+        return;
+    zoom = qBound(1.0, zoom, 2.5); x = qBound(-1.0, x, 1.0); y = qBound(-1.0, y, 1.0);
+    if (qFuzzyCompare(zoom, 1.0) && qFuzzyIsNull(x) && qFuzzyIsNull(y))
+        m_views.remove(pkg);
+    else
+        m_views.insert(pkg, QVariantMap{ { "zoom", zoom }, { "x", x }, { "y", y } });
+    applyView(pkg);
+    save();
+    emit boxAppChanged();
+}
+
+void AppLauncher::pushRecent(const QVariantMap &app)
+{
+    const QString pkg = app.value("pkg").toString();
+    for (int i = m_recent.size() - 1; i >= 0; --i)
+        if (m_recent[i].toMap().value("pkg").toString() == pkg) m_recent.removeAt(i);
+    m_recent.prepend(QVariantMap{ { "pkg", pkg }, { "cls", app.value("cls") }, { "label", app.value("label") } });
+    while (m_recent.size() > 12) m_recent.removeLast();
+}
+
+QVariantList AppLauncher::recentApps() const
+{
+    QVariantList out;
+    for (const QVariant &v : m_recent) {           // with the icon as it is now (the icon files are rewritten on refresh)
+        const QVariantMap a = appByPkg(v.toMap().value("pkg").toString());
+        out << (a.isEmpty() ? v : QVariant(a));
+    }
+    return out;
+}
+
+QVariantMap AppLauncher::appByPkg(const QString &pkg) const
+{
+    for (const QVariant &v : m_apps)
+        if (v.toMap().value("pkg").toString() == pkg) return v.toMap();
+    return {};
+}
+
+void AppLauncher::openInBox(const QVariantMap &app)
+{
+    if (app.value("pkg").toString().isEmpty())
+        return;
+    if (m_boxes > 0)
+        emit openAppRequested(app);
+}
+
+void AppLauncher::closeAll()
+{
+    QStringList pkgs;
+    for (const QVariant &v : m_recent) pkgs << v.toMap().value("pkg").toString();
+    if (!m_box.value("pkg").toString().isEmpty()) pkgs << m_box.value("pkg").toString();
+    pkgs.removeDuplicates();
+    pkgs.removeAll(QString());
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>(kWindowClass, "stopApps", "(Ljava/lang/String;)V",
+                                       QJniObject::fromString(pkgs.join('\n')).object<jstring>());
+#endif
+    qInfo("Apps: close all (%s)", qPrintable(pkgs.join(' ')));
+    m_recent.clear();
+    m_prev.clear();
+    m_box.clear();
+    save();
+    emit boxAppChanged();
+    if (m_boxes > 0)
+        emit navRequested(QStringLiteral("home"));         // the app list, ready for the next one
+}
+
+void AppLauncher::setFavourite(const QString &itemId, int slot, const QVariantMap &app)
+{
+    if (itemId.isEmpty() || slot < 0 || slot > 30)
+        return;
+    QVariantList l = m_favs.value(itemId).toList();
+    while (l.size() <= slot) l << QVariantMap();
+    l[slot] = QVariantMap{ { "pkg", app.value("pkg") }, { "cls", app.value("cls") }, { "label", app.value("label") } };
+    m_favs.insert(itemId, l);
+    save();
+    emit favouritesChanged();
+}
+
+void AppLauncher::removeFavourite(const QString &itemId, int slot)
+{
+    QVariantList l = m_favs.value(itemId).toList();
+    if (slot < 0 || slot >= l.size())
+        return;
+    l[slot] = QVariantMap();
+    m_favs.insert(itemId, l);
+    save();
+    emit favouritesChanged();
 }
 
 void AppLauncher::setBoxShape(const QString &shape)
 {
     const QString pkg = m_box.value("pkg").toString();
-    const QString v = (shape == "portrait" || shape == "square") ? shape : QStringLiteral("fill");
+    const QString v = shape == "portrait" ? shape : QStringLiteral("fill");
     if (pkg.isEmpty() || v == shapeFor(pkg))
         return;
     m_shapes.insert(pkg, v);

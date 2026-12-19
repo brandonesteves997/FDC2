@@ -45,9 +45,14 @@ class AppLauncher : public QObject
     Q_PROPERTY(QString inlineError READ inlineError NOTIFY inlineChanged)
     // Menu > App window > App size: the app inside the window drawn at this % of normal (50 ... 100)
     Q_PROPERTY(int appScale READ appScale WRITE setAppScale NOTIFY appScaleChanged)
-    // the app's own screen inside the box: "fill" | "portrait" | "square", kept for each app (maps start portrait,
-    // so they centre their directions and the car)
+    // the app's own screen inside the box: "fill" (landscape, the standard) | "portrait", kept for each app
     Q_PROPERTY(QString boxShape READ boxShape NOTIFY boxAppChanged)
+    // App window > Position, for the app in the box: { zoom 1 .. 2.5, x -1 .. 1, y -1 .. 1 } (x, y: half the box each way)
+    Q_PROPERTY(QVariantMap boxView READ boxView NOTIFY boxAppChanged)
+    // the apps opened in the box, the latest first ([{ pkg, cls, label, icon }], up to 12)
+    Q_PROPERTY(QVariantList recentApps READ recentApps NOTIFY boxAppChanged)
+    // app button trays set to Favourites: { "<item id>": [ { pkg, cls, label, icon } or {} per button ] }
+    Q_PROPERTY(QVariantMap favourites READ favourites NOTIFY favouritesChanged)
     Q_PROPERTY(QString helperStatus READ helperStatus NOTIFY inlineChanged)   // the last start / pairing result
     Q_PROPERTY(QString helperScript READ helperScript CONSTANT)               // for a computer: adb shell sh <this>
     // The first-time prompt (HelperSetup.qml) was answered "Don't ask again"
@@ -75,6 +80,21 @@ public:
     QString boxShape() const { return shapeFor(m_box.value("pkg").toString()); }
     Q_INVOKABLE void setBoxShape(const QString &shape);
     QString shapeFor(const QString &pkg) const;
+    QVariantMap boxView() const { return viewFor(m_box.value("pkg").toString()); }
+    QVariantMap viewFor(const QString &pkg) const;
+    Q_INVOKABLE void setBoxView(double zoom, double x, double y);
+    Q_INVOKABLE void resetBoxView() { setBoxView(1, 0, 0); }
+    QVariantList recentApps() const;
+    Q_INVOKABLE void openInBox(const QVariantMap &app);     // a recent app or an app button: in the app window
+    Q_INVOKABLE void closeAll();                             // stops every app opened in the box, clears the list
+    QVariantMap favourites() const { return m_favs; }
+    Q_INVOKABLE void setFavourite(const QString &itemId, int slot, const QVariantMap &app);
+    Q_INVOKABLE void removeFavourite(const QString &itemId, int slot);
+    Q_INVOKABLE QVariantMap appByPkg(const QString &pkg) const;      // the installed app (with its icon now)
+    // an app button's plus: the next app chosen in the menu's app list becomes that favourite
+    Q_INVOKABLE void requestFavourite(const QString &itemId, int slot) { emit favouritePickRequested(itemId, slot); }
+    // App window > Position: the menu closes and the sliders sit beside the app window, which moves live
+    Q_INVOKABLE void requestAdjust() { emit adjustRequested(); }
     Q_INVOKABLE QVariantList obdDevices();                            // paired Bluetooth devices [{ name, address }]
     Q_INVOKABLE void setObdDevice(const QString &address, const QString &name);
     Q_INVOKABLE void setObdWifi(const QString &hostPort);
@@ -152,6 +172,10 @@ public:
 signals:
     void appsChanged();
     void boxAppChanged();
+    void favouritesChanged();
+    void openAppRequested(const QVariantMap &app);
+    void favouritePickRequested(const QString &itemId, int slot);
+    void adjustRequested();
     void screenChanged();
     void carDataChanged();
     void volumeChanged();
@@ -173,6 +197,11 @@ private:
     QVariantMap m_box, m_prev;
     QString m_error, m_profile, m_carData = "can", m_obdLink = "bt", m_obdUsb = "std", m_obdDev, m_obdDevName, m_obdWifi;
     QVariantMap m_shapes;                 // app package -> its shape in the box
+    QVariantMap m_views;                  // app package -> { zoom, x, y }
+    QVariantList m_recent;                // the apps opened in the box, the latest first
+    QVariantMap m_favs;                   // app button trays' favourites
+    void pushRecent(const QVariantMap &app);
+    void applyView(const QString &pkg);
     int m_w = 0, m_h = 0;
     int m_bx = 0, m_by = 0, m_bw = 0, m_bh = 0;   // the box on screen
     int m_vol = 9, m_volMax = 15;                 // media volume in Android's steps (desktop: a pretend value)

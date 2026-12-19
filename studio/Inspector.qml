@@ -1449,11 +1449,30 @@ Rectangle {
                           options: !(ins.curTab === "style" && ins.type === "controls") ? [] : (M.ctlButtons[ins.cl().group || "roof"] || []).map(function (b) { return { k: b.k, n: b.n } })
                           current: ins.cl().button || ((M.ctlButtons[ins.cl().group || "roof"] || [{ k: "" }])[0].k)
                           onPicked: (k) => ins.setCl("button", k === M.ctlButtons[ins.cl().group || "roof"][0].k ? "" : k) }
+                // S3n: app buttons: what they show, and how many
+                UiTiles { tip: H.tip("appbuttons"); label: "Shows"; columns: 2
+                          visible: (ins.cl().group || "roof") === "apps"
+                          options: !(ins.curTab === "style" && ins.type === "controls") ? [] : M.appShows.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "appShow", g.k) }) } })
+                          current: ins.cl().appShow || "last"; onPicked: (k) => ins.setCl("appShow", k) }
+                Row {
+                    visible: (ins.cl().group || "roof") === "apps" && (ins.cl().variant || "full") !== "single"
+                    spacing: S.sp2
+                    Text { anchors.verticalCenter: parent.verticalCenter; color: S.text; font.pixelSize: S.fs
+                           text: "Buttons  ·  " + Number(ins.cl().appCount || 4) }
+                    UiButton { icon: "\u2212"; label: "Fewer"; tip: H.tip("appbuttons"); enabled: Number(ins.cl().appCount || 4) > 1
+                               onClicked: ins.setCl("appCount", Number(ins.cl().appCount || 4) - 1) }
+                    UiButton { icon: "+"; label: "More"; tip: H.tip("appbuttons"); enabled: Number(ins.cl().appCount || 4) < 8
+                               onClicked: ins.setCl("appCount", Number(ins.cl().appCount || 4) + 1) }
+                }
+                Text { visible: (ins.cl().group || "roof") === "apps"; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: (ins.cl().appShow || "last") === "fav"
+                             ? "On the device each empty button shows a plus: tap it and pick the app. Hold a favourite to change or remove it."
+                             : "On the device the buttons fill with the apps opened in the app window, the one showing first." }
                 // S3k: Button setup: add or take away buttons and pick what each one is (any button from any set)
                 Column {
                     id: btnSetup
                     width: parent.width; spacing: S.sp1
-                    visible: ins.type === "controls" && (ins.cl().variant || "full") !== "single"
+                    visible: ins.type === "controls" && (ins.cl().variant || "full") !== "single" && (ins.cl().group || "roof") !== "apps"
                     readonly property var list: ins.type === "controls" ? M.ctlButtonsNow(ins.cl()) : []
                     readonly property var all: M.ctlAllButtons()
                     function setList(a) {

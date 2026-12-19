@@ -93,7 +93,15 @@ Item {
     }
     function startPicking() {
         Apps.refresh()
+        favFor = ""
         picking = true
+    }
+    // S3n: an app button tray's plus: the next app picked becomes that button's favourite (and opens)
+    property string favFor: ""
+    property int favSlot: -1
+    function picked(app) {
+        if (favFor !== "") { Apps.setFavourite(favFor, favSlot, app); favFor = "" }
+        openApp(app)
     }
 
     Component.onCompleted: if (live) { Apps.refresh(); Apps.updateInline(); Apps.attachBox(true) }   // the apps; the helper's state
@@ -120,6 +128,9 @@ Item {
     Connections {
         target: Apps
         function onPickRequested() { if (ab.live) ab.startPicking() }
+        function onOpenAppRequested(app) { if (ab.live) ab.openApp(app) }           // S3n: recent apps, app buttons
+        function onFavouritePickRequested(itemId, slot) { if (ab.live) { ab.startPicking(); ab.favFor = itemId; ab.favSlot = slot } }
+        function onAdjustRequested() { if (ab.live && Apps.boxApp.pkg) { ab.picking = false; ab.adjusting = true; adjIdle.restart() } }
         // the theme's Android buttons (Controls.qml): Back, Home (this window's app list), Recent (the app before)
         function onNavRequested(what) {
             if (!ab.live) return
@@ -201,6 +212,89 @@ Item {
         }
     }
 
+    // ---- S3n: Position: sliders beside the app window, the app moving live ----
+    // The app's picture is drawn by Android on top of FDC2 over the whole box, so the panel goes in the biggest free
+    // space beside the box (left, right, above or below) on FDC2's top level, where the picture does not cover it.
+    property bool adjusting: false
+    Timer { id: adjIdle; interval: 30000; onTriggered: ab.adjusting = false }     // forgotten: it goes by itself
+    Item {
+        id: adjPanel
+        visible: ab.adjusting && ab.live
+        parent: ab.Window.window ? ab.Window.window.contentItem : ab
+        z: 100000
+        readonly property var bv: Apps.boxView
+        readonly property var r: {                                   // where the box is, in the window
+            var w = parent ? parent.width : 0, h = parent ? parent.height : 0
+            var p0 = ab.mapToItem(null, 0, 0), p1 = ab.mapToItem(null, ab.width, ab.height)
+            var bx = Math.min(p0.x, p1.x), by = Math.min(p0.y, p1.y), bw = Math.abs(p1.x - p0.x), bh = Math.abs(p1.y - p0.y)
+            var sp = [ { s: "l", room: bx }, { s: "r", room: w - bx - bw }, { s: "t", room: by }, { s: "b", room: h - by - bh } ]
+            var side = sp[0]
+            for (var i = 1; i < 4; ++i) {
+                // a side strip is worth more than a top / bottom one of the same width (the sliders stack)
+                var k = (sp[i].s === "l" || sp[i].s === "r") ? sp[i].room : sp[i].room * 1.6
+                var kb = (side.s === "l" || side.s === "r") ? side.room : side.room * 1.6
+                if (k > kb) side = sp[i]
+            }
+            var m = Math.min(w, h) * 0.015
+            if (side.s === "l") return { x: m, y: Math.max(m, by), w: Math.max(120, bx - 2 * m), h: Math.min(h - 2 * m, Math.max(bh, h * 0.5)), vert: true }
+            if (side.s === "r") return { x: bx + bw + m, y: Math.max(m, by), w: Math.max(120, w - bx - bw - 2 * m), h: Math.min(h - 2 * m, Math.max(bh, h * 0.5)), vert: true }
+            if (side.s === "t") return { x: Math.max(m, bx), y: m, w: Math.min(w - 2 * m, Math.max(bw, w * 0.5)), h: Math.max(80, by - 2 * m), vert: false }
+            return { x: Math.max(m, bx), y: by + bh + m, w: Math.min(w - 2 * m, Math.max(bw, w * 0.5)), h: Math.max(80, h - by - bh - 2 * m), vert: false }
+        }
+        x: r.x; y: r.y; width: r.w; height: r.h
+        MouseArea { anchors.fill: parent; onPressed: (m) => { adjIdle.restart(); m.accepted = false } }      // any touch keeps it open
+        Rectangle { anchors.fill: parent; radius: Math.min(width, height) * 0.04; color: "#E6101318"; border.color: Theme.outline; border.width: 1 }
+        Column {
+            anchors.fill: parent
+            anchors.margins: Math.min(parent.width, parent.height) * 0.05
+            spacing: height * 0.02
+            readonly property real rowH: adjPanel.r.vert ? height * 0.2 : height * 0.3
+            FitText { width: parent.width; height: parent.rowH * 0.45; font.bold: true; color: Theme.text
+                      text: (Apps.boxApp.label || "App") + ": position" }
+            Repeater {
+                model: [ { k: "zoom", n: "Zoom" }, { k: "x", n: "Left / right" }, { k: "y", n: "Up / down" } ]
+                delegate: Item {
+                    required property var modelData
+                    width: parent.width; height: parent.rowH
+                    readonly property real v: adjPanel.bv[modelData.k]
+                    FitText { width: parent.width; height: parent.height * 0.36; color: Theme.dimText
+                              text: modelData.n + "  " + (modelData.k === "zoom" ? Math.round(v * 100) + "%" : Math.round(v * 100)) }
+                    TouchSlider {
+                        y: parent.height * 0.4; width: parent.width; height: parent.height * 0.56
+                        c0: Theme.outline; c1: Theme.accent
+                        value: modelData.k === "zoom" ? (v - 1) / 1.5 : (v + 1) / 2
+                        onMoved: function (t) {
+                            adjIdle.restart()
+                            var b = Apps.boxView, z = b.zoom, x = b.x, y = b.y
+                            if (modelData.k === "zoom") z = Math.round((1 + t * 1.5) * 100) / 100
+                            else if (modelData.k === "x") x = Math.round((t * 2 - 1) * 100) / 100
+                            else y = Math.round((t * 2 - 1) * 100) / 100
+                            Apps.setBoxView(z, x, y)
+                        }
+                    }
+                }
+            }
+            Row {
+                width: parent.width; height: parent.rowH * 0.6
+                spacing: width * 0.04
+                Repeater {
+                    model: ["RESET", "DONE"]
+                    delegate: Rectangle {
+                        required property string modelData
+                        required property int index
+                        width: (parent.width - parent.spacing) / 2; height: parent.height
+                        radius: height * 0.25
+                        color: index === 1 ? Theme.accent : Theme.button
+                        border.color: Theme.outline; border.width: 1
+                        FitText { anchors.fill: parent; anchors.margins: parent.height * 0.22; horizontalAlignment: Text.AlignHCenter
+                                  text: modelData; font.bold: true; color: index === 1 ? Theme.onAccent : Theme.text }
+                        MouseArea { anchors.fill: parent; onClicked: { if (index === 0) { Apps.resetBoxView(); adjIdle.restart() } else ab.adjusting = false } }
+                    }
+                }
+            }
+        }
+    }
+
     // ---- picking an app ----
     Item {
         anchors.fill: parent
@@ -212,7 +306,7 @@ Item {
             font.pixelSize: ab.u * 0.065; font.bold: true
             color: ab.ink
             elide: Text.ElideRight
-            text: "Choose an app for this window"
+            text: ab.favFor !== "" ? "Choose the app for this button" : "Choose an app for this window"
         }
         GridView {
             id: grid
@@ -247,7 +341,7 @@ Item {
                     color: ab.ink
                     text: modelData.label
                 }
-                MouseArea { anchors.fill: parent; onClicked: ab.openApp(modelData) }
+                MouseArea { anchors.fill: parent; onClicked: ab.picked(modelData) }
             }
         }
         Text {
@@ -270,7 +364,7 @@ Item {
                 radius: height * 0.3
                 color: "#1C2027"
                 Text { anchors.centerIn: parent; font.pixelSize: ab.u * 0.042; color: ab.ink; text: "Back" }
-                MouseArea { anchors.fill: parent; onClicked: ab.picking = false }
+                MouseArea { anchors.fill: parent; onClicked: { ab.favFor = ""; ab.picking = false } }
             }
         }
     }

@@ -23,7 +23,8 @@ import java.lang.reflect.Method;
 public class HelperServer {
     static final String TAG = "FDC2-HS";
     // Bumped when the helper's transactions change; FDC2 stops a helper with another version
-    public static final int VERSION = 6;      // 5: Full screen, keyboard on the main screen
+    public static final int VERSION = 7;      // 7: Close all (stopping apps)
+    // (6: the screen's turn locked and restored for Full screen)      // 5: Full screen, keyboard on the main screen
 
     private static String pkg;
     private static Handler handler;

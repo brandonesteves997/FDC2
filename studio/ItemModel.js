@@ -91,7 +91,10 @@ var parts = [
     { id: "ctl_climate", type: "controls", cat: "controls", n: "Climate controls", h: "Temperature, fan, A/C (demo)", kw: "climate fan ac heater button", cluster: { group: "climate", variant: "full", look: "oem" } },
     { id: "ctl_camera", type: "controls", cat: "controls", n: "Camera button", h: "Shows the rear camera without reverse", kw: "camera reverse rear button", cluster: { group: "camera", variant: "full", look: "oem" } },
     { id: "ctl_android", type: "controls", cat: "controls", n: "Android buttons", h: "Back, home, recent apps and exit, for the app window (Android app)",
-      kw: "android back home recent apps exit head unit navigation nav bar app window", cluster: { group: "android", variant: "full", look: "oem" } }
+      kw: "android back home recent apps exit head unit navigation nav bar app window", cluster: { group: "android", variant: "full", look: "oem" } },
+    // S3n: app buttons: the apps on the device, the last ones opened or favourites picked on the device
+    { id: "ctl_apps", type: "controls", cat: "controls", n: "App buttons", h: "The phone's apps: the last ones opened, or favourites you pick on the device (Android app)",
+      kw: "apps app buttons favourites favorites recent last launcher shortcuts android", cluster: { group: "apps", variant: "full", look: "oem", appShow: "last", appCount: 4 } }
 ]
 // S3: plain shapes (a card on its own, no gauge in it), one card each in the Shapes group
 var shapeParts = []
@@ -248,7 +251,10 @@ var lmpLooks = [ { k: "oem", n: "OEM", h: "Symbols, faint until lit" }, { k: "gl
                  { k: "chip", n: "Tile", h: "A tile that fills when lit" }, { k: "led", n: "LED bar", h: "A small bar under the symbol" } ]
 var lmpShows = [ { k: "always", n: "Always visible", h: "Dim when off" }, { k: "lit", n: "Only when lit", h: "Hidden until on" } ]
 var ctlGroups = [ { k: "roof", n: "Roof" }, { k: "window", n: "Windows" }, { k: "volume", n: "Volume" }, { k: "bright", n: "Brightness" }, { k: "climate", n: "Climate" },
-                  { k: "camera", n: "Camera" }, { k: "android", n: "Android" } ]
+                  { k: "camera", n: "Camera" }, { k: "android", n: "Android" }, { k: "apps", n: "App buttons" } ]
+// S3n: what an app button tray shows
+var appShows = [ { k: "last", n: "Last apps", h: "The apps opened last, the one showing first" },
+                 { k: "fav", n: "Favourites", h: "Each button keeps the app you pick on the device (tap its plus)" } ]
 var ctlVariants = [ { k: "full", n: "Full set", h: "Every button of the set" }, { k: "single", n: "Single button", h: "One button for the main action" },
                     { k: "menu", n: "Sub menu", h: "One button that opens the full set" } ]
 // S3g: the buttons each set has, for "Single button" (the first is the set's main action)
@@ -261,13 +267,15 @@ var ctlButtons = {
     camera: [ { k: "cam", n: "Rear camera" } ],
     // Android app: the first is the Single button's default
     android: [ { k: "aback", n: "Back" }, { k: "ahome", n: "Home (app list)" }, { k: "arecent", n: "Recent (the app before)" }, { k: "aexit", n: "Exit to head unit" },
-               { k: "afull", n: "Full screen (the app in the window)" } ] }
+               { k: "afull", n: "Full screen (the app in the window)" } ],
+    apps: [ { k: "app1", n: "The first app" } ] }
 // S3k: every button there is, by set, for the Button setup list (a set's own buttons are its full set)
 var ctlFull = { roof: ["ropen", "rclose"], window: ["wdu", "wdd", "wpu", "wpd"], volume: ["vmute", "vvol", "vsrc"], bright: ["bday", "bri", "bnight"],
-                climate: ["ctemp", "cfan", "cac", "crecirc", "cdef"], camera: ["cam"], android: ["aback", "ahome", "arecent", "aexit"] }
+                climate: ["ctemp", "cfan", "cac", "crecirc", "cdef"], camera: ["cam"], android: ["aback", "ahome", "arecent", "aexit"],
+                apps: ["app1", "app2", "app3", "app4"] }
 function ctlAllButtons() {
     var out = []
-    ctlGroups.forEach(function (g) { (ctlButtons[g.k] || []).forEach(function (b) { out.push({ k: b.k, n: g.n + ": " + b.n }) }) })
+    ctlGroups.forEach(function (g) { if (g.k !== "apps") (ctlButtons[g.k] || []).forEach(function (b) { out.push({ k: b.k, n: g.n + ": " + b.n }) }) })
     return out
 }
 function ctlButtonsNow(cl) { cl = cl || {}; return cl.buttons && cl.buttons.length ? cl.buttons.slice() : (ctlFull[cl.group || "roof"] || []).slice() }
@@ -302,7 +310,7 @@ function itemName(o) {
     if (!o) return ""
     var cl = o.cluster || {}
     if (o.type === "controls") return (cl.group === "camera" ? "Camera button" : cl.group === "android" ? "Android buttons"
-                                       : nameIn(ctlGroups, cl.group || "roof", "Roof") + " controls")
+                                       : ((cl.group || "roof") === "apps" ? "App buttons" : nameIn(ctlGroups, cl.group || "roof", "Roof") + " controls"))
     if (o.type === "shape") return nameIn(shapeList, o.shape || "", "Shape") + " shape"
     if (o.type === "picture") return "Picture" + (cl.pic ? ": " + cl.pic : "")       // S3g
     if (o.type === "line") return "Line"

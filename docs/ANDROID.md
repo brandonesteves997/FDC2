@@ -57,10 +57,17 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
     The phone can sit in its holder at any angle.
   - Items a theme has that OBD cannot give (most lamps, the roof, parking sensors, window controls) stay where they
     are, greyed out with dashes. On CAN bus the OBD-only gauges and the fault codes grey out instead.
-- **App shape:** Menu > App window > **App shape** sets the shape of the app's own screen inside the box, kept for
-  each app: Fill the box, Portrait or Square (in the middle). Map apps start as Portrait: on a wide screen Google Maps
-  puts its directions down the left and the car off to the right; on a portrait one the directions sit at the top
-  and bottom and the car in the middle.
+- **Choose the app:** Menu > App window > **Choose the app** lists the last 4 apps opened in the app window, **Home**
+  (the list of all your apps) and **Close all**, which stops every app opened there (tap twice).
+- **Orientation:** Menu > App window > **Orientation**: Landscape (the box's own shape, the standard) or Portrait,
+  kept for each app.
+- **Position:** Menu > App window > **Position** closes the menu and puts the sliders beside the app window, so the
+  app moves live as you slide (Done, or it closes itself after 30 seconds untouched): Zoom (the app's screen bigger than the box, so its edges go out of
+  view), Left / right and Up / down, kept for each app; Reset fits the box again. For example Google Maps: zoom in
+  and move it left so the directions panel goes out of the box and the car sits in the middle.
+- **App buttons:** a theme's App buttons tray (designed in the Studio) shows the device's apps with their own icons:
+  either the last apps opened (the one showing first) or favourites. A favourite button starts with a plus: tap it
+  and pick the app; hold it later to change or remove it.
 - **Demo drive:** Menu > **Demo drive** plays 3 minutes on the theme: a B road, the motorway, then a twisty road.
   Only what the car data source gives moves. It goes back to the car by itself; tap again to stop early.
 - **Full screen:** FDC2 fills the whole screen, behind a camera cut-out too, with Android's own bars hidden (a swipe

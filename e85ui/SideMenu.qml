@@ -118,7 +118,7 @@ Item {
         w_info:   { title: "Info",   types: ["clock", "obc", "laptimer", "gear"] },
         w_media:  { title: "Media",  types: ["carplay", "volume"] },
         w_ctrl:   { title: "Controls", types: ["ctl_roof", "ctl_window", "ctl_volume", "ctl_bright", "ctl_climate"] } })
-    readonly property var titles: ({ root: "MENU", o_datasrc: "CAR DATA", appwin: "APP WINDOW", avolume: "VOLUME", o_avlevel: "VOLUME LEVEL", o_obdlink: "OBD ADAPTER", o_obdusb: "USB ADAPTER", o_obdbt: "BLUETOOTH ADAPTER", o_obdwifi: "WI-FI ADAPTER", o_appscale: "APP SIZE", o_appshape: "APP SHAPE", o_screen: "SCREEN SIZE", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", usbimport: "IMPORT FROM STORAGE", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "MODEL GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", cwidgets: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_obd: "OBD READINGS", w_car: "CAR",
+    readonly property var titles: ({ root: "MENU", o_datasrc: "CAR DATA", appwin: "APP WINDOW", avolume: "VOLUME", o_avlevel: "VOLUME LEVEL", o_obdlink: "OBD ADAPTER", o_obdusb: "USB ADAPTER", o_obdbt: "BLUETOOTH ADAPTER", o_obdwifi: "WI-FI ADAPTER", o_appscale: "APP SIZE", o_appshape: "ORIENTATION", apppick: "CHOOSE THE APP", apppos: "POSITION", o_screen: "SCREEN SIZE", cl_root: "DESIGN", txt: "TEXT", txtpos: "TEXT POSITION", bodypos: "SHAPE POSITION", labpos: "LABEL POSITION", cl_gdesign: "G-METER STYLE", cl_fam: "READY-MADE DESIGNS", cl_dialv: "ARTWORK", cl_barv: "BAR SHAPE", cl_barmarks: "BAR SCALE MARKS", cl_bartrack: "BAR OUTLINE", cl_digv: "NUMBER STYLE", cl_textv: "TEXT STYLE", cl_needle: "NEEDLE", cl_scale: "SCALE STYLE", lim: "LIMITS AND MARKER", cl_glow: "GLOW", cl_startup: "START-UP SWEEP", cl_ease: "MOVEMENT", cl_bg: "FACE PATTERN", cl_texture: "SCREEN EFFECT", cl_bezel: "RIM", cl_depth: "SURFACE FINISH", cl_art: "DIAL ARTWORK", layouts: "THEMES", sport: "SPORT", save: "SAVE", saveas: "SAVE OVER", usbimport: "IMPORT FROM STORAGE", o_unit: "SPEED UNIT", o_reverse: "REVERSE CAMERA", o_corner: "MENU BUTTON", o_side: "MENU SIDE", o_rotation: "ROTATION", o_dual: "DUAL DISPLAY", o_cluster: "CLUSTER TEST", o_sshift: "SHIFT LIGHT", o_dmode: "DRIVE MODE", o_dcomfort: "COMFORT COLOURS", o_deco: "ECO COLOURS", o_dview: "VIEW", o_dshrink: "SHRINK DIALS", o_dsound: "MODE SOUND", cl_bglayer: "PATTERN LAYER", cl_glass: "GLASS REFLECTION", cl_vignette: "EDGE SHADING", cl_shimmer: "MOVING LIGHT SWEEP", cl_tilt: "3D TILT", cl_trail: "NEEDLE TRAIL", cl_peak: "PEAK MARKER", cl_shift: "SHIFT LIGHTS", cl_shifttype: "SHIFT LIGHT TYPE", cl_shiftside: "SHIFT LIGHT EDGE", cl_shiftqty: "SHIFT LIGHT AMOUNT", sound: "SOUND", phone: "PHONE", o_guides: "CAMERA GUIDES", o_asrc: "SOURCE", o_abass: "BASS", o_atreble: "TREBLE", o_abal: "BALANCE", o_afade: "FADE", o_aboost: "SPEED VOLUME", o_awheel: "WHEEL KEYS", o_astrip: "EDGE STRIP", o_smode: "SPORT COLOURS", o_stheme: "SPORT COLOUR SET", o_mlayout: "MENU STYLE", shapepeak: "SHAPE POINTS", o_iconpack: "ICONS AND BUTTONS", zgfx: "MODEL GRAPHICS", o_reduce: "REDUCE MOTION", tone: "TONE", p_look: "LOOK", p_size: "SIZE AND POSITION", p_edge: "EDGE", p_pal: "THIS ITEM'S COLOURS", p_type: "TYPE", o_stransition: "TRANSITION", o_sspeed: "TRANSITION SPEED", o_slayout: "SPORT LAYOUT", styles: "LIBRARY", winfo: "WIDGETS", cwidgets: "WIDGETS", settings: "SETTINGS", installer: "INSTALLER", w_root: "ADD ITEM", w_gauges: "GAUGES", w_obd: "OBD READINGS", w_car: "CAR",
                                      w_info: "INFO", w_media: "MEDIA", w_ctrl: "CONTROLS", w_lamps: "LAMPS", p_lgroup: "LAMP GROUP", p_llamp: "SINGLE LAMP", p_llook: "STYLE", p_lshow: "WHEN TO SHOW", p_cgroup: "CONTROL GROUP", p_cvar: "BUTTONS", p_clook: "STYLE", themes: "THEME COLOURS", place: "PLACE WIDGET", shapes: "SHAPE",
                                      items: "WHAT'S ON SCREEN", zones: "POSITION", scale: "WIDTH AND HEIGHT", fine: "NUDGE" })
     readonly property var sizes: [ { n: "Small", f: 0.7 }, { n: "Medium", f: 1.0 }, { n: "Large", f: 1.25 } ]
@@ -887,7 +887,7 @@ Item {
     property bool naming: false                 // keyboard open
     property int pvTick: 0
     readonly property bool sliderPage: page === "scale" || page === "fine" || page === "txtpos" || page === "bodypos" || page === "labpos" || page === "lim"
-    readonly property string pmode: page === "o_iconpack" ? "pack" : page === "zgfx" ? "widget" : page === "tone" ? "tone" : (page === "place" || page.indexOf("p_") === 0 || page === "shapes" || page === "zones" || sliderPage || page === "txt" || page === "shapepeak" || page.indexOf("cl_") === 0) ? "place"
+    readonly property string pmode: page === "o_iconpack" ? "pack" : page === "zgfx" ? "widget" : (page === "tone" || page === "apppos") ? "tone" : (page === "place" || page.indexOf("p_") === 0 || page === "shapes" || page === "zones" || sliderPage || page === "txt" || page === "shapepeak" || page.indexOf("cl_") === 0) ? "place"
         : (page === "items" ? "items" : (page === "root" && styling ? "mini"
         : (cur === null ? "info" : (cur.kind === "layout" || cur.kind === "target" ? "layout" : (cur.kind === "wtype" || cur.kind === "winfo" ? "widget" : (cur.kind === "theme" || (cur.kind === "choice" && cur.c1 !== "") ? "theme" : "info"))))))
 
@@ -1212,10 +1212,12 @@ Item {
                 add("action", "Start from a computer", "display", "hpc", "One adb line")
                 add("action", "Check again", "back", "inlinecheck", "After starting the helper")
             }
-            add("action", "Choose the app", "carplay", "pickapp", Apps.boxApp.label ? "Now: " + Apps.boxApp.label : "None yet")
+            add("page", "Choose the app", "carplay", "apppick", Apps.boxApp.label ? "Now: " + Apps.boxApp.label : "None yet")
             add("page", "App size", "display", "o_appscale", "Now: " + optLabel("appscale"))
-            if (Apps.boxApp.label)
-                add("page", "App shape", "display", "o_appshape", (Apps.boxApp.label || "") + ": " + optLabel("appshape"))
+            if (Apps.boxApp.label) {
+                add("page", "Orientation", "display", "o_appshape", (Apps.boxApp.label || "") + ": " + optLabel("appshape"))
+                add("action", "Position", "display", "appposlive", (Apps.boxApp.label || "") + ": " + posLabel())
+            }
         } else if (page === "usbimport" && !storageOk()) {   // Android: FDC2 must be allowed to read the device's storage first
             add("head", "FDC2 CAN'T READ THIS DEVICE'S STORAGE YET", "", "", "")
             add("action", "Allow access to storage", "check", "storageallow", "Opens Android's permission screen for FDC2")
@@ -1307,6 +1309,19 @@ Item {
                 Apps.volumeMuted ? "Sound is muted" : "Sound is on")
             add("page", "Volume level", "speaker", "o_avlevel", "Now: " + optLabel("avlevel"))
             add("action", "Android sound settings", "settings", "sndset", "Ringtone, alarms, notifications ...")
+        } else if (page === "apppick") {          // S3n: the last 4 apps, the app list, close all
+            var rec = onAndroid ? Apps.recentApps : []
+            add("head", rec.length ? "LAST APPS" : "NO APPS OPENED YET", "", "", "")
+            for (var ri = 0; ri < Math.min(4, rec.length); ++ri)
+                add("action", rec[ri].label || rec[ri].pkg, "carplay", "recent:" + ri,
+                    (Apps.boxApp.pkg === rec[ri].pkg ? "Showing now" : "Open it in the app window"), Apps.boxApp.pkg === rec[ri].pkg)
+            add("head", "", "", "", "")
+            add("action", "Home", "home", "pickapp", "All your apps")
+            add("action", closeArm ? "Tap again to close all" : "Close all", "trash", "closeall",
+                closeArm ? "Stops every app opened here" : "Stops every app opened in the app window")
+        } else if (page === "apppos") {
+            add("head", "ZOOM AND MOVE ARE ON THE RIGHT", "", "", "")
+            add("action", "Reset", "back", "appposreset", "Fits the box exactly")
         } else if (page === "tone") {
             add("head", "BASS, TREBLE, BALANCE AND FADE ARE ON THE RIGHT", "", "", "")
             add("action", "Reset tone", "back", "atonereset", "Everything back to the middle")
@@ -1645,7 +1660,7 @@ Item {
         case "avlevel": return onAndroid ? (Apps.volumeMuted ? "Muted" : Apps.volume + "%") : ""
         case "obdusb": return onAndroid && Apps.obdUsb === "esp32" ? "ESP32 (ELM327 over USB)" : "Standard OBD USB"
         case "appscale": return (onAndroid ? Apps.appScale : 70) + "%"
-        case "appshape": return ({ fill: "Fill the box", portrait: "Portrait, in the middle", square: "Square, in the middle" })[onAndroid ? Apps.boxShape : "fill"]
+        case "appshape": return (onAndroid && Apps.boxShape === "portrait") ? "Portrait" : "Landscape"
         case "screen": return screenName()
         case "rotation": return Config.screenRotation + "°"
         case "dual": return Config.dualDisplay ? "On" : "Off"
@@ -1702,7 +1717,7 @@ Item {
         case "obdwifi": return pairs(["192.168.0.10:35000", "192.168.4.1:35000", "192.168.1.10:35000"],
                                      ["192.168.0.10 (most adapters)", "192.168.4.1 (ESP32 and some others)", "192.168.1.10"])
         case "obdusb": return pairs(["std", "esp32"], ["Standard OBD USB", "ESP32 (ELM327 over USB)"])
-        case "appshape": return pairs(["fill", "portrait", "square"], ["Fill the box", "Portrait, in the middle", "Square, in the middle"])
+        case "appshape": return pairs(["fill", "portrait"], ["Landscape", "Portrait"])
         case "appscale": return pairs(["50", "60", "70", "80", "90", "100"],
                                       ["50% (smallest)", "60%", "70% (default)", "80%", "90%", "100% (as on the phone)"])
         case "screen": return [{ v: "", n: "Fill the screen" }].concat(Profiles.list.map(function(p) { return { v: p.id, n: p.name } }))
@@ -1867,6 +1882,12 @@ Item {
     // Android app: plain words for the right-hand window
     readonly property bool onAndroid: typeof Apps !== "undefined" && Apps.available
     property var btList: []                     // OBD: the paired Bluetooth devices last listed
+    property bool closeArm: false               // Choose the app > Close all: second tap needed
+    Timer { id: closeArmTimer; interval: 5000; onTriggered: { sm.closeArm = false; if (sm.page === "apppick") sm.refillKeep() } }
+    function posLabel() {
+        var b = onAndroid ? Apps.boxView : ({ zoom: 1, x: 0, y: 0 })
+        return (b.zoom === 1 && b.x === 0 && b.y === 0) ? "Fits the box" : ("Zoom " + Math.round(b.zoom * 100) + "%, moved")
+    }
     readonly property string canText: "CAN bus: reads the car's own network through a CAN adapter. Every value the car shares, "
                                       + "updated quickly. Best for the Z4's gauges, lamps and controls."
     readonly property string obdText: "OBD-II: reads the diagnostic socket under the dashboard through a plug-in OBD adapter. "
@@ -1911,9 +1932,14 @@ Item {
         case "o_screen": return "The shape of the screen the cluster is drawn for. On a screen of another shape the cluster keeps "
                                 + "its shape and the rest is black. \"Fill the screen\" stretches it instead."
         case "o_obdlink": return "How the OBD-II adapter connects to the head unit: Bluetooth (ELM327) or USB."
-        case "o_appshape": return "The shape of the app's own screen inside the box, kept for each app. Map apps start as "
-                                  + "Portrait: on a wide screen they put the directions down one side and the car off-centre; "
-                                  + "on a portrait one the directions sit at the top and bottom and the car in the middle."
+        case "o_appshape": return "Landscape: the app's screen is the box's own shape. Portrait: a taller-than-wide screen in the "
+                                  + "middle of the box. Kept for each app."
+        case "appposlive": return "Closes the menu and puts Zoom, Left / right and Up / down beside the app window, so you see it "
+                                  + "move as you slide. Kept for each app."
+        case "apppos": return "Zoom makes the app's screen bigger than the box, so its edges go out of view (the box's shape "
+                              + "cuts them off); then move it left, right, up and down. Kept for each app. Reset fits the box again."
+        case "apppick": return "Your last 4 apps, Home for the list of all your apps, and Close all, which stops every app "
+                               + "opened in the app window."
         case "o_appscale": return "How big the app inside the app window draws its buttons and text. Smaller fits more of "
                                   + "the app in the window. The app redraws straight away."
         case "o_obdusb": return "Which USB adapter: a standard OBD USB cable, or your ESP32 connected to the ELM327."
@@ -2243,6 +2269,13 @@ Item {
         if (a === "hpc") return
         if (a === "inlinecheck") { Apps.updateInline(); fill(); return }
         if (a === "pickapp") { close(); Apps.requestPick(); return }
+        if (a.indexOf("recent:") === 0) { var ra = Apps.recentApps[parseInt(a.substring(7))]; if (ra) { close(); Apps.openInBox(ra) } return }
+        if (a === "closeall") {
+            if (!closeArm) { closeArm = true; closeArmTimer.restart(); refillKeep(); return }
+            closeArm = false; Apps.closeAll(); close(); return
+        }
+        if (a === "appposreset") { Apps.resetBoxView(); return }
+        if (a === "appposlive") { close(); Apps.requestAdjust(); return }       // the sliders beside the app window
         if (a === "avup") { Apps.nudgeVolume(1); volRefresh(); return }
         if (a === "avdn") { Apps.nudgeVolume(-1); volRefresh(); return }
         if (a === "avmute") { Apps.toggleVolumeMute(); volRefresh(); return }
@@ -2384,7 +2417,7 @@ Item {
 
     function primary() {
         if (isPlacePage()) { doPlace(); return }
-        if (page === "shapes" || page === "zones" || sliderPage || page === "tone") { pop(); return }
+        if (page === "shapes" || page === "zones" || sliderPage || page === "tone" || page === "apppos") { pop(); return }
         if (cur === null) return
         var k = cur.arg
         if (cur.kind === "layout") {
@@ -2501,7 +2534,7 @@ Item {
 
     function primaryLabel() {
         if (Theme.editing) return ""
-        if (page === "shapes" || page === "zones" || page === "zgfx" || sliderPage || page === "tone") return ""     // back arrow is enough
+        if (page === "shapes" || page === "zones" || page === "zgfx" || sliderPage || page === "tone" || page === "apppos") return ""     // back arrow is enough
         if (isPlacePage()) {
             if (wEditId === "") return "PLACE HERE"
             return (wLiveNew && !Layouts.styling) ? "DONE" : ""      // back would cancel a brand-new item outside styling, so keep DONE there
@@ -3120,6 +3153,43 @@ Item {
                                 }
                             }
                         }
+                    }
+                }
+                // S3n: App window > Position: zoom, left / right, up / down for the app in the box
+                Item {
+                    visible: sm.page === "apppos" && sm.shown
+                    anchors.fill: parent
+                    readonly property var bv: sm.onAndroid ? Apps.boxView : ({ zoom: 1, x: 0, y: 0 })
+                    Column {
+                        anchors.fill: parent
+                        spacing: sm.gap * 2
+                        readonly property real sh: height * 0.2
+                        Item {
+                            width: parent.width; height: parent.sh
+                            FitText { width: parent.width; height: parent.height * 0.34; color: Theme.text; font.bold: true
+                                      text: "Zoom  " + Math.round(parent.parent.parent.bv.zoom * 100) + "%" }
+                            TouchSlider { y: parent.height * 0.4; width: parent.width; height: parent.height * 0.6
+                                          c0: Theme.outline; c1: Theme.accent; value: (parent.parent.parent.bv.zoom - 1) / 1.5
+                                          onMoved: function(v) { var b = Apps.boxView; Apps.setBoxView(Math.round((1 + v * 1.5) * 100) / 100, b.x, b.y) } }
+                        }
+                        Item {
+                            width: parent.width; height: parent.sh
+                            FitText { width: parent.width; height: parent.height * 0.34; color: Theme.text; font.bold: true
+                                      text: "Left / right  " + Math.round(parent.parent.parent.bv.x * 100) }
+                            TouchSlider { y: parent.height * 0.4; width: parent.width; height: parent.height * 0.6
+                                          c0: Theme.outline; c1: Theme.accent; value: (parent.parent.parent.bv.x + 1) / 2
+                                          onMoved: function(v) { var b = Apps.boxView; Apps.setBoxView(b.zoom, Math.round((v * 2 - 1) * 100) / 100, b.y) } }
+                        }
+                        Item {
+                            width: parent.width; height: parent.sh
+                            FitText { width: parent.width; height: parent.height * 0.34; color: Theme.text; font.bold: true
+                                      text: "Up / down  " + Math.round(parent.parent.parent.bv.y * 100) }
+                            TouchSlider { y: parent.height * 0.4; width: parent.width; height: parent.height * 0.6
+                                          c0: Theme.outline; c1: Theme.accent; value: (parent.parent.parent.bv.y + 1) / 2
+                                          onMoved: function(v) { var b = Apps.boxView; Apps.setBoxView(b.zoom, b.x, Math.round((v * 2 - 1) * 100) / 100) } }
+                        }
+                        FitText { width: parent.width; height: parent.height * 0.08; color: Theme.dimText
+                                  text: "The app shows behind the menu: close the menu to check it" }
                     }
                 }
                 // tone: bass and treble sliders (dB) and a balance / fade puck that snaps to the centre

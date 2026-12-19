@@ -4,6 +4,9 @@ import QtQuick
 // cfg.cluster = { group: roof | window | volume | bright | climate | camera | android,
 //                 variant: full (every button) | single (one button) | menu (one button that opens the full set),
 //                 look: oem | glass | pill | retro }
+// S3n: group "apps": app buttons (Android app). appCount buttons (1 .. 8, 4 by default); appShow "last" (the last apps
+// opened in the app window, the one showing first) or "fav" (favourites: each button's app is picked on the device by
+// tapping its plus; hold a favourite to change or remove it). The app's own icon sits in the set's button style.
 // Buttons that carry a value (volume, brightness, temperature, fan) open a slider when pressed.
 // The slider opens beside the buttons (oem, pill) or the button grows into the slider (glass, retro).
 WidgetBase {
@@ -27,10 +30,27 @@ WidgetBase {
         bright: ["bday", "bri", "bnight"],
         climate: ["ctemp", "cfan", "cac", "crecirc", "cdef"],
         camera: ["cam"],                    // S3: show the rear camera without reverse
-        android: ["aback", "ahome", "arecent", "aexit"] })   // Android app: drive the theme's app window
-    readonly property var mainKey: ({ roof: "rtoggle", window: "wtoggle", volume: "vvol", bright: "bri", climate: "ctemp", camera: "cam", android: "aback" })
-    readonly property var groupIcon: ({ roof: "roof", window: "window", volume: "speaker", bright: "sun", climate: "fan", camera: "camera", android: "home" })
-    readonly property var groupName: ({ roof: "ROOF", window: "WINDOWS", volume: "VOLUME", bright: "BRIGHTNESS", climate: "CLIMATE", camera: "CAMERA", android: "ANDROID" })
+        android: ["aback", "ahome", "arecent", "aexit"],      // Android app: drive the theme's app window
+        apps: appKeys })
+    readonly property var appKeys: { var a = []; for (var i = 1; i <= Math.max(1, Math.min(8, Number(cl.appCount || 4))); ++i) a.push("app" + i); return a }
+    readonly property bool favMode: (cl.appShow || "last") === "fav"
+    property string holdKey: ""            // a favourite held: Change / Remove showing on it
+    function isApp(k) { return k.indexOf("app") === 0 && k.length <= 5 && k !== "apps" }
+    function appSlot(k) { return parseInt(k.substring(3)) - 1 }
+    // the app a button shows ({} = none yet)
+    function appOf(k) {
+        if (typeof Apps === "undefined" || !Apps.available) return ({})
+        var i = appSlot(k)
+        if (!favMode) return Apps.recentApps[i] || ({})
+        var l = Apps.favourites[c.cfg.id || ""] || []
+        var f = l[i] || ({})
+        if (!f.pkg) return ({})
+        var a = Apps.appByPkg(f.pkg)
+        return a.pkg ? a : f
+    }
+    readonly property var mainKey: ({ roof: "rtoggle", window: "wtoggle", volume: "vvol", bright: "bri", climate: "ctemp", camera: "cam", android: "aback", apps: "app1" })
+    readonly property var groupIcon: ({ roof: "roof", window: "window", volume: "speaker", bright: "sun", climate: "fan", camera: "camera", android: "home", apps: "carplay" })
+    readonly property var groupName: ({ roof: "ROOF", window: "WINDOWS", volume: "VOLUME", bright: "BRIGHTNESS", climate: "CLIMATE", camera: "CAMERA", android: "ANDROID", apps: "APPS" })
     readonly property bool topOpen: Vehicle.top === 1 || Vehicle.top === 2
     // S3k: buttons that are not in any standard set but can be added in the Studio's Button setup
     readonly property var knownKeys: { var a = ["rtoggle", "wtoggle", "afull"]; for (var g in fullKeys) a = a.concat(fullKeys[g]); return a }
@@ -38,7 +58,7 @@ WidgetBase {
     readonly property var keys: {
         if (showFull) {
             // S3k: the theme can set its own buttons (cluster.buttons: any buttons, from any set, in its order)
-            var own = (cl.buttons && cl.buttons.length) ? cl.buttons.filter(function (x) { return c.knownKeys.indexOf(x) >= 0 }) : []
+            var own = (group !== "apps" && cl.buttons && cl.buttons.length) ? cl.buttons.filter(function (x) { return c.knownKeys.indexOf(x) >= 0 }) : []
             var k = own.length ? own : (fullKeys[group] || []).slice()
             if (variant === "menu") k.push("close")
             return k
@@ -72,6 +92,7 @@ WidgetBase {
         case "menu": return groupIcon[group]
         case "close": return "close"
         }
+        if (isApp(k)) return favMode && !appOf(k).pkg ? "plus" : "carplay"
         return "active"
     }
     function label(k) {
@@ -104,6 +125,7 @@ WidgetBase {
         case "menu": return groupName[group]
         case "close": return "CLOSE"
         }
+        if (isApp(k)) { var a = appOf(k); return a.label ? String(a.label).toUpperCase() : (favMode ? "ADD APP" : "") }
         return ""
     }
     function isOn(k) {
@@ -168,6 +190,14 @@ WidgetBase {
         case "arecent": android("recent"); break
         case "aexit": android("exit"); break
         case "afull": android("full"); break
+        default:
+            if (isApp(k)) {
+                if (holdKey !== "") { holdKey = ""; return }
+                var ap = appOf(k)
+                if (ap.pkg) Apps.openInBox(ap)
+                else if (favMode && typeof Apps !== "undefined" && Apps.available) Apps.requestFavourite(c.cfg.id || "", appSlot(k))
+            }
+            break
         case "menu": menuOpen = true; break
         case "close": menuOpen = false; slider = ""; break
         }
@@ -235,6 +265,10 @@ WidgetBase {
             border.color: c.look === "retro" ? c.textColor : (b.hot ? Qt.lighter(c.accent, 1.3) : Theme.outline)
             border.width: c.look === "retro" ? Math.max(2, Math.min(width, height) * 0.05) : (c.look === "glass" && b.on ? 3 : 1)
         }
+        // S3n: an app button: the app's own icon
+        readonly property var app: c.isApp(k) ? c.appOf(k) : ({})
+        readonly property bool appIcon: !!(app.icon)
+        opacity: c.isApp(k) && !c.favMode && !app.pkg && typeof Apps !== "undefined" && Apps.available ? 0.4 : 1   // a Last button with no app yet
         Item {
             id: ico
             readonly property bool txt: b.shown !== ""
@@ -245,6 +279,15 @@ WidgetBase {
                 id: icoL
                 anchors.fill: parent
                 sourceComponent: MenuIcon { name: c.icon(b.k); color: b.fg; lineW: 2.4 }
+                visible: !b.appIcon
+            }
+            Image {
+                visible: b.appIcon
+                anchors.fill: parent
+                source: b.appIcon ? "file://" + b.app.icon : ""
+                sourceSize.width: 128; sourceSize.height: 128
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
             }
             Connections { target: remake; function onTriggered() { icoL.active = false; icoL.active = true } }
         }
@@ -259,8 +302,39 @@ WidgetBase {
             color: b.fg
             text: b.shown
         }
-        MouseArea { id: ma; anchors.fill: parent; onPressed: c.touch(); onClicked: c.press(b.k) }
+        MouseArea {
+            id: ma; anchors.fill: parent; onPressed: c.touch(); onClicked: c.press(b.k)
+            // S3n: hold a favourite app button: Change / Remove
+            onPressAndHold: if (c.isApp(b.k) && c.favMode && b.app.pkg) c.holdKey = b.k
+        }
+        Row {                                   // Change / Remove on a held favourite
+            visible: c.holdKey === b.k
+            anchors.fill: parent
+            z: 5
+            Repeater {
+                model: ["CHANGE", "REMOVE"]
+                delegate: Rectangle {
+                    required property string modelData
+                    required property int index
+                    width: b.width / 2; height: b.height
+                    color: index === 0 ? c.accent : Theme.button
+                    border.color: Theme.outline; border.width: 1
+                    FitText { anchors.fill: parent; anchors.margins: parent.height * 0.25; horizontalAlignment: Text.AlignHCenter
+                              text: modelData; font.bold: true; color: index === 0 ? Theme.onAccent : c.textColor }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            var slot = c.appSlot(b.k), id = c.cfg.id || ""
+                            c.holdKey = ""
+                            if (index === 0) Apps.requestFavourite(id, slot)
+                            else Apps.removeFavourite(id, slot)
+                        }
+                    }
+                }
+            }
+        }
     }
+    Timer { interval: 5000; running: c.holdKey !== ""; onTriggered: c.holdKey = "" }
 
     // ---------------------------------------------------------------- slider bar (look-specific)
     component Fader: Item {

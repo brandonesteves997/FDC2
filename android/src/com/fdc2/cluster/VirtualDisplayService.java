@@ -38,6 +38,7 @@ public class VirtualDisplayService extends Binder {
     static final int TX_DETACH = 7;     // FDC2's picture went away (FDC2 in the background): stop drawing into it
     static final int TX_LAUNCH_MAIN = 8; // S3k: in: "pkg/cls"  out: error text: the app moves onto the main screen (Full screen)
     static final int TX_ROTATION_RESTORE = 9;   // the screen turns as it did before Full screen (one way)
+    static final int TX_STOP_APPS = 10;         // in: package names, one per line: those apps are stopped (one way)
     static final int TX_KEY = 6;        // in: key code, display id (-1 = the app window's display) (one way)
     static final int TX_DESTROY = 16777115;      // "stop": the helper process exits (16777114 in aidl terms)
     static final int TX_DESTROY_AIDL = 16777114;
@@ -91,6 +92,16 @@ public class VirtualDisplayService extends Binder {
             case TX_ROTATION_RESTORE:
                 restoreRotation();
                 return true;
+            case TX_STOP_APPS: {             // Choose app > Close all: like swiping them away in Android's recents
+                String list = data.readString();
+                if (list == null) return true;
+                for (String pkg : list.split("\n")) {
+                    pkg = pkg.trim();
+                    if (pkg.matches("[A-Za-z0-9_.]+") && !pkg.equals("com.fdc2.cluster")) sh("am force-stop " + pkg);
+                }
+                Log.i(TAG, "stopped: " + list.replace('\n', ' '));
+                return true;
+            }
             case TX_TOUCH: {
                 MotionEvent ev = MotionEvent.CREATOR.createFromParcel(data);
                 inject(ev);

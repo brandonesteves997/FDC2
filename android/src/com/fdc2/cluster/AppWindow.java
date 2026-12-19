@@ -51,21 +51,38 @@ public class AppWindow {
     private static volatile int displayId = -1;
     private static String pending;                  // "pkg/cls" waiting for the display
     private static int x, y, w, h;
-    // The app's own screen inside the box: "fill" (the box's shape), "portrait" (taller than wide, in the middle),
-    // "square". A map app on a wide screen puts its directions down one side and the car off-centre; on a portrait
-    // screen it centres them.
+    // The app's own screen inside the box: "fill" (landscape: the box's shape) or "portrait" (taller than wide, in
+    // the middle). Then, for each app (App window > Position): zoom makes the app's screen bigger than the box (the
+    // box's shape cuts off what falls outside), and it can be moved left/right and up/down (fractions of the box).
     private static volatile String shape = "fill";
+    private static volatile float vz = 1f, vx = 0f, vy = 0f;
     private static int dw, dh;                     // the app's screen size (pixels)
     private static int[] appSize(int bw, int bh) {
-        if ("portrait".equals(shape)) return new int[] { Math.min(bw, Math.round(bh * 0.8f)), bh };
-        if ("square".equals(shape)) { int s = Math.min(bw, bh); return new int[] { s, s }; }
-        return new int[] { bw, bh };
+        int[] d = "portrait".equals(shape) ? new int[] { Math.min(bw, Math.round(bh * 0.8f)), bh } : new int[] { bw, bh };
+        return new int[] { Math.round(d[0] * vz), Math.round(d[1] * vz) };
     }
     public static void setShape(String s) {
-        final String v = "portrait".equals(s) || "square".equals(s) ? s : "fill";
+        final String v = "portrait".equals(s) ? s : "fill";
         if (v.equals(shape)) return;
         shape = v;
         if (appCtx != null) ui.post(() -> { if (view != null && w > 0) place(appCtx, x, y, w, h); });
+    }
+    public static void setView(float zoom, float moveX, float moveY) {
+        final float z = Math.max(1f, Math.min(2.5f, zoom)), mx = Math.max(-1f, Math.min(1f, moveX)), my = Math.max(-1f, Math.min(1f, moveY));
+        if (z == vz && mx == vx && my == vy) return;
+        vz = z; vx = mx; vy = my;
+        if (appCtx != null) ui.post(() -> { if (view != null && w > 0) place(appCtx, x, y, w, h); });
+    }
+
+    // Choose app > Close all: these apps are stopped (the helper does it, as Android's recents would)
+    public static void stopApps(String list) {
+        final IBinder s = service;
+        if (s == null || !s.isBinderAlive() || list == null || list.isEmpty()) return;
+        work().post(() -> {
+            Parcel data = Parcel.obtain();
+            data.writeString(list);
+            transactOneWay(s, VirtualDisplayService.TX_STOP_APPS, data);
+        });
     }
     private static boolean visible = true;
     private static volatile String lastError = "";
@@ -420,6 +437,8 @@ public class AppWindow {
             vlp.width = dw; vlp.height = dh; vlp.gravity = android.view.Gravity.CENTER;
             view.setLayoutParams(vlp);
         }
+        view.setTranslationX(vx * w * 0.5f);       // Position: left/right and up/down, up to half the box each way
+        view.setTranslationY(vy * h * 0.5f);
         // FDC2's own drawing may start inside the screen's edge (a phone's status bar or camera cutout): the box's
         // place is measured from there, so the picture is moved by the same amount
         int[] o = qtOffset((ViewGroup) frame.getParent());
