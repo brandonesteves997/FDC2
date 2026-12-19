@@ -9,6 +9,9 @@ package com.fdc2.cluster;
 //      The helper keeps running until the device restarts. It also allows FDC2 to switch Wireless debugging on by
 //      itself, so after a restart FDC2 starts the helper on its own: when FDC2 opens, and again whenever Wi-Fi
 //      connects (in the car the hotspot usually connects after FDC2 has opened).
+//   3. S3r: once connected, FDC2 also switches on adb on 127.0.0.1:5555 (until the head unit restarts), so if the
+//      helper stops (some head units stop it when Wi-Fi goes) FDC2 starts it again by itself, with no Wi-Fi. The
+//      first time, Android may ask "Allow USB debugging?" for FDC2's key: tick Always allow.
 // Fallback: adb over plain TCP on 127.0.0.1:5555 (emulators like BlueStacks, some head units). And from a computer:
 //   adb shell sh /sdcard/Android/data/<package>/files/fdc2-helper.sh
 
@@ -114,6 +117,17 @@ public class HelperStarter {
         if (paired(ctx) && !AppWindow.helperReady()) start(ctx);
     }
 
+    // S3r: the helper stopped (on some head units it goes when Wi-Fi does): start it again, at most every 8 s.
+    // Without Wi-Fi this goes through adb on 127.0.0.1:5555, which FDC2 switches on the first time each start-up.
+    private static long lastTry;
+    public static void maybeRestart(Context ctx) {
+        if (busy || !paired(ctx) || AppWindow.helperReady()) return;
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - lastTry < 8000) return;
+        lastTry = now;
+        start(ctx);
+    }
+
     // Wireless debugging only works on Wi-Fi: each time Wi-Fi connects, start the helper if it isn't running
     private static void watchWifi(Context ctx) {
         if (watching || Build.VERSION.SDK_INT < 30) return;
@@ -159,13 +173,19 @@ public class HelperStarter {
         boolean turnedOn = wirelessDebugging(ctx, true);
         if (turnedOn) Thread.sleep(2500);                   // give it a moment to come up
         Adb adb = null;
+        boolean viaTls = false;
         String why = "", tlsError = "";
         try {
-            if (Build.VERSION.SDK_INT >= 30) {
+            // S3r: adb on 127.0.0.1:5555 first: there after FDC2 switched it on earlier this start-up (no Wi-Fi needed)
+            {
+                Adb l = new Adb(ctx);
+                try { if (l.connect("127.0.0.1", 5555)) adb = l; } catch (Throwable e) { Log.i(TAG, "no adb on 127.0.0.1:5555 yet: " + e); }
+            }
+            if (adb == null && Build.VERSION.SDK_INT >= 30) {
                 Adb a = new Adb(ctx);
                 status = "Connecting to Wireless debugging ...";
                 try {
-                    if (a.connectTls(ctx, 10000)) adb = a;
+                    if (a.connectTls(ctx, 10000)) { adb = a; viaTls = true; }
                 } catch (AdbPairingRequiredException e) {
                     why = "pair";
                 } catch (Throwable e) {
@@ -188,15 +208,46 @@ public class HelperStarter {
                 return "Could not connect to Wireless debugging. Check it is still on and Wi-Fi is connected, then tap "
                        + "START NOW" + (tlsError.isEmpty() ? "" : " (" + tlsError + ")");
             }
+            // S3r: switch on adb on 127.0.0.1:5555 too (until the head unit restarts) and start the helper through that.
+            // adb restarting (switching modes, or Wi-Fi going away on some head units) stops everything started
+            // through it, the helper included; adb on 127.0.0.1 comes back by itself, so FDC2 can start the helper
+            // again then with no Wi-Fi. (Before the helper starts: asking adb to switch would stop it.)
+            if (viaTls) {
+                try {
+                    AdbStream t = adb.openStream("tcpip:5555");
+                    ByteArrayOutputStream o = new ByteArrayOutputStream();
+                    try (InputStream in = t.openInputStream()) {
+                        byte[] buf = new byte[256];
+                        for (int n; o.size() < 1024 && (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
+                    } catch (Throwable ignored) { }
+                    Log.i(TAG, "adb on 127.0.0.1:5555: " + o.toString("UTF-8").trim());
+                    try { adb.disconnect(); } catch (Throwable ignored) {}
+                    adb = null;
+                    status = "Connecting to adb on this head unit (tick Always allow if it asks) ...";
+                    for (int i = 0; i < 8 && adb == null; ++i) {        // adb restarts; the first time Android asks to allow it
+                        Thread.sleep(1500);
+                        Adb l = new Adb(ctx);
+                        try { if (l.connect("127.0.0.1", 5555)) adb = l; } catch (Throwable e) { Log.i(TAG, "127.0.0.1:5555 not yet: " + e); }
+                    }
+                } catch (Throwable e) {
+                    Log.i(TAG, "adb on 127.0.0.1:5555: " + e);
+                }
+                if (adb == null) {                                 // no luck: back through Wireless debugging, as before
+                    Adb a = new Adb(ctx);
+                    if (a.connectTls(ctx, 10000)) adb = a;
+                    else return "Could not connect again after switching adb on: tap START NOW";
+                }
+            }
             status = "Starting the helper ...";
             // sleep 2: the helper must have left this adb session before it closes, or Android stops it with it
             String out = shell(adb, "pm grant " + ctx.getPackageName() + " " + WSS + " 2>/dev/null; " + command(ctx)
                     + " sleep 2; echo FDC2-STARTED; pidof fdc2_helper");
             Log.i(TAG, "shell: " + out.trim());
             setPaired(ctx, true);
+
             try { adb.disconnect(); } catch (Throwable ignored) {}
         } finally {
-            if (turnedOn) wirelessDebugging(ctx, false);       // FDC2 switched it on: back off again
+            // S3r: Wireless debugging stays on: switching it off stops the helper too on some head units
         }
         for (int i = 0; i < 40 && !AppWindow.helperReady(); ++i) Thread.sleep(150);
         return AppWindow.helperReady() ? "" : "The helper started but did not answer";

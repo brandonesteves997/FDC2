@@ -19,7 +19,7 @@
             android:stateNotNeeded="true"
             android:screenOrientation="sensorLandscape"
             android:resizeableActivity="true"
-            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:theme="@style/Fdc2Start"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -34,6 +34,9 @@
             <meta-data android:name="android.app.lib_name" android:value="-- %%INSERT_APP_LIB_NAME%% --"/>
             <meta-data android:name="android.app.arguments" android:value="-- %%INSERT_APP_ARGUMENTS%% --"/>
             <meta-data android:name="android.app.extract_android_style" android:value="minimal"/>
+            <!-- S3r: FDC2's name while it starts, not a black screen; it stays until FDC2 has drawn -->
+            <meta-data android:name="android.app.splash_screen_drawable" android:resource="@drawable/fdc2_splash"/>
+            <meta-data android:name="android.app.splash_screen_sticky" android:value="true"/>
         </activity>
         <!-- Apps inside the app window: FDC2's helper (HelperServer, run as the shell user) hands FDC2 its connection
              through this. Only the shell user may call it (HelperProvider.java checks too). -->
@@ -43,6 +46,10 @@
             android:enabled="true"
             android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
+        <!-- S3r: keeps FDC2 running while another app is in front (KeepAlive.java) -->
+        <service android:name="com.fdc2.cluster.KeepAlive" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Car head unit dashboard kept ready while other apps are shown"/>
+        </service>
         <!-- The pairing code typed into FDC2's notification (HelperStarter.java) -->
         <receiver android:name="com.fdc2.cluster.HelperStarter$PairReceiver" android:exported="false"/>
     </application>
@@ -57,6 +64,8 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What shows while FDC2 starts (instead of a black screen): its name on a dark background.
+     The manifest's android.app.splash_screen_* lines point here; FDC2 hides it once it has drawn (headunit/main.cpp). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><color android:color="#0B0D12"/></item>
+    <item android:gravity="center" android:width="320dp" android:height="120dp" android:drawable="@drawable/fdc2_logo"/>
+</layer-list>

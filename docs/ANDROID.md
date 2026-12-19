@@ -116,6 +116,18 @@ Downloaded by the GitHub build (`.github/workflows/android.yml`), not kept in th
 libadb-android 3.1.1 (Apache-2.0, by Muntashir Al-Islam), spake2-android 2.2.1 (LGPL-3.0, unmodified),
 Bouncy Castle 1.81 (MIT-style), Conscrypt 2.5.3 (Apache-2.0).
 
+## Head units (S3r)
+- **Starting:** FDC2 shows its name on a dark screen while it starts, instead of black. Menu > Settings shows how
+  long the last start took, split into loading the app, set-up, the theme and the first picture.
+- **Coming back:** FDC2 keeps running in the background (a small "FDC2 is running" notice) and keeps its pictures
+  ready, so going back to it is quick instead of starting again.
+- **The helper and Wi-Fi:** the first time the helper starts after the head unit starts up (through Wireless
+  debugging, so Wi-Fi is needed then), FDC2 also switches on adb on the head unit itself (127.0.0.1:5555) until the
+  next restart. If the helper then stops (some head units stop it when Wi-Fi goes off), FDC2 starts it again by
+  itself through that, with no Wi-Fi. The first time, Android may ask "Allow USB debugging?": tick Always allow.
+- **Apps that jump to the main screen** (CarPlay / Android Auto apps especially) are moved back into the box for a
+  few seconds after they open. An app that insists on the main screen is left there.
+
 ## What is not there yet
 USB OBD adapters (Bluetooth and Wi-Fi ELM327 adapters work). Testing on a computer: `python3 tools/fake_elm327.py`
 is a pretend car; start the head unit with `E85_OBD_TCP=127.0.0.1:35000`.

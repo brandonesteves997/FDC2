@@ -98,6 +98,7 @@ public class AppWindow {
         checkPicture(ctx);
         if (helperReady()) return "ready";
         HelperStarter.autoStart(ctx);
+        HelperStarter.maybeRestart(ctx);       // S3r: the helper went (Wi-Fi off ...): start it again by itself
         if (HelperStarter.busy()) return "starting";
         if (Build.VERSION.SDK_INT < 30) return "pc-only";
         return HelperStarter.paired(ctx) ? "off" : "need-pair";
@@ -106,7 +107,9 @@ public class AppWindow {
     // FDC2 fills the whole screen: Android's own navigation buttons and status bar are hidden (a swipe in from the
     // edge shows them for a moment). Done again every few seconds, as Android shows them again after some screens.
     @SuppressWarnings("deprecation")
+    private static boolean keepAliveOn;
     public static void keepFullScreen(Context ctx) {
+        if (!keepAliveOn) { keepAliveOn = true; KeepAlive.start(ctx.getApplicationContext()); }   // S3r: stays ready in the background
         final Activity a = activity(ctx);
         if (a == null) return;
         ui.post(() -> {

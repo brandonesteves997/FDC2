@@ -1379,6 +1379,9 @@ Item {
                     add("action", "Bluetooth", "phone", "bt", "Pair the OBD adapter or a phone")
             }
             if (editorOn) add("action", "Apply & restart", "check", "apply", "Needed after rotation or dual display")
+            // S3r: how long FDC2 took to start, to find what is slow on a head unit
+            if (typeof Startup !== "undefined" && Startup.text)
+                add("head", "LAST START: " + Startup.text.toUpperCase(), "", "", "")
         } else if (page === "installer") {          // hidden: hold Settings for 5 seconds (set once when fitting the screen)
             add("head", "SCREEN FITTING", "", "", "")
             var ins = [["Screen rotation", "display", "rotation"], ["Dual display", "display", "dual"], ["Cluster test", "window", "cluster"]]

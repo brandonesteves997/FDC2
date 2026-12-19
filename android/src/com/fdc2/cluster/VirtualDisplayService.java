@@ -210,7 +210,47 @@ public class VirtualDisplayService extends Binder {
 
     private String launch(String component) throws Exception {
         if (display == null) return "no display yet";
-        return launchOn(display.getDisplay().getDisplayId(), component);
+        int id = display.getDisplay().getDisplayId();
+        String err = launchOn(id, component);
+        if (err.isEmpty() && !component.startsWith("action:")) keepInBox(component.split("/")[0], id);
+        return err;
+    }
+
+    // S3r: some apps (CarPlay / Android Auto apps on head units especially) open their own screen on the main
+    // display straight after starting, taking it over. For a few seconds after an app starts in the box, any task of
+    // that app that turns up on the main display is moved back onto the box's display (at most twice: an app that
+    // insists on the main screen is left there).
+    private void keepInBox(final String pkg, final int boxId) {
+        new Thread(() -> {
+            int moved = 0;
+            try {
+                Object atm = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null);
+                for (int i = 0; i < 16 && moved < 2; ++i) {
+                    Thread.sleep(400);
+                    if (display == null) return;
+                    java.util.List<?> tasks;
+                    boolean newApi = true;
+                    try { tasks = (java.util.List<?>) atm.getClass().getMethod("getAllRootTaskInfos").invoke(atm); }      // Android 12+
+                    catch (NoSuchMethodException e) { newApi = false; tasks = (java.util.List<?>) atm.getClass().getMethod("getAllStackInfos").invoke(atm); }
+                    for (Object t : tasks) {
+                        int disp = t.getClass().getField("displayId").getInt(t);
+                        if (disp != 0) continue;
+                        android.content.ComponentName top = null, base = null;
+                        try { top = (android.content.ComponentName) t.getClass().getField("topActivity").get(t); } catch (Throwable ignored) { }
+                        try { base = (android.content.ComponentName) t.getClass().getField("baseActivity").get(t); } catch (Throwable ignored) { }
+                        boolean ours = (top != null && pkg.equals(top.getPackageName())) || (base != null && pkg.equals(base.getPackageName()));
+                        if (!ours) continue;
+                        int tid = t.getClass().getField(newApi ? "taskId" : "stackId").getInt(t);
+                        if (newApi) atm.getClass().getMethod("moveRootTaskToDisplay", int.class, int.class).invoke(atm, tid, boxId);
+                        else atm.getClass().getMethod("moveStackToDisplay", int.class, int.class).invoke(atm, tid, boxId);
+                        ++moved;
+                        Log.i(TAG, pkg + " opened on the main screen: moved back into the box (" + tid + ")");
+                    }
+                }
+            } catch (Throwable e) {
+                Log.w(TAG, "keeping " + pkg + " in the box: " + e);
+            }
+        }, "fdc2-keep").start();
     }
 
     private String launchOn(int id, String component) throws Exception {

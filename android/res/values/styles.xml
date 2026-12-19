@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- S3r: full screen, and the dark background with FDC2's name from the very first moment (before Qt starts) -->
+    <style name="Fdc2Start" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+        <item name="android:windowBackground">@drawable/fdc2_splash</item>
+    </style>
+</resources>
