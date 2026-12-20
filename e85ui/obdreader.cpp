@@ -113,6 +113,16 @@ void ObdReader::start(const QString &link, const QString &target)
     openLink();
 }
 
+void ObdReader::reconnect()
+{
+    if (m_state == Off || m_target.isEmpty())
+        return;
+    m_retry.stop();
+    m_wait.stop();
+    m_vehicle->setObdSupported({});
+    openLink();
+}
+
 void ObdReader::stop()
 {
     m_retry.stop();
@@ -246,6 +256,7 @@ void ObdReader::androidPoll()
 void ObdReader::beginSetup()
 {
     m_state = Setup;
+    emit statusChanged();       // S3v: the wizard follows the stage
     m_setup = { "ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0" };
     QTimer::singleShot(600, this, [this] {
         if (m_state != Setup) return;
@@ -339,6 +350,7 @@ void ObdReader::answer(const QString &raw)
             if (m_pids.contains(0x70)) keys << QStringLiteral("boost");          // a diesel's own boost reading
             m_vehicle->setObdSupported(keys);
             m_state = Polling;
+            emit statusChanged();       // S3v: the wizard follows the stage
             m_lastTrip = m_clock.elapsed();
             m_tripKm = m_tripS = m_tripL = 0;
             m_rateFrom = m_clock.elapsed();
@@ -425,6 +437,7 @@ void ObdReader::next()
             return;
         }
         m_state = Discover;
+        emit statusChanged();       // S3v: the wizard follows the stage
         m_pids.clear();
         m_discover = { 0 };
         setStatus(QStringLiteral("Asking the car which readings it has"));

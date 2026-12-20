@@ -22,7 +22,10 @@ its private folder on others. The themes that come with the repo are copied into
 On FDC2 OS the theme's CarPlay widget shows CarPlay. In the Android app the same widget is the **app window**: the place
 where other apps (Maps, Spotify ...) appear. The theme needs that widget for the app window to show.
 - **Setup wizard (first time):** FDC2 shows a step-by-step setup screen over the cluster (not in the menus) to set up
-  the app window: Developer options, Wi-Fi, FDC2's notification (Android 13+), then pairing with Wireless debugging.
+  the app window: Developer options, Wi-Fi, FDC2's number pad ("Display over other apps"; **Use notification** skips
+  it, then FDC2's notification is needed instead, Android 13+), then pairing with Wireless debugging. The first page
+  has a switch, **Also make FDC2 the home screen** (on unless turned off): the helper does that, so there is no home
+  screen step.
   Each step moves on by itself once done. **Later** closes it (tapping the app window opens it again),
   **Don't ask again** stops it opening by itself. Menu > App window > **Set up step by step** opens it too.
 - **The app window lists your apps.** Tap one and it runs inside the window at exactly its size. FDC2 never uses
@@ -36,6 +39,14 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
 - **Bluetooth:** Menu > Settings > **Bluetooth** opens Android's Bluetooth settings in the app window (full screen until
   the app window is set up), to pair the OBD adapter or a phone.
 - **Exit to head unit:** Menu > **Exit to head unit** opens the head unit's own home screen. Home brings FDC2 back.
+- **OBD setup wizard:** Menu > Settings > Car data > **Connect an adapter step by step** (it also opens by itself
+  when OBD-II is picked with no adapter yet). One step at a time over the cluster: plug the adapter in with the
+  ignition on and its own app closed (Carista EVO: force stop the Carista app), Bluetooth on and Nearby devices
+  allowed, then a 15-second search that lists classic and **Bluetooth LE** adapters (Carista EVO, Veepeak BLE,
+  vLinker, OBDLink CX, Vgate BLE ...), the ones that look like OBD adapters first. Tap yours: FDC2 shows it reaching
+  the adapter, setting it up and talking to the car, then the protocol, readings a second and the engine speed.
+  Bluetooth LE adapters are never paired in Android's Bluetooth settings; FDC2 keeps them as `ble:` + the address.
+  A classic adapter that isn't paired yet makes Android ask for its PIN (usually 1234 or 0000) when FDC2 connects.
 - **Car data:** Menu > Settings > **Car data**: CAN bus or OBD-II. With OBD-II picked, more rows appear:
   **OBD adapter** (ELM327 Bluetooth, ELM327 Wi-Fi, or USB, which is not read yet), then for Bluetooth the
   **Bluetooth adapter** (pick it from the paired devices; pair it in Bluetooth first, the code is usually 1234 or
@@ -84,9 +95,19 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
   exactly the size of the app window and FDC2 shows it there: fixed in the cluster, the right size, touches go straight
   to it. Needs Android 10 or newer. FDC2 starts a small helper of its own (`HelperServer`, running with adb's rights)
   through the device's Wireless debugging, the same way Shizuku does, so Shizuku is not needed.
-  Set up once (Android 11+) with the setup wizard. Its last step: FDC2 opens Developer options and shows a
-  notification; turn on Wireless debugging, tap **Pair device with pairing code**, pull down the notifications and type
-  the 6 digits into FDC2's **Enter code**. FDC2 then starts the helper.
+  Set up once (Android 11+) with the setup wizard. Its last step: FDC2 opens Developer options; turn on Wireless
+  debugging and tap **Pair device with pairing code**. FDC2's **number pad** floats at the side of the screen (the
+  arrow moves it to the other side): type the 6 digits and it pairs by itself, starts the helper and comes back to
+  FDC2. Without the number pad, FDC2's notification has the code box instead; it stays pinned at the top of the
+  notifications until the code is in or **Cancel** is tapped.
+  The first time the helper starts it also gives FDC2 its other permissions (Nearby devices for Bluetooth,
+  notifications, All files access, no battery saving) and makes FDC2 the home screen (unless the wizard's switch was
+  off), so none of those ask.
+  **Root:** on a head unit with root, FDC2 starts the helper with it instead: no pairing and no Wi-Fi, ever.
+  **No Wi-Fi after restarts, where allowed:** if adb on the device asks before letting anyone in (`ro.adb.secure=1`),
+  the helper asks adb to listen on 127.0.0.1:5555 after every restart too (`persist.adb.tcp.port`). Where the head
+  unit accepts that, FDC2 starts the helper after a restart with no Wi-Fi. Many head units refuse it; then Wi-Fi is
+  still needed once after each restart, as before.
   After a restart FDC2 starts the helper by itself when it opens (it switches Wireless debugging on for a moment; Wi-Fi
   must be connected). **Start the helper** does it by hand. From a computer instead (any Android 10+ device):
   `adb shell sh /sdcard/Android/data/com.fdc2.cluster/files/fdc2-helper.sh`. Emulators with adb on 127.0.0.1:5555

@@ -925,9 +925,8 @@ WidgetBase {
     readonly property string pGlass: cl.glass || "off"
     readonly property string pVig: cl.vignette || "off"
     readonly property string pShim: cl.shimmer || "off"
-    readonly property string pTilt: cl.tilt || "off"
-    readonly property real tiltDeg: Number(cl.tiltdeg) > 0 ? Number(cl.tiltdeg) : 16                 // S3t: how far it leans
-    readonly property real tiltA: pTilt === "left" ? -tiltDeg : (pTilt === "right" ? tiltDeg : 0)     // S3g: every layer of the gauge tilts together
+    // S3v: a gauge's own tilt is now the whole item's (WidgetHost, around its centre); an old cluster.tilt is read there
+    readonly property real tiltA: 0
     // S3g: each effect has its own layer: "under" (below the gauge's own drawing) or "over" (above it); "" keeps its usual place
     // S3k: the gauge's own layers, bottom to top (GaugeLayers.js): z of a part
     readonly property string layerKey: JSON.stringify([cl.order || null, cl.bglayer || "", cl.shiftlayer || "", cl.fxlayer || "", tx.layer || "",

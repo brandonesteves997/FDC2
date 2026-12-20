@@ -70,11 +70,17 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
-    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>
+    <!-- S3v: finding Bluetooth LE OBD adapters (Carista EVO and others) in the OBD setup wizard. FDC2 never works out
+         where you are from it; Android 11 and older only allow a Bluetooth search with location allowed -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30"/>
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
     <!-- Apps inside the app window: the pairing notification, and switching Wireless debugging on after a restart
          (the helper grants WRITE_SECURE_SETTINGS the first time it starts; Android never shows it as a question) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"/>
+    <!-- S3v: FDC2's number pad for the pairing code, floating over Settings (PairPad.java) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
     <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
 </manifest>

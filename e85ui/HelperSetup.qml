@@ -4,10 +4,14 @@ import QtQuick
 // over the cluster, one step at a time, never in the menus. It opens by itself the first time (until set up, or
 // "Don't ask again"), and whenever the app window is tapped before it is set up. Each step checks itself every
 // second and moves on by itself once done:
-//   0. FDC2 as the home screen app (Android's own question; can be skipped)
-//   1. Developer options on   2. on Wi-Fi (any network, a phone hotspot is fine)   3. FDC2's notification allowed
-//   (Android 13+)   4. pairing with Wireless debugging (the code goes into FDC2's notification)   then: done.
+//   0. FDC2 as the home screen app (Android's own question; can be skipped). S3v: when the app window's steps are
+//      part of the run, this is a switch on the first page instead, and the helper does it (one step fewer)
+//   1. Developer options on   2. on Wi-Fi (any network, a phone hotspot is fine)
+//   3. S3v: FDC2's number pad may float over Settings ("Display over other apps"); USE NOTIFICATION skips it, and then
+//      FDC2's notification must be allowed (Android 13+)
+//   4. pairing with Wireless debugging (the code goes into FDC2's number pad, or its notification)   then: done.
 // After that FDC2 starts its helper by itself (HelperStarter.java): when it opens and whenever Wi-Fi connects.
+// The helper also gives FDC2 its other permissions (Bluetooth, files, no battery saving), so those never ask.
 Item {
     id: hs
     property real u: Math.min(width, height)
@@ -16,16 +20,22 @@ Item {
     property bool started: false               // past the welcome page
     property bool askNotify: false             // the notification step is part of this run (Android 13+, not allowed yet)
     property bool askHome: false               // the home screen step is part of this run (FDC2 isn't the home app yet)
+    property bool askPad: false                // S3v: the number pad step is part of this run (not allowed yet)
+    property bool padSkip: false               // S3v: USE NOTIFICATION was tapped on the number pad step
+    property bool readySettled: false          // S3v: the helper has been running a moment (it sets the home screen)
     property bool helperSteps: true            // the app window's steps are part of this run (its helper isn't running)
     property bool autoShown: false             // opened by itself once this run already
-    property var chk: ({ dev: false, wifi: false, notify: true, home: true })
+    property var chk: ({ dev: false, wifi: false, notify: true, home: true, pad: false })
     property string note: ""                   // why the last tap did not go ahead
 
     readonly property bool avail: typeof Apps !== "undefined" && Apps.available
     readonly property string st: avail ? Apps.inlineState : ""
-    readonly property var steps: (askHome ? ["home"] : []).concat(
-                                     !helperSteps ? [] : askNotify ? ["dev", "wifi", "notify", "pair"] : ["dev", "wifi", "pair"])
-    readonly property bool homeLeft: askHome && !chk.home && !Apps.homeSkip
+    readonly property bool useNotify: askNotify && !chk.pad && (padSkip || !askPad)
+    readonly property var steps: (askHome && !helperSteps ? ["home"] : []).concat(
+                                     !helperSteps ? [] : ["dev", "wifi"].concat(askPad ? ["pad"] : [],
+                                                                                useNotify ? ["notify"] : [], ["pair"]))
+    // with the app window's steps the helper makes FDC2 the home screen; Android's own question only if that failed
+    readonly property bool homeLeft: askHome && !chk.home && !Apps.homeSkip && (!helperSteps || readySettled)
     readonly property string step: !started ? "welcome"
                                   : homeLeft ? "home"
                                   : st === "ready" ? "done"
@@ -33,7 +43,8 @@ Item {
                                   : st === "pc-only" ? "pc"
                                   : !chk.dev ? "dev"
                                   : !chk.wifi ? "wifi"
-                                  : !chk.notify ? "notify"
+                                  : (askPad && !chk.pad && !padSkip) ? "pad"
+                                  : (useNotify && !chk.notify) ? "notify"
                                   : "pair"
     readonly property int stepNo: steps.indexOf(step) + 1
 
@@ -44,7 +55,10 @@ Item {
         chk = Apps.setupCheck()
         askNotify = !chk.notify
         askHome = !chk.home && !Apps.homeSkip
+        askPad = !chk.pad
+        padSkip = false
         helperSteps = st !== "ready"
+        readySettled = st === "ready"
         // paired before (only waiting for Wi-Fi), tapped on the box, or only the home screen left: straight to the steps
         started = (fromTap && st !== "need-pair") || st === "ready"
         note = ""
@@ -64,6 +78,7 @@ Item {
         if ((st === "need-pair" && !Apps.helperPromptOff) || (!c.home && !Apps.homeSkip)) { autoShown = true; show(false) }
     }
     onStChanged: {
+        if (st === "ready") settle.restart(); else readySettled = false
         autoOpen()
         if (open && !started && st === "ready" && !homeLeft) close()
     }
@@ -72,6 +87,7 @@ Item {
         interval: 3000; running: hs.avail; repeat: false
         onTriggered: { Apps.updateInline(); hs.autoOpen() }
     }
+    Timer { id: settle; interval: 2500; onTriggered: { hs.chk = Apps.setupCheck(); hs.readySettled = true } }
     Connections {
         target: hs.avail ? Apps : null
         function onSetupRequested() { hs.show(true) }
@@ -132,6 +148,7 @@ Item {
                          home: "Make FDC2 your home screen",
                          dev: "Turn on Developer options",
                          wifi: "Connect to Wi-Fi",
+                         pad: "Allow FDC2's number pad",
                          notify: "Allow FDC2's notification",
                          pair: hs.st === "starting" ? "Connecting ..."
                                : hs.st === "off" ? "Start the app window" : "Pair with Wireless debugging",
@@ -156,6 +173,9 @@ Item {
                          + "4. Press Home to come back here.",
                     wifi: "Join any Wi-Fi network. It doesn't need internet.\nIn the car: turn on your phone's hotspot "
                           + "and connect to it.\n\nTap OPEN WI-FI, connect, then press Home to come back here.",
+                    pad: "When you pair, FDC2 shows a big number pad over Settings for the 6-digit code, so you "
+                         + "don't have to find it in the notifications.\n\nTap OPEN SETTINGS, switch FDC2 on (\"Display "
+                         + "over other apps\", or \"Appear on top\"), then press Back to come back here.",
                     notify: "In the next step you type a pairing code into FDC2's notification.\n\nTap ALLOW, then "
                             + "Allow in the question that appears.",
                     pair: hs.st === "starting"
@@ -164,12 +184,17 @@ Item {
                           : hs.st === "off"
                           ? "FDC2 is already paired. It starts the app window by itself whenever Wi-Fi connects. "
                             + "If it doesn't, tap START NOW."
+                          : hs.chk.pad
+                          ? "1. Tap OPEN SETTINGS. In Developer options, switch Wireless debugging on (tap Allow).\n"
+                            + "2. Tap Pair device with pairing code. A 6-digit code appears.\n"
+                            + "3. Type the 6 digits on FDC2's number pad at the side of the screen.\n"
+                            + "FDC2 comes back here by itself."
                           : "1. Tap OPEN SETTINGS. In Developer options, switch Wireless debugging on (tap Allow).\n"
                             + "2. Tap Pair device with pairing code. A 6-digit code appears.\n"
                             + "3. Pull down the notifications from the top of the screen. In FDC2's, tap Enter code and "
-                            + "type the 6 digits.\nFDC2 finishes by itself.",
+                            + "type the 6 digits (it stays there until you do).\nFDC2 finishes by itself.",
                     done: !hs.helperSteps ? "FDC2 is now your home screen. Nothing more to do." : "Apps now open inside the app window. From now on FDC2 starts it by itself, whenever it opens "
-                          + "or Wi-Fi connects. Nothing more to do.",
+                          + "or Wi-Fi connects." + (hs.chk.home ? " FDC2 is your home screen too." : "") + " Nothing more to do.",
                     old: "Apps inside the app window need Android 10 or newer.",
                     pc: "Android 10 has no Wireless debugging. With the device connected to a computer that has adb, "
                         + "run:\nadb shell sh " + (hs.avail ? Apps.helperScript : "") })[hs.step]
@@ -185,6 +210,14 @@ Item {
                       : (hs.step === "pair" && hs.avail) ? Apps.helperStatus
                       : (hs.stepNo > 0 ? "FDC2 moves on by itself when this step is done." : "")
             }
+            // S3v: the home screen as a switch (the helper sets it), instead of a step of its own
+            ActionButton {
+                width: parent.width; height: hs.u * 0.09
+                visible: hs.step === "welcome" && hs.askHome && hs.helperSteps
+                label: "ALSO MAKE FDC2 THE HOME SCREEN:  " + (Apps.homeSkip ? "OFF" : "ON")
+                highlight: !Apps.homeSkip
+                onClicked: Apps.homeSkip = !Apps.homeSkip
+            }
             Row {
                 spacing: hs.u * 0.025
                 readonly property real bh: hs.u * 0.1
@@ -192,7 +225,7 @@ Item {
                 ActionButton {                       // the step's own action
                     width: parent.bw; height: parent.bh; highlight: true
                     visible: label !== ""
-                    label: ({ welcome: "START", home: "SET AS HOME", dev: "OPEN SETTINGS", wifi: "OPEN WI-FI", notify: "ALLOW",
+                    label: ({ welcome: "START", home: "SET AS HOME", dev: "OPEN SETTINGS", wifi: "OPEN WI-FI", pad: "OPEN SETTINGS", notify: "ALLOW",
                               pair: hs.st === "starting" ? "" : hs.st === "off" ? "START NOW" : "OPEN SETTINGS",
                               done: "OK", old: "", pc: "" })[hs.step]
                     onClicked: {
@@ -201,6 +234,7 @@ Item {
                         case "home": Apps.openSetting("home"); break
                         case "dev": Apps.openSetting("about"); break
                         case "wifi": Apps.openSetting("wifi"); break
+                        case "pad": Apps.openSetting("pad"); break
                         case "notify": Apps.openSetting("notify"); break
                         case "pair":
                             if (hs.st === "off") Apps.startHelper()
@@ -218,9 +252,10 @@ Item {
                 }
                 ActionButton {
                     width: parent.bw; height: parent.bh
-                    visible: hs.step === "welcome" || hs.step === "home"
-                    label: hs.step === "home" ? "SKIP" : "DON'T ASK AGAIN"
+                    visible: hs.step === "welcome" || hs.step === "home" || hs.step === "pad"
+                    label: hs.step === "home" ? "SKIP" : hs.step === "pad" ? "USE NOTIFICATION" : "DON'T ASK AGAIN"
                     onClicked: {
+                        if (hs.step === "pad") { hs.padSkip = true; return }
                         if (hs.step === "home") { Apps.homeSkip = true; if (!hs.helperSteps) hs.close() }
                         else { Apps.helperPromptOff = true; Apps.homeSkip = true; hs.close() }
                     }

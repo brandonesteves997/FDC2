@@ -509,6 +509,13 @@ View3D {
                 eulerRotation.y: view.car.yaw * 180 / Math.PI
                 Node {
                     y: -0.6                           // the ground under the middle of the car
+                    // S3u: the whole scene's own position, turn and size (Style tab > Position and size (everything)),
+                    // around the same centre point, so everything moves together and each item keeps its own place in it
+                    Node {
+                    readonly property var gp: view.car.scenePlace
+                    position: gp ? Qt.vector3d(-gp.x, gp.y, -gp.z) : Qt.vector3d(0, 0, 0)
+                    eulerRotation: gp ? Qt.vector3d(-gp.rx, gp.ry, -gp.rz) : Qt.vector3d(0, 0, 0)
+                    scale: gp ? Qt.vector3d(gp.scale, gp.scale, gp.scale) : Qt.vector3d(1, 1, 1)
                     // fixed to the road, so it keeps its place from every camera angle. x is right and z is back as
                     // seen from behind the car (the model's front is +z), hence the minus signs
                     Node {
@@ -516,6 +523,7 @@ View3D {
                         eulerRotation: !pl.moveOnly && pl.place ? Qt.vector3d(-pl.place.rx, pl.place.ry, -pl.place.rz) : Qt.vector3d(0, 0, 0)
                         scale: !pl.moveOnly && pl.place ? Qt.vector3d(pl.place.scale, pl.place.scale, pl.place.scale) : Qt.vector3d(1, 1, 1)
                         Node { id: leaf }
+                    }
                     }
                 }
             }

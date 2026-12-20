@@ -326,6 +326,13 @@ Item {
         menuOpen: sideMenu.shown
     }
 
+    // ---- Android app, S3v: the OBD setup wizard (find the adapter, connect, check the car answers) ----
+    ObdSetup {
+        anchors.fill: parent
+        z: 48
+        menuOpen: sideMenu.shown
+    }
+
     // ---- empty style hint ----
     FitText {
         visible: win.showMenu && win.free && Layouts.freeWidgets.length === 0 && !Layouts.editing && !sideMenu.shown

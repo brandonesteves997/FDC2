@@ -1,5 +1,6 @@
 #include "applauncher.h"
 
+#include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -15,6 +16,12 @@
 static const char *kJavaClass = "com/fdc2/cluster/AppLauncher";
 static const char *kWindowClass = "com/fdc2/cluster/AppWindow";
 static const char *kStarterClass = "com/fdc2/cluster/HelperStarter";
+static const char *kObdLinkClass = "com/fdc2/cluster/ObdLink";
+static void tellWantHome(bool on)
+{
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    QJniObject::callStaticMethod<void>(kStarterClass, "setWantHome", "(Landroid/content/Context;Z)V", ctx.object(), jboolean(on));
+}
 #endif
 
 AppLauncher::AppLauncher(const QString &dataDir, QObject *parent)
@@ -429,6 +436,78 @@ void AppLauncher::setObdDevice(const QString &address, const QString &name)
     emit carDataChanged();
 }
 
+// ---- S3v: the OBD setup wizard ----
+QString AppLauncher::obdBtState() const
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    return QJniObject::callStaticObjectMethod(kObdLinkClass, "btState", "(Landroid/content/Context;)Ljava/lang/String;",
+                                              ctx.object()).toString();
+#else
+    return qEnvironmentVariable("FDC2_FAKE_BT", "on");      // desktop test only: none, noaccess, off, on
+#endif
+}
+
+void AppLauncher::obdRequestAccess()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    QJniObject::callStaticMethod<void>(kObdLinkClass, "requestAccess", "(Landroid/content/Context;)V", ctx.object());
+#endif
+}
+
+void AppLauncher::obdBluetoothOn()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    QJniObject::callStaticMethod<void>(kObdLinkClass, "askBluetoothOn", "(Landroid/content/Context;)V", ctx.object());
+#endif
+}
+
+QString AppLauncher::obdScan()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    const QString e = QJniObject::callStaticObjectMethod(kObdLinkClass, "scan", "(Landroid/content/Context;)Ljava/lang/String;",
+                                                         ctx.object()).toString();
+    qInfo("Apps: OBD adapter search %s", e.isEmpty() ? "started" : qPrintable(e));
+    return e;
+#else
+    m_fakeScanEnds = QDateTime::currentMSecsSinceEpoch() + 4000;
+    return QString();
+#endif
+}
+
+void AppLauncher::obdStopScan()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    QJniObject::callStaticMethod<void>(kObdLinkClass, "stopScan", "(Landroid/content/Context;)V", ctx.object());
+#else
+    m_fakeScanEnds = 0;
+#endif
+}
+
+int AppLauncher::obdScanLeft() const
+{
+#ifdef Q_OS_ANDROID
+    return QJniObject::callStaticMethod<jint>(kObdLinkClass, "scanLeft", "()I");
+#else
+    return int(qMax<qint64>(0, m_fakeScanEnds - QDateTime::currentMSecsSinceEpoch()) / 1000);
+#endif
+}
+
+QVariantList AppLauncher::obdFound() const
+{
+#ifdef Q_OS_ANDROID
+    const QString json = QJniObject::callStaticObjectMethod(kObdLinkClass, "found", "()Ljava/lang/String;").toString();
+    return QJsonDocument::fromJson(json.toUtf8()).array().toVariantList();
+#else
+    // desktop test only: FDC2_FAKE_OBD_FOUND = a JSON list like the Android one
+    return QJsonDocument::fromJson(qgetenv("FDC2_FAKE_OBD_FOUND")).array().toVariantList();
+#endif
+}
+
 void AppLauncher::setObdWifi(const QString &hostPort)
 {
     if (hostPort == m_obdWifi)
@@ -554,9 +633,22 @@ void AppLauncher::updateInline()
     }
 }
 
+void AppLauncher::setHomeSkip(bool on)
+{
+    if (on == m_homeSkip)
+        return;
+    m_homeSkip = on;
+    save();
+#ifdef Q_OS_ANDROID
+    tellWantHome(!on);
+#endif
+    emit inlineChanged();
+}
+
 QString AppLauncher::startHelper()
 {
 #ifdef Q_OS_ANDROID
+    tellWantHome(!m_homeSkip);
     QJniObject ctx = QNativeInterface::QAndroidApplication::context();
     QJniObject::callStaticMethod<void>(kStarterClass, "start", "(Landroid/content/Context;)V", ctx.object());
     updateInline();
@@ -569,6 +661,7 @@ QString AppLauncher::startHelper()
 QString AppLauncher::pairHelper()
 {
 #ifdef Q_OS_ANDROID
+    tellWantHome(!m_homeSkip);
     QJniObject ctx = QNativeInterface::QAndroidApplication::context();
     const QString err = QJniObject::callStaticObjectMethod(kStarterClass, "beginPairing",
         "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
@@ -614,7 +707,7 @@ QVariantMap AppLauncher::setupCheck() const
     static QString last;
     if (r != last) { qInfo("Apps: setup check (developer, Wi-Fi, notification): %s", qPrintable(r)); last = r; }
     if (r.isEmpty()) {          // the check itself failed: don't hold the wizard on a step it can't see
-        m["dev"] = true; m["wifi"] = true; m["notify"] = true; m["home"] = true;
+        m["dev"] = true; m["wifi"] = true; m["notify"] = true; m["home"] = true; m["pad"] = false;
         return m;
     }
     const QStringList f = r.split(',');
@@ -622,13 +715,15 @@ QVariantMap AppLauncher::setupCheck() const
     m["wifi"] = f.value(1) == "1";
     m["notify"] = f.value(2) == "1";
     m["home"] = f.value(3) != "0";
+    m["pad"] = f.value(4) == "1";
 #else
-    // desktop test only: FDC2_FAKE_SETUP="dev,wifi,notify,home", for example "1,0,1,0"
-    const QStringList f = qEnvironmentVariable("FDC2_FAKE_SETUP", "0,0,0,1").split(',');
+    // desktop test only: FDC2_FAKE_SETUP="dev,wifi,notify,home,pad", for example "1,0,1,0,0"
+    const QStringList f = qEnvironmentVariable("FDC2_FAKE_SETUP", "0,0,0,1,0").split(',');
     m["dev"] = f.value(0) == "1";
     m["wifi"] = f.value(1) == "1";
     m["notify"] = f.value(2) == "1";
     m["home"] = f.value(3) != "0";
+    m["pad"] = f.value(4) == "1";
 #endif
     return m;
 }

@@ -29,7 +29,7 @@ WidgetBase {
     readonly property string anim: cl.anim || "pop"
     property int dockIdx: -1               // dock: the button being touched
     // S3p: effects set for the whole tray, drawn on each button: bglow off|soft|strong, bglass off|top|diagonal,
-    // bfin flat|satin|gloss|brushed, brim none|thin|chrome|double, btilt off|slight|strong (leans back),
+    // bfin flat|satin|gloss|brushed, brim none|thin|chrome|double, btilt: old (S3v: the whole tray tilts, WidgetHost),
     // bstart none|cascade|pop|fade (the buttons appear one after another when the tray first shows)
     readonly property string bglow: cl.bglow || "off"
     readonly property string bglass: cl.bglass || "off"
@@ -286,9 +286,7 @@ WidgetBase {
         opacity: (c.isApp(k) && !c.favMode && !app.pkg && typeof Apps !== "undefined" && Apps.available ? 0.4 : 1) * (c.bstart === "pop" || c.bstart === "cascade" || c.bstart === "fade" ? st : 1)
         transform: [
             Translate { y: c.bstart === "cascade" ? (1 - b.st) * b.height * 0.5 : 0 },
-            Scale { origin.x: b.width / 2; origin.y: b.height / 2; xScale: c.bstart === "pop" ? 0.3 + 0.7 * b.st : 1; yScale: xScale },
-            Rotation { origin.x: b.width / 2; origin.y: b.height; axis { x: 1; y: 0; z: 0 }
-                       angle: c.btilt === "off" ? 0 : c.btiltDeg }
+            Scale { origin.x: b.width / 2; origin.y: b.height / 2; xScale: c.bstart === "pop" ? 0.3 + 0.7 * b.st : 1; yScale: xScale }
         ]
         readonly property real pr: c.plateR(width, height)
         readonly property bool plated: c.look !== "minimal"

@@ -98,6 +98,18 @@ public:
     Q_INVOKABLE QVariantList obdDevices();                            // paired Bluetooth devices [{ name, address }]
     Q_INVOKABLE void setObdDevice(const QString &address, const QString &name);
     Q_INVOKABLE void setObdWifi(const QString &hostPort);
+    // S3v: the OBD setup wizard (ObdSetup.qml). Bluetooth: "none", "noaccess" (Nearby devices not allowed), "off",
+    // "on"; asking for access or for Bluetooth on (Android's own questions); a 15 s search for adapters ("" or why
+    // not), whether it is still going and its seconds left, and what it found
+    // [{ name, address, kind: "ble" | "classic", paired, obd (the name looks like an OBD adapter), rssi }]
+    Q_INVOKABLE QString obdBtState() const;
+    Q_INVOKABLE void obdRequestAccess();
+    Q_INVOKABLE void obdBluetoothOn();
+    Q_INVOKABLE QString obdScan();
+    Q_INVOKABLE void obdStopScan();
+    Q_INVOKABLE int obdScanLeft() const;
+    Q_INVOKABLE QVariantList obdFound() const;
+    Q_INVOKABLE void requestObdSetup() { emit obdSetupRequested(); }
     int appScale() const { return m_appScale; }
     void setAppScale(int percent);
     int volume() const { return m_volMax > 0 ? qRound(100.0 * m_vol / m_volMax) : 0; }
@@ -108,7 +120,7 @@ public:
     QString helperScript() const;
     bool helperPromptOff() const { return m_promptOff; }
     bool homeSkip() const { return m_homeSkip; }
-    void setHomeSkip(bool on) { if (on != m_homeSkip) { m_homeSkip = on; save(); emit inlineChanged(); } }
+    void setHomeSkip(bool on);       // S3v: also tells the helper whether to make FDC2 the home screen
     void setHelperPromptOff(bool on) { if (on != m_promptOff) { m_promptOff = on; save(); emit inlineChanged(); } }
     bool menuOpen() const { return m_menuOpen; }
     void setMenuOpen(bool on) { if (on != m_menuOpen) { m_menuOpen = on; emit menuOpenChanged(); } }
@@ -147,9 +159,9 @@ public:
     Q_INVOKABLE void setInlineVisible(bool on);
     // Menu > App window > Choose the app: the app window shows its app list (an app inside it covers the window)
     Q_INVOKABLE void requestPick() { emit pickRequested(); }
-    // The setup wizard (HelperSetup.qml): what is done yet {dev, wifi, notify, home} (Developer options on, on Wi-Fi,
-    // FDC2's notification allowed, FDC2 is the home screen app), the Settings screens its buttons open ("home",
-    // "about", "wifi", "notify", "debug"),
+    // The setup wizard (HelperSetup.qml): what is done yet {dev, wifi, notify, home, pad} (Developer options on, on
+    // Wi-Fi, FDC2's notification allowed, FDC2 is the home screen app, FDC2's number pad may float over Settings),
+    // the Settings screens its buttons open ("home", "about", "wifi", "notify", "debug", "pad"),
     // and showing it (the app window was tapped before it was set up, Menu > App window > Set up)
     Q_INVOKABLE QVariantMap setupCheck() const;
     Q_INVOKABLE void openSetting(const QString &what);
@@ -184,6 +196,7 @@ signals:
     void pickRequested();
     void navRequested(const QString &what);
     void setupRequested();
+    void obdSetupRequested();
     void appScaleChanged();
 
 private:
@@ -210,6 +223,7 @@ private:
     QString m_inline = "unavailable", m_inlineError, m_helperStatus;
     int m_boxes = 0;
     bool m_promptOff = false, m_homeSkip = false;
+    qint64 m_fakeScanEnds = 0;          // desktop test only: the pretend adapter search
     int m_appScale = 70;
     bool m_inlineUsed = false;
     bool m_menuOpen = false;                    // an app is shown inside the window (its picture follows the box)

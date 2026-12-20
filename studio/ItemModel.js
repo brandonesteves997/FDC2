@@ -453,9 +453,9 @@ function relevant(o, cat) {
     if (cat === "shiftside" || cat === "shiftqty") return relevant(o, "shift") && !!cl.shift && cl.shift !== "off"
     if (cat === "bglayer") return relevant(o, "bg") && !!cl.bg && cl.bg !== "plain"
     var r = renderer(o), list = (caps[r] || ["depth"]).slice()
-    if (isDialRenderer(r)) list = list.concat(["glass", "vignette", "shimmer", "tilt"])
+    if (isDialRenderer(r)) list = list.concat(["glass", "vignette", "shimmer"])     // S3v: 3D tilt is the item's own (Card tab)
     // S3g: every other gauge type gets the same effects, each cut to the gauge's own shape (bar, upright bar ...)
-    else if (r !== "gforce" && r !== "s_shift") list = list.concat(["glow", "startup", "bg", "texture", "glass", "vignette", "shimmer", "tilt", "depth"]).filter(function (x, i, a) { return a.indexOf(x) === i })
+    else if (r !== "gforce" && r !== "s_shift") list = list.concat(["glow", "startup", "bg", "texture", "glass", "vignette", "shimmer", "depth"]).filter(function (x, i, a) { return a.indexOf(x) === i })
     if (r === "dial") list = list.concat(["trail", "peak"])
     if ((isDialRenderer(r) || r === "barflat" || r === "bar" || r === "s_arc") && o.type === "rpm") list.push("shift")
     return list.indexOf(cat) >= 0

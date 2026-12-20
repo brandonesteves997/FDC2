@@ -14,6 +14,15 @@ package com.fdc2.cluster;
 //      first time, Android may ask "Allow USB debugging?" for FDC2's key: tick Always allow.
 // Fallback: adb over plain TCP on 127.0.0.1:5555 (emulators like BlueStacks, some head units). And from a computer:
 //   adb shell sh /sdcard/Android/data/<package>/files/fdc2-helper.sh
+// S3v, less to do by hand:
+//   - the pairing code goes into FDC2's own number pad floating over Settings (PairPad.java, needs "Display over
+//     other apps"); the notification stays as the backup, pinned until the code is in or Cancel is tapped
+//   - the first time the helper starts it also gives FDC2 its other permissions (Bluetooth, notifications, files,
+//     no battery saving) and makes FDC2 the home screen app (unless the wizard's home screen switch is off)
+//   - root: where the head unit has root, FDC2 starts the helper with it (no Wi-Fi, no pairing)
+//   - where adb asks before letting anyone in (ro.adb.secure=1), it asks adb to listen on 127.0.0.1:5555 after every
+//     restart too (persist.adb.tcp.port), so the helper starts with no Wi-Fi from then on. Many head units refuse
+//     this setting; then nothing changes.
 
 import android.app.Activity;
 import android.app.Notification;
@@ -67,6 +76,7 @@ public class HelperStarter {
     private static final String CHANNEL = "fdc2_pair";
     private static final int NOTE_ID = 4714;
     static final String ACTION_PAIR = "com.fdc2.cluster.PAIR_CODE";
+    static final String ACTION_CANCEL = "com.fdc2.cluster.PAIR_CANCEL";
     private static final String WSS = "android.permission.WRITE_SECURE_SETTINGS";
     private static final String NOTIFY = "android.permission.POST_NOTIFICATIONS";
 
@@ -114,14 +124,23 @@ public class HelperStarter {
         autoTried = true;
         writeScript(ctx);
         watchWifi(ctx);
-        if (paired(ctx) && !AppWindow.helperReady()) start(ctx);
+        if ((paired(ctx) || rootWorked(ctx)) && !AppWindow.helperReady()) start(ctx);
     }
+
+    // S3v: root started the helper before (no pairing needed)
+    static boolean rootWorked(Context ctx) { return prefs(ctx).getBoolean("root_ok", false); }
+
+    // S3v: the wizard's "make FDC2 the home screen" switch; the helper does it when it starts
+    public static void setWantHome(Context ctx, boolean on) { prefs(ctx).edit().putBoolean("want_home", on).apply(); }
+
+    // S3v: adb listens on 127.0.0.1:5555 after every restart (the helper set it once)
+    public static boolean noWifiNeeded(Context ctx) { return rootWorked(ctx) || prefs(ctx).getBoolean("persist_ok", false); }
 
     // S3r: the helper stopped (on some head units it goes when Wi-Fi does): start it again, at most every 8 s.
     // Without Wi-Fi this goes through adb on 127.0.0.1:5555, which FDC2 switches on the first time each start-up.
     private static long lastTry;
     public static void maybeRestart(Context ctx) {
-        if (busy || !paired(ctx) || AppWindow.helperReady()) return;
+        if (busy || !(paired(ctx) || rootWorked(ctx)) || AppWindow.helperReady()) return;
         long now = android.os.SystemClock.elapsedRealtime();
         if (now - lastTry < 8000) return;
         lastTry = now;
@@ -168,8 +187,60 @@ public class HelperStarter {
         });
     }
 
+    // S3v: everything the helper sets up as well, run with adb's (or root's) rights just before it starts:
+    // FDC2's permissions, no battery saving, the home screen (if wanted), and adb on 127.0.0.1:5555 after restarts
+    static String setupLine(Context ctx) {
+        String p = ctx.getPackageName();
+        StringBuilder b = new StringBuilder();
+        for (String perm : new String[] { NOTIFY, "android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN",
+                                          "android.permission.ACCESS_FINE_LOCATION", WSS })
+            b.append("pm grant ").append(p).append(' ').append(perm).append(" 2>/dev/null; ");
+        b.append("appops set ").append(p).append(" MANAGE_EXTERNAL_STORAGE allow 2>/dev/null; ");
+        b.append("appops set ").append(p).append(" SYSTEM_ALERT_WINDOW allow 2>/dev/null; ");
+        b.append("appops set ").append(p).append(" RUN_ANY_IN_BACKGROUND allow 2>/dev/null; ");
+        b.append("dumpsys deviceidle whitelist +").append(p).append(" >/dev/null 2>&1; ");
+        if (prefs(ctx).getBoolean("want_home", true) && !isHome(ctx))
+            b.append("cmd role add-role-holder --user 0 android.app.role.HOME ").append(p).append(" 2>/dev/null || cmd package set-home-activity ")
+             .append(p).append("/org.qtproject.qt.android.bindings.QtActivity >/dev/null 2>&1; ");
+        // only where adb asks before letting anyone in: an open port on a head unit that doesn't ask would let anyone
+        // on the same Wi-Fi control it
+        b.append("if [ \"$(getprop ro.adb.secure)\" = 1 ]; then setprop persist.adb.tcp.port 5555 2>/dev/null; fi; ");
+        b.append("echo FDC2-PERSIST=$(getprop persist.adb.tcp.port); ");
+        return b.toString();
+    }
+
+    private static void notePersist(Context ctx, String out) {
+        boolean ok = out != null && out.contains("FDC2-PERSIST=5555");
+        prefs(ctx).edit().putBoolean("persist_ok", ok).apply();
+        Log.i(TAG, "adb on 127.0.0.1:5555 after restarts: " + (ok ? "yes" : "no (this head unit doesn't allow it)"));
+    }
+
+    // S3v: root, where the head unit has it: starts the helper with no Wi-Fi and no pairing. True if it answered.
+    private static boolean rootStart(Context ctx) {
+        boolean hasSu = false;
+        for (String d : new String[] { "/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su", "/debug_ramdisk/su",
+                                       "/data/adb/magisk/su" })
+            if (new File(d).exists()) { hasSu = true; break; }
+        if (!hasSu) return false;
+        try {
+            status = "Starting the helper with root ...";
+            Process pr = Runtime.getRuntime().exec(new String[] { "su", "-c", setupLine(ctx) + command(ctx) + " sleep 2" });
+            boolean done = Build.VERSION.SDK_INT >= 26 ? pr.waitFor(25, TimeUnit.SECONDS) : pr.waitFor() >= 0;
+            if (!done) { pr.destroy(); return false; }
+            for (int i = 0; i < 40 && !AppWindow.helperReady(); ++i) Thread.sleep(150);
+            if (!AppWindow.helperReady()) return false;
+            prefs(ctx).edit().putBoolean("root_ok", true).apply();
+            Log.i(TAG, "helper started with root");
+            return true;
+        } catch (Throwable e) {
+            Log.i(TAG, "root: " + e);
+            return false;
+        }
+    }
+
     private static String doStart(Context ctx) throws Exception {
         writeScript(ctx);
+        if (rootStart(ctx)) return "";
         boolean turnedOn = wirelessDebugging(ctx, true);
         if (turnedOn) Thread.sleep(2500);                   // give it a moment to come up
         Adb adb = null;
@@ -240,9 +311,9 @@ public class HelperStarter {
             }
             status = "Starting the helper ...";
             // sleep 2: the helper must have left this adb session before it closes, or Android stops it with it
-            String out = shell(adb, "pm grant " + ctx.getPackageName() + " " + WSS + " 2>/dev/null; " + command(ctx)
-                    + " sleep 2; echo FDC2-STARTED; pidof fdc2_helper");
+            String out = shell(adb, setupLine(ctx) + command(ctx) + " sleep 2; echo FDC2-STARTED; pidof fdc2_helper");
             Log.i(TAG, "shell: " + out.trim());
+            notePersist(ctx, out);
             setPaired(ctx, true);
 
             try { adb.disconnect(); } catch (Throwable ignored) {}
@@ -285,7 +356,8 @@ public class HelperStarter {
     }
 
     // ---- the setup wizard (HelperSetup.qml) checks these every second and moves on by itself ----
-    // "dev,wifi,notify,home": 1 or 0 each. dev: Developer options are on. wifi: joined to a Wi-Fi network (any, no
+    // "dev,wifi,notify,home,pad": 1 or 0 each. pad (S3v): FDC2 may show its number pad over Settings.
+    // dev: Developer options are on. wifi: joined to a Wi-Fi network (any, no
     // internet needed). notify: FDC2 may show its pairing notification. home: FDC2 is the home screen app.
     public static String setupState(Context ctx) {
         boolean dev = false, wifi = false;
@@ -306,7 +378,8 @@ public class HelperStarter {
             Log.w(TAG, "setup check, Wi-Fi: " + e);
         }
         boolean notify = Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(NOTIFY) == PackageManager.PERMISSION_GRANTED;
-        return (dev ? "1" : "0") + "," + (wifi ? "1" : "0") + "," + (notify ? "1" : "0") + "," + (isHome(ctx) ? "1" : "0");
+        return (dev ? "1" : "0") + "," + (wifi ? "1" : "0") + "," + (notify ? "1" : "0") + "," + (isHome(ctx) ? "1" : "0")
+               + "," + (PairPad.allowed(ctx) ? "1" : "0");
     }
 
     // FDC2 is the default home screen app (Home brings it back, it starts with the head unit)
@@ -353,6 +426,7 @@ public class HelperStarter {
     public static void openSetting(Context ctx, String what) {
         try {
             if (what.equals("home")) { requestHome(ctx); return; }
+            if (what.equals("pad")) { PairPad.askAllowed(ctx); return; }
             if (what.equals("notify")) {
                 Activity a = AppWindow.activity(ctx);
                 if (a != null && Build.VERSION.SDK_INT >= 33) a.requestPermissions(new String[] { NOTIFY }, 4713);
@@ -374,12 +448,16 @@ public class HelperStarter {
     public static String beginPairing(Context ctx) {
         if (Build.VERSION.SDK_INT < 30) return "Wireless debugging needs Android 11; start it from a computer";
         Activity a = AppWindow.activity(ctx);
-        if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(NOTIFY) != PackageManager.PERMISSION_GRANTED) {
+        boolean pad = PairPad.allowed(ctx);
+        if (!pad && Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(NOTIFY) != PackageManager.PERMISSION_GRANTED) {
             if (a != null) a.requestPermissions(new String[] { NOTIFY }, 4713);
             return "Allow FDC2's notifications, then tap Pair again";
         }
+        // S3v: FDC2's number pad floats over Settings; the notification stays as the backup, pinned until used
+        if (pad) PairPad.show(ctx);
         notice(ctx, "Pair FDC2 with Wireless debugging",
-               "In Wireless debugging tap \"Pair device with pairing code\", then type the code here", true);
+               pad ? "Type the code on FDC2's number pad, or here"
+                   : "In Wireless debugging tap \"Pair device with pairing code\", then type the code here", true);
         try {
             Intent i = new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
             i.putExtra(":settings:fragment_args_key", "toggle_adb_wireless");
@@ -388,7 +466,7 @@ public class HelperStarter {
         } catch (Throwable e) {
             return "Open Settings > Developer options > Wireless debugging yourself";
         }
-        status = "Waiting for the pairing code (in the notification)";
+        status = pad ? "Waiting for the pairing code (on FDC2's number pad)" : "Waiting for the pairing code (in the notification)";
         return "";
     }
 
@@ -401,12 +479,14 @@ public class HelperStarter {
         busy = true;
         status = "Looking for the pairing screen ...";
         notice(app, "FDC2: pairing ...", status, false);
+        PairPad.status(status, false, false);
         work().post(() -> {
             String result;
             try {
                 result = doPair(app, code);
                 if (result.isEmpty()) {
                     notice(app, "FDC2: paired", "Starting the helper ...", false);
+                    PairPad.status("Paired. Starting the app window ...", false, false);
                     result = doStart(app);
                     if (result.isEmpty()) result = "Done: apps now open inside the app window";
                 }
@@ -416,7 +496,10 @@ public class HelperStarter {
             Log.i(TAG, "pair: " + result);
             status = result.startsWith("Done") ? "" : result;
             busy = false;
-            notice(app, "FDC2", result, !result.startsWith("Done"));
+            boolean ok = result.startsWith("Done");
+            notice(app, "FDC2", result, !ok);
+            PairPad.status(result, ok, !ok && (result.contains("6 digits") || result.contains("efused")));
+            if (ok) work().postDelayed(() -> backToFdc2(app), 1500);      // S3v: straight back, Settings closes behind
         });
     }
 
@@ -443,6 +526,25 @@ public class HelperStarter {
         return "";
     }
 
+    // S3v: the number pad's or the notification's Cancel
+    public static void cancelPairing(Context ctx) {
+        PairPad.hide();
+        try { ((NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(NOTE_ID); } catch (Throwable ignored) { }
+        if (!busy) status = "";
+    }
+
+    // brings FDC2 back in front of Settings
+    static void backToFdc2(Context ctx) {
+        try {
+            Intent i = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+            if (i == null) return;
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            ctx.startActivity(i);
+        } catch (Throwable e) {
+            Log.w(TAG, "back to FDC2: " + e);
+        }
+    }
+
     // ---- the notification (with a box for the code) ----
     static void notice(Context ctx, String title, String text, boolean askCode) {
         try {
@@ -453,6 +555,8 @@ public class HelperStarter {
                     .setContentText(text)
                     .setStyle(new Notification.BigTextStyle().bigText(text))
                     .setPriority(Notification.PRIORITY_HIGH)
+                    .setOngoing(askCode)                       // S3v: pinned at the top until the code is in or Cancel
+                    .setOnlyAlertOnce(false)
                     .setAutoCancel(!askCode);
             if (Build.VERSION.SDK_INT >= 26) {               // Android 8+: notifications need a channel
                 Class<?> ch = Class.forName("android.app.NotificationChannel");
@@ -467,6 +571,9 @@ public class HelperStarter {
                 int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? 0x02000000 /* FLAG_MUTABLE */ : 0);
                 PendingIntent pi = PendingIntent.getBroadcast(ctx, 1, i, fl);
                 b.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_edit, "Enter code", pi).addRemoteInput(in).build());
+                PendingIntent cx = PendingIntent.getBroadcast(ctx, 2, new Intent(ctx, PairReceiver.class).setAction(ACTION_CANCEL),
+                        PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? 0x04000000 /* FLAG_IMMUTABLE */ : 0));
+                b.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", cx).build());
             }
             nm.notify(NOTE_ID, b.build());
         } catch (Throwable e) {
@@ -476,6 +583,7 @@ public class HelperStarter {
 
     public static class PairReceiver extends BroadcastReceiver {
         @Override public void onReceive(Context ctx, Intent intent) {
+            if (ACTION_CANCEL.equals(intent.getAction())) { cancelPairing(ctx); return; }
             Bundle r = RemoteInput.getResultsFromIntent(intent);
             CharSequence code = r != null ? r.getCharSequence("code") : null;
             if (code != null) pairWithCode(ctx, code.toString());

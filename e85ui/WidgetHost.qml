@@ -1,4 +1,5 @@
 import QtQuick
+import "Tilt.js" as Tilt
 
 // One cell of a region: draws the card and loads the right widget for cfg.type.
 // In Edit Layout mode a layer on top blocks the widget: TAP the card to choose
@@ -24,9 +25,22 @@ Item {
     readonly property bool hasCardLayers: !!(fx.cpat || fx.ctex || fx.cfin || fx.cglow || fx.cglass || fx.cvig || fx.cshim)
     // S3g: the card's own start-up ("" none | fade | grow | drop) and 3D tilt (degrees: left / right, up / down)
     readonly property string cardStart: fx.cstart || ""
-    // the same lean as a gauge's own 3D tilt (Style tab): left or right
-    readonly property real cardTiltDeg: Number(fx.ctiltdeg) > 0 ? Number(fx.ctiltdeg) : 16               // S3t: how far it leans
-    readonly property real cardTiltY: fx.ctilt === "left" ? -cardTiltDeg : (fx.ctilt === "right" ? cardTiltDeg : 0)
+    // S3v: the card no longer tilts on its own: the whole item does (below), so this stays 0
+    readonly property real cardTiltY: 0
+    // S3v: 3D tilt for every item, around its centre: turn left/right and tilt up/down (Card tab > 3D tilt; Tilt.js).
+    // Not the app window: the apps shown in it can't lean with it.
+    readonly property var tiltA: cfg.type === "carplay" ? [0, 0] : Tilt.angles(cfg)
+    readonly property bool tilted: tiltA[0] !== 0 || tiltA[1] !== 0
+    readonly property real tiltPad: Math.max(4, Math.min(width, height) * 0.06)
+    // drawn flat first, then leaned, so its edges stay smooth (a clear margin round it, squeezed back to size)
+    layer.enabled: tilted
+    layer.smooth: true
+    layer.sourceRect: Qt.rect(-tiltPad, -tiltPad, width + 2 * tiltPad, height + 2 * tiltPad)
+    transform: tilted ? [tiltFit, tiltM] : []
+    Scale { id: tiltFit; origin.x: host.width / 2; origin.y: host.height / 2
+            xScale: host.width > 0 ? (host.width + 2 * host.tiltPad) / host.width : 1
+            yScale: host.height > 0 ? (host.height + 2 * host.tiltPad) / host.height : 1 }
+    Matrix4x4 { id: tiltM; matrix: Tilt.matrix(Qt, host.width, host.height, host.tiltA[0], host.tiltA[1]) }
     property real cardOp: 1
     property real cardSc: 1
     property real cardDy: 0

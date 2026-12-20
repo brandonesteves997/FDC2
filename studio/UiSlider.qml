@@ -37,10 +37,32 @@ Item {
             anchors.fill: parent; anchors.topMargin: -8; anchors.bottomMargin: -8; anchors.leftMargin: -12; anchors.rightMargin: -12
             preventStealing: true
             cursorShape: Qt.PointingHandCursor
-            function at(mx) { return Math.max(0, Math.min(1, mx / track.width)) }
-            onPressed: (mouse) => { sl.dragV = at(mouse.x); sl.moved(sl.dragV) }
-            onPositionChanged: (mouse) => { if (pressed) { var v = at(mouse.x); if (Math.abs(v - sl.dragV) > 0.0005) { sl.dragV = v; sl.moved(v) } } }
-            onReleased: (mouse) => { sl.dragV = at(mouse.x); sl.released(sl.dragV) }
+            // S3u: calmer sliders. Grabbing the knob no longer makes it jump to the pointer: it moves by how far you
+            // drag (a tap on the track still goes there). Hold Shift for fine moves (a fifth of the speed).
+            // Ctrl + mouse wheel steps it 1 % (Ctrl + Shift: 0.2 %); the wheel alone scrolls the panel as normal.
+            property real lastX: 0
+            function at(mx) { return Math.max(0, Math.min(1, (mx - 12) / track.width)) }      // 12: the grab margin
+            onPressed: (mouse) => {
+                var knobX = sl.shown * track.width + 12
+                sl.dragV = Math.abs(mouse.x - knobX) <= 16 ? sl.shown : at(mouse.x)     // on the knob: stay put
+                lastX = mouse.x
+                sl.moved(sl.dragV)
+            }
+            onPositionChanged: (mouse) => {
+                if (!pressed) return
+                var fine = (mouse.modifiers & Qt.ShiftModifier) ? 0.2 : 1
+                var v = Math.max(0, Math.min(1, sl.dragV + (mouse.x - lastX) / track.width * fine))
+                lastX = mouse.x
+                if (Math.abs(v - sl.dragV) > 0.0002) { sl.dragV = v; sl.moved(v) }
+            }
+            onReleased: sl.released(sl.dragV)
+            onWheel: (wheel) => {
+                if (!(wheel.modifiers & Qt.ControlModifier)) { wheel.accepted = false; return }
+                var stepV = (wheel.modifiers & Qt.ShiftModifier) ? 0.002 : 0.01
+                var d = (wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.angleDelta.x) > 0 ? stepV : -stepV
+                var v = Math.max(0, Math.min(1, sl.shown + d))
+                sl.moved(v); sl.released(v)
+            }
         }
     }
 }

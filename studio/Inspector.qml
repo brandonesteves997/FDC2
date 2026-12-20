@@ -5,6 +5,7 @@ import "ItemModel.js" as M
 import "HelpText.js" as H
 import "qrc:/E85/ZcSlots.js" as Z
 import "qrc:/E85/GaugeLayers.js" as GL
+import "qrc:/E85/Tilt.js" as Tilt
 
 // Settings panel (S2), right of the canvas.
 // With an item selected: a toolbar, a live preview, then tabs (Layout, Style, Shape, Text, Colours, Data) showing
@@ -45,6 +46,19 @@ Rectangle {
     onPtsOnScreenChanged: savedNote = ""
     readonly property bool adjSmooth: item !== null && item.shapeadj !== undefined && item.shapeadj !== null && item.shapeadj.smooth === true
     function adjWith(pts) { var a = { pts: pts }; if (adjSmooth) a.smooth = true; return a }
+    // S3v: a shape point being dragged (Card tab or on screen). Only the dots and the outline follow the pointer on
+    // every move; the item's own preview (the whole panel and the card drawn again) catches up 5 times a second, and
+    // the shape is kept when the dot is let go. Before, every pointer move redrew all of it, which got slow with
+    // many points.
+    property var ptsDrag: null
+    property bool ptsDirty: false
+    function ptsMove(p) { ptsDrag = p; ptsDirty = true }
+    function ptsDone(p) { ptsPush.stop(); ptsDrag = null; ptsDirty = false; tryProps = null; put({ shapeadj: adjWith(p) }) }
+    Timer {
+        id: ptsPush
+        interval: 200; repeat: true; running: ins.ptsDrag !== null
+        onTriggered: if (ins.ptsDirty && ins.ptsDrag) { ins.ptsDirty = false; ins.tryProps = { shapeadj: ins.adjWith(ins.ptsDrag) } }
+    }
     // the outline through the points (fractions), straight or smooth: the same curve the card draws (ShapeCard)
     function tracePts(c, p, w, h, smooth) {
         var n = Math.floor(p.length / 2)
@@ -788,12 +802,6 @@ Rectangle {
                                 onPicked: (k) => { var d = M.partDefault[modelData.key] || ""; ins.setCl(modelData.key, k === d ? "" : k) }
                             }
                         }
-                        // S3t: how far the gauge leans (3D tilt)
-                        UiSlider { visible: ed.row.key === "tilt" && ed.partOn; width: ed.width; label: "Tilt amount"; tip: H.tip("tiltamount")
-                                   readonly property real cur: Number(ins.cl().tiltdeg) > 0 ? Number(ins.cl().tiltdeg) : 16
-                                   value: (cur - 2) / 43; valueText: Math.round(cur) + "°"
-                                   onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "tiltdeg", Math.round(2 + x * 43)) }
-                                   onReleased: (x) => { ins.tryProps = null; var v = Math.round(2 + x * 43); ins.setCl("tiltdeg", v === 16 ? "" : v) } }
                         // S3k: the shift lights' own settings (only once they are on)
                         Column {
                             id: shiftBox
@@ -1672,20 +1680,6 @@ Rectangle {
                           current: ins.cl().brim || M.btnRims[0].k; onPicked: (k) => ins.setCl("brim", k === M.btnRims[0].k ? "" : k) }
             }
             UiSection {
-                id: ctlFx_btilt
-                title: "3D tilt"; tip: H.tip("btneffects")
-                shown: ins.isTab("style") && ins.type === "controls"
-                note: M.nameIn(M.btnTilts, ins.cl().btilt || "", "Off")
-                UiTiles { tip: H.tip("btneffects"); columns: 2
-                          options: !(ctlFx_btilt.open && ins.type === "controls") ? [] : M.btnTilts.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "btilt", g.k) }) } })
-                          current: ins.cl().btilt || M.btnTilts[0].k; onPicked: (k) => { var c = M.with1(ins.cl(), "btilt", k === M.btnTilts[0].k ? "" : k); delete c.btiltdeg; ins.put({ cluster: c }) } }
-                UiSlider { visible: (ins.cl().btilt || "off") !== "off"; width: parent.width; label: "Tilt amount"; tip: H.tip("tiltamount")
-                           readonly property real cur: Number(ins.cl().btiltdeg) > 0 ? Number(ins.cl().btiltdeg) : (ins.cl().btilt === "strong" ? 28 : 14)
-                           value: (cur - 2) / 48; valueText: Math.round(cur) + "°"
-                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "btiltdeg", Math.round(2 + x * 48)) }
-                           onReleased: (x) => { ins.tryProps = null; ins.setCl("btiltdeg", Math.round(2 + x * 48)) } }
-            }
-            UiSection {
                 id: ctlFx_bstart
                 title: "Start-up"; tip: H.tip("btneffects")
                 shown: ins.isTab("style") && ins.type === "controls"
@@ -1725,6 +1719,8 @@ Rectangle {
                            valueText: Math.round((ins.cl().zc_intensity !== undefined ? Number(ins.cl().zc_intensity) : 1) * 100) + " %"
                            onMoved: (v) => ins.tryProps = { cluster: M.with1(ins.cl(), "zc_intensity", Math.round(v * 40) / 20) }
                            onReleased: (v) => { var x = Math.round(v * 40) / 20; ins.tryProps = null; ins.setCl("zc_intensity", Math.abs(x - 1) < 0.01 ? "" : x) } }
+                // S3u: everything in the scene at once (each item keeps its own place inside it)
+                PlaceSliders { insp: ins; slotKey: "scene"; title: "Position and size (everything)" }
             }
             // one section for each of Model, Ground, Edging, Prop 1, Prop 2, FX 1 and FX 2; each can be stacked up to 5 times
             Repeater {
@@ -1891,7 +1887,7 @@ Rectangle {
                     Rectangle {
                         id: ptsBox
                         width: parent.width; height: Math.min(150, width / Math.max(0.5, ins.itemAspect)); color: S.bg; radius: S.radius
-                        readonly property var pts: ins.item ? (ins.tryProps && ins.tryProps.shapeadj ? ins.tryProps.shapeadj.pts : M.shapeNorm(ins.item, ins.itemAspect)) : []
+                        readonly property var pts: ins.item ? (ins.ptsDrag ? ins.ptsDrag : ins.tryProps && ins.tryProps.shapeadj ? ins.tryProps.shapeadj.pts : M.shapeNorm(ins.item, ins.itemAspect)) : []
                         property real gx: -1                    // S3e: guide lines while a dot lines up with another (fractions; -1 = none)
                         property real gy: -1
                         Canvas {
@@ -1932,8 +1928,8 @@ Rectangle {
                                         ptsBox.gx = r.gx; ptsBox.gy = r.gy
                                         return r.pts
                                     }
-                                    onPositionChanged: (m) => { if (pressed) ins.tryProps = { shapeadj: ins.adjWith(moveTo(m)) } }
-                                    onReleased: (m) => { var f = moveTo(m); ptsBox.gx = -1; ptsBox.gy = -1; ins.tryProps = null; ins.put({ shapeadj: ins.adjWith(f) }) }
+                                    onPositionChanged: (m) => { if (pressed) ins.ptsMove(moveTo(m)) }
+                                    onReleased: (m) => { var f = moveTo(m); ptsBox.gx = -1; ptsBox.gy = -1; ins.ptsDone(f) }
                                 }
                             }
                         }
@@ -2053,12 +2049,69 @@ Rectangle {
             }
             UiSection {
                 id: ctiltSec
+                // S3v: 3D tilt for every item (not only the card), always around its centre: two sliders, up to
+                // practically edge-on. Not for the app window (apps can't lean with it).
                 title: "3D tilt"
                 tip: H.tip("cardtilt")
-                shown: ins.isTab("shape") && ins.cardOn
-                note: M.nameIn(M.cardTilts, "" + (ins.fxOf(ins.item).ctilt || ""), "Off")
-                CardPart { key: "ctilt"; opts: M.cardTilts; tip: H.tip("cardtilt"); open: ctiltSec.open }
-                FxSlider { visible: !!ins.fxOf(ins.item).ctilt; label: "Tilt amount"; tip: H.tip("tiltamount"); key: "ctiltdeg"; lo: 2; hi: 45; d: 16; dec: 0; mul: 1; suffix: "°" }
+                shown: ins.isTab("shape") && ins.type !== "carplay"
+                readonly property var ang: ins.item ? Tilt.angles(ins.item) : [0, 0]
+                note: ang[0] === 0 && ang[1] === 0 ? "Off" : Math.round(ang[0]) + "° / " + Math.round(ang[1]) + "°"
+                Repeater {
+                    model: [{ k: "tiltlr", i: 0, n: "Turn left / right" }, { k: "tiltud", i: 1, n: "Tilt up / down" }]
+                    Row {
+                        id: trow
+                        required property var modelData
+                        width: parent ? parent.width : 280
+                        spacing: S.sp1
+                        readonly property real now: ctiltSec.ang[modelData.i]
+                        // the other angle as it is now, so an older theme's tilt is kept when this one changes
+                        function both(v) { var o = {}; o.tiltlr = modelData.i === 0 ? v : ctiltSec.ang[0]; o.tiltud = modelData.i === 1 ? v : ctiltSec.ang[1]; return o }
+                        function fxWith(v) {
+                            var f = M.with1(M.with1(ins.fxOf(ins.item), "tiltlr", both(v).tiltlr), "tiltud", both(v).tiltud)
+                            delete f.ctilt; delete f.ctiltdeg
+                            return f
+                        }
+                        function save(v) {
+                            v = Math.round(Math.max(-Tilt.MAX, Math.min(Tilt.MAX, v)))
+                            var f = fxWith(v)
+                            if (f.tiltlr === 0) delete f.tiltlr
+                            if (f.tiltud === 0) delete f.tiltud
+                            var p = { fx: f }
+                            var c = ins.cl()                          // an older theme's gauge or button tilt: now in the item's own
+                            if (c && (c.tilt !== undefined || c.tiltdeg !== undefined || c.btilt !== undefined || c.btiltdeg !== undefined)) {
+                                c = JSON.parse(JSON.stringify(c)); delete c.tilt; delete c.tiltdeg; delete c.btilt; delete c.btiltdeg
+                                p.cluster = c
+                            }
+                            ins.put(p)
+                        }
+                        UiSlider {
+                            width: parent.width - 2 * (S.ctrlH + S.sp1)
+                            label: trow.modelData.n; tip: H.tip("cardtilt")
+                            value: (trow.now + Tilt.MAX) / (2 * Tilt.MAX)
+                            valueText: Math.round(trow.now) + "°"
+                            function at(x) { var v = Math.round(-Tilt.MAX + x * 2 * Tilt.MAX); return Math.abs(v) <= 1 ? 0 : v }   // a little catch at straight
+                            onMoved: (x) => ins.tryProps = { fx: trow.fxWith(at(x)) }
+                            onReleased: (x) => { ins.tryProps = null; trow.save(at(x)) }
+                        }
+                        UiButton { anchors.bottom: parent.bottom; width: S.ctrlH; icon: "\u2212"; tip: "One degree less"; onClicked: trow.save(trow.now - 1) }
+                        UiButton { anchors.bottom: parent.bottom; width: S.ctrlH; icon: "+"; tip: "One degree more"; onClicked: trow.save(trow.now + 1) }
+                    }
+                }
+                UiButton {
+                    visible: ctiltSec.ang[0] !== 0 || ctiltSec.ang[1] !== 0
+                    label: "Straight again"; tip: H.tip("cardtilt")
+                    onClicked: trowReset()
+                    function trowReset() {
+                        var f = M.with1(M.with1(ins.fxOf(ins.item), "tiltlr", ""), "tiltud", "")
+                        delete f.ctilt; delete f.ctiltdeg
+                        var p = { fx: f }, c = ins.cl()
+                        if (c && (c.tilt !== undefined || c.tiltdeg !== undefined || c.btilt !== undefined || c.btiltdeg !== undefined)) {
+                            c = JSON.parse(JSON.stringify(c)); delete c.tilt; delete c.tiltdeg; delete c.btilt; delete c.btiltdeg
+                            p.cluster = c
+                        }
+                        ins.put(p)
+                    }
+                }
             }
             UiSection {
                 id: cpicSec

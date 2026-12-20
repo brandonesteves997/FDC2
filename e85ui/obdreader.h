@@ -39,6 +39,9 @@ class ObdReader : public QObject
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)          // in words, for the menu
     Q_PROPERTY(bool connected READ connected NOTIFY statusChanged)       // the car is answering
     Q_PROPERTY(QString protocol READ protocol NOTIFY statusChanged)      // the car's OBD protocol, in words
+    // S3v: how far it got, for the OBD setup wizard: 0 off, 1 reaching the adapter, 2 setting it up, 3 asking the car,
+    // 4 reading
+    Q_PROPERTY(int stage READ stage NOTIFY statusChanged)
     Q_PROPERTY(double rate READ rate NOTIFY statusChanged)               // readings a second the car is giving
     Q_PROPERTY(QStringList polled READ polled NOTIFY statusChanged)      // the readings being asked for now
 
@@ -49,6 +52,7 @@ public:
     QString status() const { return m_status; }
     bool connected() const { return m_state == Polling; }
     QString protocol() const { return m_protocol; }
+    int stage() const { return int(m_state); }
     double rate() const { return m_rate; }
     QStringList polled() const;
 
@@ -67,6 +71,7 @@ public:
 
     Q_INVOKABLE void readCodes();       // fault codes, now
     Q_INVOKABLE void clearCodes();      // clears the codes and turns the engine light off (the car's own reset)
+    Q_INVOKABLE void reconnect();       // S3v: the OBD setup wizard's Try again: the same adapter, from the start
 
     // decoding, shared with the self test
     static QStringList hexBytes(const QString &reply, const QString &header);   // the data bytes after a reply's header ("410C" ...)

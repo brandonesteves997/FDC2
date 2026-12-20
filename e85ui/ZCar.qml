@@ -173,6 +173,7 @@ WidgetBase {
     // Placement: every slot can be moved, turned and resized on the widget, from the widget's centre point (the ground
     // under the middle of the car). The theme's values first, else the item's own default (its model.json "place").
     readonly property var placeModel: Z.place(zcl, zov, "model", modelItem)
+    readonly property var scenePlace: Z.place(zcl, zov, "scene", null)        // S3u: the whole scene together
     readonly property var placeGround: Z.place(zcl, zov, "ground", groundItem)
     readonly property var placeEdging: Z.place(zcl, zov, "edging", edgingItem)
     readonly property var placeProp1Left: Z.place(zcl, zov, "prop1_left", prop1Item)

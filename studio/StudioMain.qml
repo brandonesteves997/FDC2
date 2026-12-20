@@ -896,6 +896,26 @@ Window {
         }
         Connections { target: win; function onRealSizeChanged() { canvasArea.zoom = 1 } }
 
+        // S3v: middle button: hold and drag anywhere on the canvas to move the view round a zoomed screen (the items
+        // stay where they are); the wheel zooms anywhere on it. Sits above everything (also while editing shape points
+        // on screen, which used to swallow both) but takes only the middle button and the wheel: left and right
+        // clicks, hovering and dragging items go straight through.
+        MouseArea {
+            id: panMa
+            x: canvasFlick.x; y: canvasFlick.y; width: canvasFlick.width; height: canvasFlick.height
+            z: 100
+            acceptedButtons: Qt.MiddleButton
+            hoverEnabled: false
+            property real mx: 0; property real my: 0; property real cx: 0; property real cy: 0
+            onPressed: (m) => { mx = m.x; my = m.y; cx = canvasFlick.contentX; cy = canvasFlick.contentY }
+            onPositionChanged: (m) => {
+                if (!pressed) return
+                canvasFlick.contentX = Math.max(0, Math.min(canvasFlick.contentWidth - canvasFlick.width, cx - (m.x - mx)))
+                canvasFlick.contentY = Math.max(0, Math.min(canvasFlick.contentHeight - canvasFlick.height, cy - (m.y - my)))
+            }
+            onWheel: (w) => canvasArea.zoomAt(w.x, w.y, w.angleDelta.y > 0 ? 1.15 : 1 / 1.15)
+        }
+
         Flickable {
             id: canvasFlick
             x: 24; y: 24; width: canvasArea.availW; height: canvasArea.availH
@@ -1500,13 +1520,15 @@ Window {
                         readonly property real bw: r ? r.w * overlay.sw : 1
                         readonly property real bh: r ? r.h * overlay.sh : 1
                         readonly property var c: ({ x: bx + bw / 2, y: by + bh / 2 })
-                        readonly property var pts: on ? (inspector.tryProps && inspector.tryProps.shapeadj ? inspector.tryProps.shapeadj.pts
+                        readonly property var pts: on ? (inspector.ptsDrag ? inspector.ptsDrag : inspector.tryProps && inspector.tryProps.shapeadj ? inspector.tryProps.shapeadj.pts
                                                                                                              : M.shapeNorm(inspector.item, inspector.itemAspect)) : []
                         property real gx: -1                   // guide lines (fractions of the item box; -1 = none)
                         property real gy: -1
                         function toScreen(fx, fy) { return overlay.turn(bx + fx * bw, by + fy * bh, c, rot) }
                         function toFrac(px, py) { var p = overlay.turn(px, py, c, -rot); return { x: (p.x - bx) / bw, y: (p.y - by) / bh } }
-                        // other items' edges and centres as lines inside this item's box
+                        // other items' edges and centres as lines inside this item's box (worked out once per drag)
+                        property var exX: []
+                        property var exY: []
                         function extra(axis) {
                             var t = overlay.targets(axis, win.selId), out = []
                             for (var i = 0; i < t.length; ++i) out.push(axis === "x" ? (t[i] - r.x) / r.w : (t[i] - r.y) / r.h)
@@ -1547,12 +1569,13 @@ Window {
                                     function moveTo(m) {
                                         var p = mapToItem(ptsLayer, m.x, m.y), f = ptsLayer.toFrac(p.x, p.y)
                                         var res = inspector.snapPt(ptsLayer.pts, sdot.index, f.x, f.y, 7 / Math.max(1, ptsLayer.bw), 7 / Math.max(1, ptsLayer.bh),
-                                                                   ptsLayer.extra("x"), ptsLayer.extra("y"))
+                                                                   ptsLayer.exX, ptsLayer.exY)
                                         ptsLayer.gx = res.gx; ptsLayer.gy = res.gy
                                         return res.pts
                                     }
-                                    onPositionChanged: (m) => { if (pressed) inspector.tryProps = { shapeadj: inspector.adjWith(moveTo(m)) } }
-                                    onReleased: (m) => { var f = moveTo(m); ptsLayer.gx = -1; ptsLayer.gy = -1; inspector.tryProps = null; inspector.put({ shapeadj: inspector.adjWith(f) }) }
+                                    onPressed: { ptsLayer.exX = ptsLayer.extra("x"); ptsLayer.exY = ptsLayer.extra("y") }
+                                    onPositionChanged: (m) => { if (pressed) inspector.ptsMove(moveTo(m)) }
+                                    onReleased: (m) => { var f = moveTo(m); ptsLayer.gx = -1; ptsLayer.gy = -1; inspector.ptsDone(f) }
                                 }
                             }
                         }
@@ -1692,7 +1715,7 @@ Window {
                   + (prof.width_mm || 0) + " x " + (prof.height_mm || 0) + " mm  ·  "
                   + (win.realSize ? "Real size (monitor " + Screen.pixelDensity.toFixed(2) + " px/mm, so check with a ruler)"
                                   : "Fit " + Math.round(canvasArea.k * 100) + " %")
-                  + (Math.abs(canvasArea.zoom - 1) > 0.01 ? "  ·  zoomed " + Math.round(canvasArea.zoom * 100) + " % (wheel to zoom, Fit to go back)" : "")
+                  + (Math.abs(canvasArea.zoom - 1) > 0.01 ? "  ·  zoomed " + Math.round(canvasArea.zoom * 100) + " % (wheel to zoom, hold the middle button and drag to move round, Fit to go back)" : "")
         }
     }
 

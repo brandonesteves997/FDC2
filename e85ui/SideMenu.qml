@@ -965,7 +965,7 @@ Item {
         if (cat === "bglayer") return clusterRelevant("bg") && !!wCl.bg && wCl.bg !== "plain"
         var r = clRenderer(), list = (caps[r] || ["depth"]).slice()
         var isDial = r === "dial" || r === "artDial" || r === "artShape" || r === "wing" || r === "arc" || r === "twin" || r === "step"
-        if (isDial) list = list.concat(["glass", "vignette", "shimmer", "tilt"])
+        if (isDial) list = list.concat(["glass", "vignette", "shimmer"])
         if (r === "dial") list = list.concat(["trail", "peak"])
         if (r === "dial" || r === "artDial" || r === "artShape" || r === "wing" || r === "arc" || r === "twin" || r === "step" || r === "barflat" || r === "bar")
             if (wType === "rpm") list.push("shift")
@@ -1337,6 +1337,8 @@ Item {
             }
             if (onAndroid && k === "datasrc" && Apps.carData === "obd") {      // OBD-II: which adapter
                 add("head", "OBD-II ADAPTER", "", "", "")
+                add("action", "Connect an adapter step by step", "obc", "obdwizard",
+                    Obd.connected ? "Connected: " + optLabel("obdbt") : "Find it, connect and check the car answers")
                 add("page", "OBD adapter", "obc", "o_obdlink", "Now: " + optLabel("obdlink"))
                 if (Apps.obdLink === "usb")
                     add("page", "USB adapter", "obc", "o_obdusb", "Now: " + optLabel("obdusb"))
@@ -1351,8 +1353,9 @@ Item {
                 }
             }
             if (onAndroid && k === "obdbt") {
-                add("head", "PAIR THE ADAPTER IN BLUETOOTH FIRST (CODE IS USUALLY 1234 OR 0000)", "", "", "")
-                add("action", "Bluetooth settings", "phone", "bt", "Pair a new adapter")
+                add("head", "NOT LISTED? FIND IT STEP BY STEP (BLUETOOTH LE ADAPTERS LIKE THE CARISTA EVO TOO)", "", "", "")
+                add("action", "Find adapters", "obc", "obdwizard", "Classic and Bluetooth LE")
+                add("action", "Bluetooth settings", "phone", "bt", "Pair a classic adapter (code usually 1234 or 0000)")
             }
             if (onAndroid && k === "obdlink" && Apps.obdLink === "usb") {     // USB: which kind
                 add("head", "USB", "", "", "")
@@ -1809,7 +1812,10 @@ Item {
         case "mlayout": Config.setMenuLayout(v); break
         case "iconpack": Theme.setLookValue("icon_pack", v); break     // S2: stored in the theme
         case "reduce": Config.setReduceMotion(v); break
-        case "datasrc": Apps.setCarData(v); Qt.callLater(refillKeep); break     // OBD shows its adapter rows
+        case "datasrc": Apps.setCarData(v); Qt.callLater(refillKeep)          // OBD shows its adapter rows
+                        // S3v: OBD-II with no adapter yet: straight to the step-by-step wizard
+                        if (v === "obd" && onAndroid && Apps.obdLink === "bt" && Apps.obdDevice === "") { close(); Apps.requestObdSetup() }
+                        break
         case "obdlink": Apps.setObdLink(v); Qt.callLater(refillKeep); break     // USB shows its own row
         case "obdusb": Apps.setObdUsb(v); break
         case "obdbt": { var bn = ""; for (var bi = 0; bi < btList.length; ++bi) if (btList[bi].address === v) bn = btList[bi].name
@@ -1980,6 +1986,9 @@ Item {
         case "sndset": return "Opens Android's sound settings in the app window: ringtone, alarm and notification volumes."
         case "demo": return "Plays a 3-minute drive on this theme: a minute on a B road, a minute on the motorway and a minute on a twisty road. Only what your car data source gives moves (on OBD-II most lamps stay grey). It goes back to the car by itself at the end, or tap again to stop."
         case "obdcodes": return "Asks the engine computer for its stored fault codes and shows them with their meaning."
+        case "obdwizard": return "Opens the OBD setup, one step at a time: plug the adapter in, turn on Bluetooth, choose "
+                                 + "your adapter from a search (classic and Bluetooth LE ones, like the Carista EVO), then "
+                                 + "FDC2 checks it can reach the adapter and that the car answers."
         case "exithu": return "Opens the head unit's own home screen. Press Home to come back to FDC2."
         case "bt": return "Opens Android's Bluetooth settings in the app window. Pair your OBD adapter there, or connect a "
                           + "phone. Tap the app window afterwards to bring your app back."
@@ -2269,6 +2278,7 @@ Item {
         if (a === "obdcodes") { Obd.readCodes(); toastShow(Vehicle.dtcs.length ? Vehicle.dtcs.map(function(d) { return d.code + " " + d.text }).join("\n") : "No fault codes stored"); return }
         if (a === "demo") { if (Demo.demo) Demo.stopDemo(); else { Demo.startDemo(); close() } return }
         if (a === "hsetup") { close(); Apps.requestSetup(); return }
+        if (a === "obdwizard") { close(); Apps.requestObdSetup(); return }
         if (a === "hpair") { var pe = Apps.pairHelper(); if (pe !== "") toastShow(pe); else close(); return }
         if (a === "hpc") return
         if (a === "inlinecheck") { Apps.updateInline(); fill(); return }
