@@ -872,6 +872,27 @@ function colourRoles(o, models) {
     })
 }
 
+// S3v: the Colours tab's drop-downs: which part each colour belongs to
+var colourGroups = [ { g: "card", n: "Card" }, { g: "face", n: "Face and pattern" }, { g: "needle", n: "Needle" },
+                     { g: "fill", n: "Fill, bar and scale" }, { g: "text", n: "Text and numbers" }, { g: "warn", n: "Warnings" },
+                     { g: "glow", n: "Glow" }, { g: "shift", n: "Shift lights" }, { g: "accent", n: "Highlights" },
+                     { g: "lamps", n: "Lamps" }, { g: "line", n: "Line" }, { g: "model", n: "Model" }, { g: "other", n: "Other" } ]
+function colourGroup(k, type) {
+    switch (k) {
+    case "card": case "cardBorder": return "card"
+    case "pattern": case "patSky": case "patSun": return "face"
+    case "needle": case "needleHub": return "needle"
+    case "infill": case "track": case "artFrom": case "artTo": return "fill"
+    case "dialText": case "text": case "gaugeLabels": case "artNums": case "dimText": return "text"
+    case "warningZone": case "redZone": return "warn"
+    case "glow": return "glow"
+    case "shLow": case "shMid": case "shHigh": case "shFlash": return "shift"
+    case "accent": return "accent"
+    case "lampOff": return "lamps"
+    }
+    return type === "zcar" ? "model" : "other"
+}
+
 // ------------------------------------------------------------------ Z4 car
 // ------------------------------------------------------------------ flip (the gauge runs the other way)
 // Flip mirrors the drawn gauge (numbers stay readable). Named for what this gauge does.

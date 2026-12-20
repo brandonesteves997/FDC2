@@ -12,6 +12,9 @@
 #include <QDateTime>
 #include <QMap>
 #include <QImage>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QColor>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -1378,4 +1381,34 @@ void StudioBackend::deleteCustomShape(int index)
     m_customShapes.removeAt(index);
     writeCustomShapes();
     emit customShapesChanged();
+}
+
+// ---- S3v: the pipette ----
+void StudioBackend::startPipette(QObject *anyItem)
+{
+    auto *item = qobject_cast<QQuickItem *>(anyItem);
+    QQuickWindow *w = item ? item->window() : nullptr;
+    if (!w)
+        return;
+    m_pipetteImg = w->grabWindow();                  // the window as it is now, before the pipette's cover shows
+    m_pipetteK = w->width() > 0 ? double(m_pipetteImg.width()) / w->width() : 1;   // screen scaling (125 % ...)
+    m_pipetteOn = !m_pipetteImg.isNull();
+    emit pipetteChanged();
+}
+
+QString StudioBackend::colourAt(double x, double y) const
+{
+    if (m_pipetteImg.isNull())
+        return QString();
+    const int px = qBound(0, int(x * m_pipetteK), m_pipetteImg.width() - 1);
+    const int py = qBound(0, int(y * m_pipetteK), m_pipetteImg.height() - 1);
+    return QColor(m_pipetteImg.pixel(px, py)).name(QColor::HexRgb).toUpper();
+}
+
+void StudioBackend::endPipette(const QString &colour)
+{
+    m_pipetteOn = false;
+    m_pipetteImg = QImage();
+    emit pipetteChanged();
+    emit pipetted(colour);
 }

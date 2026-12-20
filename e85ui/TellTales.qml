@@ -1,5 +1,6 @@
 import QtQuick
 import "TelltaleArt.js" as TA
+import "LampFit.js" as LF
 
 // OEM-style warning symbols, nearly invisible until lit.
 // S2: the symbols come from the project's fixed warning-lamp set (assets/telltales, e85-telltales, ISO 2575 shapes)
@@ -31,16 +32,7 @@ WidgetBase {
     readonly property real fw: look === "chip" ? 1.35 : (look === "glow" ? 1.6 : 1)
     readonly property real fh: look === "chip" ? 1.35 : (look === "glow" ? 1.6 : (look === "led" ? 1.2 : 1))
     readonly property real gapF: look === "glow" ? 0.05 : 0.25
-    readonly property var fit: {
-        var best = { s: 4, cols: n, rows: 1 }
-        for (var r = 1; r <= n; ++r) {
-            var c = Math.ceil(n / r)
-            if (r > 1 && Math.ceil(n / (r - 1)) === c) continue
-            var sz = Math.min(width * 0.96 / (c * fw + (c - 1) * gapF), height * 0.92 / (r * fh + (r - 1) * gapF))
-            if (sz > best.s) best = { s: sz, cols: c, rows: r }
-        }
-        return best
-    }
+    readonly property var fit: LF.fit(n, width, height, fw, fh, gapF)       // LampFit.js (see there why)
     readonly property real s: Math.max(6, n === 1 ? fit.s * 0.9 : fit.s)
     function meta(id) {
         switch (id) {

@@ -1163,20 +1163,29 @@ Window {
                         gaps = out
                         return snap
                     }
+                    // S3v: rotating is free and fine by default (0.1 degree), with a light catch at straight, 90 and 180;
+                    // Shift: 15 degree steps; Ctrl: a tenth of the speed, for the finest turns
+                    property int mods: 0
+                    function rotFine(d, raw) {
+                        if (d.rawA === undefined) { d.rawA = raw; d.rawB = raw }          // where the turn started
+                        var dr = raw - d.rawB; dr = ((dr + 540) % 360) - 180            // this step, without the 180 / -180 jump
+                        d.rawB = raw
+                        d.acc = (d.acc === undefined ? 0 : d.acc) + dr * ((mods & Qt.ControlModifier) ? 0.1 : 1)
+                        var a = d.rot0 + d.acc
+                        if (mods & Qt.ShiftModifier) a = Math.round(a / 15) * 15
+                        else { var n90 = Math.round(a / 90) * 90; if (Math.abs(a - n90) < 0.6) a = n90 }
+                        return Math.round((((a + 540) % 360) - 180) * 10) / 10
+                    }
                     function dragTo(px, py, free) {
                         var d = drag, m = d.mode
                         if (m === "rotkey") {                            // S3e: R key rotation follows the pointer round the centre
-                            var ak = d.rot0 + Math.atan2(py - d.cy, px - d.cx) * 180 / Math.PI - d.a0
-                            if (!free) ak = Math.round(ak / 15) * 15
-                            ak = Math.round(((ak + 540) % 360) - 180)
+                            var ak = rotFine(d, Math.atan2(py - d.cy, px - d.cx) * 180 / Math.PI)
                             live = { x: d.r0.x, y: d.r0.y, w: d.r0.w, h: d.r0.h, rot: ak }
                             if (!pushTimer.running) pushTimer.start()
                             return
                         }
-                        if (m === "rot") {                               // turn round the drawn part's centre; 15° steps unless Alt
-                            var a = Math.atan2(py - d.cy, px - d.cx) * 180 / Math.PI + (d.below ? -90 : 90)
-                            if (!free) a = Math.round(a / 15) * 15
-                            a = Math.round(((a + 540) % 360) - 180)
+                        if (m === "rot") {                               // turn round the drawn part's centre
+                            var a = rotFine(d, Math.atan2(py - d.cy, px - d.cx) * 180 / Math.PI)
                             live = { x: d.r0.x, y: d.r0.y, w: d.r0.w, h: d.r0.h, rot: a }
                             if (!pushTimer.running) pushTimer.start()
                             return
@@ -1452,7 +1461,7 @@ Window {
                                 canvasFlick.contentY = Math.max(0, Math.min(canvasFlick.contentHeight - canvasFlick.height, g0.cy - (gp.y - g0.gy)))
                                 return
                             }
-                            if (overlay.drag !== null) { overlay.dragTo(mouse.x, mouse.y, (mouse.modifiers & Qt.AltModifier) !== 0); return }
+                            if (overlay.drag !== null) { overlay.mods = mouse.modifiers; overlay.dragTo(mouse.x, mouse.y, (mouse.modifiers & Qt.AltModifier) !== 0); return }
                             var o = overlay.hit(mouse.x, mouse.y)
                             overlay.hoverId = o ? o.id : ""
                         }
@@ -1997,5 +2006,52 @@ Window {
                   validator: fd.numeric ? posNum : null              // sizes: no minus sign
                   RegularExpressionValidator { id: posNum; regularExpression: /^[0-9]*\.?[0-9]*$/ }
                   onDone: fd.done() }
+    }
+
+    // S3v: the pipette. A colour picker's pipette button froze a picture of this window (Studio.startPipette); this
+    // cover shows it with a loupe and the colour under the pointer. Click: use it. Right-click or Esc: cancel.
+    Item {
+        id: pipette
+        anchors.fill: parent
+        z: 100000
+        visible: Studio.pipetteOn
+        onVisibleChanged: if (visible) forceActiveFocus()
+        focus: visible
+        Keys.onEscapePressed: Studio.endPipette("")
+        property real px: -1000
+        property real py: -1000
+        readonly property string col: Studio.pipetteOn && px >= 0 ? Studio.colourAt(px, py) : ""
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            cursorShape: Qt.CrossCursor
+            onPositionChanged: (m) => { pipette.px = m.x; pipette.py = m.y }
+            onEntered: { pipette.px = mouseX; pipette.py = mouseY }
+            onClicked: (m) => { if (m.button === Qt.RightButton) { Studio.endPipette(""); return }
+                                Studio.endPipette(Studio.colourAt(m.x, m.y)) }
+            onWheel: (w) => w.accepted = true
+        }
+        // the loupe: the colour, its code, and how to leave
+        Rectangle {
+            visible: pipette.col !== ""
+            x: Math.min(pipette.width - width - 8, pipette.px + 22)
+            y: Math.min(pipette.height - height - 8, pipette.py + 22)
+            width: 190; height: 64; radius: S.radius
+            color: S.tipBg; border.color: S.line
+            Rectangle { x: 8; y: 8; width: 48; height: 48; radius: 6; color: pipette.col || "transparent"; border.color: S.white; border.width: 2 }
+            Column {
+                x: 66; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                Text { text: pipette.col; color: S.text; font.pixelSize: S.fs; font.family: "monospace"; font.bold: true }
+                Text { text: "Click to use it"; color: S.dim; font.pixelSize: S.fsSmall }
+                Text { text: "Esc or right-click: cancel"; color: S.faint; font.pixelSize: S.fsSmall }
+            }
+        }
+        Rectangle {                           // a hint at the top while it is on
+            anchors.horizontalCenter: parent.horizontalCenter; y: 10
+            width: pipHint.implicitWidth + S.sp4 * 2; height: 30; radius: S.radius; color: S.tipBg; border.color: S.accent
+            Text { id: pipHint; anchors.centerIn: parent; color: S.text; font.pixelSize: S.fsSmall
+                   text: "Pipette: click any colour on the Studio to use it" }
+        }
     }
 }

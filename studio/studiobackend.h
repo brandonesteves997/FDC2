@@ -18,6 +18,7 @@
 #include <QObject>
 #include <QStringList>
 #include <QTimer>
+#include <QImage>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -63,6 +64,9 @@ class StudioBackend : public QObject
     Q_PROPERTY(QVariantList customShapes READ customShapes NOTIFY customShapesChanged)
     // S3g: the themes and parts folder (themes/, faces/, needles/, rings/, patterns/, pictures/, shapes/); nothing is built in
     Q_PROPERTY(QString libraryRoot READ libraryRoot NOTIFY filesChanged)
+    // S3v: the pipette: a colour picker's pipette button freezes a picture of the Studio window; the next click
+    // anywhere on it takes the colour under the pointer
+    Q_PROPERTY(bool pipetteOn READ pipetteOn NOTIFY pipetteChanged)
     Q_PROPERTY(QVariantMap assets READ assets NOTIFY filesChanged)
 
 public:
@@ -160,7 +164,16 @@ public:
     bool canBrowse() const;
     Q_INVOKABLE void clearAsset(const QString &kind, const QString &itemId);
 
+    // S3v: the pipette (see pipetteOn): start from any item of the window, read a colour at a window point
+    // ("#RRGGBB"), and end it with the chosen colour ("" = cancelled), which every waiting picker hears
+    Q_INVOKABLE void startPipette(QObject *anyItem);
+    Q_INVOKABLE QString colourAt(double x, double y) const;
+    Q_INVOKABLE void endPipette(const QString &colour);
+    bool pipetteOn() const { return m_pipetteOn; }
+
 signals:
+    void pipetteChanged();
+    void pipetted(const QString &colour);
     void customShapesChanged();
     void previewChanged();
     void docChanged();
@@ -172,6 +185,9 @@ signals:
     void canvasReloaded(bool opened);               // S2: another theme opened (true) or undo / redo (false): the Edit panel resets
 
 private:
+    bool m_pipetteOn = false;
+    QImage m_pipetteImg;
+    double m_pipetteK = 1;
     ThemeDoc withCar(const ThemeDoc &d) const;          // S3e: the doc with its car written into the manifest
     QVariantList m_customShapes;
     QString m_libRoot;

@@ -132,7 +132,9 @@ Rectangle {
         if (hasStyle) t.push({ k: "style", n: "Style", tip: H.tip("tab_style") })
         t.push({ k: "shape", n: "Card", tip: H.tip("tab_shape") })
         if (gauge || type === "gforce") t.push({ k: "text", n: "Text", tip: H.tip("tab_text") })
-        if (M.colourRoles(item).length > 0) t.push({ k: "colours", n: "Colours", tip: H.tip("tab_colours") })
+        // S3v: every colour lives in the Colours tab, so it shows whenever the item has any colour at all
+        if (M.colourRoles(item).length > 0 || item.bare !== true || type === "line" || gauge || type === "zcar" || M.edgeIndex(item) >= 2)
+            t.push({ k: "colours", n: "Colours", tip: H.tip("tab_colours") })
         if (gauge) t.push({ k: "data", n: "Data", tip: H.tip("tab_data") })
         return t
     }
@@ -266,6 +268,39 @@ Rectangle {
         }
     }
     // S3g: a slider for one of the card's own settings: previews while dragging, saves on letting go
+    // S3v: one part's colours in the Colours tab: a row each (swatch, name, code); click a row to open its picker
+    component RoleRows: Column {
+        id: rrs
+        property string group: ""
+        width: parent ? parent.width : 280
+        spacing: S.sp1
+        Repeater {
+            model: ins.rolesIn(rrs.group)
+            Column {
+                id: rr
+                required property var modelData
+                width: rrs.width; spacing: S.sp2
+                Rectangle {
+                    width: parent.width; height: 30; radius: S.radius; color: rm.containsMouse || ins.openRole === rr.modelData.k ? S.hover : "transparent"
+                    Rectangle { x: 4; anchors.verticalCenter: parent.verticalCenter; width: 22; height: 22; radius: 4
+                                color: ins.roleColour(rr.modelData.k); border.color: S.line }
+                    Text { x: 34; anchors.verticalCenter: parent.verticalCenter; text: rr.modelData.n; color: S.text; font.pixelSize: S.fs
+                           width: parent.width - 120; elide: Text.ElideRight }
+                    Text { anchors.right: parent.right; anchors.rightMargin: S.sp2; anchors.verticalCenter: parent.verticalCenter
+                           text: "" + ins.roleColour(rr.modelData.k); color: S.faint; font.pixelSize: S.fsSmall; font.family: "monospace" }
+                    MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; onClicked: ins.openRole = ins.openRole === rr.modelData.k ? "" : rr.modelData.k }
+                }
+                ColourPicker {
+                    visible: ins.openRole === rr.modelData.k
+                    value: ins.roleColour(rr.modelData.k)
+                    onChanging: (c) => ins.tryProps = ins.rolesWith(rr.modelData.k, c)
+                    onPicked: (c) => { ins.tryProps = null; ins.setRole(rr.modelData.k, c) }
+                }
+                UiButton { tip: H.tip("tab_colours"); visible: ins.openRole === rr.modelData.k && ins.ownColours; label: "Use the theme's colour"
+                           onClicked: ins.setRole(rr.modelData.k, ins.themeColour(rr.modelData.k)) }
+            }
+        }
+    }
     component FxSlider: UiSlider {
         property string key: ""
         property real lo: 0
@@ -377,7 +412,25 @@ Rectangle {
         }
         openRole = ""
     }
-    function setRole(k, c) { var m = M.copy((item && item.cols) || ({})); m[k] = "" + c; put({ cols: m }) }
+    function setRole(k, c) {
+        // S3v: picking a colour while the item follows the theme gives it its own colours first (the rest from the
+        // theme's, as on screen now), so nothing else changes
+        if (!ownColours) { var snap = {}, rs = M.colourRoles(item, typeof CarModels !== "undefined" ? CarModels : [])
+                           for (var i = 0; i < rs.length; ++i) snap[rs[i].k] = "" + themeColour(rs[i].k)
+                           snap[k] = "" + c; put({ palette: Config.theme, cols: snap }); return }
+        var m = M.copy((item && item.cols) || ({})); m[k] = "" + c; put({ cols: m })
+    }
+    function rolesWith(k, c) {                    // a colour being dragged (the preview), the same way
+        var m = ownColours ? M.copy((item && item.cols) || ({})) : ({})
+        if (!ownColours) { var rs = M.colourRoles(item, typeof CarModels !== "undefined" ? CarModels : [])
+                           for (var i = 0; i < rs.length; ++i) m[rs[i].k] = "" + themeColour(rs[i].k) }
+        m[k] = "" + c
+        return { palette: ownColours ? item.palette : Config.theme, cols: m }
+    }
+    // S3v: the Colours tab's parts: the item's colours in one part ("card", "needle" ...; M.colourGroups)
+    readonly property var allRoles: item ? M.colourRoles(item, typeof CarModels !== "undefined" ? CarModels : []) : []
+    function rolesIn(g) { var t = type; return allRoles.filter(function (r) { return M.colourGroup(r.k, t) === g }) }
+    function groupNote(g) { var n = rolesIn(g).length; return n === 0 ? "" : n + (n === 1 ? " colour" : " colours") }
 
     // ---- theme colours (nothing selected): the shared colour editor, opened only while a colour is changed ----
     property string themeRole: ""
@@ -620,11 +673,19 @@ Rectangle {
                 UiSlider { label: "Height"; value: ins.item ? (ins.item.h - 0.06) / 0.94 : 0
                            valueText: ins.item ? (ins.item.h * ins.stageMmH).toFixed(1) + " mm" : ""
                            onMoved: (v) => moveSec.geo("h", 0.06 + v * 0.94); onReleased: moveSec.flush() }
-                UiSlider { label: "Rotation"; tip: H.tip("rotate")
-                           value: ins.item ? (Number(ins.fxOf(ins.item).rot || 0) + 180) / 360 : 0.5
-                           valueText: ins.item ? Math.round(Number(ins.fxOf(ins.item).rot || 0)) + "°" : ""
-                           onMoved: (v) => { var a = Math.round(v * 360 - 180); if (Math.abs(a % 45) < 3) a = Math.round(a / 45) * 45; moveSec.rot(a === 0 ? "" : a) }
-                           onReleased: moveSec.flush() }
+                // S3v: fine rotation: 0.1 degree, the slider calmer (Shift: finer still), - and + for one tenth of a degree
+                Row {
+                    width: parent.width; spacing: S.sp1
+                    readonly property real now: ins.item ? Number(ins.fxOf(ins.item).rot || 0) : 0
+                    function setA(a) { a = Math.round((((a + 540) % 360) - 180) * 10) / 10; moveSec.rot(a === 0 ? "" : a); moveSec.flush() }
+                    UiSlider { label: "Rotation"; tip: H.tip("rotate"); width: parent.width - 2 * (S.ctrlH + S.sp1)
+                               value: (parent.now + 180) / 360
+                               valueText: parent.now.toFixed(1) + "°"
+                               onMoved: (v) => { var a = Math.round((v * 360 - 180) * 10) / 10; if (Math.abs(a - Math.round(a / 45) * 45) < 0.6) a = Math.round(a / 45) * 45; moveSec.rot(a === 0 ? "" : a) }
+                               onReleased: moveSec.flush() }
+                    UiButton { anchors.bottom: parent.bottom; width: S.ctrlH; icon: "\u2212"; tip: "Turn 0.1 degree anticlockwise"; onClicked: parent.setA(parent.now - 0.1) }
+                    UiButton { anchors.bottom: parent.bottom; width: S.ctrlH; icon: "+"; tip: "Turn 0.1 degree clockwise"; onClicked: parent.setA(parent.now + 0.1) }
+                }
                 Flow {
                     width: parent.width; spacing: S.sp1
                     UiButton { icon: "◀"; tip: H.tip("nudge"); onClicked: moveSec.geo("x", ins.item.x - 1 / Math.max(1, ins.stageMmW * 11)) }
@@ -901,13 +962,8 @@ Rectangle {
                             width: parent.width; spacing: S.sp1
                             function v(k) { var c = ins.cl(); return c[k] !== undefined && c[k] !== null ? Number(c[k]) : 1 }
                             function setV(k, x) { ins.setCl(k, Math.abs(x - 1) < 0.01 ? "" : Math.round(x * 100) / 100) }
-                            // S3: what the edges fade into (see-through by default)
-                            FadeTone {
-                                tone: ins.cl().vig_tone || ""; col: ins.cl().vig_col || ""
-                                function withTone(base, t, c) { return M.with1(M.with1(base, "vig_tone", t), "vig_col", c) }
-                                onChosen: (t, c) => { ins.clearTry(); ins.put({ cluster: withTone((ins.item && ins.item.cluster) || ({}), t, c) }) }
-                                onPicking: (t, c) => ins.tryProps = { cluster: withTone((ins.item && ins.item.cluster) || ({}), t, c) }
-                            }
+                            Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                                   text: "What the edges fade into: Colours tab > Face and pattern." }       // S3v
                             UiSlider { tip: H.tip("design"); label: "Strength"; value: vigCol.v("vig_amt") / 2; valueText: Math.round(vigCol.v("vig_amt") * 100) + " %"
                                        onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "vig_amt", Math.round(x * 200) / 100) }
                                        onReleased: (x) => { ins.tryProps = null; vigCol.setV("vig_amt", x * 2) } }
@@ -965,65 +1021,6 @@ Rectangle {
                         onLoaded: item.row = Qt.binding(function () { return partSec.row })
                     }
                 }
-            }
-            // S3e: the angled path's bar colour: one colour, or a colour shift of up to 5 points (each at an rpm,
-            // speed ... in the gauge's own unit), shown on the whole bar or painted along it
-            UiSection {
-                id: barCol
-                title: "Bar colour"
-                tip: H.tip("colourshift")
-                shown: designSec.shownHere && designSec.isStep
-                note: (ins.cl().stepfill || "") === "shift" ? "Colour shift" : "One colour"
-                readonly property real lo: ins.item ? Number(M.limVal(ins.item, "min", ins.limUnit)) : 0
-                readonly property real hi: ins.item ? Math.max(lo + 1, Number(M.limVal(ins.item, "max", ins.limUnit))) : 1
-                readonly property var info: ins.item ? M.limInfo(ins.item.type, ins.limUnit, ins.item) : ({ unit: "", st: 1 })
-                readonly property var pts: { var a = ins.cl().cshift; return a && a.length ? a : [] }
-                property int openPt: -1
-                function setPts(a) { ins.setCl("cshift", a.length ? a : "") }
-                function fmt(v) { return (info.st < 1 ? Math.round(v * 10) / 10 : Math.round(v)) + " " + info.unit }
-                UiChoice { tip: H.tip("colourshift"); options: [{ k: "", n: "One colour" }, { k: "shift", n: "Colour shift" }]
-                           current: ins.cl().stepfill || ""
-                           onPicked: (k) => {
-                               var c = M.copy(ins.cl())
-                               if (k === "shift") {
-                                   c.stepfill = "shift"
-                                   if (!c.cshift || !c.cshift.length)                  // start with two points: low and high
-                                       c.cshift = [{ v: barCol.lo, c: "" + Theme.accent }, { v: Math.round(barCol.lo + (barCol.hi - barCol.lo) * 0.8), c: "" + Theme.redZone }]
-                               } else delete c.stepfill
-                               ins.put({ cluster: c })
-                           } }
-                UiChoice { visible: (ins.cl().stepfill || "") === "shift"; tip: H.tip("colourshift"); label: "How it shows"
-                           options: [{ k: "whole", n: "Whole bar changes" }, { k: "along", n: "Painted along it" }]
-                           current: ins.cl().cshiftmode || "whole"; onPicked: (k) => ins.setCl("cshiftmode", k === "whole" ? "" : k) }
-                Repeater {
-                    model: (ins.cl().stepfill || "") === "shift" ? barCol.pts : []
-                    Column {
-                        id: cp
-                        required property var modelData
-                        required property int index
-                        width: parent.width; spacing: S.sp1
-                        Row {
-                            width: parent.width; spacing: S.sp2
-                            Rectangle { width: S.ctrlH; height: S.ctrlH; radius: S.radius; color: cp.modelData.c; border.color: S.line
-                                        MouseArea { id: cpm; anchors.fill: parent; hoverEnabled: true; onClicked: barCol.openPt = barCol.openPt === cp.index ? -1 : cp.index }
-                                        UiTip { text: H.tip("colourshift"); hovered: cpm.containsMouse } }
-                            UiSlider { width: parent.width - S.ctrlH * 2 - S.sp2 * 2; label: "Colour " + (cp.index + 1) + " at"; tip: H.tip("colourshift")
-                                       value: (Number(cp.modelData.v) - barCol.lo) / (barCol.hi - barCol.lo); valueText: barCol.fmt(Number(cp.modelData.v))
-                                       onReleased: (x) => { var a = JSON.parse(JSON.stringify(barCol.pts)), st = barCol.info.st || 1
-                                                            a[cp.index].v = Math.round((barCol.lo + x * (barCol.hi - barCol.lo)) / st) * st; barCol.setPts(a) } }
-                            UiButton { icon: "✕"; tip: H.tip("colourshift"); visible: barCol.pts.length > 1
-                                       onClicked: { var a = JSON.parse(JSON.stringify(barCol.pts)); a.splice(cp.index, 1); barCol.openPt = -1; barCol.setPts(a) } }
-                        }
-                        ColourPicker {
-                            visible: barCol.openPt === cp.index
-                            value: cp.modelData.c
-                            onPicked: (c) => { var a = JSON.parse(JSON.stringify(barCol.pts)); a[cp.index].c = "" + c; barCol.setPts(a) }
-                        }
-                    }
-                }
-                UiButton { visible: (ins.cl().stepfill || "") === "shift" && barCol.pts.length < 5; icon: "+"; label: "Add a colour point"; tip: H.tip("colourshift")
-                           onClicked: { var a = JSON.parse(JSON.stringify(barCol.pts)), last = a.length ? Number(a[a.length - 1].v) : barCol.lo
-                                        a.push({ v: Math.min(barCol.hi, Math.round(last + (barCol.hi - last) / 2)), c: "" + Theme.warningZone }); barCol.setPts(a) } }
             }
             // S3k: every layer inside the gauge, front first, each with its own forward / back step
             UiSection {
@@ -1367,11 +1364,8 @@ Rectangle {
                 UiChoice { tip: H.tip("lineitem"); label: "Ends"; width: lineSec.width - 24
                            options: [{ k: "", n: "Square" }, { k: "round", n: "Round" }]
                            current: ins.cl().cap || ""; onPicked: (k) => ins.setCl("cap", k) }
-                Text { text: "Colour"; color: S.dim; font.pixelSize: S.fsSmall }
-                ColourPicker {
-                    value: { var c = "" + (ins.cl().col || ""); return c.charAt(0) === "#" ? c : (Theme[c || "accent"] !== undefined ? Theme[c || "accent"] : Theme.accent) }
-                    onPicked: (c) => ins.setCl("col", "" + c)
-                }
+                Text { width: lineSec.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "Its colour: Colours tab > Line." }       // S3v
             }
             // ================================================================ S3g: GAUGE: pictures, dial layout, segments
             UiSection {
@@ -1475,14 +1469,8 @@ Rectangle {
                            onReleased: (x) => { ins.tryProps = null; ins.setCl("needle_out", Math.round((0.05 + x * 0.45) * 100) / 100) } }
                 Text { width: dialLay.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
                        text: "A needle that starts away from the centre sits only on the outer edge, like a pointer on the rim." }
-                Text { text: "Dial centre"; color: S.dim; font.pixelSize: S.fsSmall }
-                GradientEditor {
-                    width: dialLay.width - 24
-                    radialOption: true
-                    grad: ins.cl().face_grad || null
-                    startA: Qt.lighter(Theme.bg, 2.2); startB: Theme.bg
-                    onEdited: (g) => ins.setCl("face_grad", g === null ? "" : g)
-                }
+                Text { width: dialLay.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "The dial centre's colours: Colours tab > Face and pattern." }       // S3v
             }
             UiSection {
                 id: segSec
@@ -1505,12 +1493,8 @@ Rectangle {
                            value: (segSec.v("seg_w", 1) - 0.3) / 2.7; valueText: Math.round(segSec.v("seg_w", 1) * 100) + " %"
                            onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "seg_w", Math.round((0.3 + x * 2.7) * 100) / 100) }
                            onReleased: (x) => { ins.tryProps = null; ins.setCl("seg_w", Math.round((0.3 + x * 2.7) * 100) / 100) } }
-                Text { text: "Red zone segments"; color: S.dim; font.pixelSize: S.fsSmall }
-                ColourPicker {
-                    value: ("" + (ins.cl().seg_red || "")).charAt(0) === "#" ? ins.cl().seg_red : Theme.redZone
-                    onPicked: (c) => ins.setCl("seg_red", "" + c)
-                }
-                UiButton { label: "Theme's red"; tip: H.tip("segments"); visible: !!ins.cl().seg_red; onClicked: ins.setCl("seg_red", "") }
+                Text { width: segSec.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "The red zone segments' colour: Colours tab > Warnings." }       // S3v
             }
 
             // ================================================================ ITEM: controls
@@ -1964,21 +1948,6 @@ Rectangle {
                           onPicked: (k) => ins.setFx("card", k) }
             }
             UiSection {
-                id: gradSec
-                title: "Gradient"
-                tip: H.tip("gradient")
-                shown: ins.isTab("shape") && ins.cardOn
-                note: ins.fxOf(ins.item).grad ? "On" : "Off"
-                // S3g: the card's fill as your own gradient (2 to 5 colours and a direction)
-                GradientEditor {
-                    visible: ins.item !== null && ins.item.bare !== true
-                    width: parent.width
-                    grad: ins.item ? (ins.fxOf(ins.item).grad || null) : null
-                    startA: Qt.lighter(Theme.card, 1.6); startB: Theme.card
-                    onEdited: (g) => ins.setFx("grad", g === null ? "" : g)
-                }
-            }
-            UiSection {
                 id: cglowSec
                 title: "Glow"
                 tip: H.tip("cardglow")
@@ -2156,13 +2125,8 @@ Rectangle {
                         var e = M.copy(ed); e[k] = Math.round(v * 100) / 100
                         ins.setFx("edge", e)
                     }
-                    // S3: what the soft edge fades into (see-through by default)
-                    FadeTone {
-                        tone: ins.fxOf(ins.shownItem).edgeTone || ""; col: ins.fxOf(ins.shownItem).edgeCol || ""
-                        function withTone(t, c) { return M.with1(M.with1(ins.fxOf(ins.item), "edgeTone", t), "edgeCol", c) }
-                        onChosen: (t, c) => { ins.clearTry(); ins.put({ fx: withTone(t, c) }) }
-                        onPicking: (t, c) => ins.tryProps = { fx: withTone(t, c) }
-                    }
+                    Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                           text: "What the soft edge fades into: Colours tab > Card." }       // S3v
                     UiSwitch { tip: H.tip("edge"); label: "Each side on its own"; hint: "Off: left and right together, top and bottom together"
                                checked: edgeCol.ed.split === true
                                onToggled: (on) => { var e = M.copy(edgeCol.ed); if (on) { e.split = true; e.l = edgeCol.ev("h"); e.r = edgeCol.ev("h"); e.t = edgeCol.ev("v"); e.b = edgeCol.ev("v") } else delete e.split; ins.setFx("edge", e) } }
@@ -2183,12 +2147,263 @@ Rectangle {
                 }
             }
 
-            // ================================================================ ITEM: the model widget's models, each with its own colours
+            // ================================================================ ITEM: colours (S3v)
+            // Every colour of the item, whatever part or setting it belongs to, is here and nowhere else: one drop-down
+            // per part (only the parts this item has). Picking any colour gives the item its own colours (the rest
+            // start from the theme's, so nothing jumps); Own colours off goes back to the theme's.
             UiSection {
-                title: "Model colours"
-                tip: H.tip("zcmodelcolours")
-                shown: ins.isTab("colours") && ins.type === "zcar"
+                title: "Colours"
+                tip: H.tip("tab_colours")
+                shown: ins.isTab("colours")
                 flat: true
+                UiSwitch { label: "Own colours"; tip: H.tip("owncolours"); hint: ins.ownColours ? "This item keeps its own colours" : "Follows the theme's colours (pick any colour below to make it this item's own)"
+                           checked: ins.ownColours; onToggled: (on) => ins.setOwnColours(on) }
+            }
+            UiSection {
+                title: "Card"; tip: H.tip("tab_colours")
+                shown: ins.isTab("colours") && (ins.rolesIn("card").length > 0 || (ins.item !== null && ins.item.bare !== true) || (ins.item !== null && M.edgeIndex(ins.item) >= 2))
+                note: ins.groupNote("card")
+                RoleRows { group: "card" }
+                // the card's fill as your own gradient (2 to 5 colours and a direction)
+                Text { visible: ins.item !== null && ins.item.bare !== true; text: "Gradient"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
+                GradientEditor {
+                    visible: ins.item !== null && ins.item.bare !== true
+                    width: parent.width
+                    grad: ins.item ? (ins.fxOf(ins.item).grad || null) : null
+                    startA: Qt.lighter(Theme.card, 1.6); startB: Theme.card
+                    onEdited: (g) => ins.setFx("grad", g === null ? "" : g)
+                }
+                // what the soft edge fades into (see-through by default; Card tab > Edge sets how far)
+                Text { visible: ins.item !== null && M.edgeIndex(ins.item) >= 2; text: "Soft edge fades into"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
+                FadeTone {
+                    visible: ins.item !== null && M.edgeIndex(ins.item) >= 2
+                    tone: ins.fxOf(ins.shownItem).edgeTone || ""; col: ins.fxOf(ins.shownItem).edgeCol || ""
+                    function withTone(t, c) { return M.with1(M.with1(ins.fxOf(ins.item), "edgeTone", t), "edgeCol", c) }
+                    onChosen: (t, c) => { ins.clearTry(); ins.put({ fx: withTone(t, c) }) }
+                    onPicking: (t, c) => ins.tryProps = { fx: withTone(t, c) }
+                }
+            }
+            UiSection {
+                title: "Face and pattern"; tip: H.tip("tab_colours")
+                readonly property bool vigOn: ins.gauge && (ins.cl().vignette || "off") !== "off"
+                readonly property bool dialC: ins.gauge && ins.item !== null && M.gaugeComp(ins.item) === "dial"
+                shown: ins.isTab("colours") && (ins.rolesIn("face").length > 0 || vigOn || dialC)
+                note: ins.groupNote("face")
+                RoleRows { group: "face" }
+                Text { visible: ins.gauge && ins.item !== null && M.gaugeComp(ins.item) === "dial"; text: "Dial centre"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
+                GradientEditor {
+                    visible: ins.gauge && ins.item !== null && M.gaugeComp(ins.item) === "dial"
+                    width: parent.width
+                    radialOption: true
+                    grad: ins.cl().face_grad || null
+                    startA: Qt.lighter(Theme.bg, 2.2); startB: Theme.bg
+                    onEdited: (g) => ins.setCl("face_grad", g === null ? "" : g)
+                }
+                Text { visible: ins.gauge && (ins.cl().vignette || "off") !== "off"; text: "Edge shading fades into"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
+                FadeTone {
+                    visible: ins.gauge && (ins.cl().vignette || "off") !== "off"
+                    tone: ins.cl().vig_tone || ""; col: ins.cl().vig_col || ""
+                    function withTone(base, t, c) { return M.with1(M.with1(base, "vig_tone", t), "vig_col", c) }
+                    onChosen: (t, c) => { ins.clearTry(); ins.put({ cluster: withTone((ins.item && ins.item.cluster) || ({}), t, c) }) }
+                    onPicking: (t, c) => ins.tryProps = { cluster: withTone((ins.item && ins.item.cluster) || ({}), t, c) }
+                }
+            }
+            UiSection {
+                title: "Needle"; tip: H.tip("tab_colours")
+                shown: ins.isTab("colours") && ins.rolesIn("needle").length > 0
+                note: ins.groupNote("needle")
+                RoleRows { group: "needle" }
+            }
+            UiSection {
+                title: "Fill, bar and scale"; tip: H.tip("tab_colours")
+                shown: ins.isTab("colours") && (ins.rolesIn("fill").length > 0 || ins.gauge)
+                note: ins.groupNote("fill")
+                RoleRows { group: "fill" }
+                // S3e: the angled path's bar colour: one colour, or a colour shift of up to 5 points (each at an rpm,
+                // speed ... in the gauge's own unit), shown on the whole bar or painted along it
+                Column {
+                    id: barCol
+                    width: parent.width; spacing: S.sp2
+                    visible: ins.item !== null && ins.gauge && M.gaugeComp(ins.item) === "step"
+                    Text { text: "Bar colour"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
+                    readonly property real lo: ins.item ? Number(M.limVal(ins.item, "min", ins.limUnit)) : 0
+                    readonly property real hi: ins.item ? Math.max(lo + 1, Number(M.limVal(ins.item, "max", ins.limUnit))) : 1
+                    readonly property var info: ins.item ? M.limInfo(ins.item.type, ins.limUnit, ins.item) : ({ unit: "", st: 1 })
+                    readonly property var pts: { var a = ins.cl().cshift; return a && a.length ? a : [] }
+                    property int openPt: -1
+                    function setPts(a) { ins.setCl("cshift", a.length ? a : "") }
+                    function fmt(v) { return (info.st < 1 ? Math.round(v * 10) / 10 : Math.round(v)) + " " + info.unit }
+                    UiChoice { tip: H.tip("colourshift"); options: [{ k: "", n: "One colour" }, { k: "shift", n: "Colour shift" }]
+                               current: ins.cl().stepfill || ""
+                               onPicked: (k) => {
+                                   var c = M.copy(ins.cl())
+                                   if (k === "shift") {
+                                       c.stepfill = "shift"
+                                       if (!c.cshift || !c.cshift.length)                  // start with two points: low and high
+                                           c.cshift = [{ v: barCol.lo, c: "" + Theme.accent }, { v: Math.round(barCol.lo + (barCol.hi - barCol.lo) * 0.8), c: "" + Theme.redZone }]
+                                   } else delete c.stepfill
+                                   ins.put({ cluster: c })
+                               } }
+                    UiChoice { visible: (ins.cl().stepfill || "") === "shift"; tip: H.tip("colourshift"); label: "How it shows"
+                               options: [{ k: "whole", n: "Whole bar changes" }, { k: "along", n: "Painted along it" }]
+                               current: ins.cl().cshiftmode || "whole"; onPicked: (k) => ins.setCl("cshiftmode", k === "whole" ? "" : k) }
+                    Repeater {
+                        model: (ins.cl().stepfill || "") === "shift" ? barCol.pts : []
+                        Column {
+                            id: cp
+                            required property var modelData
+                            required property int index
+                            width: parent.width; spacing: S.sp1
+                            Row {
+                                width: parent.width; spacing: S.sp2
+                                Rectangle { width: S.ctrlH; height: S.ctrlH; radius: S.radius; color: cp.modelData.c; border.color: S.line
+                                            MouseArea { id: cpm; anchors.fill: parent; hoverEnabled: true; onClicked: barCol.openPt = barCol.openPt === cp.index ? -1 : cp.index }
+                                            UiTip { text: H.tip("colourshift"); hovered: cpm.containsMouse } }
+                                UiSlider { width: parent.width - S.ctrlH * 2 - S.sp2 * 2; label: "Colour " + (cp.index + 1) + " at"; tip: H.tip("colourshift")
+                                           value: (Number(cp.modelData.v) - barCol.lo) / (barCol.hi - barCol.lo); valueText: barCol.fmt(Number(cp.modelData.v))
+                                           onReleased: (x) => { var a = JSON.parse(JSON.stringify(barCol.pts)), st = barCol.info.st || 1
+                                                                a[cp.index].v = Math.round((barCol.lo + x * (barCol.hi - barCol.lo)) / st) * st; barCol.setPts(a) } }
+                                UiButton { icon: "✕"; tip: H.tip("colourshift"); visible: barCol.pts.length > 1
+                                           onClicked: { var a = JSON.parse(JSON.stringify(barCol.pts)); a.splice(cp.index, 1); barCol.openPt = -1; barCol.setPts(a) } }
+                            }
+                            ColourPicker {
+                                visible: barCol.openPt === cp.index
+                                value: cp.modelData.c
+                                onPicked: (c) => { var a = JSON.parse(JSON.stringify(barCol.pts)); a[cp.index].c = "" + c; barCol.setPts(a) }
+                            }
+                        }
+                    }
+                    UiButton { visible: (ins.cl().stepfill || "") === "shift" && barCol.pts.length < 5; icon: "+"; label: "Add a colour point"; tip: H.tip("colourshift")
+                               onClicked: { var a = JSON.parse(JSON.stringify(barCol.pts)), last = a.length ? Number(a[a.length - 1].v) : barCol.lo
+                                            a.push({ v: Math.min(barCol.hi, Math.round(last + (barCol.hi - last) / 2)), c: "" + Theme.warningZone }); barCol.setPts(a) } }
+                }
+
+                // S3t: colour sweep: start / middle / end colours along the scale, blending from one to the next
+                Column {
+                    id: swSec
+                    width: parent.width; spacing: S.sp2
+                    visible: ins.gauge
+                    Text { text: "Colour sweep"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
+                    readonly property var cols: { var c = ins.cl().cswc; return c && c.length === 3 ? c : ["#3CD070", "#FFC400", "#FF3B30"] }
+                    readonly property var pts: { var p = ins.cl().cswp; return p && p.length === 3 ? p.map(Number) : [0, 0.5, 1] }
+                    readonly property var parts: { var p = ins.cl().cswparts; return p && p.length !== undefined ? p : ["fill", "needle", "num", "glow"] }
+                    readonly property real lo: ins.item ? Number(M.limVal(ins.item, "min", ins.limUnit)) : 0
+                    readonly property real hi: ins.item ? Math.max(lo + 1, Number(M.limVal(ins.item, "max", ins.limUnit))) : 1
+                    readonly property var info: ins.item ? M.limInfo(ins.item.type, ins.limUnit, ins.item) : ({ unit: "", st: 1 })
+                    property int openCol: -1
+                    function fmt(f) { var v = lo + f * (hi - lo); return (info.st < 1 ? v.toFixed(1) : Math.round(v)) + " " + info.unit }
+                    function ptsWith(i, f) {                     // the three stay in order: start <= middle <= end
+                        var p = pts.slice(); p[i] = Math.round(Math.max(0, Math.min(1, f)) * 100) / 100
+                        for (var j = 0; j < i; ++j) p[j] = Math.min(p[j], p[i])
+                        for (var k = i + 1; k < 3; ++k) p[k] = Math.max(p[k], p[i])
+                        return p
+                    }
+                    UiSwitch { tip: H.tip("coloursweep"); label: "Colour sweep"
+                               hint: ins.cl().csw === true ? "The colour changes along the scale" : "Off: the gauge's own colours"
+                               checked: ins.cl().csw === true; onToggled: (on) => ins.setCl("csw", on ? true : "") }
+                    UiChoice { visible: ins.cl().csw === true; tip: H.tip("coloursweep"); label: "How it shows"
+                               options: [{ k: "along", n: "Painted along the scale" }, { k: "whole", n: "Whole fill changes" }]
+                               current: (ins.cl().cswmode || "") === "along" ? "along" : "whole"
+                               onPicked: (k) => ins.setCl("cswmode", k === "along" ? "along" : "") }
+                    Repeater {
+                        model: ins.cl().csw === true ? ["Start colour", "Middle colour", "End colour"] : []
+                        Column {
+                            id: swRow
+                            required property string modelData
+                            required property int index
+                            width: parent.width; spacing: S.sp1
+                            Row {
+                                width: parent.width; spacing: S.sp2
+                                Rectangle { width: S.ctrlH; height: S.ctrlH; radius: S.radius; color: swSec.cols[swRow.index]; border.color: S.line
+                                            MouseArea { id: swm; anchors.fill: parent; hoverEnabled: true; onClicked: swSec.openCol = swSec.openCol === swRow.index ? -1 : swRow.index }
+                                            UiTip { text: "Click to pick the " + swRow.modelData.toLowerCase(); hovered: swm.containsMouse } }
+                                UiSlider { width: parent.width - S.ctrlH - S.sp2; label: swRow.modelData + " full at"; tip: H.tip("coloursweep")
+                                           value: swSec.pts[swRow.index]; valueText: swSec.fmt(swSec.pts[swRow.index])
+                                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "cswp", swSec.ptsWith(swRow.index, x)) }
+                                           onReleased: (x) => { ins.tryProps = null; ins.setCl("cswp", swSec.ptsWith(swRow.index, x)) } }
+                            }
+                            ColourPicker {
+                                visible: swSec.openCol === swRow.index
+                                value: swSec.cols[swRow.index]
+                                onChanging: (c) => { var a = swSec.cols.slice(); a[swRow.index] = "" + c; ins.tryProps = { cluster: M.with1(ins.cl(), "cswc", a) } }
+                                onPicked: (c) => { ins.tryProps = null; var a = swSec.cols.slice(); a[swRow.index] = "" + c; ins.setCl("cswc", a) }
+                            }
+                        }
+                    }
+                    Text { visible: ins.cl().csw === true; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                           text: "Colour these:" }
+                    Repeater {
+                        model: ins.cl().csw === true ? [{ k: "fill", n: "Bar / arc fill" }, { k: "needle", n: "Needle" }, { k: "num", n: "Number readout" }, { k: "glow", n: "Glow" }] : []
+                        UiSwitch {
+                            required property var modelData
+                            tip: H.tip("coloursweep"); label: modelData.n
+                            checked: swSec.parts.indexOf(modelData.k) >= 0
+                            onToggled: (on) => { var a = swSec.parts.filter(function (x) { return x !== modelData.k }); if (on) a.push(modelData.k); ins.setCl("cswparts", a.length === 4 ? "" : a) }
+                        }
+                    }
+                    Text { visible: ins.cl().csw === true; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                           text: "Warnings still take over: the warning colour (and any fade into it, set in the Data tab) goes on top." }
+                }
+
+
+            }
+            UiSection {
+                title: "Text and numbers"; tip: H.tip("tab_colours")
+                shown: ins.isTab("colours") && ins.rolesIn("text").length > 0
+                note: ins.groupNote("text")
+                RoleRows { group: "text" }
+            }
+            UiSection {
+                title: "Warnings"; tip: H.tip("tab_colours")
+                readonly property bool segs: ins.gauge && ins.item !== null && ["arc", "seg"].indexOf(M.gaugeComp(ins.item)) >= 0
+                shown: ins.isTab("colours") && (ins.rolesIn("warn").length > 0 || segs)
+                note: ins.groupNote("warn")
+                RoleRows { group: "warn" }
+                Text { visible: ins.gauge && ins.item !== null && ["arc", "seg"].indexOf(M.gaugeComp(ins.item)) >= 0; text: "Red zone segments"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
+                ColourPicker {
+                    visible: ins.gauge && ins.item !== null && ["arc", "seg"].indexOf(M.gaugeComp(ins.item)) >= 0
+                    value: ("" + (ins.cl().seg_red || "")).charAt(0) === "#" ? ins.cl().seg_red : Theme.redZone
+                    onPicked: (c) => ins.setCl("seg_red", "" + c)
+                }
+                UiButton { label: "Theme's red"; tip: H.tip("segments"); visible: !!ins.cl().seg_red && ins.gauge; onClicked: ins.setCl("seg_red", "") }
+            }
+            UiSection {
+                title: "Glow"; tip: H.tip("tab_colours")
+                shown: ins.isTab("colours") && ins.rolesIn("glow").length > 0
+                note: ins.groupNote("glow")
+                RoleRows { group: "glow" }
+            }
+            UiSection {
+                title: "Shift lights"; tip: H.tip("tab_colours")
+                shown: ins.isTab("colours") && ins.rolesIn("shift").length > 0
+                note: ins.groupNote("shift")
+                RoleRows { group: "shift" }
+            }
+            UiSection {
+                title: "Highlights"; tip: H.tip("tab_colours")
+                shown: ins.isTab("colours") && ins.rolesIn("accent").length > 0
+                note: ins.groupNote("accent")
+                RoleRows { group: "accent" }
+            }
+            UiSection {
+                title: "Lamps"; tip: H.tip("tab_colours")
+                shown: ins.isTab("colours") && ins.rolesIn("lamps").length > 0
+                note: ins.groupNote("lamps")
+                RoleRows { group: "lamps" }
+            }
+            UiSection {
+                title: "Line"; tip: H.tip("lineitem")
+                shown: ins.isTab("colours") && ins.type === "line"
+                ColourPicker {
+                    value: { var c = "" + (ins.cl().col || ""); return c.charAt(0) === "#" ? c : (Theme[c || "accent"] !== undefined ? Theme[c || "accent"] : Theme.accent) }
+                    onPicked: (c) => ins.setCl("col", "" + c)
+                }
+            }
+            UiSection {
+                title: "Model"; tip: H.tip("zcmodelcolours")
+                shown: ins.isTab("colours") && (ins.type === "zcar" || ins.rolesIn("model").length > 0)
+                note: ins.groupNote("model")
+                RoleRows { group: "model" }
                 Repeater {
                     model: ins.type === "zcar" ? Z.stackKeys(ins.cl(), ({}), "model") : []
                     ModelColours {
@@ -2198,108 +2413,12 @@ Rectangle {
                     }
                 }
             }
-            // ================================================================ ITEM: own colours
             UiSection {
-                title: ins.type === "zcar" ? "Widget colours" : "Colours"
-                tip: H.tip("tab_colours")
-                shown: ins.isTab("colours")
-                flat: true
-                UiSwitch { label: "Own colours"; tip: H.tip("owncolours"); hint: ins.ownColours ? "This item keeps its own colours" : "Follows the theme's colours"
-                           checked: ins.ownColours; onToggled: (on) => ins.setOwnColours(on) }
-                Repeater {
-                    model: ins.item && ins.ownColours ? M.colourRoles(ins.item, typeof CarModels !== "undefined" ? CarModels : []) : []
-                    Column {
-                        id: rr
-                        required property var modelData
-                        width: parent.width; spacing: S.sp2
-                        Rectangle {
-                            width: parent.width; height: 30; radius: S.radius; color: rm.containsMouse ? S.hover : "transparent"
-                            Rectangle { x: 4; anchors.verticalCenter: parent.verticalCenter; width: 22; height: 22; radius: 4
-                                        color: ins.roleColour(rr.modelData.k); border.color: S.line }
-                            Text { x: 34; anchors.verticalCenter: parent.verticalCenter; text: rr.modelData.n; color: S.text; font.pixelSize: S.fs }
-                            Text { anchors.right: parent.right; anchors.rightMargin: S.sp2; anchors.verticalCenter: parent.verticalCenter
-                                   text: "" + ins.roleColour(rr.modelData.k); color: S.faint; font.pixelSize: S.fsSmall; font.family: "monospace" }
-                            MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; onClicked: ins.openRole = ins.openRole === rr.modelData.k ? "" : rr.modelData.k }
-                        }
-                        ColourPicker {
-                            visible: ins.openRole === rr.modelData.k
-                            value: ins.roleColour(rr.modelData.k)
-                            onChanging: (c) => { var m = M.copy((ins.item && ins.item.cols) || ({})); m[rr.modelData.k] = "" + c; ins.tryProps = { cols: m } }
-                            onPicked: (c) => { ins.tryProps = null; ins.setRole(rr.modelData.k, c) }
-                        }
-                        UiButton { tip: H.tip("tab_colours"); visible: ins.openRole === rr.modelData.k; label: "Use the theme's colour"
-                                   onClicked: ins.setRole(rr.modelData.k, ins.themeColour(rr.modelData.k)) }
-                    }
-                }
+                title: "Other"; tip: H.tip("tab_colours")
+                shown: ins.isTab("colours") && ins.rolesIn("other").length > 0
+                note: ins.groupNote("other")
+                RoleRows { group: "other" }
             }
-            // S3t: colour sweep: start / middle / end colours along the scale, blending from one to the next
-            UiSection {
-                id: swSec
-                title: "Colour sweep"
-                tip: H.tip("coloursweep")
-                shown: ins.isTab("colours") && ins.gauge
-                note: ins.cl().csw === true ? ((ins.cl().cswmode || "") === "along" ? "Painted along the scale" : "Whole fill changes") : "Off"
-                readonly property var cols: { var c = ins.cl().cswc; return c && c.length === 3 ? c : ["#3CD070", "#FFC400", "#FF3B30"] }
-                readonly property var pts: { var p = ins.cl().cswp; return p && p.length === 3 ? p.map(Number) : [0, 0.5, 1] }
-                readonly property var parts: { var p = ins.cl().cswparts; return p && p.length !== undefined ? p : ["fill", "needle", "num", "glow"] }
-                readonly property real lo: ins.item ? Number(M.limVal(ins.item, "min", ins.limUnit)) : 0
-                readonly property real hi: ins.item ? Math.max(lo + 1, Number(M.limVal(ins.item, "max", ins.limUnit))) : 1
-                readonly property var info: ins.item ? M.limInfo(ins.item.type, ins.limUnit, ins.item) : ({ unit: "", st: 1 })
-                property int openCol: -1
-                function fmt(f) { var v = lo + f * (hi - lo); return (info.st < 1 ? v.toFixed(1) : Math.round(v)) + " " + info.unit }
-                function ptsWith(i, f) {                     // the three stay in order: start <= middle <= end
-                    var p = pts.slice(); p[i] = Math.round(Math.max(0, Math.min(1, f)) * 100) / 100
-                    for (var j = 0; j < i; ++j) p[j] = Math.min(p[j], p[i])
-                    for (var k = i + 1; k < 3; ++k) p[k] = Math.max(p[k], p[i])
-                    return p
-                }
-                UiSwitch { tip: H.tip("coloursweep"); label: "Colour sweep"
-                           hint: ins.cl().csw === true ? "The colour changes along the scale" : "Off: the gauge's own colours"
-                           checked: ins.cl().csw === true; onToggled: (on) => ins.setCl("csw", on ? true : "") }
-                UiChoice { visible: ins.cl().csw === true; tip: H.tip("coloursweep"); label: "How it shows"
-                           options: [{ k: "along", n: "Painted along the scale" }, { k: "whole", n: "Whole fill changes" }]
-                           current: (ins.cl().cswmode || "") === "along" ? "along" : "whole"
-                           onPicked: (k) => ins.setCl("cswmode", k === "along" ? "along" : "") }
-                Repeater {
-                    model: ins.cl().csw === true ? ["Start colour", "Middle colour", "End colour"] : []
-                    Column {
-                        id: swRow
-                        required property string modelData
-                        required property int index
-                        width: parent.width; spacing: S.sp1
-                        Row {
-                            width: parent.width; spacing: S.sp2
-                            Rectangle { width: S.ctrlH; height: S.ctrlH; radius: S.radius; color: swSec.cols[swRow.index]; border.color: S.line
-                                        MouseArea { id: swm; anchors.fill: parent; hoverEnabled: true; onClicked: swSec.openCol = swSec.openCol === swRow.index ? -1 : swRow.index }
-                                        UiTip { text: "Click to pick the " + swRow.modelData.toLowerCase(); hovered: swm.containsMouse } }
-                            UiSlider { width: parent.width - S.ctrlH - S.sp2; label: swRow.modelData + " full at"; tip: H.tip("coloursweep")
-                                       value: swSec.pts[swRow.index]; valueText: swSec.fmt(swSec.pts[swRow.index])
-                                       onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "cswp", swSec.ptsWith(swRow.index, x)) }
-                                       onReleased: (x) => { ins.tryProps = null; ins.setCl("cswp", swSec.ptsWith(swRow.index, x)) } }
-                        }
-                        ColourPicker {
-                            visible: swSec.openCol === swRow.index
-                            value: swSec.cols[swRow.index]
-                            onChanging: (c) => { var a = swSec.cols.slice(); a[swRow.index] = "" + c; ins.tryProps = { cluster: M.with1(ins.cl(), "cswc", a) } }
-                            onPicked: (c) => { ins.tryProps = null; var a = swSec.cols.slice(); a[swRow.index] = "" + c; ins.setCl("cswc", a) }
-                        }
-                    }
-                }
-                Text { visible: ins.cl().csw === true; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
-                       text: "Colour these:" }
-                Repeater {
-                    model: ins.cl().csw === true ? [{ k: "fill", n: "Bar / arc fill" }, { k: "needle", n: "Needle" }, { k: "num", n: "Number readout" }, { k: "glow", n: "Glow" }] : []
-                    UiSwitch {
-                        required property var modelData
-                        tip: H.tip("coloursweep"); label: modelData.n
-                        checked: swSec.parts.indexOf(modelData.k) >= 0
-                        onToggled: (on) => { var a = swSec.parts.filter(function (x) { return x !== modelData.k }); if (on) a.push(modelData.k); ins.setCl("cswparts", a.length === 4 ? "" : a) }
-                    }
-                }
-                Text { visible: ins.cl().csw === true; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
-                       text: "Warnings still take over: the warning colour (and any fade into it, set in the Data tab) goes on top." }
-            }
-
             // ================================================================ THEME: colour set
             UiSection {
                 title: "Colour set"

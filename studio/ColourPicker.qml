@@ -3,6 +3,7 @@ import "UiStyle.js" as S
 import "HelpText.js" as H
 
 // Colour picker: saturation / brightness square, hue strip, see-through strip and a hex box.
+// S3v: and a pipette: press it, then click anywhere on the Studio (the canvas, a picture, the panels) to use that colour.
 // changing(c) while dragging (show it live), picked(c) when let go or typed (store it).
 Column {
     id: cp
@@ -110,5 +111,24 @@ Column {
             }
         }
         Text { anchors.verticalCenter: parent.verticalCenter; visible: cp.alphaOn; text: Math.round(cp.a * 100) + " %"; color: S.dim; font.pixelSize: S.fs }
+        UiButton {
+            visible: typeof Studio !== "undefined"
+            icon: "\u2316"; width: S.ctrlH
+            tip: "Pipette: click anywhere on the Studio to use that colour (Esc or right-click cancels)"
+            active: cp.waiting
+            onClicked: { cp.waiting = true; Studio.startPipette(cp) }
+        }
+    }
+    // S3v: waiting for the pipette's click (only this picker takes the colour)
+    property bool waiting: false
+    Connections {
+        target: cp.waiting && typeof Studio !== "undefined" ? Studio : null
+        function onPipetted(c) {
+            cp.waiting = false
+            if (c === "") return
+            var col = Qt.lighter(c, 1.0)                          // (keeps the see-through it had: cp.a stays)
+            cp.h = Math.max(0, col.hsvHue); cp.s = col.hsvSaturation; cp.v = col.hsvValue
+            hex.text = cp.hexOf(cp.now()); cp.picked(cp.now())
+        }
     }
 }
