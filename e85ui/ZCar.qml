@@ -138,6 +138,7 @@ WidgetBase {
     // also a side, props a spacing. The car's Widgets menu can override them for this theme.
     function zget(k) { return Z.get(zcl, zov, k) }
     function findItem(list, id) { return (list || []).find(m => m.id === id) || null }
+    readonly property bool modelOn: zget("model_on") === true            // S3u: Style tab > Model switch
     readonly property var modelItem: findItem(typeof CarModels !== "undefined" ? CarModels : [], zget("model"))
     readonly property int modelLook: Z.lookIndex(zget("model_look"))
     readonly property bool groundOn: zget("ground_on") === true
@@ -205,7 +206,7 @@ WidgetBase {
         var sp = zget(key + "_spacing")
         return {
             key: key, item: item,
-            on: base === "model" ? item !== null : zget(key + "_on") === true,
+            on: base === "model" ? item !== null && zget("model_on") === true : zget(key + "_on") === true,     // S3u: the model can be off
             look: Z.lookIndex(zget(key + "_look")),
             side: zget(key + "_side"),
             left: zget(key + "_left") === true, right: zget(key + "_right") === true,
@@ -363,13 +364,14 @@ WidgetBase {
 
             // ------------------------------------------------------------ effects (the road and scenery are 3D now: ZScene.qml)
             function bend(z) { return z > 0 ? -zc.turn * z * z * 0.035 : 0 }
-            zc.smoke.forEach(function(q) {
+            if (zc.modelOn) zc.smoke.forEach(function(q) {
                 var p = P(q.x, .15 + q.age * .02, q.z - q.age * .09)
                 c.fillStyle = "#c8c8d0"; c.globalAlpha = .22 * (1 - q.age / 22)
                 c.beginPath(); c.arc(p[0], p[1], s * (.08 + q.age * .018), 0, 7); c.fill()
             })
 
             // ------------------------------------------------------------ hologram stage: ground ring and corner markers (they stay put while the car slides)
+            if (!zc.modelOn) return                     // S3u: no model: no ring or markers round where it would be
             var gr = []
             for (i = 0; i <= 40; i++) gr.push([1.3 * Math.cos(i * Math.PI / 20), 0.005, 0.05 + 2.55 * Math.sin(i * Math.PI / 20)])
             L(gr, .35, 1.2, col)
@@ -382,6 +384,7 @@ WidgetBase {
 
     // the 3D scene, with the same camera as the canvas: its centre is at 56 % of the height. Builds without Qt Quick 3D
     // (the Pi image until it is added) have no ZScene.qml: they show the effects only.
+    clip: true                                  // S3u: the scene sits 6 % lower, so its bottom edge spilled out of the box
     Loader {
         id: sceneView
         width: parent.width; height: parent.height; y: parent.height * 0.06

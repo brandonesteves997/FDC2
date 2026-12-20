@@ -29,7 +29,7 @@
 // "solid" is the Z4 drawn solid; the old zc_kerbs, zc_lamp_posts and zc_trees switches turn the matching slots on.
 
 var slots = [
-    { k: "model", n: "Model", kind: "model", list: "CarModels", def: "folder:z4_e85_solid" },
+    { k: "model", n: "Model", kind: "model", list: "CarModels", def: "folder:z4_e85_solid", onDef: true },   // S3u: can be off (props and effects only)
     { k: "ground", n: "Ground", kind: "ground", list: "SceneGrounds", def: "folder:road", onDef: true },
     { k: "edging", n: "Edging", kind: "edging", list: "SceneEdgings", def: "folder:kerbs", old: "kerbs", onDef: true, side: true },
     { k: "prop1", n: "Prop 1", kind: "prop", list: "SceneProps", def: "folder:lamp_post", old: "lamp_posts", onDef: false, sides: true, spacing: true },
@@ -73,6 +73,10 @@ function materials(item) {
     return out
 }
 var maxStack = 5
+// S3u: Prop 2 and FX 2 are no longer offered (Prop and FX each stack up to 5 copies); older themes that use them still
+// show them, so they can be changed or switched off
+function shownSlots(cl, ov) { return slots.filter(function (q) { return (q.k !== "prop2" && q.k !== "fx2") || on(cl, ov, q.k + "_on") }) }
+function slotName(q) { return q.k === "prop1" ? "Prop" : (q.k === "fx1" ? "FX" : (q.k === "prop2" || q.k === "fx2" ? q.n + " (older theme)" : q.n)) }
 // "ground-3" -> "ground"; "prop1-2" -> "prop1"
 function baseOf(k) { return ("" + k).replace(/-\d+$/, "") }
 function depthOf(k) { var m = /-(\d+)$/.exec("" + k); return m ? Number(m[1]) : 1 }

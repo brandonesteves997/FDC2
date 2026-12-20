@@ -1728,14 +1728,14 @@ Rectangle {
             }
             // one section for each of Model, Ground, Edging, Prop 1, Prop 2, FX 1 and FX 2; each can be stacked up to 5 times
             Repeater {
-                model: ins.type === "zcar" ? Z.slots : []
+                model: ins.type === "zcar" ? Z.shownSlots(ins.cl(), ({})) : []
                 UiSection {
                     id: zsec
                     required property var modelData
                     readonly property string k: modelData.k
                     readonly property var keys: ins.type === "zcar" ? Z.stackKeys(ins.cl(), ({}), k) : [k]
-                    readonly property bool isOn: k === "model" || ins.zcGet(k + "_on") === true
-                    title: modelData.n
+                    readonly property bool isOn: ins.zcGet(k + "_on") === true
+                    title: Z.slotName(modelData)
                     tip: H.tip("zc" + modelData.kind)
                     shown: ins.isTab("style") && ins.type === "zcar"
                     note: (!isOn ? "Off" : (Z.name(ins.zcList(k), ins.zcGet(k)) || "Missing") + ", " + Z.lookName(ins.zcGet(k + "_look")))

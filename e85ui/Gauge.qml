@@ -95,7 +95,8 @@ WidgetBase {
         var s = barShape
         if (!barUp) {
             var k = s === "flat" ? 0.3 : (s === "slant" ? 0.36 : (s === "ramp" ? 0.52 : (s === "line" ? 0.34 : Math.min(0.9, 0.5 * Math.min(1.8, segW)))))
-            return { x: 0, y: h * (1 - k), w: w, h: h * k, up: false }
+            var th = Math.min(h * k, w * k)          // S3u: in a tall box the bar keeps a bar's thickness (it became a round blob)
+            return { x: 0, y: h - th, w: w, h: th, up: false }
         }
         var top = h * 0.21, len = h * 0.59
         var t = s === "flat" ? Math.min(w * 0.4, h * 0.14) : (s === "line" ? Math.min(w * 0.4, h * 0.22)
@@ -155,7 +156,16 @@ WidgetBase {
     // S3k: text drawn on a canvas inside the gauge stays readable when the gauge is flipped
     function readableText(c, t, x, y) { c.save(); c.translate(x, y); c.scale(g.mirrorX, g.mirrorY); c.fillText(t, 0, 0); c.restore() }
     // S3k: the face's box for the effects (glass, glow, shading); the bars use their own box
+    // S3u: in the flipped gauge's own place, as regionPath draws the outline (the glass, glows and shading used the
+    // unflipped box, so on a flipped bar they sat where the bar used to be)
     function faceGeom(w, h) {
+        var f = faceGeomPlain(w, h), o = {}
+        for (var k in f) o[k] = f[k]
+        if (mirrorX < 0) { o.x = w - f.x - f.w; o.cx = w - f.cx }
+        if (mirrorY < 0) { o.y = h - f.y - f.h; o.cy = h - f.cy }
+        return o
+    }
+    function faceGeomPlain(w, h) {
         if (bgShape === "bar") { var B = barBox(w, h); return { round: false, cx: B.x + B.w / 2, cy: B.y + B.h / 2, r: 0, x: B.x, y: B.y, w: B.w, h: B.h } }
         if (bgShape === "graph") return { round: false, cx: w / 2, cy: h * 0.69, r: 0, x: 0, y: h * 0.38, w: w, h: h * 0.62 }
         return FX.geom(bgShape, w, h)
@@ -164,6 +174,7 @@ WidgetBase {
     readonly property string bgShape: {
         if (style === "arc") return "arc"                   // S3: the arc gauge is its band, not a box
         // S3g: the bars are their own shape too, so effects (sheen, pattern, glow ...) form to the bar, not a box
+        if (isBar && artShape === "vbar" && dialSrc === "") return "vbarart"      // S3u: a bar in the ladder artwork
         if (isBar) return "bar"                             // S3k: every bar shape, lying down or upright, is its own outline
         if (style === "spark") return "graph"
         if (style === "digital" && pDig === "boxed") return "digbox"
@@ -247,7 +258,7 @@ WidgetBase {
         if (s === "circle") r = Math.min(w, h) * 0.47
         else if (s === "arc") r = Math.min(w, h) * 0.45
         else if (s === "twin") r = Math.min(w * 0.44, h * 0.46)
-        else if (s === "wing") { r = Math.min(w * 0.46, h * 0.8); cy = h * 0.97 }
+        else if (s === "wing") { r = Math.min(w * 0.42, h * 0.78); cy = h * 0.97 }
         if (r > 0) {
             if (outside) { c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, h); c.lineTo(0, h); c.closePath(); c.moveTo(cx + r, cy) }
             c.arc(cx, cy, r, 0, TP, outside); c.closePath(); return
@@ -361,6 +372,8 @@ WidgetBase {
     readonly property string picKey: JSON.stringify(pics)
     // S3g: dial layout (plain round dial): numbers inside or outside the ticks; where the drawn needle starts and ends
     readonly property bool numOut: (cl.numpos || "") === "outside"
+    readonly property bool numsIn: (pScale === "numbers" || pScale === "wedge") && !numOut && dialSrc === ""
+    readonly property real dialTextW: numsIn ? 0.3 : ((pScale === "numbers" || pScale === "wedge") && dialSrc === "" ? 0.4 : 0.5)
     // S3g: segmented ring / bar: how many segments (0 = one continuous band on the ring), the gap between them,
     // the band's thickness, and the colour of the segments in the red zone
     readonly property int segN: Math.max(0, Math.min(120, Math.round(num(cl.seg_n, 0))))
@@ -538,7 +551,8 @@ WidgetBase {
         arcbar: { iw: 800, ih: 500, ang: [400, 450, 180, 180], face: ["speed", "rpm"], lit: [], tx: [0.3, 0.46, 0.4, 0.26], lb: [0.3, 0.74, 0.4, 0.08] },
         dots:   { iw: 800, ih: 500, ang: [400, 440, 180, 180], face: [], lit: [], tx: [0.3, 0.46, 0.4, 0.26], lb: [0.3, 0.74, 0.4, 0.08] },
         hex:    { iw: 800, ih: 500, lin: "x", face: [], lit: [], tx: [0.3, 0.3, 0.4, 0.34], lb: [0.3, 0.66, 0.4, 0.1] },
-        vbar:   { iw: 300, ih: 500, lin: "y", face: ["speed", "rpm"], lit: [], tx: [0.25, 0.9, 0.5, 0.08], lb: [0.0, 0.0, 0.0, 0.0] }
+        // S3u: the ladder's reading sits beside it on the right (it was drawn over the bottom rung), its label under it
+        vbar:   { iw: 300, ih: 500, lin: "y", face: ["speed", "rpm"], lit: [], tx: [0.8, 0.4, 0.2, 0.13], lb: [0.8, 0.54, 0.2, 0.06] }
     })
     readonly property string pDepth: cl.depth || "flat"
     readonly property bool lit3d: pDepth !== "flat"
@@ -645,7 +659,10 @@ WidgetBase {
     // S3g: 3D tilt turns the whole gauge, every layer together. When tilted, the gauge is first drawn flat into one
     // picture (layer) and that one picture is tilted: one cheap step, instead of tilting each of a dozen layers
     // (which is very slow, and could crash, when drawing without a graphics card). Not tilted: no layer, no 3D at all.
-    transform: g.tiltA !== 0 ? [tiltRot, fxShift] : [fxShift]
+    transform: g.tiltA !== 0 ? [tiltFit, tiltRot, fxShift] : [fxShift]
+    // the layer's picture (with its room for a glow) is squeezed into the gauge's own box: this puts it back to full size
+    Scale { id: tiltFit; origin.x: g.width / 2; origin.y: g.height / 2
+            xScale: g.width > 0 ? (g.width + 2 * g.tiltPad) / g.width : 1; yScale: g.height > 0 ? (g.height + 2 * g.tiltPad) / g.height : 1 }
     Translate { id: fxShift; x: g.fxX }
     Rotation { id: tiltRot; origin.x: g.width / 2; origin.y: g.height / 2; axis.x: 0; axis.y: 1; axis.z: 0; angle: g.tiltA }
     layer.enabled: g.tiltA !== 0
@@ -672,16 +689,25 @@ WidgetBase {
         id: glowPart
         z: g.lz("glow")
         // S3g: the angled path draws its glow along the bar itself (in stepC), not around the face
-        visible: g.glowOn && !g.stepShape && (g.style === "dial" || g.style === "arc" || g.bgShape !== "box")   // S3g: dials and the shaped bars
+        // S3u: the open arc draws its glow along its own lit part (an inside glow under the ring only lit the empty track)
+        readonly property bool ownArc: g.style === "arc" || (g.style === "dial" && g.pDial === "arc" && g.pArt === "" && g.dialSrc === "")
+        visible: g.glowOn && !g.stepShape && !ownArc      // S3u: every gauge type (digital, text and minimal showed no glow at all)
         transform: Translate { x: g.bodyX; y: g.bodyY }
         faceW: g.width; faceH: g.height
         faceShape: g.bgShape
-        redrawKey: [g.mirrorX, g.mirrorY]
-        pathFn: function (c, w, h) { g.regionPath(c, w, h, false) }
+        // S3u: on a bar the glow is a halo round the lit part (it grows with the reading), not the whole track
+        readonly property bool plainBar: g.isBar && g.bgShape === "bar"      // not the ladder artwork
+        redrawKey: [g.mirrorX, g.mirrorY, plainBar ? Math.round(g.dfrac * 60) : 0, plainBar ? g.barShape + g.barUp : ""]
+        pathFn: plainBar ? function (c, w, h) { c.save()                // flipped with the gauge, as regionPath
+                                               if (g.mirrorX < 0) { c.translate(w, 0); c.scale(-1, 1) }
+                                               if (g.mirrorY < 0) { c.translate(0, h); c.scale(1, -1) }
+                                               c.beginPath(); if (g.dfrac > 0.004) g.barPath(c, w, h, 0, g.dfrac, "track")
+                                               c.restore() }
+                        : function (c, w, h) { g.regionPath(c, w, h, false) }
         geomFn: function (w, h) { return g.faceGeom(w, h) }
         colour: g.glowColor
         strength: g.pGlow === "strong" ? 0.42 : 0.22
-        dir: g.glowDir
+        dir: plainBar ? "out" : g.glowDir
         opacity: 0.45 + 0.55 * Math.round(g.dfrac * 10) / 10        // S3g: steps of 10 %, not every frame
     }
     SequentialAnimation {
@@ -732,7 +758,8 @@ WidgetBase {
     readonly property color labelColor: Theme.night ? Qt.darker(gaugeLabels, 1.5) : gaugeLabels
     // The big numbers have their own colour (theme "dial_text"); warnings still override it
     readonly property color valueColor: finish(swHas("num") ? sweepNow : dialText)
-    readonly property string valueText: stale ? "--" : value.toFixed(spec.dec)
+    // S3u: during the start-up sweep (and the demo) the number runs with the sweep too, so digital and text gauges show it
+    readonly property string valueText: stale ? "--" : ((boosting || demoing) ? (spec.min + tgt * (maxV - spec.min)).toFixed(spec.dec) : value.toFixed(spec.dec))
 
     // Shift light: the rpm element flashes above 6800 rpm when the theme asks for it
     property real flash: 1.0
@@ -772,8 +799,9 @@ WidgetBase {
                 if (g.pDial === "twin") return twinC
                 if (g.pDial === "step") return stepC
                 return dialC
-            case "bar": return barAllC          // S3k: every bar shape, lying down or upright
-            case "vbar": return barAllC
+            // S3u: a bar can wear the vertical ladder artwork (it had no way to be picked since the Bar types merged)
+            case "bar": return g.artShape === "vbar" && g.dialSrc === "" ? artShapeC : barAllC          // S3k: every bar shape, lying down or upright
+            case "vbar": return g.artShape === "vbar" && g.dialSrc === "" ? artShapeC : barAllC
             case "segments": return barAllC
             case "text":
                 if (g.pText === "caps") return textCapsC
@@ -1149,9 +1177,9 @@ WidgetBase {
         var w = width, h = height, sz = Math.max(4, Math.min(w, h) * (pShift === "leds" ? 0.036 : 0.032)) * shSize, x, y, rot, a, r, cx, cy
         var k = shiftShape, out = shDist * sz * 4
         if (k === "strip") {
-            var across = w >= h
-            sz = Math.max(4, (across ? Math.min(h * 0.8, w / Math.max(1, shiftCount) * 0.7) : Math.min(w * 0.8, h / Math.max(1, shiftCount) * 0.7))) * shSize / Math.max(shiftW, 0.6) / shiftBig * (shFill === "solo" ? 0.7 : 1)
-            if (across) { x = w * (0.04 + 0.92 * t); y = h / 2 + shDist * h * 0.4; rot = 0 }
+            var across = w >= h, txtOn = across && (tVal || tLab)        // S3u: the rpm text below, not on top of the lights
+            sz = Math.max(4, (across ? Math.min(h * (txtOn ? 0.42 : 0.8), w / Math.max(1, shiftCount) * 0.7) : Math.min(w * 0.8, h / Math.max(1, shiftCount) * 0.7))) * shSize / Math.max(shiftW, 0.6) / shiftBig * (shFill === "solo" ? 0.7 : 1)
+            if (across) { x = w * (0.04 + 0.92 * t); y = (txtOn ? h * 0.26 : h / 2) + shDist * h * 0.4; rot = 0 }
             else { x = w / 2 + shDist * w * 0.4; y = h * (0.96 - 0.92 * t); rot = 90 }
         } else if (k === "bar") {
             var B = barBox(w, h), p = barPt(B, Math.max(0, Math.min(1, t)), shOuter ? 1 : 0)
@@ -1169,7 +1197,7 @@ WidgetBase {
         } else if (k === "line") {
             x = w * (0.1 + 0.8 * t); y = (shOuter ? h * 0.96 : h * 0.96 - sz * 3) - out; rot = 0
         } else {
-            if (k === "wing") { cx = w / 2; cy = h * 0.97; r = Math.min(w * 0.47, h * 0.85) - (shOuter ? 0 : sz * 3); a = (195 + 150 * t) * Math.PI / 180 }
+            if (k === "wing") { cx = w / 2; cy = h * 0.97; r = Math.min(w * 0.43, h * 0.83) - (shOuter ? 0 : sz * 3); a = (195 + 150 * t) * Math.PI / 180 }
             else if (k === "semi") { cx = w / 2; cy = h * 0.9; r = Math.min(w * 0.47, h * 0.82) - (shOuter ? 0 : sz * 3); a = (180 + 180 * t) * Math.PI / 180 }
             else { cx = w / 2; cy = h / 2; r = Math.min(w, h) * 0.5 - (shOuter ? sz * 0.6 : sz * 3.4); a = (-225 + 270 * t) * Math.PI / 180 }
             r += out
@@ -1268,7 +1296,7 @@ WidgetBase {
                 anchors.fill: parent
                 horizontalAlignment: Text.AlignLeft
                 text: (g.tLab ? g.labelOut + "  " : "") + (g.tVal ? g.valueText + " " + g.unitText : "")
-                color: g.danger ? g.redZone : (g.caution ? g.vivid(g.warningZone) : g.textColor)
+                color: g.finish(g.swHas("num") ? g.sweepNow : g.textColor)       // S3u: fades and the colour sweep too
             }
         }
     }
@@ -1283,8 +1311,9 @@ WidgetBase {
                 visible: g.tVal
                 scale: g.tScale
                 offX: g.tDx * g.width; offY: g.tDy * g.height
-                anchors.centerIn: parent
-                width: parent.width * 0.5; height: parent.height * 0.5
+                readonly property bool across: parent.width >= parent.height
+                x: (parent.width - width) / 2; y: across ? parent.height * 0.5 : (parent.height - height) / 2
+                width: parent.width * 0.5; height: parent.height * (across ? (g.tLab ? 0.3 : 0.45) : 0.5)
                 horizontalAlignment: Text.AlignHCenter
                 font.bold: true
                 text: g.valueText
@@ -1296,7 +1325,7 @@ WidgetBase {
                 scale: g.tScale
                 offX: g.tDx * g.width; offY: g.tDy * g.height
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
-                width: parent.width * 0.4; height: parent.height * 0.2
+                width: parent.width * 0.4; height: parent.height * 0.17
                 horizontalAlignment: Text.AlignHCenter
                 text: g.labelOut + "  " + g.unitText
                 color: g.labelColor
@@ -1313,14 +1342,22 @@ WidgetBase {
             readonly property bool up: g.barUp
             readonly property var box: { var b = g.barBox(width, height); return b }
             readonly property real textH: Math.min(height * 0.5, Math.max(height * 0.18, box.y - height * 0.04))
+            // S3u: lying down, the label and the value share the line at one size (the size both fit at), each as wide as
+            // its own text: a short label (OIL, EGR) no longer blows up to twice the size of a long one (THROTTLE)
+            TextMetrics { id: baLm; font.pixelSize: 100; text: g.tLab ? g.labelOut : "" }
+            TextMetrics { id: baVm; font.pixelSize: 100; font.bold: true; text: g.tVal ? g.valueText + " " + g.unitText : "" }
+            readonly property real lineGap: (g.tLab && g.tVal) ? 0.35 : 0
+            readonly property real linePx: Math.max(6, Math.min(textH * 0.86, width * 0.97 * 100 / Math.max(1, baLm.advanceWidth + baVm.advanceWidth + lineGap * 100)))
             FitText {
                 isLabel: true
                 visible: g.tLab
                 scale: g.tScale
                 offX: g.tDx * g.width; offY: g.tDy * g.height
                 x: 0; y: baRoot.up ? baRoot.height * 0.83 : 0
-                width: baRoot.up ? baRoot.width : baRoot.width * 0.55
+                width: baRoot.up ? baRoot.width : Math.min(baRoot.width, baLm.advanceWidth * baRoot.linePx / 100 + 2)
                 height: baRoot.up ? baRoot.height * 0.17 : baRoot.textH
+                font.pixelSize: baRoot.up ? Math.max(8, height) : baRoot.linePx
+                verticalAlignment: Text.AlignVCenter
                 horizontalAlignment: baRoot.up ? Text.AlignHCenter : Text.AlignLeft
                 text: baRoot.up ? g.labelOut + " " + g.unitText : g.labelOut
                 color: g.labelColor
@@ -1329,9 +1366,11 @@ WidgetBase {
                 visible: g.tVal
                 scale: g.tScale
                 offX: g.tDx * g.width; offY: g.tDy * g.height
-                x: baRoot.up ? 0 : baRoot.width * 0.55; y: 0
-                width: baRoot.up ? baRoot.width : baRoot.width * 0.45
+                x: baRoot.up ? 0 : baRoot.width - width; y: 0
+                width: baRoot.up ? baRoot.width : Math.min(baRoot.width, baVm.advanceWidth * baRoot.linePx / 100 + 2)
                 height: baRoot.up ? baRoot.height * 0.18 : baRoot.textH
+                font.pixelSize: baRoot.up ? Math.max(8, height) : baRoot.linePx
+                verticalAlignment: Text.AlignVCenter
                 horizontalAlignment: baRoot.up ? Text.AlignHCenter : Text.AlignRight
                 font.bold: true
                 text: baRoot.up ? g.valueText : g.valueText + " " + g.unitText
@@ -1444,14 +1483,21 @@ WidgetBase {
                         }
                         if (g.pBarMarks === "numbers") {
                             var nn = g.nLab(5), cw = (g.maxV >= 1000 ? 3 : ("" + Math.round(g.maxV)).length) * 0.62
-                            var fs = Math.max(6, Math.min(T * 0.5, L / (nn + 1) / cw))
-                            c.font = "bold " + Math.round(fs) + "px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"
+                            // S3u: each number sits on its own mark; lying down, the end ones line up with the bar's ends
+                            // (instead of being pushed in onto their neighbours) and the size leaves a gap between them all
+                            var fs = Math.max(6, Math.min(T * 0.5, B.up ? L / (nn + 1) / 1.2 : Math.max(1, L / nn - T * 0.3) / (1.7 * cw)))
+                            c.font = "bold " + Math.round(fs) + "px sans-serif"; c.textBaseline = "middle"
                             c.fillStyle = "" + Theme.bg
                             for (var k = 0; k <= nn; ++k) {
                                 var v = g.spec.min + (g.maxV - g.spec.min) * k / nn
                                 var tx = g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v)
-                                var uu = Math.max(fs * 0.9 / L, Math.min(1 - fs * 0.9 / L, k / nn)), pp = g.barPt(B, uu, 0.68)
-                                g.readableText(c, tx, pp[0], pp[1])
+                                var uu = B.up ? Math.max(fs * 0.7 / L, Math.min(1 - fs * 0.7 / L, k / nn)) : k / nn, pp = g.barPt(B, uu, 0.68)
+                                var al = "center"
+                                if (!B.up && k === 0) al = g.mirrorX < 0 ? "right" : "left"
+                                if (!B.up && k === nn) al = g.mirrorX < 0 ? "left" : "right"
+                                c.textAlign = al
+                                c.fillStyle = uu <= f ? "" + Theme.bg : "" + g.labelColor      // S3u: dark on the lit part, light on the empty track
+                                g.readableText(c, tx, pp[0] + (!B.up && k === 0 ? T * 0.3 : 0) - (!B.up && k === nn ? T * 0.3 : 0), pp[1])
                             }
                         }
                     }
@@ -1819,8 +1865,9 @@ WidgetBase {
                     visible: g.tVal
                     scale: g.tScale
                     offX: g.tDx * g.width; offY: g.tDy * g.height
-                    x: face.width * 0.25; y: face.height * 0.60
-                    width: face.width * 0.5; height: face.height * 0.17
+                    // S3u: narrower when the scale numbers sit inside the ticks, so it clears the end numbers
+                    x: face.width * (0.5 - g.dialTextW / 2); y: face.height * 0.60
+                    width: face.width * g.dialTextW; height: face.height * (g.numsIn ? 0.14 : 0.17)
                     horizontalAlignment: Text.AlignHCenter
                     font.bold: true
                     text: g.valueText
@@ -1831,8 +1878,8 @@ WidgetBase {
                     visible: g.tLab
                     scale: g.tScale
                     offX: g.tDx * g.width; offY: g.tDy * g.height
-                    x: face.width * 0.25; y: face.height * 0.78
-                    width: face.width * 0.5; height: face.height * 0.09
+                    x: face.width * (0.5 - g.dialTextW / 2); y: face.height * 0.78
+                    width: face.width * g.dialTextW; height: face.height * 0.09
                     horizontalAlignment: Text.AlignHCenter
                     text: g.labelOut + " " + g.unitText
                     color: g.labelColor
@@ -1913,6 +1960,15 @@ WidgetBase {
                         c.strokeStyle = "" + g.markColor; c.lineCap = "butt"; c.lineWidth = lw * 1.5
                         c.beginPath(); c.arc(cx, cy, r, a0 + sweep * g.markFrac - 0.03, a0 + sweep * g.markFrac + 0.03); c.stroke()
                         c.lineCap = "round"
+                    }
+                    if (g.dfrac > 0.003 && g.glowOn) {             // S3u: the glow: soft wider strokes along the lit part
+                        var gm = g.glowColor, gs = g.pGlow === "strong" ? 1 : 0.6
+                        for (var gi = 3; gi >= 1; --gi) {
+                            c.lineWidth = lw * (1 + gi * (g.pGlow === "strong" ? 0.7 : 0.45))
+                            c.strokeStyle = Qt.rgba(gm.r, gm.g, gm.b, gs * (0.06 + 0.05 * (3 - gi)))
+                            c.beginPath(); c.arc(cx, cy, r, a0, a0 + sweep * g.dfrac); c.stroke()
+                        }
+                        c.lineWidth = lw
                     }
                     if (g.dfrac > 0.003) {
                         if (g.swAlong) g.strokeArcAlong(c, cx, cy, r, a0, sweep, g.dfrac, lw, false)
@@ -2082,13 +2138,14 @@ WidgetBase {
         Item {
             id: wRoot
             readonly property bool mirror: g.cfg.type === "rpm"
+            readonly property real wR: Math.min(width * 0.42, height * 0.78)     // the scale's radius (as wcv draws it)
             Canvas {
                 id: wcv
                 anchors.fill: parent
                 onPaint: {
                     var c = getContext("2d"); c.reset()
                     var w = width, h = height
-                    var R = Math.min(w * 0.46, h * 0.8), cx = w / 2, cy = h * 0.97
+                    var R = Math.min(w * 0.42, h * 0.78), cx = w / 2, cy = h * 0.97
                     var a0 = Math.PI * 1.12, a1 = Math.PI * 1.88, mir = wRoot.mirror
                     function ang(u) { return a0 + (a1 - a0) * (mir ? 1 - u : u) }
                     function thick(u) { return R * (0.05 + 0.16 * u) }
@@ -2171,8 +2228,9 @@ WidgetBase {
                 visible: g.tVal
                 scale: g.tScale
                 offX: g.tDx * g.width; offY: g.tDy * g.height
-                x: wRoot.width * 0.3; y: wRoot.height * 0.42
-                width: wRoot.width * 0.4; height: wRoot.height * 0.3
+                // S3u: sized and placed from the scale's own radius, inside the band (it used to run into the arc)
+                x: (wRoot.width - width) / 2; y: wRoot.height * 0.97 - wRoot.wR * 0.74
+                width: wRoot.wR * 1.05; height: wRoot.wR * 0.4
                 horizontalAlignment: Text.AlignHCenter
                 font.bold: true
                 text: g.valueText
@@ -2184,8 +2242,8 @@ WidgetBase {
                 visible: g.tLab
                 scale: g.tScale
                 offX: g.tDx * g.width; offY: g.tDy * g.height
-                x: wRoot.width * 0.3; y: wRoot.height * 0.74
-                width: wRoot.width * 0.4; height: wRoot.height * 0.12
+                x: (wRoot.width - width) / 2; y: wRoot.height * 0.97 - wRoot.wR * 0.3
+                width: wRoot.wR * 1.2; height: wRoot.wR * 0.16
                 horizontalAlignment: Text.AlignHCenter
                 text: g.labelOut + "  " + g.unitText
                 color: g.labelColor
@@ -2322,12 +2380,21 @@ WidgetBase {
                         c.restore()
                     }
                     c.fillStyle = "" + g.labelColor
-                    c.font = Math.max(7, Math.round(h * 0.08)) + "px sans-serif"
+                    var nfs = Math.max(7, Math.round(h * 0.08))
+                    c.font = nfs + "px sans-serif"
                     c.textAlign = "center"; c.textBaseline = "middle"
+                    // S3u: each number stands off the path on its outer side (up and to the left on the slope, above the
+                    // flat part), clear of the bar, and is kept inside the item
                     for (var k = 0; k <= g.nLab(8); ++k) {
-                        var p = at(k / g.nLab(8)), v = g.spec.min + (g.maxV - g.spec.min) * k / g.nLab(8)
-                        c.save(); c.translate(p[0] - h * 0.02, p[1] - lw * 1.6); c.scale(g.mirrorX, g.mirrorY)
-                        c.fillText(g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v), 0, 0)
+                        var tk = k / g.nLab(8), p = at(tk), v = g.spec.min + (g.maxV - g.spec.min) * tk, dk = dirAt(tk)
+                        var txk = g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v), tw = c.measureText(txk).width
+                        var off = lw * 0.9 + nfs * 0.7 + (tk * L <= l1 ? tw * 0.5 * Math.abs(dk[1]) : 0)
+                        var px = p[0] + dk[1] * off, py = p[1] - dk[0] * off
+                        var pxk = Math.max(tw / 2 + 1, Math.min(w - tw / 2 - 1, px))
+                        if (Math.abs(pxk - px) > 1) py -= lw * 1.3                  // pushed in from the edge: lift it clear of the bar's end
+                        px = pxk; py = Math.max(nfs / 2 + 1, py)
+                        c.save(); c.translate(px, py); c.scale(g.mirrorX, g.mirrorY)
+                        c.fillText(txk, 0, 0)
                         c.restore()
                     }
                 }
@@ -2720,8 +2787,11 @@ WidgetBase {
                 visible: g.tVal
                 scale: g.tScale
                 offX: g.tDx * g.width; offY: g.tDy * g.height
-                x: (aRoot.width - aRoot.d) / 2 + aRoot.d * 0.27; y: (aRoot.height - aRoot.d) / 2 + aRoot.d * 0.6
-                width: aRoot.d * 0.46; height: aRoot.d * 0.17
+                // S3u: as wide as the gap between the two end numbers, so it never runs into "0" and the top number
+                readonly property real numR: (["cockpit", "classic"].indexOf(aRoot.facePack) >= 0 ? 0.346 : 0.3) + g.artNumDist * 0.12
+                readonly property real halfW: g.artNumsOn ? Math.max(0.12, Math.min(0.23, 0.707 * numR - 0.05 * g.artNumSize - 0.015)) : 0.23
+                x: (aRoot.width - width) / 2; y: (aRoot.height - aRoot.d) / 2 + aRoot.d * 0.6
+                width: aRoot.d * halfW * 2; height: aRoot.d * 0.17
                 horizontalAlignment: Text.AlignHCenter
                 font.bold: true
                 text: g.valueText
@@ -2933,9 +3003,10 @@ WidgetBase {
                 visible: g.tVal
                 scale: g.tScale
                 offX: g.tDx * g.width; offY: g.tDy * g.height
-                x: (vRoot.width - vRoot.d) / 2 + vRoot.d * (vRoot.needleStyle ? 0.27 : 0.25)
+                // S3u: with a needle the numbers run round the lower half too: kept between the two end numbers
+                x: (vRoot.width - width) / 2
                 y: (vRoot.height - vRoot.d) / 2 + vRoot.d * (vRoot.needleStyle ? 0.62 : 0.40)
-                width: vRoot.d * (vRoot.needleStyle ? 0.46 : 0.5); height: vRoot.d * (vRoot.needleStyle ? 0.15 : 0.22)
+                width: vRoot.d * (vRoot.needleStyle ? 0.3 : 0.5); height: vRoot.d * (vRoot.needleStyle ? 0.14 : 0.22)
                 horizontalAlignment: Text.AlignHCenter
                 font.bold: true
                 text: g.valueText
@@ -3051,8 +3122,10 @@ WidgetBase {
                 scale: g.tScale
                 offX: g.tDx * g.width; offY: g.tDy * g.height
                 x: faceImg.x + faceImg.width * sRoot.sh.tx[0]; y: faceImg.y + faceImg.height * sRoot.sh.tx[1]
-                width: faceImg.width * sRoot.sh.tx[2]; height: faceImg.height * sRoot.sh.tx[3]
-                horizontalAlignment: Text.AlignHCenter
+                // the ladder: the room right of it in the box is its too
+                width: g.artShape === "vbar" ? Math.max(faceImg.width * sRoot.sh.tx[2], sRoot.width - x - 2) : faceImg.width * sRoot.sh.tx[2]
+                height: faceImg.height * sRoot.sh.tx[3]
+                horizontalAlignment: g.artShape === "vbar" ? Text.AlignLeft : Text.AlignHCenter
                 font.bold: true
                 text: g.valueText
                 color: g.valueColor
@@ -3063,8 +3136,9 @@ WidgetBase {
                 offX: g.tDx * g.width; offY: g.tDy * g.height
                 visible: (g.tLab) && (sRoot.sh.lb[2] > 0)
                 x: faceImg.x + faceImg.width * sRoot.sh.lb[0]; y: faceImg.y + faceImg.height * sRoot.sh.lb[1]
-                width: faceImg.width * sRoot.sh.lb[2]; height: faceImg.height * sRoot.sh.lb[3]
-                horizontalAlignment: Text.AlignHCenter
+                width: g.artShape === "vbar" ? Math.max(faceImg.width * sRoot.sh.lb[2], sRoot.width - x - 2) : faceImg.width * sRoot.sh.lb[2]
+                height: faceImg.height * sRoot.sh.lb[3]
+                horizontalAlignment: g.artShape === "vbar" ? Text.AlignLeft : Text.AlignHCenter
                 text: g.labelOut + "  " + g.unitText
                 color: g.labelColor
             }

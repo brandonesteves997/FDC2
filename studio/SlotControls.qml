@@ -17,7 +17,7 @@ Column {
     readonly property bool isModel: baseKey === "model"
     readonly property bool isProp: slot !== null && slot.sides === true
     // the first copy of a slot has its own on / off switch; the model is always on; a stacked copy is on while it exists
-    readonly property bool isOn: isModel || depth > 1 || insp.zcGet(key + "_on") === true
+    readonly property bool isOn: isModel ? insp.zcGet("model_on") === true : (depth > 1 || insp.zcGet(key + "_on") === true)
     readonly property var picked: (insp.zcList(key) || []).find(function (m) { return m.id === sc.insp.zcGet(sc.key) }) || null
     // an effect that scrolls repeats along the road; one that sweeps or stands still is a single copy
     readonly property bool repeating: slot.kind !== "fx" || (picked !== null && picked.motion !== undefined && picked.motion.type === "scroll")
@@ -32,7 +32,8 @@ Column {
         text: sc.slot.n + ": " + sc.ordinals[sc.depth - 1] + " one"
         color: S.accent; font.pixelSize: S.fsHead; font.bold: true
     }
-    UiSwitch { visible: !sc.isModel && sc.depth === 1; label: sc.slot.n; hint: checked ? "On: pick it below" : "Off"; tip: H.tip("zc" + sc.slot.kind)
+    UiSwitch { visible: sc.depth === 1; label: Z.slotName(sc.slot)
+               hint: sc.isModel ? (checked ? "On" : "Off: only the props and effects show") : (checked ? "On: pick it below" : "Off"); tip: H.tip("zc" + sc.slot.kind)
                checked: sc.isOn; onToggled: (on) => sc.insp.zcSet1(sc.key + "_on", on) }
     UiDropdown { visible: sc.isOn; tip: H.tip("zc" + sc.slot.kind); label: sc.slot.n; width: sc.width
                  options: sc.isOn ? sc.insp.zcOptions(sc.key) : []

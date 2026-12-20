@@ -1249,7 +1249,7 @@ Item {
             if (bl.length === 0) add("head", "THIS FOLDER IS EMPTY", "", "", "")
             else if (nf === 0) add("head", "NO THEME FILES HERE: OPEN A FOLDER", "", "", "")
         } else if (page === "cwidgets") {           // S2 car Widgets menu: saved in the car's settings for this theme, never in the theme
-            var zw = carWidgets(), zkeys = [["ground_on", "Ground"], ["edging_on", "Edging"], ["prop1_on", "Prop 1"], ["prop2_on", "Prop 2"], ["fx1_on", "FX 1"], ["fx2_on", "FX 2"], ["glow", "Glow"]]
+            var zw = carWidgets(), zkeys = [["model_on", "Model"], ["ground_on", "Ground"], ["edging_on", "Edging"], ["prop1_on", "Prop"], ["fx1_on", "FX"], ["glow", "Glow"]]
             for (i = 0; i < zw.length; ++i) {
                 add("head", zw.length > 1 ? "MODEL " + (i + 1) : "MODEL", "", "", "")
                 for (var zj = 0; zj < zkeys.length; ++zj)
@@ -1479,11 +1479,12 @@ Item {
                 add("cycle", "Wrap text", "obc", "wrap", wWrap ? "On" : "Off", false, "On|Off")
             }
             if (wType === "zcar") {                                    // the model widget's own settings (S3h: five slots, see ZcSlots.js; stored in the theme)
-                for (var zs = 0; zs < Z.slots.length; ++zs) {
-                    var sl = Z.slots[zs], zl = zcList(sl.k), offOk = sl.k !== "model"
+                var zShown = Z.shownSlots(wCl, {})
+                for (var zs = 0; zs < zShown.length; ++zs) {
+                    var sl = zShown[zs], zl = zcList(sl.k), offOk = true                 // S3u: the model can be off too
                     var nowName = offOk && !Z.on(wCl, {}, sl.k + "_on") ? "Off" : (Z.name(zl, Z.get(wCl, {}, sl.k)) || "Missing")
-                    add("cycle", sl.n, "zcar", "zslot|" + sl.k, nowName, false, (offOk ? ["Off"] : []).concat(zl.map(m => m.name)).join("|"))
-                    add("cycle", sl.n + " look", "zcar", "zlook|" + sl.k, Z.lookName(Z.get(wCl, {}, sl.k + "_look")), false, "Solid|Outline|Mesh")
+                    add("cycle", Z.slotName(sl), "zcar", "zslot|" + sl.k, nowName, false, (offOk ? ["Off"] : []).concat(zl.map(m => m.name)).join("|"))
+                    add("cycle", Z.slotName(sl) + " look", "zcar", "zlook|" + sl.k, Z.lookName(Z.get(wCl, {}, sl.k + "_look")), false, "Solid|Outline|Mesh")
                 }
                 for (var ze = 0; ze < Z.effects.length; ++ze)
                     add("cycle", Z.effects[ze].n, "zcar", "zc_" + Z.effects[ze].k, zcOn(Z.effects[ze].k) ? "On" : "Off", false, "On|Off")
@@ -2065,7 +2066,7 @@ Item {
                 zm2["zc_" + zk2 + "_look"] = lk[(cur + 1) % 3]
                 shown = Z.lookName(lk[(cur + 1) % 3])
             } else {
-                var zl2 = zcList(zk2), offOk2 = zk2 !== "model"
+                var zl2 = zcList(zk2), offOk2 = true
                 var order = (offOk2 ? [""] : []).concat(zl2.map(m => m.id))
                 var at = offOk2 && !Z.on(wCl, {}, zk2 + "_on") ? 0 : order.indexOf(Z.get(wCl, {}, zk2))   // not found: -1, so the next is the first
                 var nxt = order.length ? order[(at + 1) % order.length] : ""

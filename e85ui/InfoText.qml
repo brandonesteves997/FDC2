@@ -34,9 +34,22 @@ WidgetBase {
                 return i === 0 ? timeText : tempText + "   Ignition " + ignText
             return i === 0 ? timeText + "   " + tempText : "Ignition " + ignText
         }
-        if (i === 0) return "Avg   " + Vehicle.obcSpeed
-        if (i === 1) return "Cons  " + Vehicle.obcCons
-        return "Range " + Vehicle.obcRange
+        if (i === 0) return "Avg   " + it.orDash(Vehicle.obcSpeed)
+        if (i === 1) return "Cons  " + it.orDash(Vehicle.obcCons)
+        return "Range " + it.orDash(Vehicle.obcRange)
+    }
+    function orDash(v) { return (v === undefined || v === null || ("" + v).trim() === "") ? "--" : v }     // S3u: no reading yet
+    // S3u: one size for the lines that belong together: the trip computer's three lines match, and the clock's
+    // second line stays smaller than the time (it used to come out bigger when the time line was the longer one)
+    TextMetrics { id: tm0; font.pixelSize: 100; font.bold: it.isClock; text: it.nLines > 0 ? it.lineText(0) : "" }
+    TextMetrics { id: tm1; font.pixelSize: 100; text: it.nLines > 1 ? it.lineText(1) : "" }
+    TextMetrics { id: tm2; font.pixelSize: 100; text: it.nLines > 2 ? it.lineText(2) : "" }
+    function fitOf(m, i) { return Math.min(height * lineHeight(i) * 0.9, width * 0.96 * 100 / Math.max(1, m.advanceWidth)) }
+    readonly property var linePx: {
+        var a = [fitOf(tm0, 0), fitOf(tm1, 1), fitOf(tm2, 2)]
+        if (!isClock) { var m = Math.min(a[0], a[1], a[2]); return [m, m, m] }
+        if (nLines > 1) a[1] = Math.min(a[1], a[0] * 0.62)
+        return a
     }
     function lineHeight(i) {
         if (!isClock) return 1 / 3
@@ -64,6 +77,8 @@ WidgetBase {
                 width: it.width
                 height: it.height * it.lineHeight(index)
                 text: it.lineText(index)
+                font.pixelSize: it.wrapOn ? Math.max(8, height) : Math.max(6, it.linePx[index])
+                verticalAlignment: Text.AlignVCenter
                 color: (it.isClock && index === 0) ? it.textColor : it.dimText
                 font.bold: it.isClock && index === 0
                 wrapMode: it.wrapOn ? Text.WordWrap : Text.NoWrap
@@ -96,7 +111,7 @@ WidgetBase {
                     wrapMode: it.wrapOn ? Text.WordWrap : Text.NoWrap
                     font.bold: true
                     color: it.textColor
-                    text: [Vehicle.obcSpeed, Vehicle.obcCons, Vehicle.obcRange][col.index]
+                    text: it.orDash([Vehicle.obcSpeed, Vehicle.obcCons, Vehicle.obcRange][col.index])
                 }
             }
         }

@@ -33,8 +33,8 @@ WidgetBase {
             border.color: Qt.darker(cp.accent, 2.2)
             border.width: 1
         }
-        Text {
-            x: cp.u * 0.06; y: cp.u * 0.035
+        Text {                                              // S3u: in from the edge, so a slanted card does not cut it off
+            x: Math.max(cp.u * 0.06, cp.width * 0.14); y: cp.u * 0.035
             font.pixelSize: cp.u * 0.06; font.bold: true
             color: "#C8CCD2"; text: cp.now
         }
@@ -87,7 +87,7 @@ WidgetBase {
             }
         }
         FitText {
-            x: cp.u * 0.05; width: cp.width - 2 * cp.u * 0.05
+            x: Math.max(cp.u * 0.05, cp.width * 0.14); width: cp.width - 2 * x
             y: cp.height - cp.u * 0.13; height: cp.u * 0.07
             horizontalAlignment: Text.AlignHCenter
             color: "#7C828C"

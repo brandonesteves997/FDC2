@@ -583,6 +583,7 @@ View3D {
             Placed {
                 id: mp
                 readonly property var s: view.car.slotState(modelData)
+                visible: mp.s.on                        // S3u: the model can be switched off (props and effects stay)
                 place: mp.s.place
                 CarModel { item: mp.s.item; look: mp.s.look; cols: mp.s.cols }
             }

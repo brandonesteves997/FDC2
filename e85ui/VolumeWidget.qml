@@ -5,7 +5,9 @@ import QtQuick
 WidgetBase {
     id: w
     readonly property bool flat: width >= height * 1.25
-    readonly property real bh: flat ? height * 0.6 : width * 0.9       // button size
+    // button size; S3u: also kept small enough that the buttons and number fit across (they ran out of a box that was
+    // not very wide) and, upright, down the box with room left for the bar
+    readonly property real bh: flat ? Math.min(height * 0.6, width / 7.2) : Math.min(width * 0.9, height / 3.4)
 
     // ---- flat: [MUTE] [=====bar=====] 40%  [SOURCE]
     Item {
@@ -14,7 +16,7 @@ WidgetBase {
         ActionButton {
             id: muteF
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-            width: w.bh * 1.6; height: w.bh
+            width: w.bh * 1.5; height: w.bh
             label: Audio.muted ? "MUTED" : "MUTE"
             highlight: Audio.muted
             onClicked: Audio.toggleMute()
@@ -31,7 +33,7 @@ WidgetBase {
         FitText {
             id: pctF
             anchors { right: srcF.left; verticalCenter: parent.verticalCenter; rightMargin: w.height * 0.12 }
-            width: w.bh * 1.5; height: w.bh * 0.8
+            width: w.bh * 1.1; height: w.bh * 0.8
             horizontalAlignment: Text.AlignHCenter
             font.bold: true
             text: Audio.muted ? "--" : Audio.volume
@@ -40,7 +42,7 @@ WidgetBase {
         ActionButton {
             id: srcF
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            width: w.bh * 2.6; height: w.bh
+            width: w.bh * 2.2; height: w.bh
             label: Audio.sourceName
             onClicked: Audio.nextSource()
         }

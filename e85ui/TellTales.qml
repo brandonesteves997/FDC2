@@ -26,8 +26,22 @@ WidgetBase {
     readonly property var lampColours: [TA.colours.white, TA.colours.amber, TA.colours.green, TA.colours.red, TA.colours.blue]
     readonly property var keys: group === "one" ? [cl.lamp || "left"] : (groups[group] || groups.all)
     readonly property int n: keys.length
-    readonly property real s: n === 1 ? Math.max(12, Math.min(width, height) * 0.85)
-                                      : Math.max(12, Math.min(height * 0.8, width / (n * 1.25)))
+    // S3u: each look's room round a lamp (a tile, a halo, a bar underneath), and the number of rows that gives the
+    // biggest lamps, so every look fits inside its own box (tiles and halos used to spill out and wrap off it)
+    readonly property real fw: look === "chip" ? 1.35 : (look === "glow" ? 1.6 : 1)
+    readonly property real fh: look === "chip" ? 1.35 : (look === "glow" ? 1.6 : (look === "led" ? 1.2 : 1))
+    readonly property real gapF: look === "glow" ? 0.05 : 0.25
+    readonly property var fit: {
+        var best = { s: 4, cols: n, rows: 1 }
+        for (var r = 1; r <= n; ++r) {
+            var c = Math.ceil(n / r)
+            if (r > 1 && Math.ceil(n / (r - 1)) === c) continue
+            var sz = Math.min(width * 0.96 / (c * fw + (c - 1) * gapF), height * 0.92 / (r * fh + (r - 1) * gapF))
+            if (sz > best.s) best = { s: sz, cols: c, rows: r }
+        }
+        return best
+    }
+    readonly property real s: Math.max(6, n === 1 ? fit.s * 0.9 : fit.s)
     function meta(id) {
         switch (id) {
         case "left": return { kind: "left", label: "" }
@@ -157,8 +171,8 @@ WidgetBase {
 
     Flow {
         anchors.centerIn: parent
-        width: Math.min(parent.width, tt.s * (tt.n * 1.25 + 0.5))
-        spacing: tt.s * 0.25
+        width: tt.fit.cols * tt.s * tt.fw + (tt.fit.cols - 1) * spacing + 0.5
+        spacing: tt.s * tt.gapF
         Repeater {
             model: tt.keys
             delegate: Item {
@@ -166,15 +180,14 @@ WidgetBase {
                 required property string modelData
                 readonly property bool on: tt.isOn(modelData)
                 readonly property color lit: tt.litOf(modelData)
-                readonly property real box: tt.look === "chip" ? tt.s * 1.35 : tt.s
-                width: box; height: tt.look === "led" ? tt.s * 1.15 : box
+                width: tt.s * tt.fw; height: tt.s * tt.fh
                 // S3m: a lamp the car data source cannot give (most of them on OBD-II) is greyed out
                 readonly property bool noData: !tt.testLit && Vehicle.avail[tt.availKey(modelData)] === false
                 opacity: tt.onlyLit && (!on || noData) ? 0 : (noData ? 0.25 : 1)
                 Rectangle {                                    // glow look: a soft halo behind a lit lamp
                     visible: tt.look === "glow"
                     anchors.centerIn: lamp
-                    width: tt.s * 1.7; height: width; radius: width / 2
+                    width: tt.s * 1.6; height: width; radius: width / 2
                     color: cell.lit
                     opacity: cell.on ? 0.22 : 0
                 }
@@ -204,7 +217,7 @@ WidgetBase {
                 Lamp {
                     id: lamp
                     x: (parent.width - width) / 2
-                    y: tt.look === "chip" ? (parent.height - height) / 2 : 0
+                    y: tt.look === "led" ? 0 : (parent.height - height) / 2
                     width: tt.look === "chip" ? tt.s * 0.8 : tt.s; height: width
                     kind: tt.meta(cell.modelData).kind
                     label: tt.meta(cell.modelData).label
@@ -214,7 +227,7 @@ WidgetBase {
                 }
                 Rectangle {                                    // led look: a little bar under the symbol
                     visible: tt.look === "led"
-                    x: tt.s * 0.1; y: tt.s * 1.05
+                    x: (parent.width - width) / 2; y: tt.s * 1.08
                     width: tt.s * 0.8; height: Math.max(2, tt.s * 0.07); radius: height / 2
                     color: cell.on ? cell.lit : tt.lampOff
                     opacity: cell.on ? 1 : 0.5

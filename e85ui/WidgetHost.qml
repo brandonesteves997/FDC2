@@ -143,8 +143,14 @@ Item {
     readonly property real adjTip: sadj.tip !== undefined ? sadj.tip : 0.5
     readonly property real adjTe: sadj.te !== undefined ? sadj.te : 1
     readonly property bool isInfo: cfg.type === "clock" || cfg.type === "obc"
-    readonly property bool textFit: isInfo && !bare && shape !== "" && cfg.tfit !== false
-    readonly property var inset: textFit ? shapeInset(shape, width, height).map(function(v) { return adjPts.length >= 6 ? 0 : v * adjSize }) : [0, 0, 0, 0]   // left, right, top, bottom (px)
+    // S3u: the gauges that are text in a box (digital, text, minimal, graph, a bar lying down) keep inside a card shape too:
+    // their numbers used to run out over a slanted or rounded card's edges
+    readonly property bool boxGauge: ["digital", "text", "minimal", "spark"].indexOf(cfg.style || "") >= 0
+                                     || (["bar", "segments"].indexOf(cfg.style || "") >= 0 && !((cfg.cluster || {}).barup === true))
+    readonly property bool textFit: (isInfo || boxGauge || cfg.type === "controls") && !bare && shape !== "" && cfg.tfit !== false
+    // S3u: buttons need less room than text: half the inset keeps them clear of a slant's edges at their middle
+    readonly property real insetK: cfg.type === "controls" ? 0.55 : 1
+    readonly property var inset: textFit ? shapeInset(shape, width, height).map(function(v) { return adjPts.length >= 6 ? 0 : v * adjSize * host.insetK }) : [0, 0, 0, 0]   // left, right, top, bottom (px)
     function shapeInset(sh, w, h) {
         var k = Math.min(h * 0.3, w * 0.18), m = Math.min(w, h)
         switch (sh) {
@@ -163,6 +169,15 @@ Item {
         case "vcutr": return [0, Math.min(w * 0.4, h * 0.5), 0, 0]
         case "vcutl": return [Math.min(w * 0.4, h * 0.5), 0, 0, 0]
         case "pill": return [m * 0.3, m * 0.3, 0, 0]
+        // S3u: the other shapes keep text off their cut corners and narrow ends too
+        case "octagon": return [m * 0.15, m * 0.15, m * 0.08, m * 0.08]
+        case "chamfer": return [m * 0.07, m * 0.07, m * 0.04, m * 0.04]
+        case "trapup": var ku = Math.min(w * 0.22, h * 0.6); return [ku * 0.6, ku * 0.6, 0, 0]
+        case "trapdown": var kd = Math.min(w * 0.22, h * 0.6); return [kd * 0.6, kd * 0.6, 0, 0]
+        case "triangle": return [w * 0.25, w * 0.25, h * 0.4, 0]
+        case "shield": return [m * 0.08, m * 0.08, 0, h * 0.18]
+        case "tab": return [0, 0, Math.min(h * 0.28, w * 0.2), 0]
+        case "ticket": var rt = Math.min(h * 0.22, w * 0.12); return [rt * 0.8, rt * 0.8, 0, 0]
         }
         return [0, 0, 0, 0]
     }
@@ -179,7 +194,10 @@ Item {
         id: cardLayer
         anchors.fill: parent
         opacity: host.cardOp                                    // S3g: the card's own start-up and tilt (only the card moves)
-        transform: [ Scale { origin.x: cardLayer.width / 2; origin.y: cardLayer.height / 2; xScale: host.cardSc; yScale: host.cardSc },
+        transform: [ Scale { origin.x: cardLayer.width / 2; origin.y: cardLayer.height / 2               // the layer's picture is squeezed into the box: back to full size
+                             xScale: host.cardTiltY !== 0 && cardLayer.width > 0 ? (cardLayer.width + 2 * cardLayer.tiltPad) / cardLayer.width : 1
+                             yScale: host.cardTiltY !== 0 && cardLayer.height > 0 ? (cardLayer.height + 2 * cardLayer.tiltPad) / cardLayer.height : 1 },
+                     Scale { origin.x: cardLayer.width / 2; origin.y: cardLayer.height / 2; xScale: host.cardSc; yScale: host.cardSc },
                      Translate { y: host.cardDy },
                      Rotation { origin.x: cardLayer.width / 2; origin.y: cardLayer.height / 2; axis.x: 0; axis.y: 1; axis.z: 0; angle: host.cardTiltY } ]
         // drawn flat first, then leaned, so the shape's edges stay smooth (room kept for an outward glow)

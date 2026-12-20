@@ -429,6 +429,7 @@ function renderer(o) {
         if (art !== "" && d === "round") return "artDial"
         return d === "round" ? "dial" : d
     }
+    if ((st === "bar" || st === "vbar") && art.indexOf("vbar_") === 0) return "artShape"      // S3u: the ladder artwork
     if (st === "bar" || st === "vbar" || st === "segments") return barShapeOf(o) === "flat" ? "barflat" : "bar"
     return "s_" + st
 }
@@ -493,7 +494,8 @@ function partGroups(o, catalogue, families) {
 // artwork that exists for the gauge type being edited
 function artFor(o, catalogue) {
     var t = typeList[typeIndex(o)], ctx = t.dv === "" ? "round" : t.dv, out = []
-    if ((o.style || "dial") !== "dial") return out
+    if (t.s === "bar") ctx = "bar"                          // S3u: the vertical ladder artworks belong to the Bar
+    else if ((o.style || "dial") !== "dial") return out
     for (var i = 0; i < catalogue.length; ++i) if (catalogue[i].key === "art")
         for (var j = 0; j < catalogue[i].items.length; ++j)
             if (artShapeOf(catalogue[i].items[j].key) === ctx) out.push(catalogue[i].items[j])

@@ -11,7 +11,7 @@ function geom(s, w, h) {
     if (s === "circle") r = Math.min(w, h) * 0.47
     else if (s === "arc") r = Math.min(w, h) * 0.475
     else if (s === "twin") r = Math.min(w * 0.44, h * 0.46)
-    else if (s === "wing") { r = Math.min(w * 0.46, h * 0.8); cy = h * 0.97 }
+    else if (s === "wing") { r = Math.min(w * 0.42, h * 0.78); cy = h * 0.97 }
     else if (s === "semi") { r = Math.min(w * 0.47, h * 0.85); cy = h * 0.9 }
     if (r > 0) {
         var half = s === "wing" || s === "semi"
@@ -152,13 +152,16 @@ function glow(c, o) {
             gr.addColorStop(0, cc(0)); gr.addColorStop(1, cc(a * 1.4))
             c.fillStyle = gr; c.fillRect(f.x - 2, f.y - 2, f.w + 4, f.round && f.h < f.w ? f.h + 4 : f.h + 4)
         } else {
-            var d = Math.min(f.w, f.h) * 0.3
-            function band(x0, y0, x1, y1, rx, ry, rw, rh) {
-                var gb = c.createLinearGradient(x0, y0, x1, y1); gb.addColorStop(0, cc(a * 1.2)); gb.addColorStop(1, cc(0))
-                c.fillStyle = gb; c.fillRect(rx, ry, rw, rh)
+            // S3u: soft strokes along the element's own outline, clipped inside it, so the glow hugs every edge of
+            // any shape (slant, pill, hexagon ...), not the box around it
+            var d = Math.min(f.w, f.h) * 0.24, np = 16
+            c.lineJoin = "round"
+            for (var qi = np; qi >= 1; --qi) {
+                var q = qi / np
+                c.lineWidth = Math.max(2, 2 * d * q)
+                c.strokeStyle = cc(a * 0.2 * (1.05 - q))
+                o.path(c); c.stroke()
             }
-            band(f.x, 0, f.x + d, 0, f.x, f.y, d, f.h); band(f.x + f.w, 0, f.x + f.w - d, 0, f.x + f.w - d, f.y, d, f.h)
-            band(0, f.y, 0, f.y + d, f.x, f.y, f.w, d); band(0, f.y + f.h, 0, f.y + f.h - d, f.x, f.y + f.h - d, f.w, d)
         }
         c.restore()
     }

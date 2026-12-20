@@ -89,11 +89,13 @@ Item {
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 19
-                    width: parent.width - 6; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter
+                    // S3u: a long name shrinks to fit before it is cut short (four "Vertical ladder..." tiles looked the same)
+                    width: parent.width - 6; height: 16; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 8
                     text: tile.modelData.n; color: S.text; font.pixelSize: S.fsSmall; font.bold: tile.now
                 }
                 MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: tl.picked(tile.modelData.k) }
-                UiTip { text: tile.modelData.h || ""; hovered: tm.containsMouse }
+                UiTip { text: tile.modelData.h ? (tile.modelData.h === "Standard" ? tile.modelData.n : tile.modelData.h) : tile.modelData.n; hovered: tm.containsMouse }
             }
         }
     }

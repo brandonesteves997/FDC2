@@ -252,6 +252,14 @@ WidgetBase {
     onGroupChanged: { menuOpen = false; slider = "" }
 
     // ---------------------------------------------------------------- button
+    // S3u: the names' shared size (the smallest any button needs), so BACK and FULL SCREEN match
+    property var labSizes: []
+    function noteLab(btn, px) {
+        var a = labSizes.filter(function (e) { return e.b !== btn })
+        if (px > 0) a.push({ b: btn, px: px })
+        labSizes = a
+    }
+    readonly property real labPx: labSizes.length ? Math.min.apply(null, labSizes.map(function (e) { return e.px })) : 0
     component Btn: Item {
         id: b
         property string k: ""
@@ -264,7 +272,15 @@ WidgetBase {
         readonly property string valueText: c.isSlider(k) ? c.sTxt(k) : ""
         readonly property string shown: (c.previewMenu && c.menuLayout !== "list") ? ""      // sub menu thumbnails: icons only
                                         : c.look === "glass" ? valueText : (valueText !== "" ? c.label(k) + "  " + valueText : c.label(k))
-        readonly property bool wide: c.look === "pill"
+        // S3u: icon beside the name only when the button is wide enough for both (a tall pill keeps them stacked)
+        readonly property bool wide: width > height * 1.9
+        // S3u: every button's name is drawn at one size: the size the longest name fits at
+        readonly property real labW: wide ? width - height * 0.5 - height * 0.32 - height * 0.18 - height * 0.3 : width * (c.look === "tile" ? 0.7 : 0.88)
+        readonly property real labH: wide ? height * 0.6 : height * 0.22
+        TextMetrics { id: tm; font.bold: true; font.pixelSize: 100; text: b.shown }
+        readonly property real fitPx: b.shown === "" ? 0 : Math.max(0.5, Math.min(labH, Math.max(0, labW) * 100 / Math.max(1, tm.advanceWidth)))
+        onFitPxChanged: c.noteLab(b, fitPx)
+        Component.onDestruction: c.noteLab(b, 0)
         // S3p: start-up (one after another) and 3D tilt
         readonly property real st: c.bstart === "none" ? 1 : Math.max(0, Math.min(1, c.startT * (1 + 0.3 * Math.max(0, c.keys.length - 1)) - 0.3 * Math.max(0, idx)))
         opacity: (c.isApp(k) && !c.favMode && !app.pkg && typeof Apps !== "undefined" && Apps.available ? 0.4 : 1) * (c.bstart === "pop" || c.bstart === "cascade" || c.bstart === "fade" ? st : 1)
@@ -276,8 +292,10 @@ WidgetBase {
         ]
         readonly property real pr: c.plateR(width, height)
         readonly property bool plated: c.look !== "minimal"
+        // S3u: card-shaped plates (OEM, tiles) draw their glow, glass and finish on the shape itself, not on a box round it
+        readonly property bool shaped: c.look === "oem" || c.look === "tile"
         Item {                                 // S3p: glow round the button
-            visible: c.bglow !== "off" && b.plated
+            visible: c.bglow !== "off" && b.plated && !b.shaped
             anchors.fill: parent
             z: -1
             readonly property real k: c.bglow === "strong" ? 1 : 0.55
@@ -311,6 +329,12 @@ WidgetBase {
                     anchors.fill: parent
                     shape: c.look === "tile" ? (c.cl.tileShape || "pod") : "notch"     // S3o: tiles take any card shape
                     fill: b.hot ? c.accent : Theme.button
+                    glowColour: c.accent
+                    patColour: Qt.rgba(1, 1, 1, 0.07)
+                    layers: ({ glow: c.bglow === "off" ? "" : c.bglow, glowdir: "out",
+                               glass: c.bglass === "off" ? "" : (c.bglass === "diagonal" ? "strong" : "soft"),
+                               fin: c.bfin === "satin" ? "soft" : (c.bfin === "gloss" ? "rich" : ""),
+                               pat: c.bfin === "brushed" ? "brushed" : "" })
                     // S3p: a rim follows the card shape itself
                     stroke: c.brim === "chrome" ? "#D8DCE2" : c.brim !== "none" ? Qt.rgba(c.textColor.r, c.textColor.g, c.textColor.b, 0.7)
                             : (b.hot ? Qt.lighter(c.accent, 1.3) : Theme.outline)
@@ -351,7 +375,7 @@ WidgetBase {
             border.width: c.look === "retro" ? Math.max(2, Math.min(width, height) * 0.05) : (c.look === "glass" && b.on ? 3 : 1)
         }
         Item {                                 // S3p: surface finish, glass reflection and rim, over the plate
-            visible: b.plated
+            visible: b.plated && !b.shaped
             anchors.fill: parent
             Rectangle {                        // finish: satin (soft light to shade) or gloss (a bright band)
                 visible: c.bfin === "satin" || c.bfin === "gloss"
@@ -410,14 +434,14 @@ WidgetBase {
         readonly property bool appIcon: !!(app.icon)
         Item {
             id: ico
-            readonly property bool txt: b.shown !== ""
+            readonly property bool txt: b.shown !== "" && c.labPx >= 6.5
             width: b.wide ? parent.height * 0.5 : Math.min(parent.width, parent.height) * (txt ? 0.42 : 0.5); height: width
             x: b.wide ? parent.height * 0.32 : (parent.width - width) / 2
             y: b.wide ? (parent.height - height) / 2 : (txt ? parent.height * 0.12 : (parent.height - height) / 2)
             Loader {
                 id: icoL
                 anchors.fill: parent
-                sourceComponent: MenuIcon { name: c.icon(b.k); color: b.fg; lineW: 2.4 }
+                sourceComponent: MenuIcon { name: c.icon(b.k) || ""; color: b.fg; lineW: 2.4 }
                 visible: !b.appIcon
             }
             Image {
@@ -431,12 +455,14 @@ WidgetBase {
             Connections { target: remake; function onTriggered() { icoL.active = false; icoL.active = true } }
         }
         FitText {
-            visible: b.shown !== ""
-            x: b.wide ? ico.x + ico.width + parent.height * 0.18 : parent.width * 0.06
+            visible: b.shown !== "" && c.labPx >= 6.5          // S3u: too narrow for the names: icons only (all alike)
+            x: b.wide ? ico.x + ico.width + parent.height * 0.18 : (parent.width - b.labW) / 2
             y: b.wide ? parent.height * 0.2 : ico.y + ico.height + parent.height * 0.03
-            width: b.wide ? parent.width - x - parent.height * 0.3 : parent.width * 0.88
-            height: b.wide ? parent.height * 0.6 : parent.height * 0.22
+            width: b.labW
+            height: b.labH
             horizontalAlignment: b.wide ? Text.AlignLeft : Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            font.pixelSize: c.labPx > 0 ? Math.min(c.labPx, Math.max(6, height)) : Math.max(8, height)
             font.bold: true
             color: b.fg
             text: b.shown
