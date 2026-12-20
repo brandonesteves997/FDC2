@@ -17,8 +17,8 @@ permissions:
   contents: write        # only used to attach the installer to a release when a v* tag is pushed
 
 env:
-  # the same Qt as the Android build; win64_msvc2022_64 is Qt's name for the 64-bit Visual Studio 2022 build
-  QT_VERSION: 6.12.1
+  # Qt 6.8 LTS (6.12.1 has no Windows download yet); win64_msvc2022_64 is Qt's name for the 64-bit Visual Studio 2022 build
+  QT_VERSION: 6.8.3
   QT_ARCH: win64_msvc2022_64
 
 jobs:
