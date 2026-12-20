@@ -129,7 +129,7 @@ Item {
         target: Apps
         function onPickRequested() { if (ab.live) ab.startPicking() }
         function onOpenAppRequested(app) { if (ab.live) ab.openApp(app) }           // S3n: recent apps, app buttons
-        function onFavouritePickRequested(itemId, slot) { if (ab.live) { ab.startPicking(); ab.favFor = itemId; ab.favSlot = slot } }
+        // S3v: a favourite app button's app is picked in the All apps menu (AppsMenu.qml), with or without a window
         function onAdjustRequested() { if (ab.live && Apps.boxApp.pkg) { ab.picking = false; ab.adjusting = true; adjIdle.restart() } }
         // the theme's Android buttons (Controls.qml): Back, Home (this window's app list), Recent (the app before)
         function onNavRequested(what) {

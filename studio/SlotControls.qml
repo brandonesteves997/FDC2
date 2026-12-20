@@ -60,9 +60,9 @@ Column {
                checked: sc.insp.zcGet(sc.key + "_left") === true; onToggled: (on) => sc.insp.zcSet1(sc.key + "_left", on) }
     UiSwitch { visible: sc.isOn && sc.isProp; label: "Right side of the road"; tip: H.tip("zcside")
                checked: sc.insp.zcGet(sc.key + "_right") === true; onToggled: (on) => sc.insp.zcSet1(sc.key + "_right", on) }
-    Text {                                       // S3v: where it sits is in the Move tab
+    Text {                                       // S3v: where it sits is in the Move and size tab
         visible: sc.isOn; width: sc.width; wrapMode: Text.WordWrap
-        text: "Its position and size: Move tab > Model scene."; color: S.faint; font.pixelSize: S.fsSmall
+        text: "Its position and size: Move and size tab > Model scene."; color: S.faint; font.pixelSize: S.fsSmall
     }
     Text {                                       // the model's own colours are picked in the Colours tab
         visible: sc.isModel && sc.picked !== null; width: sc.width; wrapMode: Text.WordWrap

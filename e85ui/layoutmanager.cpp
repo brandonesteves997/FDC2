@@ -1383,7 +1383,9 @@ QString LayoutManager::placeWidget(const QString &type, double x, double y, doub
     convertToFree();
     if (m_snap)
         snapRect(m_regions.value("free"), QString(), x, y, w, h);
-    static const QStringList single{"zcar", "carplay", "roof", "clock", "obc", "volume", "gforce", "laptimer", "gear", "camera"};
+    // S3v: any part can be on the screen more than once, each copy with its own settings (two models doing different
+    // things, two G-force circles ...). Only the app window stays single: Android shows one app display.
+    static const QStringList single{"carplay"};
     QVariantList list = m_regions.value("free");
     int top = 0;
     for (int i = list.size() - 1; i >= 0; --i) {

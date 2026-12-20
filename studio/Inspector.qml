@@ -46,6 +46,10 @@ Rectangle {
     onPtsOnScreenChanged: savedNote = ""
     readonly property bool adjSmooth: item !== null && item.shapeadj !== undefined && item.shapeadj !== null && item.shapeadj.smooth === true
     function adjWith(pts) { var a = { pts: pts }; if (adjSmooth) a.smooth = true; return a }
+    // S3v: the canvas shows a Buttons item's sub menu open while its sub menu settings are open (Move or Style tab)
+    readonly property bool menuEditing: item !== null && type === "controls" && (cl().variant || "full") === "menu"
+                                        && ((curTab === "layout" && subMenuSec.open) || (curTab === "style" && ctlAnimSec.open))
+    Binding { target: Studio; property: "showMenuFor"; value: ins.menuEditing ? ins.itemId : "" }
     // S3v: a shape point being dragged (Card tab or on screen). Only the dots and the outline follow the pointer on
     // every move; the item's own preview (the whole panel and the card drawn again) catches up 5 times a second, and
     // the shape is kept when the dot is let go. Before, every pointer move redrew all of it, which got slow with
@@ -128,8 +132,10 @@ Rectangle {
     readonly property bool hasStyle: gauge || type === "gforce" || type === "lamps" || type === "controls" || type === "zcar" || M.isInfoType(type) || type === "picture" || type === "line"   // S3g
     readonly property var itemTabs: {
         if (!item) return []
-        var t = [{ k: "layout", n: "Move", tip: H.tip("tab_layout") }]        // S3v: every position, size, turn and tilt
+        // S3v: Style first, then Move and size (every position, size, turn and tilt of the item and its parts)
+        var t = []
         if (hasStyle) t.push({ k: "style", n: "Style", tip: H.tip("tab_style") })
+        t.push({ k: "layout", n: "Move and size", tip: H.tip("tab_layout") })
         t.push({ k: "shape", n: "Card", tip: H.tip("tab_shape") })
         if (gauge || type === "gforce") t.push({ k: "text", n: "Text", tip: H.tip("tab_text") })
         // S3v: every colour lives in the Colours tab, so it shows whenever the item has any colour at all
@@ -681,7 +687,7 @@ Rectangle {
                     UiButton { icon: "▼"; tip: H.tip("nudge"); onClicked: moveSec.geo("y", ins.item.y + 1 / Math.max(1, ins.stageMmH * 11)) }
                 }
             }
-            // S3v: the Move tab (was Layout): every position, size, turn and tilt of the item and of what is inside it,
+            // S3v: the Move and size tab (was Layout): every position, size, turn and tilt of the item and of what is inside it,
             // one drop-down each
             UiSection {
                 title: "Rotation"
@@ -826,10 +832,16 @@ Rectangle {
             }
 
             UiSection {
-                title: "Text and label position"
+                title: "Text and label"
                 tip: H.tip("tab_text")
                 shown: ins.isTab("layout") && (ins.gauge || ins.type === "gforce")
-                note: (ins.txt().dx || ins.txt().dy || ins.txt().ldx || ins.txt().ldy) ? "Moved" : "Standard"
+                note: Math.round((ins.txt().size || 1) * 100) + " %" + ((ins.txt().dx || ins.txt().dy || ins.txt().ldx || ins.txt().ldy) ? ", moved" : "")
+                UiSlider { tip: H.tip("tab_text"); visible: ins.txt().val !== false; label: "Value size"; value: ((ins.txt().size || 1) - 0.6) / 1.2; valueText: Math.round((ins.txt().size || 1) * 100) + " %"
+                           onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), "size", Math.round((0.6 + v * 1.2) * 20) / 20) }
+                           onReleased: (v) => { ins.tryProps = null; ins.setTxt("size", Math.round((0.6 + v * 1.2) * 20) / 20) } }
+                UiSlider { tip: H.tip("tab_text"); visible: ins.txt().lab !== false; label: "Label size"; value: ((ins.txt().lsize || 1) - 0.6) / 1.2; valueText: Math.round((ins.txt().lsize || 1) * 100) + " %"
+                           onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), "lsize", Math.round((0.6 + v * 1.2) * 20) / 20) }
+                           onReleased: (v) => { ins.tryProps = null; ins.setTxt("lsize", Math.round((0.6 + v * 1.2) * 20) / 20) } }
                 Repeater {
                     model: [ { k: "dx", t: "Value left / right", on: ins.txt().val !== false }, { k: "dy", t: "Value up / down", on: ins.txt().val !== false },
                              { k: "ldx", t: "Label left / right", on: ins.txt().lab !== false }, { k: "ldy", t: "Label up / down", on: ins.txt().lab !== false } ]
@@ -931,6 +943,119 @@ Rectangle {
                     onPlacing: (p) => ins.tryProps = { fx: M.with1(ins.fxOf(ins.item), "cardpic", full(p)) }
                     onPlaced: (p) => { ins.tryProps = null; ins.setFx("cardpic", full(p)) }
                 }
+            }
+            // S3v: the sizes of the parts inside the item (each only for an item that has that part)
+            UiSection {
+                id: partSz
+                title: "Part sizes"
+                tip: H.tip("partsizes")
+                function v(k, d) { var c = ins.cl(); return c[k] !== undefined && c[k] !== "" && !isNaN(Number(c[k])) ? Number(c[k]) : d }
+                readonly property string comp: ins.item !== null && ins.gauge ? M.gaugeComp(ins.item) : ""
+                readonly property bool needleOn: comp === "dial"
+                readonly property bool numsOn: (comp === "artDial" || comp === "artShape") && (comp === "artDial" || ["wing", "arcbar", "vbar"].indexOf(("" + (ins.cl().art || "")).split("_")[0]) >= 0 ? (ins.cl().art_nums || "") !== "off" : ins.cl().art_nums === "on")
+                readonly property bool strip: ins.item !== null && ins.item.style === "shift"
+                readonly property bool shiftOn: ins.item !== null && ins.item.type === "rpm" && (strip || ((ins.cl().shift || "off") !== "off"))
+                readonly property bool segOn: ["arc", "seg"].indexOf(comp) >= 0
+                readonly property bool lineOn: ins.type === "line"
+                shown: ins.isTab("layout") && (needleOn || numsOn || shiftOn || segOn || lineOn)
+                Text { visible: partSz.needleOn; text: "Needle"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
+                Column { visible: partSz.needleOn; width: partSz.width - 24; spacing: S.sp1
+                    UiSlider { tip: H.tip("diallayout"); label: "Needle starts at"; width: partSz.width - 24
+                           value: partSz.v("needle_in", 0) / 0.45; valueText: partSz.v("needle_in", 0) <= 0 ? "Centre" : Math.round(partSz.v("needle_in", 0) / 0.5 * 100) + " % out"
+                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "needle_in", Math.round(x * 45) / 100) }
+                           onReleased: (x) => { ins.tryProps = null; ins.setCl("needle_in", x < 0.02 ? "" : Math.round(x * 45) / 100) } }
+                    UiSlider { tip: H.tip("diallayout"); label: "Needle ends at"; width: partSz.width - 24
+                           value: (partSz.v("needle_out", 0.36) - 0.05) / 0.45; valueText: Math.round(partSz.v("needle_out", 0.36) / 0.5 * 100) + " % out"
+                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "needle_out", Math.round((0.05 + x * 0.45) * 100) / 100) }
+                           onReleased: (x) => { ins.tryProps = null; ins.setCl("needle_out", Math.round((0.05 + x * 0.45) * 100) / 100) } }
+                    Text { width: partSz.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "A needle that starts away from the centre sits only on the outer edge, like a pointer on the rim." }
+                }
+                Text { visible: partSz.numsOn; text: "Scale numbers"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
+                Column { visible: partSz.numsOn; width: partSz.width - 24; spacing: S.sp1
+                    UiSlider { tip: H.tip("artnums"); label: "Number size"; width: parent.width
+                               value: (partSz.v("art_numsz", 1) - 0.4) / 2.1; valueText: Math.round(partSz.v("art_numsz", 1) * 100) + " %"
+                               onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "art_numsz", Math.round((0.4 + x * 2.1) * 100) / 100) }
+                               onReleased: (x) => { ins.tryProps = null; var n = Math.round((0.4 + x * 2.1) * 100) / 100; ins.setCl("art_numsz", Math.abs(n - 1) < 0.03 ? "" : n) } }
+                    UiSlider { tip: H.tip("artnums"); label: "Number distance (in / out)"; width: parent.width
+                               value: (partSz.v("art_numr", 0) + 1) / 2; valueText: Math.round(partSz.v("art_numr", 0) * 100) + " %"
+                               onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "art_numr", Math.round((x * 2 - 1) * 100) / 100) }
+                               onReleased: (x) => { ins.tryProps = null; var n = Math.round((x * 2 - 1) * 100) / 100; ins.setCl("art_numr", Math.abs(n) < 0.03 ? "" : n) } }
+                }
+                Text { visible: partSz.shiftOn; text: "Shift lights"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
+                Column { visible: partSz.shiftOn; width: partSz.width - 24; spacing: S.sp1
+                    UiSlider { tip: H.tip("shiftlights"); label: "Light size"; width: parent.width
+                               value: (partSz.v("sh_size", 1) - 0.3) / 2.7; valueText: Math.round(partSz.v("sh_size", 1) * 100) + " %"
+                               onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "sh_size", Math.round((0.3 + x * 2.7) * 100) / 100) }
+                               onReleased: (x) => { ins.tryProps = null; var n = Math.round((0.3 + x * 2.7) * 100) / 100; ins.setCl("sh_size", Math.abs(n - 1) < 0.03 ? "" : n) } }
+                    UiSlider { tip: H.tip("shiftlights"); label: partSz.strip ? "Position across" : "Distance from the edge (in / out)"; width: parent.width
+                               value: (partSz.v("sh_dist", 0) + 1) / 2; valueText: Math.round(partSz.v("sh_dist", 0) * 100) + " %"
+                               onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "sh_dist", Math.round((x * 2 - 1) * 100) / 100) }
+                               onReleased: (x) => { ins.tryProps = null; var n = Math.round((x * 2 - 1) * 100) / 100; ins.setCl("sh_dist", Math.abs(n) < 0.03 ? "" : n) } }
+                }
+                Text { visible: partSz.segOn; text: "Segments"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
+                Column { visible: partSz.segOn; width: partSz.width - 24; spacing: S.sp1
+                UiSlider { tip: H.tip("segments"); label: "Segment gap"; width: partSz.width - 24
+                           value: partSz.v("seg_gap", 0.25) / 0.8; valueText: Math.round(partSz.v("seg_gap", 0.25) * 100) + " %"
+                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "seg_gap", Math.round(x * 80) / 100) }
+                           onReleased: (x) => { ins.tryProps = null; ins.setCl("seg_gap", Math.round(x * 80) / 100) } }
+                UiSlider { tip: H.tip("segments"); label: "Segment thickness"; width: partSz.width - 24
+                           value: (partSz.v("seg_w", 1) - 0.3) / 2.7; valueText: Math.round(partSz.v("seg_w", 1) * 100) + " %"
+                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "seg_w", Math.round((0.3 + x * 2.7) * 100) / 100) }
+                           onReleased: (x) => { ins.tryProps = null; ins.setCl("seg_w", Math.round((0.3 + x * 2.7) * 100) / 100) } }
+                }
+                Column { visible: partSz.lineOn; width: partSz.width - 24; spacing: S.sp1
+                UiSlider { tip: H.tip("lineitem"); label: "Line thickness"; width: partSz.width - 24
+                           value: (partSz.v("lw", 4) - 1) / 39; valueText: Math.round(partSz.v("lw", 4)) + " px"
+                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "lw", Math.round(1 + x * 39)) }
+                           onReleased: (x) => { ins.tryProps = null; ins.setCl("lw", Math.round(1 + x * 39)) } }
+                }
+            }
+            // S3v: a Buttons item's sub menu: where it opens and how big its buttons are. The canvas shows it open
+            // while this (or the Style tab's Sub menu) is open.
+            UiSection {
+                id: subMenuSec
+                title: "Sub menu"
+                tip: H.tip("submenupos")
+                shown: ins.isTab("layout") && ins.type === "controls" && (ins.cl().variant || "full") === "menu"
+                readonly property bool round: ["ring", "arc"].indexOf(ins.cl().menuLayout || "line") >= 0
+                function v(k, d) { var c = ins.cl(); return c[k] !== undefined && c[k] !== "" && !isNaN(Number(c[k])) ? Number(c[k]) : d }
+                note: ({ "": "Most room", r: "Right", l: "Left", u: "Up", d: "Down" })["" + (ins.cl().msub_side || "")]
+                      + ", " + Math.round(v("msub_size", 1) * 100) + " %"
+                UiChoice { tip: H.tip("submenupos"); label: "Opens to"; width: parent.width
+                           visible: (ins.cl().menuLayout || "line") !== "ring"
+                           options: [{ k: "", n: "Most room" }, { k: "r", n: "Right" }, { k: "l", n: "Left" }, { k: "u", n: "Up" }, { k: "d", n: "Down" }]
+                           current: "" + (ins.cl().msub_side || ""); onPicked: (k) => ins.setCl("msub_side", k) }
+                Repeater {
+                    model: [{ k: "msub_size", n: "Button size", lo: 0.4, hi: 2.5, d: 1, st: 0.05, f: function (v) { return Math.round(v * 100) + " % of the menu button" } },
+                            { k: "msub_gap", n: "Gap between buttons", lo: 0, hi: 1, d: 0.12, st: 0.01, f: function (v) { return Math.round(v * 100) + " % of a button" } },
+                            { k: "msub_dist", n: subMenuSec.round ? "Ring size (in / out)" : "Distance from the menu button", lo: -1, hi: 6, d: 0, st: 0.05, f: function (v) { return (v >= 0 ? "+" : "") + v.toFixed(2) + " buttons" } },
+                            { k: "msub_shift", n: "Slide along", lo: -6, hi: 6, d: 0, st: 0.05, f: function (v) { return (v >= 0 ? "+" : "") + v.toFixed(2) + " buttons" } }]
+                    Row {
+                        id: smRow
+                        required property var modelData
+                        width: subMenuSec.width - 24; spacing: S.sp1
+                        readonly property real now: subMenuSec.v(modelData.k, modelData.d)
+                        function save(x) { var m = modelData; x = Math.round(Math.max(m.lo, Math.min(m.hi, x)) / m.st) * m.st; x = Math.round(x * 1000) / 1000
+                                           ins.setCl(m.k, Math.abs(x - m.d) < m.st / 2 ? "" : x) }
+                        UiSlider {
+                            width: parent.width - 2 * (S.ctrlH + S.sp1)
+                            label: smRow.modelData.n; tip: H.tip("submenupos")
+                            value: (smRow.now - smRow.modelData.lo) / (smRow.modelData.hi - smRow.modelData.lo)
+                            valueText: smRow.modelData.f(smRow.now)
+                            function at(x) { var m = smRow.modelData; return Math.round((m.lo + x * (m.hi - m.lo)) / m.st) * m.st }
+                            onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), smRow.modelData.k, at(x)) }
+                            onReleased: (x) => { ins.tryProps = null; smRow.save(at(x)) }
+                        }
+                        UiButton { anchors.bottom: parent.bottom; width: S.ctrlH; icon: "\u2212"; tip: "One step less"; onClicked: smRow.save(smRow.now - smRow.modelData.st) }
+                        UiButton { anchors.bottom: parent.bottom; width: S.ctrlH; icon: "+"; tip: "One step more"; onClicked: smRow.save(smRow.now + smRow.modelData.st) }
+                    }
+                }
+                UiButton { label: "Back to the standard place"; tip: H.tip("submenupos")
+                           visible: ["msub_side", "msub_size", "msub_gap", "msub_dist", "msub_shift"].some(function (k) { return ins.cl()[k] !== undefined && ins.cl()[k] !== "" })
+                           onClicked: { var c = M.copy(ins.cl()); ["msub_side", "msub_size", "msub_gap", "msub_dist", "msub_shift"].forEach(function (k) { delete c[k] }); ins.put({ cluster: c }) } }
+                Text { width: subMenuSec.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "The canvas shows the sub menu open while this is open. How it is laid out and how it opens: Style tab > Sub menu." }
             }
             UiSection {
                 id: zScene
@@ -1144,14 +1269,8 @@ Rectangle {
                             UiChoice { tip: H.tip("shiftlights"); visible: !shiftBox.strip; label: "Edge"; width: parent.width
                                        options: [{ k: "outer", n: "Outer edge" }, { k: "inner", n: "Inner edge" }]
                                        current: ins.cl().shiftside || "outer"; onPicked: (k) => ins.setCl("shiftside", k === "outer" ? "" : k) }
-                            UiSlider { tip: H.tip("shiftlights"); label: "Light size"; width: parent.width
-                                       value: (shiftBox.v("sh_size", 1) - 0.3) / 2.7; valueText: Math.round(shiftBox.v("sh_size", 1) * 100) + " %"
-                                       onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "sh_size", Math.round((0.3 + x * 2.7) * 100) / 100) }
-                                       onReleased: (x) => { ins.tryProps = null; var n = Math.round((0.3 + x * 2.7) * 100) / 100; ins.setCl("sh_size", Math.abs(n - 1) < 0.03 ? "" : n) } }
-                            UiSlider { tip: H.tip("shiftlights"); label: shiftBox.strip ? "Position across" : "Distance from the edge (in / out)"; width: parent.width
-                                       value: (shiftBox.v("sh_dist", 0) + 1) / 2; valueText: Math.round(shiftBox.v("sh_dist", 0) * 100) + " %"
-                                       onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "sh_dist", Math.round((x * 2 - 1) * 100) / 100) }
-                                       onReleased: (x) => { ins.tryProps = null; var n = Math.round((x * 2 - 1) * 100) / 100; ins.setCl("sh_dist", Math.abs(n) < 0.03 ? "" : n) } }
+                            Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                                   text: "Their size and distance: Move and size tab > Part sizes." }       // S3v
                             UiSlider { tip: H.tip("shiftcolours"); label: "Middle colour from"; width: parent.width
                                        value: shiftBox.v("sh_mid", 0.7); valueText: Math.round(shiftBox.v("sh_mid", 0.7) * 100) + " % of the way"
                                        onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "sh_mid", Math.round(x * 100) / 100) }
@@ -1330,15 +1449,8 @@ Rectangle {
                 Column {
                     width: parent.width; spacing: S.sp1
                     visible: ins.item !== null && artSec.shown && (artSec.round || ["wing", "arcbar", "vbar"].indexOf(artSec.art.split("_")[0]) >= 0 ? (ins.cl().art_nums || "") !== "off" : ins.cl().art_nums === "on")
-                    function v(k, d) { var c = ins.cl(); return c[k] !== undefined && c[k] !== "" ? Number(c[k]) : d }
-                    UiSlider { tip: H.tip("artnums"); label: "Number size"; width: parent.width
-                               value: (parent.v("art_numsz", 1) - 0.4) / 2.1; valueText: Math.round(parent.v("art_numsz", 1) * 100) + " %"
-                               onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "art_numsz", Math.round((0.4 + x * 2.1) * 100) / 100) }
-                               onReleased: (x) => { ins.tryProps = null; var n = Math.round((0.4 + x * 2.1) * 100) / 100; ins.setCl("art_numsz", Math.abs(n - 1) < 0.03 ? "" : n) } }
-                    UiSlider { tip: H.tip("artnums"); label: "Number distance (in / out)"; width: parent.width
-                               value: (parent.v("art_numr", 0) + 1) / 2; valueText: Math.round(parent.v("art_numr", 0) * 100) + " %"
-                               onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "art_numr", Math.round((x * 2 - 1) * 100) / 100) }
-                               onReleased: (x) => { ins.tryProps = null; var n = Math.round((x * 2 - 1) * 100) / 100; ins.setCl("art_numr", Math.abs(n) < 0.03 ? "" : n) } }
+                    Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                           text: "Their size and distance: Move and size tab > Part sizes." }       // S3v
                     Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
                            text: "Their colour is \"Scale numbers\" in the Colours tab. How many there are is set in the Data tab (Numbers on scale)." }
                 }
@@ -1487,14 +1599,8 @@ Rectangle {
                     current: ins.item ? M.labelMode(ins.item) : "text"
                     onPicked: (k) => ins.setTxt("lab", k === "off" ? false : (k === "icon" ? "icon" : ""))
                 }
-                UiSlider { tip: H.tip("tab_text"); label: "Value size"; value: ((ins.txt().size || 1) - 0.6) / 1.2; valueText: Math.round((ins.txt().size || 1) * 100) + " %"
-                           onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), "size", Math.round((0.6 + v * 1.2) * 20) / 20) }
-                           onReleased: (v) => { ins.tryProps = null; ins.setTxt("size", Math.round((0.6 + v * 1.2) * 20) / 20) } }
-                UiSlider { tip: H.tip("tab_text"); visible: ins.txt().lab !== false; label: "Label size"; value: ((ins.txt().lsize || 1) - 0.6) / 1.2; valueText: Math.round((ins.txt().lsize || 1) * 100) + " %"
-                           onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), "lsize", Math.round((0.6 + v * 1.2) * 20) / 20) }
-                           onReleased: (v) => { ins.tryProps = null; ins.setTxt("lsize", Math.round((0.6 + v * 1.2) * 20) / 20) } }
                 Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
-                       text: "Where the value and label sit: Move tab > Text and label position." }       // S3v
+                       text: "How big the value and label are, and where they sit: Move and size tab > Text and label." }       // S3v
                 LayerSteps { insp: ins; part: "text"; label: "Text layer"; visible: ins.gauge }      // S3k
                 UiButton { tip: H.tip("tab_text"); label: "Reset text"
                            onClicked: { var t = ({}), o = ins.txt()           // the shape position belongs to the design, so it stays
@@ -1563,11 +1669,7 @@ Rectangle {
                 shown: ins.isTab("style") && ins.type === "line"
                 function v(k, d) { var c = ins.cl(); return c[k] !== undefined && c[k] !== "" ? Number(c[k]) : d }
                 Text { width: lineSec.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
-                       text: "Where its ends are: Move tab > Line ends." }       // S3v
-                UiSlider { tip: H.tip("lineitem"); label: "Thickness"; width: lineSec.width - 24
-                           value: (lineSec.v("lw", 4) - 1) / 39; valueText: Math.round(lineSec.v("lw", 4)) + " px"
-                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "lw", Math.round(1 + x * 39)) }
-                           onReleased: (x) => { ins.tryProps = null; ins.setCl("lw", Math.round(1 + x * 39)) } }
+                       text: "Where its ends are and how thick it is: Move and size tab." }       // S3v
                 UiChoice { tip: H.tip("lineitem"); label: "Glow"; width: lineSec.width - 24
                            options: [{ k: "off", n: "Off" }, { k: "soft", n: "Soft" }, { k: "strong", n: "Strong" }]
                            current: ins.cl().glow || "off"; onPicked: (k) => ins.setCl("glow", k) }
@@ -1640,7 +1742,7 @@ Rectangle {
                     }
                 }
                 Text { visible: !picSec.roundDial; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; text: "Face, needle and ring pictures are for the round dial (Gauge type: Round). The pattern picture works on any face." }
-                Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; text: "Each picture's size, place and turn: Move tab > Picture positions." }       // S3v
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; text: "Each picture's size, place and turn: Move and size tab > Picture positions." }       // S3v
                 Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; text: "Pictures come from " + Studio.libraryRoot + " (faces, needles, rings, patterns). Each folder has a README on making your own." }
             }
             UiSection {
@@ -1652,16 +1754,8 @@ Rectangle {
                 UiChoice { tip: H.tip("diallayout"); label: "Numbers"; width: dialLay.width - 24
                            options: [{ k: "", n: "Inside the ticks" }, { k: "outside", n: "Outside the ticks" }]
                            current: ins.cl().numpos || ""; onPicked: (k) => ins.setCl("numpos", k) }
-                UiSlider { tip: H.tip("diallayout"); label: "Needle starts at"; width: dialLay.width - 24
-                           value: dialLay.v("needle_in", 0) / 0.45; valueText: dialLay.v("needle_in", 0) <= 0 ? "Centre" : Math.round(dialLay.v("needle_in", 0) / 0.5 * 100) + " % out"
-                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "needle_in", Math.round(x * 45) / 100) }
-                           onReleased: (x) => { ins.tryProps = null; ins.setCl("needle_in", x < 0.02 ? "" : Math.round(x * 45) / 100) } }
-                UiSlider { tip: H.tip("diallayout"); label: "Needle ends at"; width: dialLay.width - 24
-                           value: (dialLay.v("needle_out", 0.36) - 0.05) / 0.45; valueText: Math.round(dialLay.v("needle_out", 0.36) / 0.5 * 100) + " % out"
-                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "needle_out", Math.round((0.05 + x * 0.45) * 100) / 100) }
-                           onReleased: (x) => { ins.tryProps = null; ins.setCl("needle_out", Math.round((0.05 + x * 0.45) * 100) / 100) } }
                 Text { width: dialLay.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
-                       text: "A needle that starts away from the centre sits only on the outer edge, like a pointer on the rim." }
+                       text: "Where the needle starts and ends: Move and size tab > Part sizes." }       // S3v
                 Text { width: dialLay.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
                        text: "The dial centre's colours: Colours tab > Face and pattern." }       // S3v
             }
@@ -1678,14 +1772,8 @@ Rectangle {
                            valueText: segSec.v("seg_n", segSec.ring ? 0 : 24) > 0 ? "" + segSec.v("seg_n", segSec.ring ? 0 : 24) : "One band"
                            onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "seg_n", Math.round(x * 60)) }
                            onReleased: (x) => { ins.tryProps = null; ins.setCl("seg_n", Math.round(x * 60) === 0 ? "" : Math.round(x * 60)) } }
-                UiSlider { tip: H.tip("segments"); label: "Gap"; width: segSec.width - 24
-                           value: segSec.v("seg_gap", 0.25) / 0.8; valueText: Math.round(segSec.v("seg_gap", 0.25) * 100) + " %"
-                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "seg_gap", Math.round(x * 80) / 100) }
-                           onReleased: (x) => { ins.tryProps = null; ins.setCl("seg_gap", Math.round(x * 80) / 100) } }
-                UiSlider { tip: H.tip("segments"); label: "Thickness"; width: segSec.width - 24
-                           value: (segSec.v("seg_w", 1) - 0.3) / 2.7; valueText: Math.round(segSec.v("seg_w", 1) * 100) + " %"
-                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "seg_w", Math.round((0.3 + x * 2.7) * 100) / 100) }
-                           onReleased: (x) => { ins.tryProps = null; ins.setCl("seg_w", Math.round((0.3 + x * 2.7) * 100) / 100) } }
+                Text { width: segSec.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "Their thickness and gap: Move and size tab > Part sizes." }       // S3v
                 Text { width: segSec.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
                        text: "The red zone segments' colour: Colours tab > Warnings." }       // S3v
             }
@@ -1801,6 +1889,9 @@ Rectangle {
                     Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
                            text: M.nameIn(M.ctlAnimHints, ins.cl().anim || "pop", "") + "  Press Test it here and tap the menu button to watch it." }
                 }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "Which side it opens to, its button size, gap and distance: Move and size tab > Sub menu." }       // S3v
+
             }
             UiSection {
                 id: ctlLookSec
@@ -1897,7 +1988,7 @@ Rectangle {
                            onMoved: (v) => ins.tryProps = { cluster: M.with1(ins.cl(), "zc_intensity", Math.round(v * 40) / 20) }
                            onReleased: (v) => { var x = Math.round(v * 40) / 20; ins.tryProps = null; ins.setCl("zc_intensity", Math.abs(x - 1) < 0.01 ? "" : x) } }
                 Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
-                       text: "Where everything sits (the whole scene and each part): Move tab > Model scene." }       // S3v
+                       text: "Where everything sits (the whole scene and each part): Move and size tab > Model scene." }       // S3v
             }
             // one section for each of Model, Ground, Edging, Prop 1, Prop 2, FX 1 and FX 2; each can be stacked up to 5 times
             Repeater {
@@ -2205,7 +2296,7 @@ Rectangle {
                 // S3g: a picture filling the card's shape, kept in proportion
                 PicturePicker {
                     id: cardPic
-                    keys: ["a"]                   // S3v: its size, place and turn are in the Move tab
+                    keys: ["a"]                   // S3v: its size, place and turn are in the Move and size tab
                     width: parent.width; label: "Card picture"
                     readonly property var cp: ins.item ? (ins.fxOf(ins.item).cardpic || null) : null
                     name: cp ? (cp.name || cp.pic || "") : ""

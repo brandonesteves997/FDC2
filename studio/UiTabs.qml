@@ -10,6 +10,11 @@ Rectangle {
     width: parent ? parent.width : 300
     height: S.rowH
     color: S.panel
+    // S3v: each tab as wide as its name needs (a long one like "Move and size" no longer runs into its neighbours);
+    // when the panel is narrow a name wraps onto two lines
+    FontMetrics { id: fm; font.pixelSize: S.fs; font.bold: true }
+    function need(n) { return fm.advanceWidth(n) + 18 }
+    readonly property real total: { var t = 0; for (var i = 0; i < tabs.length; ++i) t += need(tabs[i].n); return Math.max(1, t) }
     Row {
         anchors.fill: parent
         Repeater {
@@ -18,9 +23,11 @@ Rectangle {
                 id: tab
                 required property var modelData
                 readonly property bool on: tb.current === modelData.k
-                width: tb.width / Math.max(1, tb.tabs.length); height: tb.height
+                width: tb.width * tb.need(modelData.n) / tb.total; height: tb.height
                 color: on ? S.panel2 : (tm.containsMouse ? S.hover : "transparent")
-                Text { anchors.centerIn: parent; text: tab.modelData.n; color: tab.on ? S.text : S.dim; font.pixelSize: S.fs; font.bold: tab.on }
+                Text { anchors.centerIn: parent; width: parent.width - 6; horizontalAlignment: Text.AlignHCenter
+                       wrapMode: Text.WordWrap; maximumLineCount: 2; lineHeight: 0.9
+                       text: tab.modelData.n; color: tab.on ? S.text : S.dim; font.pixelSize: S.fs; font.bold: tab.on }
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: tab.on ? 3 : 1; color: tab.on ? S.accent : S.line }
                 MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: tb.picked(tab.modelData.k) }
                 UiTip { text: tab.modelData.tip || ""; hovered: tm.containsMouse }

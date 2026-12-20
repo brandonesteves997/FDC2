@@ -85,7 +85,9 @@ public:
     Q_INVOKABLE void setBoxView(double zoom, double x, double y);
     Q_INVOKABLE void resetBoxView() { setBoxView(1, 0, 0); }
     QVariantList recentApps() const;
-    Q_INVOKABLE void openInBox(const QVariantMap &app);     // a recent app or an app button: in the app window
+    Q_INVOKABLE void openInBox(const QVariantMap &app);     // a recent app or an app button: in the app window,
+                                                             // or full screen when the theme has none (S3v)
+    Q_INVOKABLE void requestAppsMenu() { emit appsMenuRequested(); }   // S3v: the All apps menu (AppsMenu.qml)
     Q_INVOKABLE void closeAll();                             // stops every app opened in the box, clears the list
     QVariantMap favourites() const { return m_favs; }
     Q_INVOKABLE void setFavourite(const QString &itemId, int slot, const QVariantMap &app);
@@ -172,7 +174,11 @@ public:
     // Back for the app inside the window (or the main screen's app); false when the helper is not running
     Q_INVOKABLE bool sendBack();
     // AppBox.qml says whether a live app window is on screen (it then gets navRequested)
-    Q_INVOKABLE void attachBox(bool on) { m_boxes = qMax(0, m_boxes + (on ? 1 : -1)); }
+    // S3v: an app window (AppBox) in the theme on screen comes or goes. When the last goes (a theme with none), the
+    // old window's picture and shape are taken away, so nothing opens in a box that is not there any more.
+    Q_INVOKABLE void attachBox(bool on);
+    Q_PROPERTY(bool hasBox READ hasBox NOTIFY hasBoxChanged)
+    bool hasBox() const { return m_boxes > 0; }
     // The app window's shape: AppBox.qml saves the card's shape and soft edge as a picture (maskPath) and hands it
     // over; the app's picture is then cut to it. "" = no cut (the whole rectangle)
     Q_INVOKABLE QString maskPath() const;
@@ -187,6 +193,8 @@ signals:
     void favouritesChanged();
     void openAppRequested(const QVariantMap &app);
     void favouritePickRequested(const QString &itemId, int slot);
+    void appsMenuRequested();
+    void hasBoxChanged();
     void adjustRequested();
     void screenChanged();
     void carDataChanged();

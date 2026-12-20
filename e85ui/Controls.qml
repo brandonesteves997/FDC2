@@ -11,6 +11,8 @@ import QtQuick.Window
 // S3n: group "apps": app buttons (Android app). appCount buttons (1 .. 8, 4 by default); appShow "last" (the last apps
 // opened in the app window, the one showing first) or "fav" (favourites: each button's app is picked on the device by
 // tapping its plus; hold a favourite to change or remove it). The app's own icon sits in the set's button style.
+// S3v: app buttons work with or without an app window in the theme (without one, apps open full screen and still
+// count as last apps); favourites are picked in the All apps menu (AppsMenu.qml), as is the All apps button ("alist").
 // Buttons that carry a value (volume, brightness, temperature, fan) open a slider when pressed.
 // The slider opens beside the buttons (oem, pill) or the button grows into the slider (glass, retro).
 WidgetBase {
@@ -114,6 +116,7 @@ WidgetBase {
         case "arecent": return "recent"
         case "aexit": return "exithu"
         case "afull": return "fullscr"
+        case "alist": return "widgets"
         case "menu": return groupIcon[group]
         case "close": return "close"
         }
@@ -147,6 +150,7 @@ WidgetBase {
         case "arecent": return "RECENT"
         case "aexit": return "HEAD UNIT"
         case "afull": return "FULL SCREEN"
+        case "alist": return "ALL APPS"
         case "menu": return (cl.buttons && cl.buttons.length) ? "MENU" : groupName[group]
         case "close": return "CLOSE"
         }
@@ -215,6 +219,7 @@ WidgetBase {
         case "arecent": android("recent"); break
         case "aexit": android("exit"); break
         case "afull": android("full"); break
+        case "alist": if (typeof Apps !== "undefined" && Apps.available) Apps.requestAppsMenu(); break     // S3v
         default:
             if (isApp(k)) {
                 if (holdKey !== "") { holdKey = ""; return }
@@ -471,8 +476,14 @@ WidgetBase {
             onReleased: c.dockIdx = -1
             onCanceled: c.dockIdx = -1
             onClicked: c.press(b.k)
-            // S3n: hold a favourite app button: Change / Remove
-            onPressAndHold: if (c.isApp(b.k) && c.favMode && b.app.pkg) c.holdKey = b.k
+            // S3n: hold a favourite app button: Change / Remove. S3v: holding an empty favourite picks its app; holding
+            // a last-apps button opens the All apps menu
+            onPressAndHold: {
+                if (!c.isApp(b.k) || typeof Apps === "undefined" || !Apps.available) return
+                if (c.favMode && b.app.pkg) c.holdKey = b.k
+                else if (c.favMode) Apps.requestFavourite(c.cfg.id || "", c.appSlot(b.k))
+                else Apps.requestAppsMenu()
+            }
         }
         Row {                                   // Change / Remove on a held favourite
             visible: c.holdKey === b.k
@@ -636,7 +647,13 @@ WidgetBase {
     readonly property string menuLayout: cl.menuLayout || "line"
     readonly property bool previewMenu: cfg.previewMenu === true && variant === "menu"
     readonly property bool stagger: ["fan", "drop", "ripple", "flip"].indexOf(anim) >= 0
-    property real pt: previewMenu ? 1 : (menuOpen && variant === "menu" ? 1 : 0)
+    // S3v: the FDC2 Studio shows this tray's sub menu open while its sub menu settings are being changed
+    readonly property bool studioShow: typeof Studio !== "undefined" && ("" + Studio.showMenuFor) !== "" && Studio.showMenuFor === (cfg.id || "")
+    // S3v: the sub menu's own place and size (Studio: Move tab > Sub menu): which side it opens to (msub_side "" =
+    // the side with the most room | r | l | u | d), its buttons' size (msub_size, x the menu button), the gap between
+    // them (msub_gap, x a button), how far out it sits (msub_dist, buttons) and how far along it slides (msub_shift)
+    function msub(k, d) { var v = cl[k]; return v !== undefined && v !== "" && !isNaN(Number(v)) ? Number(v) : d }
+    property real pt: previewMenu ? 1 : ((menuOpen || studioShow) && variant === "menu" ? 1 : 0)
     Behavior on pt { enabled: !c.previewMenu; NumberAnimation { duration: c.stagger ? 460 : (c.anim === "spring" || c.anim === "spin" ? 380 : 240); easing.type: Easing.Linear } }
     function outCubic(t) { return 1 - Math.pow(1 - t, 3) }
     function outBack(t) { var k = 1.70158; return 1 + (k + 1) * Math.pow(t - 1, 3) + k * Math.pow(t - 1, 2) }
@@ -666,10 +683,13 @@ WidgetBase {
                 var p0 = gridBox.mapToItem(null, 0, 0), p1 = gridBox.mapToItem(null, gridBox.width, gridBox.height)
                 bx = Math.min(p0.x, p1.x); by = Math.min(p0.y, p1.y); bw = Math.abs(p1.x - p0.x); bh = Math.abs(p1.y - p0.y)
             }
-            var sz = c.previewMenu ? H * (L === "line" ? 0.24 : 0.2) : Math.max(24, Math.min(bw, bh)), gap = sz * 0.12
+            var sz = c.previewMenu ? H * (L === "line" ? 0.24 : 0.2) : Math.max(24, Math.min(bw, bh) * c.msub("msub_size", 1))
+            var gap = sz * (c.previewMenu ? 0.12 : c.msub("msub_gap", 0.12))
             var room = { l: bx, r: W - bx - bw, u: by, d: H - by - bh }
             var side = "r"
             if (!c.previewMenu) for (var k in room) if (room[k] > room[side]) side = k
+            var forced = c.previewMenu ? "" : ("" + (cl.msub_side || ""))
+            if (["r", "l", "u", "d"].indexOf(forced) >= 0) side = forced
             var horiz = side === "l" || side === "r"
             var ox = bx + bw / 2, oy = by + bh / 2
             var pos = [], i
@@ -679,6 +699,7 @@ WidgetBase {
                 var span = L === "ring" ? 2 * Math.PI * (n - 1) / n : Math.PI
                 var R = Math.max(sz * 1.25, (sz + gap) * n / (L === "ring" ? 2 * Math.PI : Math.PI) * 1.15) + Math.max(bw, bh) * 0.2
                 if (c.previewMenu) R = H * 0.36
+                else R = Math.max(sz * 0.6, R + c.msub("msub_dist", 0) * sz)            // S3v: further out or closer in
                 for (i = 0; i < n; ++i) {
                     var a = n === 1 ? (L === "ring" ? a0 : a0 + Math.PI / 2) : a0 + span * i / (L === "ring" ? n - 1 || 1 : n - 1)
                     if (L === "ring") a = -Math.PI / 2 + 2 * Math.PI * i / n
@@ -708,6 +729,12 @@ WidgetBase {
                 var x0 = side === "r" ? bx + bw + gap : side === "l" ? bx - gap - len : ox - sz / 2
                 var y0 = side === "d" ? by + bh + gap : side === "u" ? by - gap - len : oy - sz / 2
                 for (i = 0; i < n; ++i) pos.push(horiz ? { x: x0 + i * (sz + gap), y: y0, w: sz, h: sz } : { x: x0, y: y0 + i * (sz + gap), w: sz, h: sz })
+            }
+            // S3v: further out from the menu button (not the round ones: that is their size above) and slid along
+            if (!c.previewMenu) {
+                var dist = (L === "ring" || L === "arc") ? 0 : c.msub("msub_dist", 0) * sz, along = c.msub("msub_shift", 0) * sz
+                var dv = ({ r: [1, 0], l: [-1, 0], d: [0, 1], u: [0, -1] })[side], av = horiz ? [0, 1] : [1, 0]
+                for (i = 0; i < pos.length; ++i) { pos[i].x += dv[0] * dist + av[0] * along; pos[i].y += dv[1] * dist + av[1] * along }
             }
             // keep everything on screen
             for (i = 0; i < pos.length; ++i) { pos[i].x = Math.max(0, Math.min(W - pos[i].w, pos[i].x)); pos[i].y = Math.max(0, Math.min(H - pos[i].h, pos[i].y)) }

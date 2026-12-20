@@ -326,6 +326,13 @@ Item {
         menuOpen: sideMenu.shown
     }
 
+    // ---- Android app, S3v: the All apps menu (the All apps button, and picking a favourite app button's app) ----
+    AppsMenu {
+        anchors.fill: parent
+        z: 47
+        menuOpen: sideMenu.shown
+    }
+
     // ---- Android app, S3v: the OBD setup wizard (find the adapter, connect, check the car answers) ----
     ObdSetup {
         anchors.fill: parent

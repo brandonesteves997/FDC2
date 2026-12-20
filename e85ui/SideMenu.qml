@@ -349,7 +349,7 @@ Item {
     property real wDy: 0
     property int wHistMark: 0                   // undo history position before a new item was placed
     property bool wLiveNew: false               // a new widget was put on screen straight away; Back removes it
-    readonly property var singleTypes: ["zcar", "carplay", "roof", "clock", "obc", "volume", "gforce", "laptimer", "gear"]
+    readonly property var singleTypes: ["carplay"]          // S3v: only the app window is one of a kind
 
     // everything changes on the real screen as you go: no APPLY needed
     property var wTxt: ({})                     // this widget's text settings: val, lab (bool), size, dx, dy

@@ -122,6 +122,12 @@ void AppLauncher::refresh()
     m_apps = QJsonDocument::fromJson(json.toString().toUtf8()).array().toVariantList();
     qInfo("Apps: %d apps", int(m_apps.size()));
     emit appsChanged();
+#else
+    // desktop test only: FDC2_FAKE_APPS = a JSON list like the Android one ([{ pkg, cls, label, icon }])
+    if (qEnvironmentVariableIsSet("FDC2_FAKE_APPS")) {
+        m_apps = QJsonDocument::fromJson(qgetenv("FDC2_FAKE_APPS")).array().toVariantList();
+        emit appsChanged();
+    }
 #endif
 }
 
@@ -230,7 +236,7 @@ void AppLauncher::setBoxRect(int x, int y, int w, int h)
 bool AppLauncher::settingsInWindow(const char *action)
 {
 #ifdef Q_OS_ANDROID
-    if (m_inline != "ready" || m_bw <= 0 || m_bh <= 0)
+    if (m_boxes <= 0 || m_inline != "ready" || m_bw <= 0 || m_bh <= 0)      // S3v: only when this theme has a window
         return false;
     QJniObject ctx = QNativeInterface::QAndroidApplication::context();
     QJniObject::callStaticMethod<void>(kWindowClass, "openAction",
@@ -351,8 +357,43 @@ void AppLauncher::openInBox(const QVariantMap &app)
 {
     if (app.value("pkg").toString().isEmpty())
         return;
-    if (m_boxes > 0)
+    if (m_boxes > 0) {
         emit openAppRequested(app);
+        return;
+    }
+    // S3v: no app window in this theme: the app opens full screen (Home brings FDC2 back), and it still counts as
+    // a recent app for the app buttons
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    const QString err = QJniObject::callStaticObjectMethod(kJavaClass, "launch",
+        "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;IIII)Ljava/lang/String;", ctx.object(),
+        QJniObject::fromString(app.value("pkg").toString()).object<jstring>(),
+        QJniObject::fromString(app.value("cls").toString()).object<jstring>(), jint(0), jint(0), jint(0), jint(0)).toString();
+    qInfo("Apps: open %s full screen (no app window in this theme) %s", qPrintable(app.value("pkg").toString()), err.isEmpty() ? "" : qPrintable(err));
+#endif
+    pushRecent(app);
+    save();
+    emit boxAppChanged();
+}
+
+void AppLauncher::attachBox(bool on)
+{
+    m_boxes = qMax(0, m_boxes + (on ? 1 : -1));
+    emit hasBoxChanged();
+    if (m_boxes > 0)
+        return;
+    // a moment later (a new theme's window can arrive just after the old one went): still none, so the old
+    // window's picture and its cut-out shape go, and Settings pages open full screen
+    QTimer::singleShot(500, this, [this]() {
+        if (m_boxes > 0)
+            return;
+        m_bw = m_bh = 0;
+#ifdef Q_OS_ANDROID
+        QJniObject::callStaticMethod<void>(kWindowClass, "setMask", "(Ljava/lang/String;)V", QJniObject::fromString(QString()).object<jstring>());
+        QJniObject::callStaticMethod<void>(kWindowClass, "close", "()V");
+#endif
+        qInfo("Apps: this theme has no app window: Settings and apps open full screen");
+    });
 }
 
 void AppLauncher::closeAll()

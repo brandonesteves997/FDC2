@@ -114,7 +114,7 @@ Column {
         UiButton {
             visible: typeof Studio !== "undefined"
             icon: "\u2316"; width: S.ctrlH
-            tip: "Pipette: click anywhere on the Studio to use that colour (Esc or right-click cancels)"
+            tip: H.tip("pipette")
             active: cp.waiting
             onClicked: { cp.waiting = true; Studio.startPipette(cp) }
         }

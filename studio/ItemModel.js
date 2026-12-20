@@ -27,7 +27,7 @@ function isGauge(t) { return gaugeTypes.indexOf(t) >= 0 }
 var singleTypes = ["zcar", "carplay", "roof", "clock", "obc", "volume", "gforce", "laptimer", "gear", "camera", "dtc"]
 
 // S3: Designs left the gallery (Layout and Style do that job); Shapes are their own group
-var categories = [ { k: "all", n: "All" }, { k: "can", n: "CAN bus" }, { k: "obd", n: "OBD" }, { k: "gauges", n: "Gauges" }, { k: "lamps", n: "Lamps" }, { k: "car", n: "Car" },
+var categories = [ { k: "all", n: "All" }, { k: "can", n: "CAN bus" }, { k: "obd", n: "OBD" }, { k: "gauges", n: "Gauges" }, { k: "lamps", n: "Lamps" }, { k: "car", n: "Widgets" },
                    { k: "info", n: "Info" }, { k: "media", n: "Media" }, { k: "controls", n: "Controls" }, { k: "shapes", n: "Shapes" },
                    { k: "pictures", n: "Pictures" } ]       // S3g: Pictures come from the pictures folder
 
@@ -87,7 +87,11 @@ var parts = [
     // S3o: one Buttons part: any buttons (roof, windows, volume, brightness, climate, camera, Android, apps), any mix
     { id: "ctl_buttons", type: "controls", cat: "controls", n: "Buttons", h: "A tray of buttons: roof, windows, volume, climate, camera, Android, apps ... pick them in Style",
       kw: "buttons button tray controls roof window volume mute brightness climate fan ac camera android back home recent full screen apps favourites launcher",
-      cluster: { group: "android", variant: "full", look: "oem", buttons: ["aback", "ahome", "afull"] } }
+      cluster: { group: "android", variant: "full", look: "oem", buttons: ["aback", "ahome", "afull"] } },
+    // S3v: one button that opens a menu of every app on the device
+    { id: "ctl_allapps", type: "controls", cat: "controls", n: "All apps", h: "One button: a menu with every app on the device, tap one to open it",
+      kw: "apps all apps tray drawer launcher menu list android",
+      cluster: { group: "android", variant: "full", look: "glass", buttons: ["alist"] } }
 ]
 // S3: plain shapes (a card on its own, no gauge in it), one card each in the Shapes group
 var shapeParts = []
@@ -275,7 +279,7 @@ var ctlButtons = {
     camera: [ { k: "cam", n: "Rear camera" } ],
     // Android app: the first is the Single button's default
     android: [ { k: "aback", n: "Back" }, { k: "ahome", n: "Home (app list)" }, { k: "arecent", n: "Recent (the app before)" }, { k: "aexit", n: "Exit to head unit" },
-               { k: "afull", n: "Full screen (the app in the window)" } ],
+               { k: "afull", n: "Full screen (the app in the window)" }, { k: "alist", n: "All apps (a menu of every app)" } ],
     apps: [ { k: "app1", n: "The first app" } ] }
 // S3k: every button there is, by set, for the Button setup list (a set's own buttons are its full set)
 var ctlFull = { roof: ["ropen", "rclose"], window: ["wdu", "wdd", "wpu", "wpd"], volume: ["vmute", "vvol", "vsrc"], bright: ["bday", "bri", "bnight"],

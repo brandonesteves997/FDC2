@@ -31,6 +31,18 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
 
+      # The Qt installer's own "Install Linux system dependencies" step runs apt and stops the whole build when a
+      # package mirror hiccups (exit code 100). The Android build only runs Qt's command-line tools here (moc, rcc,
+      # qmlcachegen ...), which don't need those desktop libraries, so the installer skips them (install-deps: false)
+      # and this step fetches the few that help, with retries, never failing the build.
+      - name: Linux libraries for Qt's tools (best effort)
+        continue-on-error: true
+        run: |
+          for i in 1 2 3; do
+            sudo apt-get update -y && sudo apt-get install -y --no-install-recommends libgl1 libegl1 libxkbcommon0 libfontconfig1 && break
+            echo "apt try $i failed, trying again in 15 s"; sleep 15
+          done
+
       - name: Qt for the build machine (its tools run here)
         uses: jurplel/install-qt-action@v4
         with:
@@ -42,6 +54,7 @@ jobs:
           modules: qtquick3d qtshadertools
           dir: ${{ github.workspace }}/qt-host
           cache: true
+          install-deps: 'false'
 
       - name: Qt for Android
         uses: jurplel/install-qt-action@v4
@@ -54,6 +67,7 @@ jobs:
           modules: qtquick3d qtshadertools
           dir: ${{ github.workspace }}/qt-android
           cache: true
+          install-deps: 'false'
 
       - name: Android SDK and NDK
         run: |

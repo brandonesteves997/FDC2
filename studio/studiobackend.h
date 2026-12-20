@@ -67,6 +67,8 @@ class StudioBackend : public QObject
     // S3v: the pipette: a colour picker's pipette button freezes a picture of the Studio window; the next click
     // anywhere on it takes the colour under the pointer
     Q_PROPERTY(bool pipetteOn READ pipetteOn NOTIFY pipetteChanged)
+    // S3v: the Buttons item whose sub menu the canvas shows open (its sub menu settings are being changed; "" = none)
+    Q_PROPERTY(QString showMenuFor MEMBER m_showMenuFor NOTIFY showMenuChanged)
     Q_PROPERTY(QVariantMap assets READ assets NOTIFY filesChanged)
 
 public:
@@ -173,6 +175,7 @@ public:
 
 signals:
     void pipetteChanged();
+    void showMenuChanged();
     void pipetted(const QString &colour);
     void customShapesChanged();
     void previewChanged();
@@ -186,6 +189,7 @@ signals:
 
 private:
     bool m_pipetteOn = false;
+    QString m_showMenuFor;
     QImage m_pipetteImg;
     double m_pipetteK = 1;
     ThemeDoc withCar(const ThemeDoc &d) const;          // S3e: the doc with its car written into the manifest

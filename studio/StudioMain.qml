@@ -1433,8 +1433,15 @@ Window {
                             Text { anchors.centerIn: parent; text: "↻"; color: win.cAccent; font.pixelSize: S.fs; font.bold: true }
                         }
                         Rectangle {                     // name tag
-                            visible: selBox.b !== null
+                            id: nameTag
+                            visible: selBox.b !== null && opacity > 0.01
                             rotation: -selBox.rotation
+                            // S3v: shows while the item is picked, moved, sized or turned, then fades 3 s after the last change
+                            opacity: tagShow.running || overlay.drag !== null ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: 400 } }
+                            property string watch: tagText.text + "|" + win.selId
+                            onWatchChanged: tagShow.restart()
+                            Timer { id: tagShow; interval: 3000 }
                             y: selBox.below ? -24 : selBox.height + 6
                             height: 22; width: tagText.implicitWidth + 14; radius: 4; color: win.cAccent
                             Text { id: tagText; anchors.centerIn: parent; color: S.white; font.pixelSize: S.fsSmall; font.bold: true
@@ -1887,6 +1894,11 @@ Window {
             width: parent.width - 40; elide: Text.ElideRight
             text: checkRunner.busy ? "Checking the theme on the real screen, by day and at night ..." : Studio.status
             color: cDim; font.pixelSize: S.fs
+            // S3v: a message ("Changed", "Undone" ...) fades 3 s after it shows; a running check stays
+            opacity: checkRunner.busy || statusShow.running ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 400 } }
+            onTextChanged: statusShow.restart()
+            Timer { id: statusShow; interval: 3000; running: true }
         }
     }
 
