@@ -1,6 +1,21 @@
 #include "cansource.h"
 #include "vehiclestate.h"
 
+#include <QtGlobal>
+
+#ifdef Q_OS_WIN
+// Windows has no SocketCAN: the Studio there has no car to listen to (Test Drive supplies the data), so this source
+// never opens an interface. The car itself (FDC2 OS) and the Android app read a real CAN bus.
+CanSource::CanSource(VehicleState *state, const QStringList &ifaces, QObject *parent)
+    : QObject(parent), m_state(state), m_ifaces(ifaces)
+{
+}
+CanSource::~CanSource() {}
+void CanSource::closeSocket() {}
+void CanSource::tryOpen() {}
+void CanSource::onReadable() {}
+#else
+
 #include <cerrno>
 #include <cstring>
 #include <linux/can.h>
@@ -74,3 +89,5 @@ void CanSource::onReadable()
         break;
     }
 }
+
+#endif // Q_OS_WIN

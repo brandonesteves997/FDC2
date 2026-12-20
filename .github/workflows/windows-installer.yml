@@ -1,0 +1,93 @@
+# Builds FDC2 Studio for Windows and packs it into an installer (FDC2-Studio-Setup-<version>.exe, with its uninstaller).
+# Run it from GitHub: Actions > "Windows installer" > Run workflow. The installer is under "Artifacts" when it finishes.
+# Push a tag like v1.0.0 and it also puts the installer on the Releases page.
+name: Windows installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, three numbers (empty: 1.0.<run number>)'
+        required: false
+        default: ''
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write        # only used to attach the installer to a release when a v* tag is pushed
+
+env:
+  # the same Qt as the Android build; win64_msvc2022_64 is Qt's name for the 64-bit Visual Studio 2022 build
+  QT_VERSION: 6.12.1
+  QT_ARCH: win64_msvc2022_64
+
+jobs:
+  installer:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: ver
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          $v = $env:INPUT_VERSION
+          if (-not $v -and $env:REF_TYPE -eq 'tag') { $v = $env:REF_NAME.TrimStart('v') }
+          if (-not $v) { $v = "1.0.${{ github.run_number }}" }
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Version must be three numbers like 1.0.0 (got '$v')" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "Version $v"
+
+      - name: Qt for Windows
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: windows
+          target: desktop
+          arch: ${{ env.QT_ARCH }}
+          aqtversion: '==3.3.*'
+          modules: qtquick3d qtshadertools
+          cache: true
+
+      - name: Visual Studio tools
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Ninja and NSIS
+        shell: pwsh
+        run: |
+          python -m pip install ninja
+          choco install nsis -y --no-progress
+          "C:\Program Files (x86)\NSIS" | Out-File -Append -Encoding ascii $env:GITHUB_PATH
+
+      - name: Build, check and pack
+        shell: pwsh
+        run: ./scripts/build-windows.ps1 -QtDir $env:QT_ROOT_DIR -Version '${{ steps.ver.outputs.version }}'
+
+      - name: Start-up logs
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path build-windows-work) { Get-ChildItem build-windows-work -Filter *.log* | ForEach-Object { "----- $($_.Name)"; Get-Content $_.FullName -TotalCount 60 } }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FDC2-Studio-Setup-${{ steps.ver.outputs.version }}
+          path: dist/FDC2-Studio-Setup-*.exe
+          if-no-files-found: error
+
+      - name: Attach to the release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/FDC2-Studio-Setup-*.exe

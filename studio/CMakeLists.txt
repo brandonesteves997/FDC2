@@ -21,3 +21,22 @@ qt_add_resources(e85-studio "studio-tools" PREFIX "/tools" BASE ../tools/blender
 qt_add_resources(e85-studio "studio-readmes" PREFIX "/readmes" BASE readmes
     FILES readmes/themes.txt readmes/colour_palettes.txt readmes/faces.txt readmes/needles.txt readmes/rings.txt readmes/patterns.txt readmes/pictures.txt readmes/shapes.txt readmes/widgets.txt readmes/widget_models.txt readmes/widget_gsensor.txt readmes/widget_visualiser.txt
           readmes/artwork.txt readmes/top.txt readmes/build_spec.txt readmes/start_up.txt readmes/scene_model.txt readmes/scene_ground.txt readmes/scene_edging.txt readmes/scene_prop.txt readmes/scene_fx.txt)
+
+# Windows: the program icon and version details, no console window, and `cmake --install` lays out what the installer
+# packs (installer/fdc2-studio.nsi; scripts/build-windows.ps1 runs the whole chain)
+if(WIN32)
+    set(FDC2_VERSION "1.0.0" CACHE STRING "FDC2 Studio version (the installer and the program's properties show it)")
+    string(REGEX MATCHALL "[0-9]+" _fdc2_parts "${FDC2_VERSION}")
+    list(LENGTH _fdc2_parts _fdc2_n)
+    while(_fdc2_n LESS 4)                                    # 1.2 -> 1.2.0.0 (the Windows version has four numbers)
+        list(APPEND _fdc2_parts 0)
+        list(LENGTH _fdc2_parts _fdc2_n)
+    endwhile()
+    list(SUBLIST _fdc2_parts 0 4 _fdc2_parts)
+    string(REPLACE ";" "," FDC2_VERSION_COMMA "${_fdc2_parts}")
+    set(FDC2_ICON_FILE "${CMAKE_CURRENT_SOURCE_DIR}/windows/fdc2.ico")
+    configure_file(windows/e85-studio.rc.in ${CMAKE_CURRENT_BINARY_DIR}/e85-studio.rc @ONLY)
+    target_sources(e85-studio PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/e85-studio.rc)
+    set_target_properties(e85-studio PROPERTIES WIN32_EXECUTABLE ON)
+    install(TARGETS e85-studio RUNTIME DESTINATION .)
+endif()

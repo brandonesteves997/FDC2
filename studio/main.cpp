@@ -16,6 +16,8 @@
 //   --new-theme FILE             S2: write an empty new theme to FILE (what Library > New theme makes)
 //   --check-standards FILE       S3: the standards checks that need only the file; exit code 1 if one blocks
 //   --drive-test                 S3: play the Redline sweep through the car-data decoder; exit code 1 if it does not arrive
+//   --graphics=NAME              how the window is drawn: opengl, d3d11, d3d12, vulkan, or software (no 3D). For a PC where the
+//                                window comes up blank; the Windows Start menu has "FDC2 Studio (safe graphics)" for it.
 #include <QCommandLineParser>
 #include <QDir>
 #include <QFile>
@@ -33,6 +35,11 @@
 #include <QTextStream>
 #include <QUrl>
 #include <QtQml/qqmlextensionplugin.h>
+#include <QStandardPaths>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <cstdio>
+#endif
 
 #include "config.h"
 #include "e85core.h"
@@ -127,8 +134,41 @@ int installTheme(const QString &path, const QString &dataDir)
 }
 } // namespace
 
+#ifdef Q_OS_WIN
+// The Windows program is a window app with no console of its own. Started from a terminal it prints there, so its
+// messages and the command-line tools (--check-theme ...) can be read; output already redirected is left alone.
+static void attachParentConsole()
+{
+    const HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    if ((out == nullptr || out == INVALID_HANDLE_VALUE) && AttachConsole(ATTACH_PARENT_PROCESS)) {
+        FILE *f = nullptr;
+        freopen_s(&f, "CONOUT$", "w", stdout);
+        freopen_s(&f, "CONOUT$", "w", stderr);
+    }
+}
+#endif
+
+// --graphics=NAME has to be known before the application object exists (Qt reads these settings as it starts)
+static void applyGraphicsArgument(int argc, char *argv[])
+{
+    for (int i = 1; i < argc; ++i) {
+        const QByteArray a(argv[i]);
+        if (!a.startsWith("--graphics="))
+            continue;
+        const QByteArray v = a.mid(int(sizeof("--graphics=")) - 1).toLower();
+        if (v == "software")
+            qputenv("QT_QUICK_BACKEND", "software");      // no Qt Quick 3D with this one: the Z4 widget stays empty
+        else if (v == "opengl" || v == "d3d11" || v == "d3d12" || v == "vulkan" || v == "metal")
+            qputenv("QSG_RHI_BACKEND", v);
+    }
+}
+
 int main(int argc, char *argv[])
 {
+#ifdef Q_OS_WIN
+    attachParentConsole();
+#endif
+    applyGraphicsArgument(argc, argv);
 #ifdef E85_HAVE_WIDGETS
     QApplication app(argc, argv);                 // S3g: lets the Studio open a file picker
 #else
@@ -143,6 +183,8 @@ int main(int argc, char *argv[])
     QCommandLineOption checkOpt("check-theme", "Check a .e85theme file, then exit.", "file");
     QCommandLineOption instOpt("install-theme", "Unpack a .e85theme like the Head Unit's USB import, then exit.", "file");
     QCommandLineOption instDataOpt("install-data", "Data folder for --install-theme.", "dir");
+    QCommandLineOption graphicsOpt("graphics", "How the window is drawn: opengl, d3d11, d3d12, vulkan or software (no 3D).", "name");
+    parser.addOption(graphicsOpt);
     parser.addOption(huOpt);
     parser.addOption(convOpt);
     parser.addOption(checkOpt);
@@ -173,8 +215,16 @@ int main(int argc, char *argv[])
     QString huData = parser.value(huOpt);
     if (huData.isEmpty())
         huData = QFileInfo::exists("/data/config.json") ? QStringLiteral("/data") : QString(QDir::homePath() + "/e85os/dev-data");
-    if (!opt.dataGiven)
+    if (!opt.dataGiven) {
+#ifdef Q_OS_WIN
+        // the Windows app keeps its settings and autosave in %LOCALAPPDATA%\\FDC2 Studio (the uninstaller offers to remove
+        // them); the themes and parts folder is never touched
+        const QString local = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+        opt.dataDir = (local.isEmpty() ? QDir::homePath() + "/AppData/Local" : local) + "/FDC2 Studio";
+#else
         opt.dataDir = QDir::homePath() + "/e85os/studio-data";      // the Studio never changes the Head Unit's own settings
+#endif
+    }
     if (opt.themesDir.isEmpty())
         opt.themesDir = headUnitThemesDir(huData);                     // same colour presets and graphics as the car
     // S3g: the colour palettes are files in the themes and parts folder, in a folder of their own

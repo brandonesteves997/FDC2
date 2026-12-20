@@ -2,6 +2,7 @@
 #include "config.h"
 #include "vehiclestate.h"
 
+#include <QDir>
 #include <QFile>
 #include <QJsonObject>
 #include <cmath>
@@ -164,7 +165,7 @@ void AudioState::resetTone()
 void AudioState::chime(const QString &mode)
 {
     const int hz = mode == "sport" ? 880 : (mode == "eco" ? 440 : 660);
-    const QString path = QStringLiteral("/tmp/e85_chime_%1.wav").arg(hz);
+    const QString path = QDir::tempPath() + QStringLiteral("/e85_chime_%1.wav").arg(hz);
     if (!QFileInfo::exists(path)) {
         const int rate = 22050, n = rate * 18 / 100;
         QByteArray pcm;

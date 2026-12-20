@@ -1,6 +1,22 @@
 #include "ibussource.h"
 #include "vehiclestate.h"
 
+#include <QtGlobal>
+
+#ifdef Q_OS_WIN
+// Windows has no I-Bus serial port to open here (that is the car's job): this source never opens one.
+IbusSource::IbusSource(VehicleState *state, const QStringList &paths, QObject *parent)
+    : QObject(parent), m_state(state), m_paths(paths)
+{
+}
+IbusSource::~IbusSource() {}
+void IbusSource::closePort() {}
+void IbusSource::tryOpen() {}
+void IbusSource::send(quint8, quint8, const QByteArray &) {}
+void IbusSource::onReadable() {}
+void IbusSource::parse() {}
+#else
+
 #include <cerrno>
 #include <fcntl.h>
 #include <termios.h>
@@ -116,3 +132,5 @@ void IbusSource::parse()
         }
     }
 }
+
+#endif // Q_OS_WIN

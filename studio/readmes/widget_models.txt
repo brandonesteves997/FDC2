@@ -1,4 +1,4 @@
-FDC2 Studio | WIDGETS/MODELS: THE 3D SCENE | edition 5
+FDC2 Studio | WIDGETS/MODELS: THE 3D SCENE | edition 6
 ===================================================
 
 WHAT THIS FOLDER IS
@@ -13,7 +13,7 @@ Each item is a folder of parts (.bin files) and a model.json, made from a Blende
 has its own README.txt on making one.
 
 WHAT YOU NEED
-Blender (free, blender.org), and python3 with numpy for uploading (on Ubuntu or WSL: sudo apt install python3-numpy).
+Blender (free, blender.org), and python3 with numpy for uploading (built into the Windows installer; on Ubuntu or WSL: sudo apt install python3-numpy).
 
 HOW TO USE THEM
 Select the Model widget > Style tab: Model, Ground, Edging, Prop 1, Prop 2, FX 1 and FX 2 each have a drop-down to

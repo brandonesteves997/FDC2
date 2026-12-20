@@ -1,4 +1,7 @@
+#include <QCoreApplication>
 #include <QProcess>
+#include <QStandardPaths>
+#include <QStorageInfo>
 #include <QTemporaryDir>
 #include "studiobackend.h"
 
@@ -189,6 +192,18 @@ QString StudioBackend::defaultLibraryRoot()
     const QString env = qEnvironmentVariable("E85_LIBRARY");
     if (!env.isEmpty())
         return env;
+#ifdef Q_OS_WIN
+    // The Windows app: Downloads\FDC2 when it is there (the folder the Studio has always used), else Documents\FDC2.
+    const QString dl = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+    if (!dl.isEmpty()) {
+        if (QFileInfo(dl + "/FDC2").isDir())
+            return dl + "/FDC2";
+        if (QFileInfo(dl + "/z4 headunit").isDir())
+            return QDir().rename(dl + "/z4 headunit", dl + "/FDC2") ? dl + "/FDC2" : dl + "/z4 headunit";
+    }
+    const QString docs = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    return (docs.isEmpty() ? QDir::homePath() : docs) + "/FDC2";
+#endif
     for (const QFileInfo &u : QDir("/mnt/c/Users").entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
         const QString p = u.absoluteFilePath() + "/Downloads/FDC2";
         if (QFileInfo(p).isDir())
@@ -340,6 +355,36 @@ QString StudioBackend::addCarModel()
     return addSceneModel(QStringLiteral("model"));
 }
 
+// The Python that converts a Blender .glb. The Windows installer ships its own (the "python" folder next to the app,
+// with numpy), so nothing else has to be installed; otherwise python3 (Linux) or python (Windows) on the PATH.
+static QString converterPython()
+{
+#ifdef Q_OS_WIN
+    const QString bundled = QCoreApplication::applicationDirPath() + QStringLiteral("/python/python.exe");
+    return QFileInfo::exists(bundled) ? bundled : QStringLiteral("python");
+#else
+    return QStringLiteral("python3");
+#endif
+}
+
+static QString pythonMissingText()
+{
+#ifdef Q_OS_WIN
+    return QStringLiteral("Not added: the 3D converter is missing. Run the FDC2 Studio installer again and tick \"3D model upload\"");
+#else
+    return QStringLiteral("Not added: python3 is needed to convert the file (sudo apt install python3 python3-numpy)");
+#endif
+}
+
+static QString numpyMissingText()
+{
+#ifdef Q_OS_WIN
+    return QStringLiteral("Not added: numpy is missing from the 3D converter. Run the FDC2 Studio installer again and tick \"3D model upload\"");
+#else
+    return QStringLiteral("python3-numpy is needed (sudo apt install python3-numpy)");
+#endif
+}
+
 // Upload a Blender .glb as a model, ground, edging, prop or fx: converted into its folder (needs python3 with numpy).
 // Returns the new item's id ("folder:<name>"), or "" when nothing was added.
 QString StudioBackend::addSceneModel(const QString &kind)
@@ -367,17 +412,16 @@ QString StudioBackend::addSceneModel(const QString &kind)
     const QString script = tmp.filePath("convert.py");
     QFile::copy(":/tools/glb_to_car_mesh.py", script);
     QProcess p;
-    p.start("python3", { script, f, dst, "--kind", kind, "--model", name });
+    p.start(converterPython(), { script, f, dst, "--kind", kind, "--model", name });
     if (!p.waitForStarted(10000)) {
-        setStatus(QStringLiteral("Not added: python3 is needed to convert the file (sudo apt install python3 python3-numpy)"));
+        setStatus(pythonMissingText());
         return QString();
     }
     if (!p.waitForFinished(120000) || p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0) {
         QDir(dst).removeRecursively();
         const QString err = QString::fromUtf8(p.readAllStandardError()).trimmed();
         qWarning("Studio: model not added: %s", qPrintable(err));
-        setStatus(QStringLiteral("Not added: ") + (err.contains("numpy") ? QStringLiteral("python3-numpy is needed (sudo apt install python3-numpy)")
-                                                                         : err.section('\n', -1)));
+        setStatus(err.contains("numpy") ? numpyMissingText() : QStringLiteral("Not added: ") + err.section('\n', -1));
         return QString();
     }
     emit modelsChanged();
@@ -395,6 +439,11 @@ QString StudioBackend::addFromComputer(const QString &folder)
 #ifdef E85_HAVE_WIDGETS
     // start in the Windows user's Downloads when running in WSL, else the home folder
     QString start = QDir::homePath();
+#ifdef Q_OS_WIN
+    const QString dlStart = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+    if (!dlStart.isEmpty())
+        start = dlStart;
+#endif
     const QDir users("/mnt/c/Users");
     for (const QFileInfo &u : users.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot))
         if (QFileInfo(u.absoluteFilePath() + "/Downloads").isDir() && !u.fileName().startsWith("All") && u.fileName() != "Public"
@@ -539,6 +588,17 @@ void StudioBackend::refresh()
     // USB sticks: the PC test folder, Windows drives other than C:, and Linux mount points
     m_usb.clear();
     m_usb << QVariantMap{ { "path", QString(QDir::homePath() + "/e85os/usb") }, { "label", QStringLiteral("PC test folder (~/e85os/usb)") } };
+#ifdef Q_OS_WIN
+    // every drive that is not C: (a USB stick shows as D:, E: ...), with its name when it has one
+    for (const QFileInfo &fi : QDir::drives()) {
+        const QString root = fi.absoluteFilePath();                      // "D:/"
+        if (root.startsWith(QLatin1String("C:"), Qt::CaseInsensitive))
+            continue;
+        const QString vol = QStorageInfo(root).name();
+        const QString label = QStringLiteral("Drive ") + root.left(2).toUpper() + (vol.isEmpty() ? QString() : QStringLiteral(" (") + vol + QStringLiteral(")"));
+        m_usb << QVariantMap{ { "path", root }, { "label", label } };
+    }
+#endif
     for (const QFileInfo &fi : QDir("/mnt").entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
         const QString n = fi.fileName();
         if (n.size() == 1 && n != "c")

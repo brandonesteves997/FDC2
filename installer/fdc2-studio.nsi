@@ -1,0 +1,166 @@
+; FDC2 Studio installer and uninstaller (NSIS).
+; Built by scripts/build-windows.ps1:  makensis -DVERSION=1.0.0 -DSTAGE=<folder with the program> -DOUTFILE=<setup.exe> fdc2-studio.nsi
+Unicode true
+!include "MUI2.nsh"
+!include "FileFunc.nsh"
+!insertmacro GetSize
+
+!ifndef VERSION
+  !define VERSION "1.0.0"
+!endif
+!ifndef STAGE
+  !error "give -DSTAGE=<the folder holding e85-studio.exe and its libraries>"
+!endif
+!ifndef OUTFILE
+  !define OUTFILE "FDC2-Studio-Setup-${VERSION}.exe"
+!endif
+
+!define APPNAME "FDC2 Studio"
+!define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\FDC2Studio"
+
+Name "${APPNAME} ${VERSION}"
+OutFile "${OUTFILE}"
+InstallDir "$PROGRAMFILES64\${APPNAME}"
+InstallDirRegKey HKLM "Software\FDC2Studio" "InstallDir"
+RequestExecutionLevel admin
+SetCompressor /SOLID lzma
+BrandingText "${APPNAME} ${VERSION}"
+
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey "ProductName" "${APPNAME}"
+VIAddVersionKey "FileDescription" "${APPNAME} installer"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+
+!define MUI_ICON "..\studio\windows\fdc2.ico"
+!define MUI_UNICON "..\studio\windows\fdc2.ico"
+!define MUI_ABORTWARNING
+!define MUI_COMPONENTSPAGE_SMALLDESC
+
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_COMPONENTS
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE DirLeave      ; keeps the folder name "FDC2 Studio" at the end of the path
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_RUN "$INSTDIR\e85-studio.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "Start ${APPNAME}"
+!insertmacro MUI_PAGE_FINISH
+
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+
+; The uninstaller deletes the whole install folder, so the folder must be one the installer made for this program.
+Function DirLeave
+  StrLen $0 "${APPNAME}"
+  IntOp $1 0 - $0
+  StrCpy $2 $INSTDIR "" $1
+  StrCmp $2 "${APPNAME}" +2 0
+    StrCpy $INSTDIR "$INSTDIR\${APPNAME}"
+FunctionEnd
+
+; An older install is removed first (its program files only), so no stale files stay behind after an update.
+Function .onInit
+  ReadRegStr $0 HKLM "Software\FDC2Studio" "InstallDir"
+  StrCmp $0 "" done
+  IfFileExists "$0\Uninstall.exe" 0 done
+  ReadRegStr $1 HKLM "Software\FDC2Studio" "Version"
+  MessageBox MB_YESNO|MB_ICONQUESTION "${APPNAME} $1 is already installed. Replace it with ${VERSION}?$\r$\n$\r$\nYour themes and settings are kept." /SD IDYES IDYES +2
+    Abort
+  ExecWait '"$0\Uninstall.exe" /UPGRADE _?=$0'
+  Delete "$0\Uninstall.exe"
+  RMDir "$0"
+done:
+FunctionEnd
+
+Section "${APPNAME} (required)" SecMain
+  SectionIn RO
+  SetShellVarContext all
+  SetOutPath "$INSTDIR"
+  File /r /x python "${STAGE}\*.*"
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+
+  CreateDirectory "$SMPROGRAMS\${APPNAME}"
+  CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\e85-studio.exe" "" "$INSTDIR\e85-studio.exe" 0
+  CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME} (safe graphics).lnk" "$INSTDIR\e85-studio.exe" "--graphics=software" "$INSTDIR\e85-studio.exe" 0
+  CreateShortcut "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\Uninstall.exe"
+
+  WriteRegStr HKLM "Software\FDC2Studio" "InstallDir" "$INSTDIR"
+  WriteRegStr HKLM "Software\FDC2Studio" "Version" "${VERSION}"
+  WriteRegStr HKLM "${UNKEY}" "DisplayName" "${APPNAME}"
+  WriteRegStr HKLM "${UNKEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKLM "${UNKEY}" "Publisher" "FDC2"
+  WriteRegStr HKLM "${UNKEY}" "DisplayIcon" "$INSTDIR\e85-studio.exe"
+  WriteRegStr HKLM "${UNKEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKLM "${UNKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegStr HKLM "${UNKEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
+  WriteRegDWORD HKLM "${UNKEY}" "NoModify" 1
+  WriteRegDWORD HKLM "${UNKEY}" "NoRepair" 1
+  ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+  IntFmt $0 "0x%08X" $0
+  WriteRegDWORD HKLM "${UNKEY}" "EstimatedSize" "$0"
+SectionEnd
+
+Section "Desktop icon" SecDesktop
+  SetShellVarContext all
+  CreateShortcut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\e85-studio.exe" "" "$INSTDIR\e85-studio.exe" 0
+SectionEnd
+
+Section "3D model upload (built-in Python)" SecPython
+  SetOutPath "$INSTDIR\python"
+  File /r "${STAGE}\python\*.*"
+SectionEnd
+
+!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "The program, its Start menu entries and the uninstaller."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "An icon on the desktop."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecPython} "A small built-in Python, so a 3D model (.glb) from Blender can be uploaded without installing anything else."
+!insertmacro MUI_FUNCTION_DESCRIPTION_END
+
+Var UpgradeMode
+
+Function un.onInit
+  StrCpy $UpgradeMode "0"
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/UPGRADE" $1
+  IfErrors +2 0
+    StrCpy $UpgradeMode "1"
+FunctionEnd
+
+Section "Uninstall"
+  SetShellVarContext all
+  ; the install folder must end in "FDC2 Studio": never delete any other folder
+  StrLen $0 "${APPNAME}"
+  IntOp $1 0 - $0
+  StrCpy $2 $INSTDIR "" $1
+  StrCmp $2 "${APPNAME}" ok 0
+    MessageBox MB_OK|MB_ICONSTOP "The install folder does not look right ($INSTDIR). Nothing was removed." /SD IDOK
+    Abort
+ok:
+  Delete "$DESKTOP\${APPNAME}.lnk"
+  RMDir /r "$SMPROGRAMS\${APPNAME}"
+
+  ; everything in the install folder except this uninstaller
+  RMDir /r "$INSTDIR\python"
+  RMDir /r "$INSTDIR\platforms"
+  RMDir /r "$INSTDIR\qml"
+  RMDir /r "$INSTDIR\plugins"
+  Delete "$INSTDIR\*.dll"
+  Delete "$INSTDIR\*.exe.*"
+  Delete "$INSTDIR\e85-studio.exe"
+  Delete "$INSTDIR\qt.conf"
+  Delete "$INSTDIR\Uninstall.exe"
+  RMDir /r "$INSTDIR"
+
+  DeleteRegKey HKLM "${UNKEY}"
+  DeleteRegKey HKLM "Software\FDC2Studio"
+
+  ; the program's own settings and autosave: asked (not on an update, and not when run silently)
+  StrCmp $UpgradeMode "1" done
+  SetShellVarContext current
+  IfFileExists "$LOCALAPPDATA\FDC2 Studio\*.*" 0 done
+  MessageBox MB_YESNO|MB_ICONQUESTION "Also remove FDC2 Studio's settings and autosave?$\r$\n($LOCALAPPDATA\FDC2 Studio)$\r$\n$\r$\nYour themes and parts folder is never deleted." /SD IDNO IDNO done
+  RMDir /r "$LOCALAPPDATA\FDC2 Studio"
+done:
+SectionEnd

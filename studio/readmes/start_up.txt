@@ -1,35 +1,41 @@
-FDC2 Studio | START UP: RUNNING FDC2 ON UBUNTU | edition 1
-=========================================================
+FDC2 Studio | START UP: INSTALLING AND STARTING FDC2 STUDIO | edition 2
+=======================================================================
 
-Until there is a proper app to click, FDC2 Studio (and FDC2 OS, the head unit) start from the Ubuntu terminal
-on Windows. Copy each command, paste it into Ubuntu (right-click pastes), and press Enter.
+FDC2 Studio is a normal Windows app now: an installer to set it up, a Start menu entry and desktop icon to start it,
+and an uninstaller to take it off again. Nothing else has to be installed, and Ubuntu is not needed.
 
-EVERY TIME: START FDC2 STUDIO
-Open Ubuntu from the Start menu, then:
+INSTALL
+1. Run   FDC2-Studio-Setup-<version>.exe   (the installer).
+2. Follow the pages: where to put it, and the extras to tick (desktop icon, 3D model upload).
+3. If Windows says "Windows protected your PC" (the installer is not signed with a paid certificate): click
+   "More info", then "Run anyway".
 
-    cd ~/FDC2 && ./run.sh
+START
+    Start menu > FDC2 Studio        (or the icon on the desktop)
 
-Close the window, or press Ctrl+C in Ubuntu, to stop it.
+YOUR THEMES AND PARTS
+This folder is where FDC2 Studio keeps your themes and parts: see README.txt and BUILD_SPEC.txt here.
+  - If Downloads\FDC2 is there (the folder it has always used), the app uses that one: nothing to move.
+  - Otherwise it makes Documents\FDC2.
+  - To use another folder: File > Themes and parts folder.
+The program's own settings and autosave are in  %LOCALAPPDATA%\FDC2 Studio  (paste that into the Explorer address bar).
 
-OTHER WAYS TO START IT
-    cd ~/FDC2 && ./run.sh os            FDC2 OS, the head unit, as it runs in the car
-    cd ~/FDC2 && ./run.sh studio gpu    FDC2 Studio on the graphics card (faster, but on WSL the colours
-                                         can look yellow)
+UPDATE
+Run the newer installer. It replaces the old program in the same place; your themes and settings stay as they are.
 
-GET THE LATEST VERSION
-    cd ~/FDC2 && git pull && ./build.sh
-
-FIRST TIME ON A NEW PC (once)
-1. In PowerShell as administrator:  wsl --install -d Ubuntu-24.04   then restart and open Ubuntu.
-2. In Ubuntu, the tools:
-    sudo apt update && sudo apt install -y git build-essential cmake ninja-build python3-numpy socat can-utils qt6-base-dev qt6-declarative-dev qt6-quick3d-dev qt6-shadertools-dev qt6-svg-dev 'qml6-module-*'
-3. Get FDC2 and build it (a few minutes, ends with "--- built OK ---"):
-    cd ~ && git clone https://github.com/brandonesteves997/FDC2.git && cd FDC2 && ./build.sh
+UNINSTALL
+    Settings > Apps > Installed apps > FDC2 Studio > Uninstall
+    (or Start menu > FDC2 Studio > Uninstall FDC2 Studio)
+It asks whether to remove the program's settings and autosave too. Your themes and parts folder is NEVER deleted.
 
 WHEN SOMETHING GOES WRONG
-- "No such file or directory" at cd ~/FDC2: FDC2 is not in Ubuntu yet: do FIRST TIME step 3.
-- The build fails after moving or renaming things:  cd ~/FDC2 && ./build.sh clean
-- A blank or flickering window, or yellow colours: start it with ./run.sh (without gpu).
+- A blank or flickering window: start "FDC2 Studio (safe graphics)" from the Start menu. It draws the window in a
+  slower, safer way (the 3D Z4 widget stays empty in it). Updating the graphics driver usually fixes it for good.
+- "Upload from your computer" for a 3D model says the converter is missing: run the installer again and tick
+  "3D model upload".
+- Nothing happens at all: start it from a PowerShell window with
+      & "C:\Program Files\FDC2 Studio\e85-studio.exe"
+  to see its messages in that window, and send them with the question.
 
-This folder (Downloads\FDC2) is where FDC2 Studio keeps your themes and parts: see README.txt and BUILD_SPEC.txt.
-The full guide is on GitHub: docs/GETTING_STARTED.md in github.com/brandonesteves997/FDC2
+FDC2 OS (the head unit, as it runs in the car) and the Android app are separate; they are built on Linux and in GitHub.
+For FDC2 OS on a PC through Ubuntu on WSL (for developers), see docs/GETTING_STARTED.md in github.com/brandonesteves997/FDC2

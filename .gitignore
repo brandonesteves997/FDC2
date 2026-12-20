@@ -13,3 +13,6 @@ dev-data/
 *.img
 *.bak
 *.bak2
+stage/
+dist/
+build-windows*/

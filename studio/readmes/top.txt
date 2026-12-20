@@ -1,4 +1,4 @@
-FDC2 Studio | THE THEMES AND PARTS FOLDER | edition 4
+FDC2 Studio | THE THEMES AND PARTS FOLDER | edition 5
 ==========================================================
 
 This folder holds everything the FDC2 Studio uses to build a theme: the themes themselves, their colours,
@@ -6,7 +6,7 @@ pictures and 3D models. Nothing here is locked away inside the program: open any
 The Studio makes the folders and puts the things that come with it in them (each only once: delete one and it
 stays deleted). Each folder has its own README.txt on what it is and how to make your own.
 
-Starting FDC2 Studio: START_UP.txt in this folder (until there is an app to click, it starts from Ubuntu).
+Starting FDC2 Studio: from the Start menu or the desktop icon. START_UP.txt in this folder has the install, update and uninstall steps.
 New to this? Start with BUILD_SPEC.txt in this folder: a step-by-step guide to building your own theme and parts.
 
   themes           your themes (.e85theme files): the Studio's Library
