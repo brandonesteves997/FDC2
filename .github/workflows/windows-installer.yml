@@ -43,6 +43,11 @@ jobs:
           "version=$v" >> $env:GITHUB_OUTPUT
           "Version $v"
 
+      # Python 3.12 for everything: the Qt installer tool failed on the newest Python the runner offered (3.15)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Qt for Windows
         uses: jurplel/install-qt-action@v4
         with:
@@ -51,6 +56,7 @@ jobs:
           target: desktop
           arch: ${{ env.QT_ARCH }}
           aqtversion: '==3.3.*'
+          setup-python: 'false'
           modules: qtquick3d qtshadertools
           cache: true
 
@@ -58,10 +64,6 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
 
       - name: Ninja and NSIS
         shell: pwsh
