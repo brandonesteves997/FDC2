@@ -25,6 +25,43 @@ WidgetBase {
     Component.onCompleted: attachNow()
     Component.onDestruction: if (hasSound) Spectrum.detach(uid)
 
+    // S3v: drag to look round it (3D): left / right turns, up / down tilts, pinch or the wheel zooms. In the car the
+    // view stays where it is left until the theme loads again; the Studio's preview saves it (cfg.visView).
+    property real dYaw: 0
+    property real dPitch: 0
+    property real dZoom: 1
+    readonly property var savedView: [g("yaw"), g("pitch"), g("zoom")]
+    onSavedViewChanged: { dYaw = 0; dPitch = 0; dZoom = 1 }
+    readonly property bool canLook: (g("3d") || g("style") === "sphere") && !(typeof Layouts !== "undefined" && Layouts.editing)
+    function keepView() {
+        if (typeof cfg.visView === "function" && (dYaw !== 0 || dPitch !== 0 || dZoom !== 1))
+            cfg.visView(art.yaw, art.pitch, art.zoom)
+    }
+    DragHandler {
+        id: lookDrag
+        target: null
+        enabled: vz.canLook
+        property point last: Qt.point(0, 0)
+        onActiveChanged: { last = Qt.point(0, 0); if (!active) vz.keepView() }
+        onTranslationChanged: {
+            vz.dYaw += (translation.x - last.x) * 180 / Math.max(120, vz.width)
+            vz.dPitch = Math.max(-30 - vz.g("pitch"), Math.min(85 - vz.g("pitch"), vz.dPitch + (translation.y - last.y) * 120 / Math.max(120, vz.height)))
+            last = Qt.point(translation.x, translation.y)
+        }
+    }
+    PinchHandler {
+        target: null
+        enabled: vz.canLook
+        property real z0: 1
+        onActiveChanged: if (active) z0 = vz.dZoom; else vz.keepView()
+        onActiveScaleChanged: vz.dZoom = Math.max(0.3 / vz.g("zoom"), Math.min(3 / vz.g("zoom"), z0 * activeScale))
+    }
+    WheelHandler {
+        enabled: vz.canLook
+        onWheel: (ev) => { vz.dZoom = Math.max(0.3 / vz.g("zoom"), Math.min(3 / vz.g("zoom"), vz.dZoom * Math.pow(1.1, ev.angleDelta.y / 120))); saveLater.restart() }
+    }
+    Timer { id: saveLater; interval: 600; onTriggered: vz.keepView() }
+
     function bandList() {
         if (!g("bands")) return []
         var out = []
@@ -44,15 +81,16 @@ WidgetBase {
         threeD: vz.g("3d")
         count: vz.g("count")
         rows: vz.g("rows")
+        rowMode: vz.g("rowmode")
         effectSize: vz.g("size")
         depth: vz.g("depth")
         intensity: vz.g("int")
         smoothing: vz.g("smooth")
         lineWidth: vz.g("lw") * Math.max(0.6, vz.u / 300)
         gap: vz.g("gap")
-        yaw: vz.g("yaw")
-        pitch: vz.g("pitch")
-        zoom: vz.g("zoom")
+        yaw: vz.g("yaw") + vz.dYaw
+        pitch: vz.g("pitch") + vz.dPitch
+        zoom: vz.g("zoom") * vz.dZoom
         spin: vz.g("spin")
         fog: vz.g("fog")
         glow: vz.g("glow")

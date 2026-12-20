@@ -122,8 +122,23 @@ void VisualiserItem::sample(qreal now, qreal dt)
     m_pulseNow += (pulseWant - m_pulseNow) * (pulseWant > m_pulseNow ? 0.6 : 0.15);
     m_turn = std::fmod(m_turn + m_spin * m_moveNow * dt, 360.0);
 
-    // rows rolling back in time (stacked lines, terrain): about 15 rows a second at speed 1
-    const int rows = qBound(2, m_rows, 60);
+    // the frequency grid (bars, rings, balls with rows): every cell its own slice of the sound, bass front left
+    const int dr = depthRows();
+    if (m_rowMode == "grid" && dr > 1 && (m_style == "bars" || m_style == "sphere")) {
+        const int total = dr * n;
+        if (m_grid.size() != dr || m_grid[0].size() != n) m_grid = QVector<QVector<float>>(dr, QVector<float>(n, 0));
+        for (int r = 0; r < dr; ++r)
+            for (int c = 0; c < n; ++c) {
+                const int idx = r * n + c;
+                const qreal f0 = lo * std::pow(hi / lo, qreal(idx) / total), f1 = lo * std::pow(hi / lo, qreal(idx + 1) / total);
+                float v = m_spec ? float(m_spec->energy(f0, f1) * m_gain) : 0;
+                if (idleK > 0)
+                    v = v * (1 - idleK) + idleK * float(0.12 + 0.08 * std::sin(now * 1.6 + c * 0.45 + r * 0.6));
+                m_grid[r][c] += (clampf(v, 0, 1.4f) - m_grid[r][c]) * (1 - keep);
+            }
+    }
+    // rows rolling back in time (stacked lines, terrain, bars and so on in "time"): about 15 rows a second at speed 1
+    const int rows = qBound(2, m_rows, 64);
     if (m_hist.isEmpty())
         for (int r = 0; r < rows; ++r)
             m_hist.append(QVector<float>(n, 0));
@@ -136,6 +151,34 @@ void VisualiserItem::sample(qreal now, qreal dt)
         m_hist.removeLast();
     while (m_hist.size() < rows)
         m_hist.append(QVector<float>(n, 0));
+}
+
+// ---------------------------------------------------------------- S3v: rows in depth
+int VisualiserItem::depthRows() const
+{
+    if (!m_3d || (m_style != "bars" && m_style != "sphere")) return 1;
+    const int n = qMax(1, int(m_cols.size()));
+    return qBound(1, m_rows, qMax(1, qMin(64, 4096 / n)));     // up to 4096 bars, so a head unit keeps up
+}
+// what row r of rows shows: the sound now (0), a moment earlier (time), its own slice of the sound (grid), or an
+// echo of the front row, lower towards the back
+QVector<float> VisualiserItem::rowVals(int r, int rows) const
+{
+    if (r == 0 && m_rowMode != "grid") return m_cols;
+    if (m_rowMode == "grid" && r < m_grid.size()) return m_grid[r];
+    if (m_rowMode == "echo") {
+        QVector<float> v = m_cols;
+        const float k = 1.0f - 0.75f * float(r) / qMax(1, rows - 1);
+        for (float &x : v) x *= k;
+        return v;
+    }
+    if (m_hist.isEmpty()) return m_cols;
+    return m_hist[qMin(r - 1, int(m_hist.size()) - 1)];
+}
+float VisualiserItem::rowFreq(int r, int c, int rows, int n) const
+{
+    if (m_rowMode == "grid" && rows > 1) return float(r * n + c) / qMax(1, rows * n - 1);
+    return n > 1 ? float(c) / (n - 1) : 0;
 }
 
 // ---------------------------------------------------------------- the camera
@@ -319,37 +362,54 @@ void VisualiserItem::buildBars()
             }
             return;
         }
-        const float R = 0.72f, deep = 0.05f + 0.12f * float(m_depth);
-        for (int c = 0; c < n; ++c) {
-            const float a = (c + 0.5f) * slice, f = n > 1 ? float(c) / (n - 1) : 0;
-            const float ri = R - deep / 2, ro = R + deep / 2;
-            P3 b[4] = { P3{ ri * std::cos(a - half), 0, ri * std::sin(a - half) }, P3{ ri * std::cos(a + half), 0, ri * std::sin(a + half) },
-                        P3{ ro * std::cos(a + half), 0, ro * std::sin(a + half) }, P3{ ro * std::cos(a - half), 0, ro * std::sin(a - half) } };
-            const float hgt = m_cols[c] * hMax + 0.01f;
-            addBox(b, hgt, colourAt(f, 0, 0.5f), colourAt(f, m_cols[c], 0.5f));
+        // S3v: rows = rings, one round another (the front row, the sound now, is the inner ring)
+        const int rows = depthRows();
+        // the outer ring sits where a single ring does; the rows step in from it (front row = outer ring)
+        float deep = 0.05f + 0.12f * float(m_depth), pitch = deep * 1.35f;
+        if (rows > 1 && 0.72f - (rows - 1) * pitch < 0.18f) { pitch = (0.72f - 0.18f) / (rows - 1); deep = pitch / 1.35f; }
+        for (int r = rows - 1; r >= 0; --r) {
+            const QVector<float> v = rowVals(r, rows);
+            const float Rr = 0.72f - r * pitch, sliceR = slice, halfR = half;
+            for (int c = 0; c < n; ++c) {
+                const float a = (c + 0.5f) * sliceR, f = rowFreq(r, c, rows, n);
+                const float ri = Rr - deep / 2, ro = Rr + deep / 2;
+                P3 b[4] = { P3{ ri * std::cos(a - halfR), 0, ri * std::sin(a - halfR) }, P3{ ri * std::cos(a + halfR), 0, ri * std::sin(a + halfR) },
+                            P3{ ro * std::cos(a + halfR), 0, ro * std::sin(a + halfR) }, P3{ ro * std::cos(a - halfR), 0, ro * std::sin(a - halfR) } };
+                const float hgt = v[c] * hMax + 0.01f;
+                addBox(b, hgt, colourAt(f, 0, float(r) / qMax(1, rows)), colourAt(f, v[c], float(r) / qMax(1, rows)));
+            }
         }
         buildFloor(1.1f, -1.1f, 1.1f);
         return;
     }
     const float step = 2.0f / n, bw = step * (1 - clampf(float(m_gap), 0, 0.9f));
     const bool blocks = m_variant != "flat" && m_3d;
-    const float bd = blocks ? std::max(0.02f, bw * float(m_depth) * 1.2f) : 0;
-    for (int c = 0; c < n; ++c) {
-        const float x0 = -1 + c * step + (step - bw) / 2, x1 = x0 + bw;
-        const float hgt = m_cols[c] * hMax + 0.004f;
-        const float f = n > 1 ? float(c) / (n - 1) : 0;
-        const float y0 = m_mirror ? hMax / 2 - hgt / 2 : 0, y1 = y0 + hgt;
-        const QColor cb = colourAt(f, 0, 0.3f), ct = colourAt(f, m_cols[c], 0.3f);
-        if (blocks) {
-            P3 b[4] = { P3{ x0, y0, 0 }, P3{ x0, y0, bd }, P3{ x1, y0, bd }, P3{ x1, y0, 0 } };
-            addBox(b, hgt, cb, ct);
-            if (lw > 0.5f)                        // a bright edge along the top front
-                addLine({ P3{ x0, y1, 0 }, P3{ x1, y1, 0 } }, { f, f }, { m_cols[c], m_cols[c] }, std::max(1.0f, lw * 0.6f));
-        } else {
-            addPoly({ P3{ x0, y0, 0 }, P3{ x1, y0, 0 }, P3{ x1, y1, 0 }, P3{ x0, y1, 0 } }, { cb, cb, ct, ct });
+    // S3v: rows in depth: 1 row, or a grid of rows x bars (square cells, Depth spaces them)
+    const int rows = depthRows();
+    const float pitch = rows > 1 ? step * float(qMax(0.3, m_depth)) : 0;
+    const float bd = !blocks ? 0 : (rows > 1 ? std::max(0.01f, pitch * (1 - clampf(float(m_gap), 0, 0.9f))) : std::max(0.02f, bw * float(m_depth) * 1.2f));
+    for (int r = rows - 1; r >= 0; --r) {
+        const QVector<float> v = rowVals(r, rows);
+        const float z0 = r * pitch, d01 = rows > 1 ? float(r) / (rows - 1) : 0.3f;
+        for (int c = 0; c < n; ++c) {
+            const float x0 = -1 + c * step + (step - bw) / 2, x1 = x0 + bw;
+            const float hgt = v[c] * hMax + 0.004f;
+            const float f = rowFreq(r, c, rows, n);
+            const float y0 = m_mirror ? hMax / 2 - hgt / 2 : 0, y1 = y0 + hgt;
+            const QColor cb = colourAt(f, 0, d01), ct = colourAt(f, v[c], d01);
+            if (blocks) {
+                P3 b[4] = { P3{ x0, y0, z0 }, P3{ x0, y0, z0 + bd }, P3{ x1, y0, z0 + bd }, P3{ x1, y0, z0 } };
+                addBox(b, hgt, cb, ct);
+                if (lw > 0.5f && rows * n <= 512)   // a bright edge along the top front (not on big grids: too busy)
+                    addLine({ P3{ x0, y1, z0 }, P3{ x1, y1, z0 } }, { f, f }, { v[c], v[c] }, std::max(1.0f, lw * 0.6f));
+            } else if (m_3d && rows > 1) {
+                addPoly({ P3{ x0, y0, z0 }, P3{ x1, y0, z0 }, P3{ x1, y1, z0 }, P3{ x0, y1, z0 } }, { cb, cb, ct, ct });
+            } else {
+                addPoly({ P3{ x0, y0, 0 }, P3{ x1, y0, 0 }, P3{ x1, y1, 0 }, P3{ x0, y1, 0 } }, { cb, cb, ct, ct });
+            }
         }
     }
-    buildFloor(1.15f, -0.2f, 1.2f);
+    buildFloor(1.15f, -0.2f, std::max(1.2f, rows * pitch + 0.2f));
 }
 
 void VisualiserItem::buildLines()
@@ -485,6 +545,40 @@ void VisualiserItem::buildSphere()
     }
     const int nLon = qBound(12, n, 48), nLat = qMax(6, nLon / 2);
     const float spinR = float(qDegreesToRadians(m_turn));
+    // S3v: rows = balls inside the ball, smaller towards the middle; see-through so the inner ones show
+    const int shells = depthRows();
+    if (shells > 1) {
+        for (int sh = shells - 1; sh >= 0; --sh) {
+            const QVector<float> v = rowVals(sh, shells);
+            const float k = 1.0f - 0.75f * float(sh) / shells;
+            auto vAt = [&](float a01) { const float m = a01 < 0.5f ? a01 * 2 : (1 - a01) * 2;
+                                        return v[qBound(0, int(m * (v.size() - 1) + 0.5f), int(v.size()) - 1)]; };
+            QVector<QVector<P3>> gs(nLat + 1); QVector<QVector<float>> gvs(nLat + 1), gfs(nLat + 1);
+            for (int i = 0; i <= nLat; ++i) {
+                const float th = kPi * i / nLat, st = std::sin(th);
+                for (int j = 0; j <= nLon; ++j) {
+                    const float a01 = float(j % nLon) / nLon, ph = a01 * 2 * kPi + spinR * (sh % 2 ? -1.0f : 1.0f);
+                    const float vv = vAt(a01), r = R0 * k * (1 + vv * 0.45f * (0.25f + 0.75f * st));
+                    gs[i].append(P3{ r * st * std::cos(ph), r * std::cos(th), r * st * std::sin(ph) });
+                    gvs[i].append(vv);
+                    const float fm = a01 < 0.5f ? a01 * 2 : (1 - a01) * 2;
+                    gfs[i].append(m_rowMode == "grid" ? (sh + fm) / shells : fm);
+                }
+            }
+            if (dots) {
+                for (int i = 1; i < nLat; ++i)
+                    for (int j = 0; j < nLon; ++j) addDot(gs[i][j], colourAt(gfs[i][j], gvs[i][j], 0.5f), lw * 1.3f);
+                continue;
+            }
+            for (int i = 1; i < nLat; ++i) addLine(gs[i], gfs[i], gvs[i], lw * 0.7f);
+            for (int j = 0; j < nLon; ++j) {
+                QVector<P3> p; QVector<float> fr, hh;
+                for (int i = 0; i <= nLat; ++i) { p.append(gs[i][j]); fr.append(gfs[i][j]); hh.append(gvs[i][j]); }
+                addLine(p, fr, hh, lw * 0.7f);
+            }
+        }
+        return;
+    }
     QVector<QVector<P3>> g(nLat + 1);
     QVector<QVector<float>> gv(nLat + 1), gf(nLat + 1);
     for (int i = 0; i <= nLat; ++i) {
@@ -531,9 +625,13 @@ void VisualiserItem::build()
     const bool ring = m_style == "bars" && m_variant == "ring";
     const float rS = 0.5f * float(m_size) * 1.25f;                  // the sphere at its biggest
     P3 lo{ -1, 0, 0 }, hi{ 1, hMax, zLen };                          // the space the style can fill
-    if (m_style == "bars" && !ring) hi.z = m_3d ? 0.3f : 0;
+    if (m_style == "bars" && !ring) {
+        const int rws = depthRows();
+        const float stp = 2.0f / qMax(1, int(m_cols.size()));
+        hi.z = !m_3d ? 0 : (rws > 1 ? rws * stp * float(qMax(0.3, m_depth)) : 0.3f);
+    }
     if (ring) {
-        if (m_3d) { lo = P3{ -0.85f, 0, -0.85f }; hi = P3{ 0.85f, hMax, 0.85f }; }
+        if (m_3d) { lo = P3{ -0.85f, 0, -0.85f }; hi = P3{ 0.85f, hMax, 0.85f }; }   // rows stay inside this (the rings shrink)
         else { const float r = 0.34f + hMax * 0.6f * 1.1f; lo = P3{ -r, -r, 0 }; hi = P3{ r, r, 0 }; }
     }
     if (m_style == "sphere") {

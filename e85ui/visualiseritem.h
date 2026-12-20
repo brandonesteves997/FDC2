@@ -27,7 +27,8 @@ class VisualiserItem : public QQuickItem
     Q_PROPERTY(QString variant MEMBER m_variant NOTIFY changed)
     Q_PROPERTY(bool threeD MEMBER m_3d NOTIFY changed)
     Q_PROPERTY(int count MEMBER m_count NOTIFY changed)              // bars / points across
-    Q_PROPERTY(int rows MEMBER m_rows NOTIFY changed)                // lines or rows back in time
+    Q_PROPERTY(int rows MEMBER m_rows NOTIFY changed)                // rows in depth (lines, terrain; bars, rings and balls in 3D)
+    Q_PROPERTY(QString rowMode MEMBER m_rowMode NOTIFY changed)      // bars, rings, balls: time | grid | echo (what the rows behind show)
     Q_PROPERTY(qreal effectSize MEMBER m_size NOTIFY changed)        // how tall things get
     Q_PROPERTY(qreal depth MEMBER m_depth NOTIFY changed)            // how deep the 3D is (and how far rows spread in 2D)
     Q_PROPERTY(qreal intensity MEMBER m_gain NOTIFY changed)
@@ -100,7 +101,7 @@ private:
     qreal bandEnergy(const QString &act, bool *found) const;
 
     QPointer<AudioSpectrum> m_spec;
-    QString m_style = "bars", m_variant = "blocks", m_colourBy = "frequency";
+    QString m_style = "bars", m_variant = "blocks", m_colourBy = "frequency", m_rowMode = "time";
     bool m_aa = true, m_3d = true, m_idle = true, m_floor = true, m_mirror = false, m_hide = true, m_running = true;
     int m_count = 32, m_rows = 24;
     qreal m_size = 1, m_depth = 1, m_gain = 1, m_smoothing = 0.3, m_lineW = 2, m_gap = 0.25;
@@ -111,6 +112,10 @@ private:
 
     QVector<float> m_cols;            // now, one per bar / point (0 .. ~1.3)
     QVector<QVector<float>> m_hist;   // newest first, m_rows of m_cols
+    QVector<QVector<float>> m_grid;   // the frequency grid: row r, bar c = the (r * count + c)-th slice of the sound
+    int depthRows() const;            // the rows a bars / ring / sphere style draws (1 in 2D)
+    QVector<float> rowVals(int r, int rows) const;
+    float rowFreq(int r, int c, int rows, int n) const;
     qreal m_scroll = 0, m_turn = 0, m_t = 0, m_quiet = 0, m_lastT = -1;
     qreal m_glowNow = 0, m_pulseNow = 0, m_moveNow = 0;
     QElapsedTimer m_clock;

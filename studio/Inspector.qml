@@ -218,7 +218,15 @@ Rectangle {
         txt: shownItem.txt || ({}), fx: M.with1(shownItem.fx || ({}), "rot", ""),
         testv: testOn && gauge ? testV : "", testlit: shownItem.type === "lamps" && (!testOn || testLit),
         ztest: testOn && shownItem.type === "zcar" ? ({ speed: testSpeed, steer: testSteer, brake: testBrake }) : null,
+        visView: shownItem.type === "visual" ? ins.saveVisView : undefined,          // S3v: dragging the preview sets the view
         demo: "", x: 0, y: 0, w: 1, h: 1, z: 0 }) : ({})
+    function saveVisView(yaw, pitch, zoom) {
+        var m = M.copy(cl())
+        m.vz_yaw = Math.round(((yaw + 540) % 360 - 180) * 10) / 10
+        m.vz_pitch = Math.round(pitch * 10) / 10
+        m.vz_zoom = Math.round(zoom * 100) / 100
+        put({ cluster: m })
+    }
     readonly property real itemAspect: item ? Math.max(0.3, Math.min(6, item.w * screenAspect / Math.max(0.01, item.h))) : 1
 
     // ---- S3: the preview tester (only the preview changes; the canvas and the theme do not) ----
@@ -549,7 +557,7 @@ Rectangle {
                 width: Math.min(parent.width - 16, (parent.height - 16) * ins.itemAspect)
                 height: width / ins.itemAspect
                 cfg: ins.previewCfg
-                enabled: false
+                enabled: ins.type === "visual"           // S3v: drag the visualiser's preview to look round it
             }
         }
         // ---- S3: tester for the preview above ----
@@ -1146,11 +1154,18 @@ Rectangle {
                                 fmt: function (v) { return Math.round(v * 100) + " %" } }
                     VisSlider { panel: ins; width: parent.width; key: "count"; label: visStyle.g("style") === "sphere" ? "Lines round the ball" : "Bars across"; lo: 8; hi: 96; st: 1; tip: H.tip("vis_effect")
                                 fmt: function (v) { return "" + Math.round(v) } }
-                    VisSlider { panel: ins; width: parent.width; key: "rows"; label: "Lines back in time"; lo: 4; hi: 60; st: 1; tip: H.tip("vis_effect")
-                                visible: visStyle.g("style") === "terrain" || (visStyle.g("style") === "lines" && visStyle.g("var") === "stacked")
-                                fmt: function (v) { return "" + Math.round(v) } }
+                    VisSlider { panel: ins; width: parent.width; key: "rows"; tip: H.tip("vis_rows")
+                                readonly property bool histOnly: visStyle.g("style") === "terrain" || visStyle.g("style") === "lines"
+                                label: histOnly ? "Lines back in time" : (visStyle.g("style") === "sphere" ? "Balls inside the ball" : (visStyle.g("var") === "ring" ? "Rings" : "Rows in depth"))
+                                lo: histOnly ? 4 : 1; hi: 64; st: 1
+                                visible: histOnly || ((visStyle.g("style") === "bars" || visStyle.g("style") === "sphere") && visStyle.g("3d"))
+                                fmt: function (v) { var n = Math.round(v); return histOnly || visStyle.g("style") === "sphere" || visStyle.g("var") === "ring" ? "" + n : n + " x " + Math.round(visStyle.g("count")) } }
+                    UiDropdown { tip: H.tip("vis_rows"); label: "The rows behind show"; width: parent.width
+                                 visible: (visStyle.g("style") === "bars" || visStyle.g("style") === "sphere") && visStyle.g("3d") && visStyle.g("rows") > 1
+                                 options: VD.rowModes.map(function (o) { return { k: o.key, n: o.label } }); current: visStyle.g("rowmode")
+                                 onPicked: (k) => visStyle.set("rowmode", k) }
                     VisSlider { panel: ins; width: parent.width; key: "speed"; label: "Roll speed"; lo: 0.1; hi: 3; st: 0.05; tip: H.tip("vis_effect")
-                                visible: visStyle.g("style") === "terrain" || (visStyle.g("style") === "lines" && visStyle.g("var") === "stacked")
+                                visible: visStyle.g("style") === "terrain" || visStyle.g("style") === "lines" || visStyle.g("rowmode") === "time"
                                 fmt: function (v) { return Math.round(v * 100) + " %" } }
                 }
                 UiFold {
@@ -1236,7 +1251,7 @@ Rectangle {
                            visible: ["vz_yaw", "vz_pitch", "vz_spin", "vz_zoom"].some(function (k) { return visView.c[k] !== undefined })
                            onClicked: { var m = M.copy(ins.cl()); ["vz_yaw", "vz_pitch", "vz_spin", "vz_zoom"].forEach(function (k) { delete m[k] }); ins.put({ cluster: m }) } }
                 Text { width: visView.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
-                       text: "The widget itself moves, resizes and tilts like any item, above. These turn the camera inside it." }
+                       text: "Or drag the preview at the top of this panel to look round it (the wheel zooms); it keeps the view you leave it at. In the car you can drag it too. The widget itself moves, resizes and tilts like any item, above. These turn the camera inside it." }
             }
             UiSection {
                 id: zScene
@@ -1320,6 +1335,32 @@ Rectangle {
             }
 
             // ================================================================ ITEM: design (one part open at a time)
+            // ---- S3v: what each face effect follows: the gauge's shape (standard), only its band, or the whole box ----
+            UiSection {
+                id: fitSec
+                title: "Effects follow"
+                tip: H.tip("effectfit")
+                readonly property var cc: ins.gauge ? ins.cl() : ({})
+                readonly property var on: [
+                    { k: "bg", n: "Face pattern", v: (cc.bg || "plain") !== "plain" },
+                    { k: "texture", n: "Screen effect", v: (cc.texture || "none") !== "none" },
+                    { k: "glass", n: "Glass reflection", v: (cc.glass || "off") !== "off" || (cc.depth || "flat") !== "flat" },
+                    { k: "vignette", n: "Edge shading", v: (cc.vignette || "off") !== "off" },
+                    { k: "shimmer", n: "Moving light sweep", v: (cc.shimmer || "off") !== "off" },
+                    { k: "glow", n: "Glow", v: (cc.glow || "off") !== "off" } ].filter(function (e) { return e.v })
+                shown: ins.isTab("style") && ins.gauge && on.length > 0
+                note: on.length + (on.length === 1 ? " effect" : " effects")
+                Repeater {
+                    model: fitSec.on
+                    UiDropdown {
+                        required property var modelData
+                        tip: H.tip("effectfit"); label: modelData.n; width: fitSec.width - 24
+                        options: [{ k: "shape", n: "The gauge's shape (standard)" }, { k: "band", n: "Only the band it runs along" }, { k: "box", n: "The whole box" }]
+                        current: fitSec.cc["fit_" + modelData.k] || "shape"
+                        onPicked: (k) => ins.setCl("fit_" + modelData.k, k === "shape" ? "" : k)
+                    }
+                }
+            }
             // ================================================================ ITEM: design parts
             // S3e: each design part is its own drop-down, on the same level as Gauge type (they used to be a list
             // inside one "Design" section that swapped to the part's page). Each opens to its styles as pictures.

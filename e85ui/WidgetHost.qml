@@ -347,9 +347,10 @@ Item {
         cl: host.gcl
         offX: contentLoader.x; offY: contentLoader.y
         faceW: contentLoader.width; faceH: contentLoader.height
+        redrawKey: contentLoader.item && contentLoader.item.fitKey !== undefined ? contentLoader.item.fitKey : ""
         faceShape: contentLoader.item && contentLoader.item.bgShape !== undefined ? contentLoader.item.bgShape : "box"
         pathFn: contentLoader.item && contentLoader.item.regionPath !== undefined
-                ? function (c, w, h) { contentLoader.item.regionPath(c, w, h, false) } : null
+                ? function (c, w, h) { contentLoader.item.regionPath(c, w, h, false, "vignette") } : null
         geomFn: contentLoader.item && contentLoader.item.faceGeom !== undefined
                 ? function (w, h) { return contentLoader.item.faceGeom(w, h) } : null
     }

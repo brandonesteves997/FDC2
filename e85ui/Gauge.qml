@@ -10,7 +10,7 @@ import "GaugeLayers.js" as GL
 WidgetBase {
     id: g
     // every colour the gauge draws with, in one string: each canvas below redraws when any of them changes
-    readonly property string gaugeColourKey: ["" + patDefault, "" + patColor, "" + artNumColour, "" + artFrom, "" + artTo, "" + markColor, "" + segRed, "" + patColor2, "" + patSun, "" + glowColor, "" + mainColor, "" + needleColor, "" + tickColor, "" + hubColor, "" + labelColor, "" + valueColor, "" + shLow, "" + shMidC, "" + shHighC, "" + shFlashC, "" + accent, "" + needle, "" + dialText, "" + textColor, "" + dimText, "" + dimColor, "" + redZone, "" + warningZone, "" + scaleMarks, "" + infill, "" + needleHub, "" + gaugeLabels, "" + warnColor].join("|")
+    readonly property string gaugeColourKey: ["" + patDefault, "" + patColor, "" + artNumColour, "" + artFrom, "" + artTo, "" + markColor, "" + segRed, "" + patColor2, "" + patSun, "" + glowColor, "" + mainColor, "" + needleColor, "" + tickColor, "" + hubColor, "" + labelColor, "" + valueColor, "" + shLow, "" + shMidC, "" + shHighC, "" + shFlashC, "" + accent, "" + needle, "" + dialText, "" + textColor, "" + dimText, "" + dimColor, "" + redZone, "" + warningZone, "" + scaleMarks, "" + infill, "" + needleHub, "" + gaugeLabels, "" + warnColor, fitKey].join("|")
 
     readonly property var specs: ({
         "rpm":      { label: "RPM",      unit: "rpm", min: 0,  max: 7200, red: 6500, low: -1,   dec: 0, stale: "none" },
@@ -181,6 +181,7 @@ WidgetBase {
         if (style === "spark") return "graph"
         if (style === "digital" && pDig === "boxed") return "digbox"
         if (style !== "dial") return "box"
+        if (pArt.indexOf("step_") === 0) return "step"      // S3v: the angled path's own artwork follows the path too
         if (pArt !== "" && dialSrc === "" && artShape !== "")
             return artShape === "step" ? "step" : (artShape === "wing" ? "wing" : (["prog", "arcbar", "dots"].indexOf(artShape) >= 0 ? "semi"
                  : (artShape === "hex" ? "hex" : (artShape === "vbar" ? "vbarart" : "box"))))
@@ -194,16 +195,97 @@ WidgetBase {
     // the face outline every face effect is cut to (pattern, scan lines, glass, sweep, glow, edge shading).
     // It follows Flip, like the gauge drawing itself: built in a mirrored space, then the space is put back
     // (the path keeps its mirrored points; a canvas's path is not part of save/restore).
-    function regionPath(c, w, h, outside) {
+    // S3v: eff names the effect (bg, texture, glass, vignette, shimmer, glow); each has its own fit (Studio: Style tab >
+    // the effect > Follows): band = only the strip the gauge draws along, shape = the area the gauge outlines (an arc closed
+    // across its open end, the twin arcs' barrel, a round dial's circle, the angled path's pocket), box = the whole item
+    function fitOf(eff) { var v = eff ? cl["fit_" + eff] : ""; return v === "band" || v === "box" ? v : "shape" }
+    readonly property string fitKey: ["bg", "texture", "glass", "vignette", "shimmer", "glow"].map(function (e) { return g.fitOf(e) }).join(",")
+    function regionPath(c, w, h, outside, eff) {
         c.save()
         if (g.mirrorX < 0) { c.translate(w, 0); c.scale(-1, 1) }
         if (g.mirrorY < 0) { c.translate(0, h); c.scale(1, -1) }
-        regionPathPlain(c, w, h, outside)
+        regionPathPlain(c, w, h, outside, fitOf(eff))
         c.restore()
     }
-    function regionPathPlain(c, w, h, outside) {
+    // the curved designs' geometry, as each is drawn: centre, the open arc(s) (canvas angles, clockwise), the band's
+    // outer radius and inner radius at each end (the wing tapers). null for the others.
+    function arcGeom(w, h) {
+        var s = g.bgShape, D = Math.PI / 180
+        if (g.pArt !== "" && g.dialSrc === "" && ["wing", "prog", "arcbar", "dots"].indexOf(g.artShape) >= 0) {
+            // the artwork pictures (800 x 500, drawn centred and fitted), measured from art/*_face_gen.png
+            var sc = Math.min(w / 800, h / 500), ox = (w - 800 * sc) / 2, oy = (h - 500 * sc) / 2
+            var A = ({ wing: [400, 485, 202, 338, 360, 300, 262], prog: [400, 440, 180, 360, 340, 300, 300],
+                       arcbar: [400, 450, 180, 360, 342, 248, 248], dots: [400, 440, 180, 360, 340, 320, 320] })[g.artShape]
+            var mirA = g.artShape === "wing" && g.cfg.type === "rpm"
+            return { cx: ox + A[0] * sc, cy: oy + A[1] * sc, segs: [[A[2] * D, A[3] * D]], ro: A[4] * sc,
+                     ri0: (mirA ? A[6] : A[5]) * sc, ri1: (mirA ? A[5] : A[6]) * sc }
+        }
+        var m = Math.min(w, h)
+        if (s === "arc") {
+            var lw = m * 0.085 * g.segW * 1.15, r = m * 0.5 - m * 0.085 * g.segW / 2 - m * 0.03
+            return { cx: w / 2, cy: h / 2, segs: [[135 * D, 405 * D]], ro: r + lw / 2, ri0: r - lw / 2, ri1: r - lw / 2 }
+        }
+        if (s === "twin") {
+            var rt = Math.min(w * 0.44, h * 0.46), lt = rt * 0.16 * 1.15
+            return { cx: w / 2, cy: h / 2, segs: [[135 * D, 225 * D], [315 * D, 405 * D]], ro: rt + lt / 2, ri0: rt - lt / 2, ri1: rt - lt / 2 }
+        }
+        if (s === "wing") {
+            var R = Math.min(w * 0.42, h * 0.78), mir = g.cfg.type === "rpm"
+            return { cx: w / 2, cy: h * 0.97, segs: [[Math.PI * 1.12, Math.PI * 1.88]], ro: R * 1.01,
+                     ri0: R - R * (0.05 + 0.16 * (mir ? 1 : 0)) - R * 0.01, ri1: R - R * (0.05 + 0.16 * (mir ? 0 : 1)) - R * 0.01 }
+        }
+        if (s === "circle") { var rc = m * 0.47; return { cx: w / 2, cy: h / 2, segs: [], ro: rc, ri0: rc * 0.78, ri1: rc * 0.78, full: true } }
+        return null
+    }
+    // one outline from point lists: fill contours (+1) and holes (-1), put the right way round for the canvas's
+    // non-zero rule; outside = the item's box with the outline cut out
+    function polyPath(c, w, h, contours, outside) {
+        function area(p) { var a = 0; for (var i = 0; i < p.length; ++i) { var q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1] } return a }
+        if (outside) { c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, h); c.lineTo(0, h); c.closePath() }
+        for (var k = 0; k < contours.length; ++k) {
+            var p = contours[k].pts.slice(), want = contours[k].sign * (outside ? -1 : 1)
+            if (p.length < 3) continue
+            if ((area(p) > 0 ? 1 : -1) !== want) p.reverse()
+            c.moveTo(p[0][0], p[0][1])
+            for (var i = 1; i < p.length; ++i) c.lineTo(p[i][0], p[i][1])
+            c.closePath()
+        }
+    }
+    function arcPts(A, a0, a1, rFn, n) {
+        var out = []
+        for (var i = 0; i <= n; ++i) { var t = i / n, a = a0 + (a1 - a0) * t, r = rFn(t); out.push([A.cx + Math.cos(a) * r, A.cy + Math.sin(a) * r]) }
+        return out
+    }
+    function curvedRegion(c, w, h, outside, fit, A) {
+        var n = 48, cs = [], k
+        if (A.full) {                                          // a round dial: its circle, or the ring at its rim
+            cs.push({ pts: arcPts(A, 0, Math.PI * 2, function () { return A.ro }, 72), sign: 1 })
+            if (fit === "band") cs.push({ pts: arcPts(A, 0, Math.PI * 2, function () { return A.ri0 }, 72), sign: -1 })
+            polyPath(c, w, h, cs, outside); return
+        }
+        if (fit === "band") {
+            for (k = 0; k < A.segs.length; ++k) {
+                var sg = A.segs[k]
+                var outer = arcPts(A, sg[0], sg[1], function () { return A.ro }, n)
+                var inner = arcPts(A, sg[0], sg[1], function (t) { return A.ri0 + (A.ri1 - A.ri0) * t }, n).reverse()
+                cs.push({ pts: outer.concat(inner), sign: 1 })
+            }
+        } else {                                                // the shape the arc(s) outline, closed by straight lines
+            var pts = []
+            for (k = 0; k < A.segs.length; ++k) pts = pts.concat(arcPts(A, A.segs[k][0], A.segs[k][1], function () { return A.ro }, n))
+            cs.push({ pts: pts, sign: 1 })
+        }
+        polyPath(c, w, h, cs, outside)
+    }
+    function regionPathPlain(c, w, h, outside, fit) {
         var s = g.bgShape, cx = w / 2, cy = h / 2, r = 0, TP = Math.PI * 2
         c.beginPath()
+        var mg0 = Math.min(w, h) * 0.03
+        if (fit === "box") {                                   // S3v: the whole item
+            polyPath(c, w, h, [{ pts: [[mg0, mg0], [w - mg0, mg0], [w - mg0, h - mg0], [mg0, h - mg0]], sign: 1 }], outside); return
+        }
+        var A = arcGeom(w, h)
+        if (A) { curvedRegion(c, w, h, outside, fit, A); return }
         function rrect(x, y, rw, rh, rr) {                   // S3g: a rounded rectangle
             rr = Math.max(0, Math.min(rr, rw / 2, rh / 2))
             c.moveTo(x + rr, y); c.lineTo(x + rw - rr, y); c.arcTo(x + rw, y, x + rw, y + rr, rr)
@@ -217,6 +299,16 @@ WidgetBase {
         }
         if (s === "graph") { rrect(0, h * 0.38, w, h * 0.62, Math.min(w, h) * 0.03); return }        // the graph's own area
         if (s === "digbox") { var dm = h * 0.04; rrect(dm, dm, w - 2 * dm, h - 2 * dm, Math.min(w - 2 * dm, h - 2 * dm) * 0.08); return }
+        if (s === "step" && fit === "band") {                // S3v: only the angled path's own line
+            var blw = Math.max(3, h * 0.07), bp0 = blw * 0.7, bTop = blw * 2.3 + h * 0.05, hw = blw * 0.62
+            var L = [[bp0, h - bp0], [w * 0.34, bTop], [w, bTop]], left = [], right = []
+            for (var bi = 0; bi < L.length; ++bi) {
+                var pa = L[Math.max(0, bi - 1)], pb = L[Math.min(L.length - 1, bi + 1)]
+                var dx = pb[0] - pa[0], dy = pb[1] - pa[1], dl = Math.max(1e-6, Math.hypot(dx, dy)), nx = -dy / dl * hw, ny = dx / dl * hw
+                left.push([L[bi][0] + nx, L[bi][1] + ny]); right.push([L[bi][0] - nx, L[bi][1] - ny])
+            }
+            polyPath(c, w, h, [{ pts: left.concat(right.reverse()), sign: 1 }], outside); return
+        }
         if (s === "step") {
             if (!outside) {                                   // inside: only the pocket under the path, stopping at the bar's own ends
                 // S3g: the same path as stepC draws (right into the corners)
@@ -274,7 +366,7 @@ WidgetBase {
     function paintBg(c, w, h, st) {
         var pc0 = g.patColor, col = Qt.rgba(pc0.r, pc0.g, pc0.b, pc0.a * g.pBgAmt)      // the strength slider on top of the colour's own see-through
         c.save()
-        regionPath(c, w, h, false); c.clip()
+        regionPath(c, w, h, false, "bg"); c.clip()
         if (g.pBg === "picture") {                   // S3g: a picture from the patterns folder, repeated across the face
             var cv = c.canvas
             if (g.patSrc !== "" && cv) {
@@ -679,8 +771,8 @@ WidgetBase {
         visible: g.fxGlow > 0.01
         faceW: g.width; faceH: g.height
         faceShape: g.bgShape
-        redrawKey: [g.mirrorX, g.mirrorY]
-        pathFn: function (c, w, h) { g.regionPath(c, w, h, false) }
+        redrawKey: [g.mirrorX, g.mirrorY, g.fitKey]
+        pathFn: function (c, w, h) { g.regionPath(c, w, h, false, "glow") }
         geomFn: function (w, h) { return g.faceGeom(w, h) }
         colour: g.danger ? g.redZone : g.warningZone
         strength: 0.55
@@ -699,13 +791,13 @@ WidgetBase {
         faceShape: g.bgShape
         // S3u: on a bar the glow is a halo round the lit part (it grows with the reading), not the whole track
         readonly property bool plainBar: g.isBar && g.bgShape === "bar"      // not the ladder artwork
-        redrawKey: [g.mirrorX, g.mirrorY, plainBar ? Math.round(g.dfrac * 60) : 0, plainBar ? g.barShape + g.barUp : ""]
+        redrawKey: [g.mirrorX, g.mirrorY, plainBar ? Math.round(g.dfrac * 60) : 0, plainBar ? g.barShape + g.barUp : "", g.fitKey]
         pathFn: plainBar ? function (c, w, h) { c.save()                // flipped with the gauge, as regionPath
                                                if (g.mirrorX < 0) { c.translate(w, 0); c.scale(-1, 1) }
                                                if (g.mirrorY < 0) { c.translate(0, h); c.scale(1, -1) }
                                                c.beginPath(); if (g.dfrac > 0.004) g.barPath(c, w, h, 0, g.dfrac, "track")
                                                c.restore() }
-                        : function (c, w, h) { g.regionPath(c, w, h, false) }
+                        : function (c, w, h) { g.regionPath(c, w, h, false, "glow") }
         geomFn: function (w, h) { return g.faceGeom(w, h) }
         colour: g.glowColor
         strength: g.pGlow === "strong" ? 0.42 : 0.22
@@ -874,7 +966,7 @@ WidgetBase {
             visible: g.pTexture === "scan"
             onPaint: {
                 var c = getContext("2d"); c.reset()
-                c.save(); g.regionPath(c, width, height, false); c.clip()
+                c.save(); g.regionPath(c, width, height, false, "texture"); c.clip()
                 c.fillStyle = Qt.rgba(0, 0, 0, 0.22)
                 for (var sy = 0; sy < height; sy += 4) c.fillRect(0, sy, width, 2)
                 c.restore()
@@ -920,7 +1012,7 @@ WidgetBase {
         onPaint: {
             var c = getContext("2d"); c.reset()
             if (width < 4 || height < 4) return
-            c.save(); g.regionPath(c, width, height, false); c.clip()
+            c.save(); g.regionPath(c, width, height, false, "glass"); c.clip()
             var gr = c.createLinearGradient(0, 0, 0, height)
             gr.addColorStop(0, Qt.rgba(1, 1, 1, g.rich ? 0.16 : 0.07)); gr.addColorStop(0.45, Qt.rgba(1, 1, 1, 0))
             gr.addColorStop(1, Qt.rgba(0, 0, 0, g.rich ? 0.12 : 0.04))
@@ -999,7 +1091,7 @@ WidgetBase {
                 var c = getContext("2d"); c.reset()
                 if (width < 4 || height < 4) return
                 var f = g.faceGeom(width, height)
-                c.save(); g.regionPath(c, width, height, false); c.clip()
+                c.save(); g.regionPath(c, width, height, false, "glass"); c.clip()
                 var gr = c.createLinearGradient(0, f.y, 0, f.y + f.h)
                 gr.addColorStop(0, Qt.rgba(1, 1, 1, g.pGlass === "strong" ? 0.30 : 0.14)); gr.addColorStop(0.5, Qt.rgba(1, 1, 1, 0))
                 gr.addColorStop(1, Qt.rgba(1, 1, 1, g.pGlass === "strong" ? 0.08 : 0.03))
@@ -1027,8 +1119,8 @@ WidgetBase {
             style: visible ? g.pVig : "off"
             cl: g.cl
             faceShape: g.bgShape
-            redrawKey: [g.mirrorX, g.mirrorY]
-            pathFn: function (c, w, h) { g.regionPath(c, w, h, false) }
+            redrawKey: [g.mirrorX, g.mirrorY, g.fitKey]
+            pathFn: function (c, w, h) { g.regionPath(c, w, h, false, "vignette") }
         geomFn: function (w, h) { return g.faceGeom(w, h) }
             readonly property color behind: g.cfg.bare === true ? Theme.bg
                                           : ((g.cfg.palette || "") !== "" && g.cfg.cols && g.cfg.cols.card !== undefined ? g.cfg.cols.card : Theme.card)
@@ -1078,7 +1170,7 @@ WidgetBase {
             visible: g.shimClip
             readonly property var key: [g.bgShape, g.mirrorX, g.mirrorY, width, height, visible]
             onKeyChanged: requestPaint()
-            onPaint: { var c = getContext("2d"); c.reset(); c.fillStyle = "#FFFFFFFF"; g.regionPath(c, width, height, false); c.fill() }
+            onPaint: { var c = getContext("2d"); c.reset(); c.fillStyle = "#FFFFFFFF"; g.regionPath(c, width, height, false, "shimmer"); c.fill() }
         }
         ShaderEffectSource { id: shimSrc; visible: false; live: true; hideSource: g.shimClip; sourceItem: g.shimClip ? shimHost : null }
         ShaderEffectSource { id: faceMaskSrc; visible: false; live: true; hideSource: true; sourceItem: g.shimClip ? faceMaskCv : null }

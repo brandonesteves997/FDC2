@@ -1,4 +1,4 @@
-FDC2 Studio | WIDGETS/VISUALISER: THE MUSIC VISUALISER | edition 1
+FDC2 Studio | WIDGETS/VISUALISER: THE MUSIC VISUALISER | edition 2
 ====================================================================
 
 WHAT THIS FOLDER IS
@@ -8,10 +8,16 @@ THE STYLES
 Each style comes flat (2D, facing you) and in 3D (with depth, seen from an angle you set):
   Bars     a row of bars, one for each slice of the sound from low (left) to high (right)
            3D: blocks standing on a floor.    Ring: the bars stand round a circle.
-  Lines    a wave line. 3D: many lines one behind the other, rolling away from you as time goes on
+  Lines    stacked lines, one behind the other, rolling away from you as time goes on
   Terrain  a landscape of the sound: the newest sound at the front, older sound moving back
            Look: wire grid or spiky
   Sphere   a ball that bulges with the sound. 3D: a turning wire ball. 2D: a round outline
+
+ROWS IN DEPTH (3D)
+Bars, Ring and Sphere can have up to 64 rows going back: a grid of bars, rings inside rings, balls inside the ball.
+The rows behind show the sound moving back, a frequency grid, or an echo of the front row.
+Drag the visualiser to look round it (in the car: it stays where you leave it until the theme loads again;
+in the Studio: drag the preview at the top of the settings to set its view).
 
 THE SETTINGS (Studio > select the visualiser)
   Style tab         style, 2D or 3D, effect size, depth, intensity, smoothing, number of bars or lines,

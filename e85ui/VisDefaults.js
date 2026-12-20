@@ -10,7 +10,7 @@ var styles = [
 ]
 var variants = {
     bars: [ { key: "blocks", label: "Blocks" }, { key: "flat", label: "Flat bars" }, { key: "ring", label: "Ring" } ],
-    lines: [ { key: "wave", label: "One wave" }, { key: "stacked", label: "Stacked lines" } ],
+    lines: [ { key: "stacked", label: "Stacked lines" } ],
     terrain: [ { key: "wire", label: "Wire grid" }, { key: "spiky", label: "Spiky" } ],
     sphere: [ { key: "wire", label: "Wire ball" }, { key: "dots", label: "Dots" } ]
 }
@@ -20,13 +20,14 @@ var actions = [
     { key: "glow", label: "Glow" },
     { key: "pulse", label: "Pulse" }
 ]
+var rowModes = [ { key: "time", label: "The sound moving back" }, { key: "grid", label: "A frequency grid" }, { key: "echo", label: "An echo of the front row" } ]
 var colourBy = [ { key: "frequency", label: "Low to high sound" }, { key: "height", label: "How tall" }, { key: "depth", label: "Near to far" } ]
 var sources = [ { key: "device", label: "Device audio" }, { key: "mic", label: "Microphone" } ]
 
 var base = {
     src: "device", style: "bars", "3d": true, size: 1, depth: 1, int: 1, smooth: 0.3, lw: 2, gap: 0.25,
     zoom: 1, spin: 0, fog: 0.5, glow: 0.5, speed: 1, idle: true, floor: true, mirror: false, hide: true,
-    colby: "frequency", aa: true, bands: false,
+    colby: "frequency", aa: true, bands: false, rowmode: "time",
     b1on: true, b1from: 20, b1to: 150, b1act: "pulse",
     b2on: true, b2from: 150, b2to: 2000, b2act: "height",
     b3on: false, b3from: 4000, b3to: 16000, b3act: "glow"
