@@ -80,6 +80,11 @@ Section "${APPNAME} (required)" SecMain
   File /r /x python "${STAGE}\*.*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
+  ; the Visual C++ runtime the Qt files need (Qt's own copy of Microsoft's installer): quiet, and skipped by Windows if present
+  IfFileExists "$INSTDIR\vc_redist.x64.exe" 0 +3
+    ExecWait '"$INSTDIR\vc_redist.x64.exe" /install /quiet /norestart'
+    Delete "$INSTDIR\vc_redist.x64.exe"
+
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
   CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\e85-studio.exe" "" "$INSTDIR\e85-studio.exe" 0
   CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME} (safe graphics).lnk" "$INSTDIR\e85-studio.exe" "--graphics=software" "$INSTDIR\e85-studio.exe" 0

@@ -47,18 +47,20 @@ Run "numpy" { python -m pip install numpy --target (Join-Path $py "site-packages
 Get-ChildItem (Join-Path $py "site-packages") -Recurse -Directory -Filter tests | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
 # 5. start-up checks (the program with no window: needs only the Qt "offscreen" platform)
-function RunStudio([string]$name, [string[]]$argv) {
+function RunStudio([string]$name, [string[]]$argv, [int[]]$okCodes = @(0)) {
     $out = Join-Path $work "$name.log"
     $env:QT_QPA_PLATFORM = "offscreen"
     $p = Start-Process (Join-Path $stage "e85-studio.exe") -ArgumentList $argv -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError "$out.err"
     Remove-Item Env:QT_QPA_PLATFORM
     Write-Host "--- $name (exit $($p.ExitCode))"; Get-Content $out -TotalCount 20; Get-Content "$out.err" -TotalCount 20
-    if ($p.ExitCode -ne 0) { throw "check '$name' failed (exit code $($p.ExitCode)); see $out" }
+    if ($okCodes -notcontains $p.ExitCode) { throw "check '$name' failed (exit code $($p.ExitCode)); see $out" }
 }
 if (-not $SkipTests) {
     $theme = Join-Path $work "new.e85theme"; $data = Join-Path $work "studio-data"
     RunStudio "new-theme"   @("--data", $data, "--new-theme", $theme)
-    RunStudio "check-theme" @("--data", $data, "--check-theme", $theme)
+    # an empty new theme is reported as "has no items" (exit 1): that is right, so this only proves the program ran and read the file
+    RunStudio "check-theme" @("--data", $data, "--check-theme", $theme) @(0, 1)
+    if (-not (Select-String -Path (Join-Path $work "check-theme.log") -Pattern "^Theme:" -Quiet)) { throw "check-theme did not read the theme file" }
     RunStudio "drive-test"  @("--data", $data, "--drive-test")
     Run "bundled Python has numpy" { & (Join-Path $py "python.exe") -c "import numpy, struct, json, re; print('numpy', numpy.__version__)" }
 }
