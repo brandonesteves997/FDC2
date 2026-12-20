@@ -15,12 +15,17 @@ Column {
     signal cleared()
     signal placing(var place)
     signal placed(var place)
+    // S3v: the picture list can be left out (chooser: false) and the sliders limited to some of them (keys), so the
+    // Move tab shows its size and place while the Card tab keeps the picture and its strength
+    property bool chooser: true
+    property var keys: ["s", "x", "y", "r", "a"]
     spacing: S.sp1
 
     function v(k, d) { var n = Number(place ? place[k] : undefined); return place && place[k] !== undefined && place[k] !== "" && isFinite(n) ? n : d }
     function withV(k, val) { var p = JSON.parse(JSON.stringify(place || {})); if (val === "" || val === null) delete p[k]; else p[k] = val; return p }
 
     UiDropdown {
+        visible: pp.chooser
         width: pp.width; label: pp.label; tip: H.tip("picplace")
         options: [{ k: "", n: pp.name !== "" ? "In use: " + pp.name : "None" }, { k: "@add", n: "Add from your computer ..." }]
                  .concat(pp.name !== "" ? [{ k: "@clear", n: "Remove it" }] : [],
@@ -38,7 +43,8 @@ Column {
                                  { k: "x", n: "Left / right", lo: -0.5, hi: 0.5, d: 0, f: function (v) { return Math.round(v * 100) + " %" } },
                                  { k: "y", n: "Up / down", lo: -0.5, hi: 0.5, d: 0, f: function (v) { return Math.round(v * 100) + " %" } },
                                  { k: "r", n: "Rotation", lo: -180, hi: 180, d: 0, f: function (v) { return Math.round(v) + "°" } },
-                                 { k: "a", n: "Strength", lo: 0.05, hi: 1, d: 1, f: function (v) { return Math.round(v * 100) + " %" } }] : []
+                                 { k: "a", n: "Strength", lo: 0.05, hi: 1, d: 1, f: function (v) { return Math.round(v * 100) + " %" } }]
+                                 .filter(function (o) { return pp.keys.indexOf(o.k) >= 0 }) : []
         UiSlider {
             required property var modelData
             width: pp.width; label: modelData.n; tip: H.tip("picplace")
@@ -50,8 +56,8 @@ Column {
         }
     }
     UiButton {
-        visible: pp.name !== "" && Object.keys(pp.place || {}).length > 0
+        visible: pp.name !== "" && Object.keys(pp.place || {}).filter(function (k) { return pp.keys.indexOf(k) >= 0 }).length > 0
         label: "Put it back as it was"; tip: H.tip("picplace")
-        onClicked: pp.placed({})
+        onClicked: { var p = JSON.parse(JSON.stringify(pp.place || {})); pp.keys.forEach(function (k) { delete p[k] }); pp.placed(p) }    // only its own sliders
     }
 }

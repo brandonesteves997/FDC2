@@ -58,13 +58,12 @@ Column {
     }
     UiSwitch { visible: sc.isOn && sc.isProp; label: "Left side of the road"; tip: H.tip("zcside")
                checked: sc.insp.zcGet(sc.key + "_left") === true; onToggled: (on) => sc.insp.zcSet1(sc.key + "_left", on) }
-    PlaceSliders { visible: sc.isOn && sc.isProp && sc.insp.zcGet(sc.key + "_left") === true; insp: sc.insp
-                   slotKey: sc.key + "_left"; itemKey: sc.key; title: "Left side: position and size" }
     UiSwitch { visible: sc.isOn && sc.isProp; label: "Right side of the road"; tip: H.tip("zcside")
                checked: sc.insp.zcGet(sc.key + "_right") === true; onToggled: (on) => sc.insp.zcSet1(sc.key + "_right", on) }
-    PlaceSliders { visible: sc.isOn && sc.isProp && sc.insp.zcGet(sc.key + "_right") === true; insp: sc.insp
-                   slotKey: sc.key + "_right"; itemKey: sc.key; title: "Right side: position and size" }
-    PlaceSliders { visible: sc.isOn && !sc.isProp; insp: sc.insp; slotKey: sc.key }
+    Text {                                       // S3v: where it sits is in the Move tab
+        visible: sc.isOn; width: sc.width; wrapMode: Text.WordWrap
+        text: "Its position and size: Move tab > Model scene."; color: S.faint; font.pixelSize: S.fsSmall
+    }
     Text {                                       // the model's own colours are picked in the Colours tab
         visible: sc.isModel && sc.picked !== null; width: sc.width; wrapMode: Text.WordWrap
         text: "Its colours are in the Colours tab."; color: S.faint; font.pixelSize: S.fsSmall

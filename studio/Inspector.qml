@@ -128,7 +128,7 @@ Rectangle {
     readonly property bool hasStyle: gauge || type === "gforce" || type === "lamps" || type === "controls" || type === "zcar" || M.isInfoType(type) || type === "picture" || type === "line"   // S3g
     readonly property var itemTabs: {
         if (!item) return []
-        var t = [{ k: "layout", n: "Layout", tip: H.tip("tab_layout") }]
+        var t = [{ k: "layout", n: "Move", tip: H.tip("tab_layout") }]        // S3v: every position, size, turn and tilt
         if (hasStyle) t.push({ k: "style", n: "Style", tip: H.tip("tab_style") })
         t.push({ k: "shape", n: "Card", tip: H.tip("tab_shape") })
         if (gauge || type === "gforce") t.push({ k: "text", n: "Text", tip: H.tip("tab_text") })
@@ -673,6 +673,21 @@ Rectangle {
                 UiSlider { label: "Height"; value: ins.item ? (ins.item.h - 0.06) / 0.94 : 0
                            valueText: ins.item ? (ins.item.h * ins.stageMmH).toFixed(1) + " mm" : ""
                            onMoved: (v) => moveSec.geo("h", 0.06 + v * 0.94); onReleased: moveSec.flush() }
+                Flow {
+                    width: parent.width; spacing: S.sp1
+                    UiButton { icon: "◀"; tip: H.tip("nudge"); onClicked: moveSec.geo("x", ins.item.x - 1 / Math.max(1, ins.stageMmW * 11)) }
+                    UiButton { icon: "▶"; tip: H.tip("nudge"); onClicked: moveSec.geo("x", ins.item.x + 1 / Math.max(1, ins.stageMmW * 11)) }
+                    UiButton { icon: "▲"; tip: H.tip("nudge"); onClicked: moveSec.geo("y", ins.item.y - 1 / Math.max(1, ins.stageMmH * 11)) }
+                    UiButton { icon: "▼"; tip: H.tip("nudge"); onClicked: moveSec.geo("y", ins.item.y + 1 / Math.max(1, ins.stageMmH * 11)) }
+                }
+            }
+            // S3v: the Move tab (was Layout): every position, size, turn and tilt of the item and of what is inside it,
+            // one drop-down each
+            UiSection {
+                title: "Rotation"
+                tip: H.tip("rotate")
+                shown: ins.isTab("layout")
+                note: ins.item ? Number(ins.fxOf(ins.item).rot || 0).toFixed(1) + "°" : ""
                 // S3v: fine rotation: 0.1 degree, the slider calmer (Shift: finer still), - and + for one tenth of a degree
                 Row {
                     width: parent.width; spacing: S.sp1
@@ -686,13 +701,72 @@ Rectangle {
                     UiButton { anchors.bottom: parent.bottom; width: S.ctrlH; icon: "\u2212"; tip: "Turn 0.1 degree anticlockwise"; onClicked: parent.setA(parent.now - 0.1) }
                     UiButton { anchors.bottom: parent.bottom; width: S.ctrlH; icon: "+"; tip: "Turn 0.1 degree clockwise"; onClicked: parent.setA(parent.now + 0.1) }
                 }
-                Flow {
-                    width: parent.width; spacing: S.sp1
-                    UiButton { icon: "◀"; tip: H.tip("nudge"); onClicked: moveSec.geo("x", ins.item.x - 1 / Math.max(1, ins.stageMmW * 11)) }
-                    UiButton { icon: "▶"; tip: H.tip("nudge"); onClicked: moveSec.geo("x", ins.item.x + 1 / Math.max(1, ins.stageMmW * 11)) }
-                    UiButton { icon: "▲"; tip: H.tip("nudge"); onClicked: moveSec.geo("y", ins.item.y - 1 / Math.max(1, ins.stageMmH * 11)) }
-                    UiButton { icon: "▼"; tip: H.tip("nudge"); onClicked: moveSec.geo("y", ins.item.y + 1 / Math.max(1, ins.stageMmH * 11)) }
-                    UiButton { icon: "↺"; label: "Straight"; tip: H.tip("rotate"); onClicked: ins.setFx("rot", "") }
+                UiButton { icon: "↺"; label: "Straight"; tip: H.tip("rotate"); onClicked: ins.setFx("rot", "") }
+            }
+            UiSection {
+                id: ctiltSec
+                // S3v: 3D tilt for every item (not only the card), always around its centre: two sliders, up to
+                // practically edge-on. Not for the app window (apps can't lean with it).
+                title: "3D tilt"
+                tip: H.tip("cardtilt")
+                shown: ins.isTab("layout") && ins.type !== "carplay"
+                readonly property var ang: ins.item ? Tilt.angles(ins.item) : [0, 0]
+                note: ang[0] === 0 && ang[1] === 0 ? "Off" : Math.round(ang[0]) + "° / " + Math.round(ang[1]) + "°"
+                Repeater {
+                    model: [{ k: "tiltlr", i: 0, n: "Turn left / right" }, { k: "tiltud", i: 1, n: "Tilt up / down" }]
+                    Row {
+                        id: trow
+                        required property var modelData
+                        width: parent ? parent.width : 280
+                        spacing: S.sp1
+                        readonly property real now: ctiltSec.ang[modelData.i]
+                        // the other angle as it is now, so an older theme's tilt is kept when this one changes
+                        function both(v) { var o = {}; o.tiltlr = modelData.i === 0 ? v : ctiltSec.ang[0]; o.tiltud = modelData.i === 1 ? v : ctiltSec.ang[1]; return o }
+                        function fxWith(v) {
+                            var f = M.with1(M.with1(ins.fxOf(ins.item), "tiltlr", both(v).tiltlr), "tiltud", both(v).tiltud)
+                            delete f.ctilt; delete f.ctiltdeg
+                            return f
+                        }
+                        function save(v) {
+                            v = Math.round(Math.max(-Tilt.MAX, Math.min(Tilt.MAX, v)))
+                            var f = fxWith(v)
+                            if (f.tiltlr === 0) delete f.tiltlr
+                            if (f.tiltud === 0) delete f.tiltud
+                            var p = { fx: f }
+                            var c = ins.cl()                          // an older theme's gauge or button tilt: now in the item's own
+                            if (c && (c.tilt !== undefined || c.tiltdeg !== undefined || c.btilt !== undefined || c.btiltdeg !== undefined)) {
+                                c = JSON.parse(JSON.stringify(c)); delete c.tilt; delete c.tiltdeg; delete c.btilt; delete c.btiltdeg
+                                p.cluster = c
+                            }
+                            ins.put(p)
+                        }
+                        UiSlider {
+                            width: parent.width - 2 * (S.ctrlH + S.sp1)
+                            label: trow.modelData.n; tip: H.tip("cardtilt")
+                            value: (trow.now + Tilt.MAX) / (2 * Tilt.MAX)
+                            valueText: Math.round(trow.now) + "°"
+                            function at(x) { var v = Math.round(-Tilt.MAX + x * 2 * Tilt.MAX); return Math.abs(v) <= 1 ? 0 : v }   // a little catch at straight
+                            onMoved: (x) => ins.tryProps = { fx: trow.fxWith(at(x)) }
+                            onReleased: (x) => { ins.tryProps = null; trow.save(at(x)) }
+                        }
+                        UiButton { anchors.bottom: parent.bottom; width: S.ctrlH; icon: "\u2212"; tip: "One degree less"; onClicked: trow.save(trow.now - 1) }
+                        UiButton { anchors.bottom: parent.bottom; width: S.ctrlH; icon: "+"; tip: "One degree more"; onClicked: trow.save(trow.now + 1) }
+                    }
+                }
+                UiButton {
+                    visible: ctiltSec.ang[0] !== 0 || ctiltSec.ang[1] !== 0
+                    label: "Straight again"; tip: H.tip("cardtilt")
+                    onClicked: trowReset()
+                    function trowReset() {
+                        var f = M.with1(M.with1(ins.fxOf(ins.item), "tiltlr", ""), "tiltud", "")
+                        delete f.ctilt; delete f.ctiltdeg
+                        var p = { fx: f }, c = ins.cl()
+                        if (c && (c.tilt !== undefined || c.tiltdeg !== undefined || c.btilt !== undefined || c.btiltdeg !== undefined)) {
+                            c = JSON.parse(JSON.stringify(c)); delete c.tilt; delete c.tiltdeg; delete c.btilt; delete c.btiltdeg
+                            p.cluster = c
+                        }
+                        ins.put(p)
+                    }
                 }
             }
             UiSection {
@@ -714,11 +788,181 @@ Rectangle {
                 title: "Layer"
                 tip: H.tip("layers")
                 shown: ins.isTab("layout")
-                note: ins.item ? "layer " + ((ins.item.z || 0) + 1) + " of " + Layouts.currentShapes().length : ""
+                // S3v: its place counted from the back (the stored z can have gaps after items were removed)
+                note: { if (!ins.item) return ""; var a = Layouts.currentShapes(), z = ins.item.z || 0
+                        return "layer " + Math.max(1, a.filter(function (o) { return (o.z || 0) < z }).length + 1) + " of " + a.length }
                 Row {
                     spacing: S.sp2
                     UiButton { label: "Bring forward"; tip: H.tip("layerorder"); onClicked: Layouts.moveLayer(ins.itemId, 1) }
                     UiButton { label: "Send back"; tip: H.tip("layerorder"); onClicked: Layouts.moveLayer(ins.itemId, -1) }
+                }
+            }
+            UiSection {
+                id: csizeSec
+                title: "Content size"
+                tip: H.tip("contentsize")
+                shown: ins.isTab("layout") && ins.item !== null && ins.type !== "shape"
+                note: Math.round((ins.fxOf(ins.item).cscale !== undefined && ins.fxOf(ins.item).cscale !== "" ? Number(ins.fxOf(ins.item).cscale) : 1) * 100) + " %"
+                // S3e: the drawing's size inside the card (the card stays; a hard edge cuts off what reaches past it)
+                UiSlider { label: "Content size"; tip: H.tip("contentsize")
+                           readonly property real cs: { var v = ins.fxOf(ins.item).cscale; return v !== undefined && v !== null && v !== "" ? Number(v) : 1 }
+                           value: (cs - 0.5) / 1.5; valueText: Math.round(cs * 100) + " %"
+                           onMoved: (v) => ins.tryProps = { fx: M.with1(ins.fxOf(ins.item), "cscale", Math.round((0.5 + v * 1.5) * 100) / 100) }
+                           onReleased: (v) => { ins.tryProps = null; var c = Math.round((0.5 + v * 1.5) * 100) / 100; ins.setFx("cscale", Math.abs(c - 1) < 0.015 ? "" : c) } }
+            }
+            UiSection {
+                title: "Design position"
+                tip: H.tip("shapepos")
+                shown: ins.isTab("layout") && ins.gauge
+                UiSlider { label: "Shape position left / right"; tip: H.tip("shapepos")
+                           value: ((ins.txt().bx || 0) + 0.6) / 1.2; valueText: Math.round((ins.txt().bx || 0) * 100) + " %"
+                           onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), "bx", Math.round((v * 1.2 - 0.6) * 100) / 100) }
+                           onReleased: (v) => { ins.tryProps = null; ins.setTxt("bx", Math.round((v * 1.2 - 0.6) * 100) / 100) } }
+                UiSlider { label: "Shape position up / down"; tip: H.tip("shapepos")
+                           value: ((ins.txt().by || 0) + 0.6) / 1.2; valueText: Math.round((ins.txt().by || 0) * 100) + " %"
+                           onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), "by", Math.round((v * 1.2 - 0.6) * 100) / 100) }
+                           onReleased: (v) => { ins.tryProps = null; ins.setTxt("by", Math.round((v * 1.2 - 0.6) * 100) / 100) } }
+                UiButton { label: "Reset design"; tip: H.tip("resetdesign"); onClicked: { ins.clearTry(); ins.put({ cluster: ({}) }) } }
+            }
+
+            UiSection {
+                title: "Text and label position"
+                tip: H.tip("tab_text")
+                shown: ins.isTab("layout") && (ins.gauge || ins.type === "gforce")
+                note: (ins.txt().dx || ins.txt().dy || ins.txt().ldx || ins.txt().ldy) ? "Moved" : "Standard"
+                Repeater {
+                    model: [ { k: "dx", t: "Value left / right", on: ins.txt().val !== false }, { k: "dy", t: "Value up / down", on: ins.txt().val !== false },
+                             { k: "ldx", t: "Label left / right", on: ins.txt().lab !== false }, { k: "ldy", t: "Label up / down", on: ins.txt().lab !== false } ]
+                    UiSlider { tip: H.tip("tab_text");
+                        required property var modelData
+                        visible: modelData.on
+                        label: modelData.t
+                        // S3k: twice the reach it had (a whole item's width or height either way)
+                        value: ((ins.txt()[modelData.k] || 0) + 1) / 2
+                        valueText: Math.round((ins.txt()[modelData.k] || 0) * 100) + " %"
+                        onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), modelData.k, Math.round((v * 2 - 1) * 100) / 100) }
+                        onReleased: (v) => { ins.tryProps = null; ins.setTxt(modelData.k, Math.round((v * 2 - 1) * 100) / 100) }
+                    }
+                }
+                UiButton { tip: H.tip("tab_text"); label: "Back to the standard place"
+                           visible: !!(ins.txt().dx || ins.txt().dy || ins.txt().ldx || ins.txt().ldy)
+                           onClicked: { var t = M.copy(ins.txt()); ["dx", "dy", "ldx", "ldy"].forEach(function (k) { delete t[k] }); ins.put({ txt: t }) } }
+            }
+            UiSection {
+                id: lineEnds
+                title: "Line ends"
+                tip: H.tip("lineitem")
+                shown: ins.isTab("layout") && ins.type === "line"
+                function v(k, d) { var c = ins.cl(); return c[k] !== undefined && c[k] !== "" ? Number(c[k]) : d }
+                Repeater {
+                    model: [{ k: "x0", n: "Start: across", d: 0 }, { k: "y0", n: "Start: down", d: 0.5 }, { k: "x1", n: "End: across", d: 1 }, { k: "y1", n: "End: down", d: 0.5 }]
+                    UiSlider { tip: H.tip("lineitem")
+                        required property var modelData
+                        width: lineEnds.width - 24; label: modelData.n
+                        value: lineEnds.v(modelData.k, modelData.d); valueText: Math.round(lineEnds.v(modelData.k, modelData.d) * 100) + " %"
+                        onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), modelData.k, Math.round(x * 1000) / 1000) }
+                        onReleased: (x) => { ins.tryProps = null; ins.setCl(modelData.k, Math.round(x * 1000) / 1000) } }
+                }
+            }
+            UiSection {
+                id: picPos
+                title: "Picture positions"
+                tip: H.tip("picplace")
+                readonly property string ak: { var k = ("" + (ins.item ? ins.item.id : "")).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40)
+                                               return "item_" + (k === "" ? "theme" : k) }
+                readonly property bool roundDial: ins.item !== null && M.gaugeComp(ins.item) === "dial"
+                readonly property var list: [{ k: "face", n: "Face", inTheme: "dials", suf: "", round: true },
+                                             { k: "needle", n: "Needle", inTheme: "needles", suf: "", round: true },
+                                             { k: "ring", n: "Ring", inTheme: "dials", suf: "_ring", round: true },
+                                             { k: "pattern", n: "Face pattern picture", inTheme: "dials", suf: "_pattern", round: false }]
+                                            .filter(function (o) { return (!o.round || picPos.roundDial) && !!Theme[o.inTheme][picPos.ak + o.suf] })
+                shown: ins.isTab("layout") && ins.gauge && ins.item !== null && list.length > 0
+                note: list.map(function (o) { return o.n }).join(", ")
+                Repeater {
+                    model: picPos.list
+                    Column {
+                        id: picCol
+                        required property var modelData
+                        width: picPos.width - 24; spacing: S.sp1
+                        readonly property bool has: true
+                        function v(k, d) { var o = (ins.cl().pics || {})[modelData.k] || {}; var n = Number(o[k]); return o[k] !== undefined && o[k] !== "" && isFinite(n) ? n : d }
+                        function setP(k, val, live) {
+                            var all = JSON.parse(JSON.stringify(ins.cl().pics || {})), o = all[modelData.k] || {}
+                            if (val === "" || val === null) delete o[k]; else o[k] = val
+                            all[modelData.k] = o
+                            if (live) ins.tryProps = { cluster: M.with1(ins.cl(), "pics", all) }
+                            else { ins.tryProps = null; ins.setCl("pics", all) }
+                        }
+                        Text { text: picCol.modelData.n; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
+                        Repeater {
+                            model: picCol.has ? [{ k: "s", n: "Size", lo: 0.2, hi: 3, d: 1, f: function (v) { return Math.round(v * 100) + " %" } },
+                                                 { k: "x", n: "Left / right", lo: -0.5, hi: 0.5, d: 0, f: function (v) { return Math.round(v * 100) + " %" } },
+                                                 { k: "y", n: "Up / down", lo: -0.5, hi: 0.5, d: 0, f: function (v) { return Math.round(v * 100) + " %" } },
+                                                 { k: "r", n: picCol.modelData.k === "needle" ? "Rotation (start point)" : "Rotation", lo: -180, hi: 180, d: 0, f: function (v) { return Math.round(v) + "°" } }] : []
+                            UiSlider { tip: H.tip("picplace")
+                                required property var modelData
+                                width: picCol.width; label: modelData.n
+                                readonly property real cur: picCol.v(modelData.k, modelData.d)
+                                value: (cur - modelData.lo) / (modelData.hi - modelData.lo); valueText: modelData.f(cur)
+                                function at(x) { var r = modelData.lo + x * (modelData.hi - modelData.lo); return modelData.k === "r" ? Math.round(r) : Math.round(r * 100) / 100 }
+                                onMoved: (x) => picCol.setP(modelData.k, at(x), true)
+                                onReleased: (x) => { var a = at(x); picCol.setP(modelData.k, Math.abs(a - modelData.d) < 0.011 ? "" : a, false) } }
+                        }
+                        UiButton { visible: picCol.has && Object.keys((ins.cl().pics || {})[picCol.modelData.k] || {}).filter(function (k) { return k !== "name" }).length > 0; label: "Put it back as it was"; tip: H.tip("picplace")
+                                   onClicked: { var all = JSON.parse(JSON.stringify(ins.cl().pics || {})), nm = (all[picCol.modelData.k] || {}).name
+                                                if (nm) all[picCol.modelData.k] = { name: nm }; else delete all[picCol.modelData.k]   // keeps the name
+                                                ins.setCl("pics", Object.keys(all).length ? all : "") } }
+                    }
+                }
+            }
+            UiSection {
+                id: cpPos
+                title: "Card picture position"
+                tip: H.tip("picplace")
+                readonly property var cp: ins.item ? (ins.fxOf(ins.item).cardpic || null) : null
+                shown: ins.isTab("layout") && ins.cardOn && cp !== null
+                PicturePicker {
+                    chooser: false; keys: ["s", "x", "y", "r"]
+                    width: parent.width; label: "Card picture"
+                    readonly property var cp: cpPos.cp
+                    name: cp ? (cp.name || cp.pic || "") : ""
+                    place: { var p = JSON.parse(JSON.stringify(cp || {})); delete p.pic; delete p.name; return p }
+                    function full(p) { var o = JSON.parse(JSON.stringify(p || {})); o.pic = cp.pic; o.name = cp.name || cp.pic; return o }
+                    onPlacing: (p) => ins.tryProps = { fx: M.with1(ins.fxOf(ins.item), "cardpic", full(p)) }
+                    onPlaced: (p) => { ins.tryProps = null; ins.setFx("cardpic", full(p)) }
+                }
+            }
+            UiSection {
+                id: zScene
+                title: "Model scene"
+                tip: H.tip("zcplace")
+                shown: ins.isTab("layout") && ins.type === "zcar"
+                // everything at once (each part keeps its own place inside it), then each part that is on
+                readonly property var places: {
+                    if (ins.type !== "zcar") return []
+                    var out = [], c = ins.cl()
+                    Z.shownSlots(c, ({})).forEach(function (sl) {
+                        Z.stackKeys(c, ({}), sl.k).forEach(function (k) {
+                            var s = Z.slot(k), d = Z.depthOf(k), base = Z.baseOf(k)
+                            var on = base === "model" ? ins.zcGet("model_on") === true : (d > 1 || ins.zcGet(k + "_on") === true)
+                            if (!on) return
+                            var nm = Z.slotName(sl) + (d > 1 ? " (" + d + ")" : "")
+                            if (s && s.sides === true) {
+                                if (ins.zcGet(k + "_left") === true) out.push({ slot: k + "_left", item: k, n: nm + ": left side" })
+                                if (ins.zcGet(k + "_right") === true) out.push({ slot: k + "_right", item: k, n: nm + ": right side" })
+                            } else out.push({ slot: k, item: k, n: nm })
+                        })
+                    })
+                    return out
+                }
+                note: places.length + 1 + " parts"
+                PlaceSliders { insp: ins; slotKey: "scene"; title: "Everything at once" }
+                Repeater {
+                    model: zScene.places
+                    PlaceSliders {
+                        required property var modelData
+                        insp: ins; slotKey: modelData.slot; itemKey: modelData.item; title: modelData.n
+                    }
                 }
             }
 
@@ -1101,21 +1345,6 @@ Rectangle {
                 UiButton { visible: M.artPartsChanged(ins.cl()); label: "Back to the artwork as it came"; tip: H.tip("artparts")
                            onClicked: { var c = M.copy(ins.cl()); ["art_face", "art_arc", "art_needle", "art_nums", "art_numsz", "art_numr"].forEach(function (k) { delete c[k] }); ins.put({ cluster: c }) } }
             }
-            UiSection {
-                title: "Design position"
-                tip: H.tip("shapepos")
-                shown: designSec.shownHere && ins.gauge
-                UiSlider { label: "Shape position left / right"; tip: H.tip("shapepos")
-                           value: ((ins.txt().bx || 0) + 0.6) / 1.2; valueText: Math.round((ins.txt().bx || 0) * 100) + " %"
-                           onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), "bx", Math.round((v * 1.2 - 0.6) * 100) / 100) }
-                           onReleased: (v) => { ins.tryProps = null; ins.setTxt("bx", Math.round((v * 1.2 - 0.6) * 100) / 100) } }
-                UiSlider { label: "Shape position up / down"; tip: H.tip("shapepos")
-                           value: ((ins.txt().by || 0) + 0.6) / 1.2; valueText: Math.round((ins.txt().by || 0) * 100) + " %"
-                           onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), "by", Math.round((v * 1.2 - 0.6) * 100) / 100) }
-                           onReleased: (v) => { ins.tryProps = null; ins.setTxt("by", Math.round((v * 1.2 - 0.6) * 100) / 100) } }
-                UiButton { label: "Reset design"; tip: H.tip("resetdesign"); onClicked: { ins.clearTry(); ins.put({ cluster: ({}) }) } }
-            }
-
             // ================================================================ ITEM: limits
             UiSection {
                 title: "Limits and marker"
@@ -1264,20 +1493,8 @@ Rectangle {
                 UiSlider { tip: H.tip("tab_text"); visible: ins.txt().lab !== false; label: "Label size"; value: ((ins.txt().lsize || 1) - 0.6) / 1.2; valueText: Math.round((ins.txt().lsize || 1) * 100) + " %"
                            onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), "lsize", Math.round((0.6 + v * 1.2) * 20) / 20) }
                            onReleased: (v) => { ins.tryProps = null; ins.setTxt("lsize", Math.round((0.6 + v * 1.2) * 20) / 20) } }
-                Repeater {
-                    model: [ { k: "dx", t: "Value left / right", on: ins.txt().val !== false }, { k: "dy", t: "Value up / down", on: ins.txt().val !== false },
-                             { k: "ldx", t: "Label left / right", on: ins.txt().lab !== false }, { k: "ldy", t: "Label up / down", on: ins.txt().lab !== false } ]
-                    UiSlider { tip: H.tip("tab_text");
-                        required property var modelData
-                        visible: modelData.on
-                        label: modelData.t
-                        // S3k: twice the reach it had (a whole item's width or height either way)
-                        value: ((ins.txt()[modelData.k] || 0) + 1) / 2
-                        valueText: Math.round((ins.txt()[modelData.k] || 0) * 100) + " %"
-                        onMoved: (v) => ins.tryProps = { txt: M.with1(ins.txt(), modelData.k, Math.round((v * 2 - 1) * 100) / 100) }
-                        onReleased: (v) => { ins.tryProps = null; ins.setTxt(modelData.k, Math.round((v * 2 - 1) * 100) / 100) }
-                    }
-                }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "Where the value and label sit: Move tab > Text and label position." }       // S3v
                 LayerSteps { insp: ins; part: "text"; label: "Text layer"; visible: ins.gauge }      // S3k
                 UiButton { tip: H.tip("tab_text"); label: "Reset text"
                            onClicked: { var t = ({}), o = ins.txt()           // the shape position belongs to the design, so it stays
@@ -1345,15 +1562,8 @@ Rectangle {
                 tip: H.tip("lineitem")
                 shown: ins.isTab("style") && ins.type === "line"
                 function v(k, d) { var c = ins.cl(); return c[k] !== undefined && c[k] !== "" ? Number(c[k]) : d }
-                Repeater {
-                    model: [{ k: "x0", n: "Start: across", d: 0 }, { k: "y0", n: "Start: down", d: 0.5 }, { k: "x1", n: "End: across", d: 1 }, { k: "y1", n: "End: down", d: 0.5 }]
-                    UiSlider { tip: H.tip("lineitem")
-                        required property var modelData
-                        width: lineSec.width - 24; label: modelData.n
-                        value: lineSec.v(modelData.k, modelData.d); valueText: Math.round(lineSec.v(modelData.k, modelData.d) * 100) + " %"
-                        onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), modelData.k, Math.round(x * 1000) / 1000) }
-                        onReleased: (x) => { ins.tryProps = null; ins.setCl(modelData.k, Math.round(x * 1000) / 1000) } }
-                }
+                Text { width: lineSec.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "Where its ends are: Move tab > Line ends." }       // S3v
                 UiSlider { tip: H.tip("lineitem"); label: "Thickness"; width: lineSec.width - 24
                            value: (lineSec.v("lw", 4) - 1) / 39; valueText: Math.round(lineSec.v("lw", 4)) + " px"
                            onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "lw", Math.round(1 + x * 39)) }
@@ -1424,30 +1634,13 @@ Rectangle {
                                 }
                             }
                         }
-                        Repeater {
-                            model: picCol.has ? [{ k: "s", n: "Size", lo: 0.2, hi: 3, d: 1, f: function (v) { return Math.round(v * 100) + " %" } },
-                                                 { k: "x", n: "Left / right", lo: -0.5, hi: 0.5, d: 0, f: function (v) { return Math.round(v * 100) + " %" } },
-                                                 { k: "y", n: "Up / down", lo: -0.5, hi: 0.5, d: 0, f: function (v) { return Math.round(v * 100) + " %" } },
-                                                 { k: "r", n: picCol.modelData.k === "needle" ? "Rotation (start point)" : "Rotation", lo: -180, hi: 180, d: 0, f: function (v) { return Math.round(v) + "°" } }] : []
-                            UiSlider { tip: H.tip("picplace")
-                                required property var modelData
-                                width: picCol.width; label: modelData.n
-                                readonly property real cur: picCol.v(modelData.k, modelData.d)
-                                value: (cur - modelData.lo) / (modelData.hi - modelData.lo); valueText: modelData.f(cur)
-                                function at(x) { var r = modelData.lo + x * (modelData.hi - modelData.lo); return modelData.k === "r" ? Math.round(r) : Math.round(r * 100) / 100 }
-                                onMoved: (x) => picCol.setP(modelData.k, at(x), true)
-                                onReleased: (x) => { var a = at(x); picCol.setP(modelData.k, Math.abs(a - modelData.d) < 0.011 ? "" : a, false) } }
-                        }
                         UiChoice { tip: H.tip("picplace"); visible: picCol.has && picCol.modelData.k === "ring"; label: "Ring layer"; width: picCol.width
                                    options: [{ k: "", n: "Over the needle" }, { k: "under", n: "Under the needle" }]
                                    current: picCol.v("under", 0) ? "under" : ""; onPicked: (k) => picCol.setP("under", k === "under" ? true : "", false) }
-                        UiButton { visible: picCol.has && Object.keys((ins.cl().pics || {})[picCol.modelData.k] || {}).filter(function (k) { return k !== "name" }).length > 0; label: "Put it back as it was"; tip: H.tip("picplace")
-                                   onClicked: { var all = JSON.parse(JSON.stringify(ins.cl().pics || {})), nm = (all[picCol.modelData.k] || {}).name
-                                                if (nm) all[picCol.modelData.k] = { name: nm }; else delete all[picCol.modelData.k]   // keeps the name
-                                                ins.setCl("pics", Object.keys(all).length ? all : "") } }
                     }
                 }
                 Text { visible: !picSec.roundDial; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; text: "Face, needle and ring pictures are for the round dial (Gauge type: Round). The pattern picture works on any face." }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; text: "Each picture's size, place and turn: Move tab > Picture positions." }       // S3v
                 Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; text: "Pictures come from " + Studio.libraryRoot + " (faces, needles, rings, patterns). Each folder has a README on making your own." }
             }
             UiSection {
@@ -1703,8 +1896,8 @@ Rectangle {
                            valueText: Math.round((ins.cl().zc_intensity !== undefined ? Number(ins.cl().zc_intensity) : 1) * 100) + " %"
                            onMoved: (v) => ins.tryProps = { cluster: M.with1(ins.cl(), "zc_intensity", Math.round(v * 40) / 20) }
                            onReleased: (v) => { var x = Math.round(v * 40) / 20; ins.tryProps = null; ins.setCl("zc_intensity", Math.abs(x - 1) < 0.01 ? "" : x) } }
-                // S3u: everything in the scene at once (each item keeps its own place inside it)
-                PlaceSliders { insp: ins; slotKey: "scene"; title: "Position and size (everything)" }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "Where everything sits (the whole scene and each part): Move tab > Model scene." }       // S3v
             }
             // one section for each of Model, Ground, Edging, Prop 1, Prop 2, FX 1 and FX 2; each can be stacked up to 5 times
             Repeater {
@@ -1777,19 +1970,6 @@ Rectangle {
                         ins.put({ fx: f })
                     }
                 }
-            }
-            UiSection {
-                id: csizeSec
-                title: "Content size"
-                tip: H.tip("contentsize")
-                shown: ins.isTab("shape") && ins.item !== null && ins.type !== "shape"
-                note: Math.round((ins.fxOf(ins.item).cscale !== undefined && ins.fxOf(ins.item).cscale !== "" ? Number(ins.fxOf(ins.item).cscale) : 1) * 100) + " %"
-                // S3e: the drawing's size inside the card (the card stays; a hard edge cuts off what reaches past it)
-                UiSlider { label: "Content size"; tip: H.tip("contentsize")
-                           readonly property real cs: { var v = ins.fxOf(ins.item).cscale; return v !== undefined && v !== null && v !== "" ? Number(v) : 1 }
-                           value: (cs - 0.5) / 1.5; valueText: Math.round(cs * 100) + " %"
-                           onMoved: (v) => ins.tryProps = { fx: M.with1(ins.fxOf(ins.item), "cscale", Math.round((0.5 + v * 1.5) * 100) / 100) }
-                           onReleased: (v) => { ins.tryProps = null; var c = Math.round((0.5 + v * 1.5) * 100) / 100; ins.setFx("cscale", Math.abs(c - 1) < 0.015 ? "" : c) } }
             }
             UiSection {
                 id: cornerSec
@@ -2017,72 +2197,6 @@ Rectangle {
                 CardPart { key: "cshim"; opts: M.cardSweeps; tip: H.tip("cardsweep"); open: cshimSec.open }
             }
             UiSection {
-                id: ctiltSec
-                // S3v: 3D tilt for every item (not only the card), always around its centre: two sliders, up to
-                // practically edge-on. Not for the app window (apps can't lean with it).
-                title: "3D tilt"
-                tip: H.tip("cardtilt")
-                shown: ins.isTab("shape") && ins.type !== "carplay"
-                readonly property var ang: ins.item ? Tilt.angles(ins.item) : [0, 0]
-                note: ang[0] === 0 && ang[1] === 0 ? "Off" : Math.round(ang[0]) + "° / " + Math.round(ang[1]) + "°"
-                Repeater {
-                    model: [{ k: "tiltlr", i: 0, n: "Turn left / right" }, { k: "tiltud", i: 1, n: "Tilt up / down" }]
-                    Row {
-                        id: trow
-                        required property var modelData
-                        width: parent ? parent.width : 280
-                        spacing: S.sp1
-                        readonly property real now: ctiltSec.ang[modelData.i]
-                        // the other angle as it is now, so an older theme's tilt is kept when this one changes
-                        function both(v) { var o = {}; o.tiltlr = modelData.i === 0 ? v : ctiltSec.ang[0]; o.tiltud = modelData.i === 1 ? v : ctiltSec.ang[1]; return o }
-                        function fxWith(v) {
-                            var f = M.with1(M.with1(ins.fxOf(ins.item), "tiltlr", both(v).tiltlr), "tiltud", both(v).tiltud)
-                            delete f.ctilt; delete f.ctiltdeg
-                            return f
-                        }
-                        function save(v) {
-                            v = Math.round(Math.max(-Tilt.MAX, Math.min(Tilt.MAX, v)))
-                            var f = fxWith(v)
-                            if (f.tiltlr === 0) delete f.tiltlr
-                            if (f.tiltud === 0) delete f.tiltud
-                            var p = { fx: f }
-                            var c = ins.cl()                          // an older theme's gauge or button tilt: now in the item's own
-                            if (c && (c.tilt !== undefined || c.tiltdeg !== undefined || c.btilt !== undefined || c.btiltdeg !== undefined)) {
-                                c = JSON.parse(JSON.stringify(c)); delete c.tilt; delete c.tiltdeg; delete c.btilt; delete c.btiltdeg
-                                p.cluster = c
-                            }
-                            ins.put(p)
-                        }
-                        UiSlider {
-                            width: parent.width - 2 * (S.ctrlH + S.sp1)
-                            label: trow.modelData.n; tip: H.tip("cardtilt")
-                            value: (trow.now + Tilt.MAX) / (2 * Tilt.MAX)
-                            valueText: Math.round(trow.now) + "°"
-                            function at(x) { var v = Math.round(-Tilt.MAX + x * 2 * Tilt.MAX); return Math.abs(v) <= 1 ? 0 : v }   // a little catch at straight
-                            onMoved: (x) => ins.tryProps = { fx: trow.fxWith(at(x)) }
-                            onReleased: (x) => { ins.tryProps = null; trow.save(at(x)) }
-                        }
-                        UiButton { anchors.bottom: parent.bottom; width: S.ctrlH; icon: "\u2212"; tip: "One degree less"; onClicked: trow.save(trow.now - 1) }
-                        UiButton { anchors.bottom: parent.bottom; width: S.ctrlH; icon: "+"; tip: "One degree more"; onClicked: trow.save(trow.now + 1) }
-                    }
-                }
-                UiButton {
-                    visible: ctiltSec.ang[0] !== 0 || ctiltSec.ang[1] !== 0
-                    label: "Straight again"; tip: H.tip("cardtilt")
-                    onClicked: trowReset()
-                    function trowReset() {
-                        var f = M.with1(M.with1(ins.fxOf(ins.item), "tiltlr", ""), "tiltud", "")
-                        delete f.ctilt; delete f.ctiltdeg
-                        var p = { fx: f }, c = ins.cl()
-                        if (c && (c.tilt !== undefined || c.tiltdeg !== undefined || c.btilt !== undefined || c.btiltdeg !== undefined)) {
-                            c = JSON.parse(JSON.stringify(c)); delete c.tilt; delete c.tiltdeg; delete c.btilt; delete c.btiltdeg
-                            p.cluster = c
-                        }
-                        ins.put(p)
-                    }
-                }
-            }
-            UiSection {
                 id: cpicSec
                 title: "Picture"
                 tip: H.tip("picplace")
@@ -2091,6 +2205,7 @@ Rectangle {
                 // S3g: a picture filling the card's shape, kept in proportion
                 PicturePicker {
                     id: cardPic
+                    keys: ["a"]                   // S3v: its size, place and turn are in the Move tab
                     width: parent.width; label: "Card picture"
                     readonly property var cp: ins.item ? (ins.fxOf(ins.item).cardpic || null) : null
                     name: cp ? (cp.name || cp.pic || "") : ""
