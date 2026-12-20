@@ -7,6 +7,7 @@ import QtQuick.Window
 // in pixels - everything is a fraction of this item.
 Item {
     id: win
+    objectName: "fdc2Screen"          // S3v: pop-outs (sub menus, the apps tray) open on this, the theme's whole screen
     clip: true
     // FDC2 Studio canvas: allowEditor false = the car's own view (no editor taps), previewOnly true =
     // no mode chimes and no second cluster window
@@ -234,7 +235,19 @@ Item {
             model: Layouts.freeWidgets.length
             delegate: WidgetHost {
                 required property int index
-                readonly property var d: Layouts.freeWidgets[index] || ({ type: "speed", x: 0, y: 0, w: 0, h: 0, z: 0 })
+                // S3v: the item's settings change only when ITS settings change. Layouts.changed fires for any edit
+                // anywhere, and a new copy for every item made every item on the screen rebuild and redraw (the lag
+                // when editing a theme with many items).
+                property var d: Layouts.freeWidgets[index] || ({ type: "speed", x: 0, y: 0, w: 0, h: 0, z: 0 })   // until refresh() takes over
+                property string dKey: ""
+                function refresh() {
+                    var n = Layouts.freeWidgets[index] || ({ type: "speed", x: 0, y: 0, w: 0, h: 0, z: 0 })
+                    var k = JSON.stringify(n)
+                    if (k !== dKey) { dKey = k; d = n }
+                }
+                Connections { target: Layouts; function onChanged() { refresh() } }
+                onIndexChanged: refresh()
+                Component.onCompleted: refresh()
                 // FDC2 Studio: the item being dragged is drawn where the mouse has it (Studio.liveRect), at full speed;
                 // the layout itself only changes when the mouse is let go
                 readonly property bool liveOn: typeof Studio !== "undefined" && Studio.liveId !== "" && Studio.liveId === d.id

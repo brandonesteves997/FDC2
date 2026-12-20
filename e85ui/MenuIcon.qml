@@ -123,6 +123,7 @@ Canvas {
         case "unit":     line([4, 18, 10, 6, 14, 14]); line([14, 14, 20, 6]); line([4, 20, 20, 20]); break
         case "window":   line([4, 20, 4, 8, 14, 4, 20, 8, 20, 20, 4, 20]); line([4, 14, 20, 14]); break
         case "plus":     line([12, 4, 12, 20]); line([4, 12, 20, 12]); break
+        case "search":   ring(10, 10, 6); line([14.5, 14.5, 20, 20]); break                // S3v: the apps tray search box
         case "trash":    line([5, 7, 19, 7]); poly([7, 7, 8, 20, 16, 20, 17, 7]); line([10, 4, 14, 4]); line([10, 11, 10, 16]); line([14, 11, 14, 16]); break
         case "up":       line([6, 15, 12, 8, 18, 15]); break
         case "down":     line([6, 9, 12, 16, 18, 9]); break

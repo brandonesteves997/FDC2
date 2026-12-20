@@ -305,6 +305,8 @@ WidgetBase {
     }
 
     Canvas {
+        readonly property string colourKeyNow: zc.colourKey      // a colour changed: draw again
+        onColourKeyNowChanged: requestPaint()
         id: cv
         anchors.fill: parent
         onPaint: {
@@ -420,6 +422,8 @@ WidgetBase {
         }
         // while holding: a ring filling round the finger (from 1 s, so a normal tap shows nothing)
         Canvas {
+            readonly property string colourKeyNow: zc.colourKey      // a colour changed: draw again
+            onColourKeyNowChanged: requestPaint()
             id: holdRing
             width: 64; height: 64
             x: parent.sx - 32; y: parent.sy - 32

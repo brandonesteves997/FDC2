@@ -9,6 +9,8 @@ import "GaugeLayers.js" as GL
 //   needles/<type>.svg or needles/default.svg  replaces the built-in needle + hub
 WidgetBase {
     id: g
+    // every colour the gauge draws with, in one string: each canvas below redraws when any of them changes
+    readonly property string gaugeColourKey: ["" + patDefault, "" + patColor, "" + artNumColour, "" + artFrom, "" + artTo, "" + markColor, "" + segRed, "" + patColor2, "" + patSun, "" + glowColor, "" + mainColor, "" + needleColor, "" + tickColor, "" + hubColor, "" + labelColor, "" + valueColor, "" + shLow, "" + shMidC, "" + shHighC, "" + shFlashC, "" + accent, "" + needle, "" + dialText, "" + textColor, "" + dimText, "" + dimColor, "" + redZone, "" + warningZone, "" + scaleMarks, "" + infill, "" + needleHub, "" + gaugeLabels, "" + warnColor].join("|")
 
     readonly property var specs: ({
         "rpm":      { label: "RPM",      unit: "rpm", min: 0,  max: 7200, red: 6500, low: -1,   dec: 0, stale: "none" },
@@ -865,6 +867,8 @@ WidgetBase {
         transform: Translate { x: g.bodyX; y: g.bodyY }
         visible: g.dialOverlay && g.pTexture === "scan"       // S3g: only when there are scan lines to show
         Canvas {                          // scan lines (S3: inside the element's own outline)
+            readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+            onColourKeyNowChanged: requestPaint()
             id: scanCv
             anchors.fill: parent
             visible: g.pTexture === "scan"
@@ -883,6 +887,8 @@ WidgetBase {
         }
     }
     Canvas {                          // face pattern (its own layer: over everything or behind the dial)
+        readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+        onColourKeyNowChanged: requestPaint()
         id: pcv1
         anchors.fill: parent
         transform: Translate { x: g.bodyX; y: g.bodyY }   // S3g: tilts with the gauge
@@ -902,6 +908,8 @@ WidgetBase {
         Connections { target: g; function onPBgChanged() { pcv1.requestPaint() } function onPatColorChanged() { pcv1.requestPaint() } function onPBgFitChanged() { pcv1.requestPaint() } function onPBgAmtChanged() { pcv1.requestPaint() } function onMirrorXChanged() { pcv1.requestPaint() } function onMirrorYChanged() { pcv1.requestPaint() } function onBgShapeChanged() { pcv1.requestPaint() } }
     }
     Canvas {                          // glass sheen (depth soft / rich), S3: inside the element's outline, only on shaped faces
+        readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+        onColourKeyNowChanged: requestPaint()
         id: sheenCv
         anchors.fill: parent
         transform: Translate { x: g.bodyX; y: g.bodyY }
@@ -980,6 +988,8 @@ WidgetBase {
         visible: g.pGlass !== "off"
         transform: Translate { x: g.bodyX; y: g.bodyY }
         Canvas {                                      // glass reflection, S3: inside the element's own outline
+            readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+            onColourKeyNowChanged: requestPaint()
             id: glassCv
             visible: g.pGlass !== "off"
             anchors.fill: parent
@@ -1061,6 +1071,8 @@ WidgetBase {
         }
         }
         Canvas {                                      // the outline as a white mask for the sweep
+            readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+            onColourKeyNowChanged: requestPaint()
             id: faceMaskCv
             anchors.fill: parent
             visible: g.shimClip
@@ -1377,6 +1389,8 @@ WidgetBase {
             }
             // what does not move: the empty bar, the danger zone, marks and numbers, the extra marker
             Canvas {
+                readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                onColourKeyNowChanged: requestPaint()
                 id: baTrack
                 anchors.fill: parent
                 readonly property string key: [g.barShape, g.barUp, width, height, g.limKey, g.segKey, g.pBarTrack, g.pBarMarks,
@@ -1421,6 +1435,8 @@ WidgetBase {
             }
             // what moves: the lit part (and the hairline's marker)
             Canvas {
+                readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                onColourKeyNowChanged: requestPaint()
                 id: baFill
                 anchors.fill: parent
                 opacity: g.flash
@@ -1535,6 +1551,8 @@ WidgetBase {
                 }
 
                 Canvas {                      // S3g: the dial centre filled with your own gradient (Style tab > Dial centre gradient)
+                    readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                    onColourKeyNowChanged: requestPaint()
                     id: faceGradCv
                     anchors.fill: parent
                     readonly property var fg: g.cl.face_grad || null
@@ -1558,6 +1576,8 @@ WidgetBase {
                     onWidthChanged: requestPaint()
                 }
                 Canvas {                      // lit dial face: lighter in the middle, dark rim, inner shadow under the bezel
+                    readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                    onColourKeyNowChanged: requestPaint()
                     id: pcv3
                     anchors.fill: parent
                     visible: g.dialSrc === "" && g.lit3d && !faceGradCv.visible
@@ -1586,6 +1606,8 @@ WidgetBase {
                     z: g.lz("pattern") < g.lz("gauge") ? -1 : 50       // S3k: the face pattern below or above the dial drawing
                     visible: g.dialSrc === "" && g.pBg !== "plain"
                     Canvas {
+                        readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                        onColourKeyNowChanged: requestPaint()
                         id: pcv4
                         anchors.fill: parent
                         onPaint: {
@@ -1611,6 +1633,8 @@ WidgetBase {
                     }
                 }
                 Canvas {                      // chrome bezel (depth soft / rich)
+                    readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                    onColourKeyNowChanged: requestPaint()
                     id: pcv5
                     anchors.fill: parent
                     visible: g.pBezel !== "none" && g.lit3d
@@ -1695,6 +1719,8 @@ WidgetBase {
                     }
                 }
                 Canvas {                      // "Big numbers + red wedge": the red zone as a solid block (VW / Audi look)
+                    readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                    onColourKeyNowChanged: requestPaint()
                     id: pcv6
                     anchors.fill: parent
                     visible: g.dialSrc === "" && g.pScale === "wedge" && g.spec.red >= 0
@@ -1749,6 +1775,8 @@ WidgetBase {
                 }
 
                 Canvas {                      // built-in needle (shape from the "needle" part, glow from the "glow" part)
+                    readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                    onColourKeyNowChanged: requestPaint()
                     id: needleCv
                     visible: g.needleSrc === ""
                     anchors.fill: parent
@@ -1832,6 +1860,8 @@ WidgetBase {
                                  Translate { x: g.pv("ring", "x", 0) * ringImg.width; y: g.pv("ring", "y", 0) * ringImg.height } ]
                 }
                 Canvas {                      // domed hub cap (depth soft / rich)
+                    readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                    onColourKeyNowChanged: requestPaint()
                     id: pcv7
                     visible: g.needleSrc === "" && g.lit3d
                     anchors.centerIn: parent
@@ -1884,6 +1914,8 @@ WidgetBase {
                     color: g.labelColor
                 }
                 Canvas {                      // glass glare across the top of the dial (depth rich)
+                    readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                    onColourKeyNowChanged: requestPaint()
                     anchors.fill: parent
                     visible: g.rich
                     onPaint: {
@@ -1900,6 +1932,8 @@ WidgetBase {
                     onWidthChanged: requestPaint()
                 }
                 Canvas {                      // screen texture part
+                    readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                    onColourKeyNowChanged: requestPaint()
                     anchors.fill: parent
                     visible: g.pTexture === "scan"
                     onPaint: {
@@ -1923,6 +1957,8 @@ WidgetBase {
             id: arcRoot
             readonly property real d: Math.min(width, height)
             Canvas {
+                readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                onColourKeyNowChanged: requestPaint()
                 id: cv
                 anchors.centerIn: parent
                 width: arcRoot.d; height: arcRoot.d
@@ -2049,6 +2085,8 @@ WidgetBase {
                 color: g.valueColor
             }
             Canvas {
+                readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                onColourKeyNowChanged: requestPaint()
                 id: scv
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 height: parent.height * 0.62
@@ -2139,6 +2177,8 @@ WidgetBase {
             readonly property bool mirror: g.cfg.type === "rpm"
             readonly property real wR: Math.min(width * 0.42, height * 0.78)     // the scale's radius (as wcv draws it)
             Canvas {
+                readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                onColourKeyNowChanged: requestPaint()
                 id: wcv
                 anchors.fill: parent
                 onPaint: {
@@ -2256,6 +2296,8 @@ WidgetBase {
         Item {
             id: stRoot
             Canvas {
+                readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                onColourKeyNowChanged: requestPaint()
                 id: stcv
                 anchors.fill: parent
                 onPaint: {
@@ -2444,6 +2486,8 @@ WidgetBase {
         Item {
             id: tRoot
             Canvas {
+                readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                onColourKeyNowChanged: requestPaint()
                 id: tcv
                 anchors.fill: parent
                 onPaint: {
@@ -2690,7 +2734,7 @@ WidgetBase {
             Rectangle {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 height: Math.max(1, parent.height * 0.06)
-                color: g.tickColor
+                color: g.mainColor                   // the rule: the Colours tab's needle colour
             }
         }
     }
@@ -2722,6 +2766,8 @@ WidgetBase {
                 smooth: true
             }
             Canvas {                                          // S3k: the scale numbers, drawn (they used to be painted into the face)
+                readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                onColourKeyNowChanged: requestPaint()
                 id: artNums
                 visible: g.artNumsOn
                 anchors.centerIn: parent
@@ -2743,6 +2789,8 @@ WidgetBase {
                 }
             }
             Canvas {
+                readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                onColourKeyNowChanged: requestPaint()
                 id: arcMask
                 visible: aRoot.hasArc
                 anchors.centerIn: parent
@@ -2829,6 +2877,8 @@ WidgetBase {
             readonly property real redF: g.spec.red > 0 ? Math.max(0, Math.min(1, (g.spec.red - g.spec.min) / (g.maxV - g.spec.min))) : 1.01
             // everything that does not move: bezel, face, scale, numbers, redline
             Canvas {
+                readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                onColourKeyNowChanged: requestPaint()
                 id: vFace
                 anchors.centerIn: parent
                 width: vRoot.d; height: vRoot.d
@@ -2932,6 +2982,8 @@ WidgetBase {
             }
             // the moving part: lit ring / blocks / progressive arc and the needle
             Canvas {
+                readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                onColourKeyNowChanged: requestPaint()
                 id: vLive
                 anchors.centerIn: parent
                 width: vRoot.d; height: vRoot.d
@@ -3054,6 +3106,8 @@ WidgetBase {
                 smooth: true
             }
             Canvas {                                          // S3k: the scale numbers, drawn
+                readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                onColourKeyNowChanged: requestPaint()
                 id: shapeNums
                 anchors.centerIn: parent
                 width: faceImg.width; height: faceImg.height
@@ -3083,6 +3137,8 @@ WidgetBase {
                 }
             }
             Canvas {
+                readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
+                onColourKeyNowChanged: requestPaint()
                 id: litMask
                 anchors.centerIn: parent
                 width: faceImg.width; height: faceImg.height

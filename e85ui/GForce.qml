@@ -81,6 +81,8 @@ WidgetBase {
             Rectangle { anchors.centerIn: parent; width: parent.width; height: Math.max(1, gf.d * 0.004); rotation: 45; color: Qt.rgba(gf.accent.r, gf.accent.g, gf.accent.b, 0.18) }
             Rectangle { anchors.centerIn: parent; width: parent.width; height: Math.max(1, gf.d * 0.004); rotation: -45; color: Qt.rgba(gf.accent.r, gf.accent.g, gf.accent.b, 0.18) }
             Canvas {                                    // the sweep: a wedge that fades behind the arm
+                readonly property string colourKeyNow: gf.colourKey      // a colour changed: draw again
+                onColourKeyNowChanged: requestPaint()
                 id: sweepCv
                 anchors.fill: parent
                 onPaint: {

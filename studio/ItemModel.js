@@ -89,10 +89,14 @@ var parts = [
     { id: "ctl_buttons", type: "controls", cat: "controls", n: "Buttons", h: "A tray of buttons: roof, windows, volume, climate, camera, Android, apps ... pick them in Style",
       kw: "buttons button tray controls roof window volume mute brightness climate fan ac camera android back home recent full screen apps favourites launcher",
       cluster: { group: "android", variant: "full", look: "oem", buttons: ["aback", "ahome", "afull"] } },
-    // S3v: one button that opens a menu of every app on the device
-    { id: "ctl_allapps", type: "controls", cat: "controls", n: "All apps", h: "One button: a menu with every app on the device, tap one to open it",
-      kw: "apps all apps tray drawer launcher menu list android",
-      cluster: { group: "android", variant: "full", look: "glass", buttons: ["alist"] } }
+    // S3v: the apps tray: every app on the device, in the theme's button look. Always showing in its own space, or
+    // one button that opens it out like a sub menu (Style tab > Apps tray)
+    { id: "ctl_allapps", type: "controls", cat: "controls", n: "Apps tray", h: "Every app on the device in its own space, in your button look",
+      kw: "apps all apps tray drawer launcher grid list android",
+      cluster: { group: "android", variant: "full", look: "glass", tray: true, at_mode: "grid" } },
+    { id: "ctl_appsbutton", type: "controls", cat: "controls", n: "Apps button", h: "One button: the apps tray opens out from it like a sub menu",
+      kw: "apps all apps tray drawer launcher menu button android",
+      cluster: { group: "android", variant: "full", look: "glass", tray: true, at_mode: "button" } }
 ]
 // S3: plain shapes (a card on its own, no gauge in it), one card each in the Shapes group
 var shapeParts = []
@@ -354,6 +358,7 @@ function nameIn(list, k, d) { for (var i = 0; i < list.length; ++i) if (list[i].
 function itemName(o) {
     if (!o) return ""
     var cl = o.cluster || {}
+    if (o.type === "controls" && cl.tray === true) return cl.at_mode === "button" ? "Apps button" : "Apps tray"     // S3v
     if (o.type === "controls" && cl.buttons && cl.buttons.length) return "Buttons"      // S3o: a tray of its own buttons
     if (o.type === "controls") return (cl.group === "camera" ? "Camera button" : cl.group === "android" ? "Android buttons"
                                        : ((cl.group || "roof") === "apps" ? "App buttons" : nameIn(ctlGroups, cl.group || "roof", "Roof") + " controls"))
@@ -777,7 +782,7 @@ var otherTexts = {
     obc: { text: "Trip numbers", dimText: "Trip headings" },
     roof: { accent: "Pressed button", text: "Button names", dimText: "Status line" },
     volume: { accent: "Volume bar", dialText: "Volume number", track: "Empty bar" },
-    controls: { accent: "Active button", text: "Button names", track: "Slider track", dimText: "Fader ticks" },
+    controls: { accent: "Active button", text: "Button names", track: "Slider track", dimText: "Fader ticks (apps tray: search hint)", trayBg: "Apps tray background" },
     carplay: { accent: "Icon and frame" },
     zcar: { solidPaint: "Paint", solidRoof: "Soft top", solidWheels: "Wheels", solidTyres: "Tyres", solidBrakes: "Brakes", solidGlass: "Glass", solidInterior: "Interior", solidSeats: "Seats", solidTrim: "Trim and grille", solidChrome: "Chrome", solidExhaust: "Exhaust", solidMirrors: "Mirror strip", carLines: "Model lines", carRoof: "Roof lines", carWheels: "Wheel lines", carGlass: "Glass lines", carPaint: "Edging stripe",
             roadMarks: "Road lines", carHighlight: "Scan line", carFault: "Brake glow", carHeadlights: "Headlights",
@@ -863,7 +868,8 @@ function colourRoles(o, models) {
         case "laptimer": keys = ["accent", "dialText", "dimText"]; break
         case "gear": keys = ["dialText", "dimText", "redZone"]; break
         case "dtc": keys = ["accent", "dialText", "dimText", "redZone"]; break
-        case "controls": keys = cl.look === "retro" ? ["accent", "text", "track", "dimText"] : ["accent", "text", "track"]; break
+        case "controls": keys = cl.look === "retro" ? ["accent", "text", "track", "dimText"] : ["accent", "text", "track"]
+                         if (cl.tray === true) keys = keys.concat(["dimText", "trayBg"]).filter(function (x, i, a) { return a.indexOf(x) === i }); break
         case "carplay": keys = ["accent"]; break
         case "zcar": keys = zcarColourKeys(cl, models); break
         case "lamps": keys = cl.show === "lit" ? [] : ["lampOff"]; break
@@ -897,6 +903,7 @@ function colourGroup(k, type) {
     case "accent": return "accent"
     case "lampOff": return "lamps"
     case "visLow": case "visMid": case "visHigh": case "visFloor": case "visFill": return "vis"
+    case "trayBg": return "card"
     }
     return type === "zcar" ? "model" : "other"
 }

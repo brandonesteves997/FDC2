@@ -45,8 +45,8 @@ WidgetBase {
     Component.onCompleted: if (bstart !== "none") startAnim.restart()
     onBstartChanged: if (bstart !== "none") startAnim.restart(); else startT = 1
     // the plate's corner rounding, for the effects drawn over it
-    function plateR(w, h) {
-        var m = Math.min(w, h)
+    function plateR(w, h, lk) {
+        var m = Math.min(w, h), look = lk || c.look
         return look === "glass" ? m / 2 : look === "pill" ? h / 2 : look === "neon" ? m * 0.16 : look === "retro" ? m * 0.1 : m * 0.08
     }
 
@@ -63,10 +63,12 @@ WidgetBase {
     readonly property var appKeys: { var a = []; for (var i = 1; i <= Math.max(1, Math.min(8, Number(cl.appCount || 4))); ++i) a.push("app" + i); return a }
     readonly property bool favMode: (cl.appShow || "last") === "fav"
     property string holdKey: ""            // a favourite held: Change / Remove showing on it
-    function isApp(k) { return k.indexOf("app") === 0 && k.length <= 5 && k !== "apps" }
+    function isApp(k) { return (k.indexOf("app") === 0 && k.length <= 5 && k !== "apps") || isPkg(k) }
+    function isPkg(k) { return k.indexOf("pkg:") === 0 }          // S3v: an apps tray tile: "pkg:<package>"
     function appSlot(k) { return parseInt(k.substring(3)) - 1 }
     // the app a button shows ({} = none yet)
     function appOf(k) {
+        if (isPkg(k)) return trayAppOf(k.substring(4))
         if (typeof Apps === "undefined" || !Apps.available) return ({})
         var i = appSlot(k)
         if (!favMode) return Apps.recentApps[i] || ({})
@@ -76,6 +78,68 @@ WidgetBase {
         var a = Apps.appByPkg(f.pkg)
         return a.pkg ? a : f
     }
+    // ---------------------------------------------------------------- S3v: the apps tray (cluster tray: true)
+    // Every app on the device, as buttons in this tray's look (or plain icons). at_mode grid: they fill the item's own
+    // space, scrolling; button: one button that opens them out like a sub menu (at_side, at_pw / at_ph = its size as a
+    // part of the screen, at_dist / at_shift in buttons). at_icons buttons | plain, at_names, at_letters, at_search,
+    // at_recent (the last at_recentn apps first), at_tile (a tile's size, x the item's smaller side), at_cols (0 = as
+    // many as fit), at_gap (x a tile). Settings: Studio Style tab > Apps tray, Move and size tab > Apps tray layout.
+    readonly property bool isTray: cl.tray === true
+    function at(k, d) { var v = cl["at_" + k]; return v === undefined || v === "" || v === null ? d : v }
+    function atN(k, d) { var v = Number(at(k, d)); return isNaN(v) ? d : v }
+    readonly property bool trayGrid: isTray && at("mode", "grid") === "grid"
+    readonly property bool trayPlain: at("icons", "buttons") === "plain"
+    property bool trayOpen: false
+    readonly property bool trayShown: isTray && (trayGrid || trayOpen || studioShow || cfg.previewMenu === true)
+    // in the FDC2 Studio (no device apps): a pretend set, so the tray can be styled
+    readonly property var demoApps: [
+        { pkg: "demo.maps", label: "Maps", glyph: "nav" }, { pkg: "demo.music", label: "Music", glyph: "music" },
+        { pkg: "demo.phone", label: "Phone", glyph: "phone" }, { pkg: "demo.messages", label: "Messages", glyph: "msg" },
+        { pkg: "demo.camera", label: "Camera", glyph: "camera" }, { pkg: "demo.settings", label: "Settings", glyph: "fan" },
+        { pkg: "demo.radio", label: "Radio", glyph: "speaker" }, { pkg: "demo.weather", label: "Weather", glyph: "sun" },
+        { pkg: "demo.waze", label: "Waze", glyph: "nav" }, { pkg: "demo.podcasts", label: "Podcasts", glyph: "music" },
+        { pkg: "demo.files", label: "Files", glyph: "obc" }, { pkg: "demo.browser", label: "Browser", glyph: "widgets" },
+        { pkg: "demo.youtube", label: "YouTube", glyph: "carplay" }, { pkg: "demo.gallery", label: "Gallery", glyph: "camera" },
+        { pkg: "demo.clock", label: "Clock", glyph: "clock" }, { pkg: "demo.store", label: "Play Store", glyph: "plus" } ]
+    readonly property bool realApps: typeof Apps !== "undefined" && Apps.available && Apps.apps.length > 0
+    readonly property var trayAll: {
+        var a = realApps ? Apps.apps.slice() : demoApps.slice()
+        a.sort(function (x, y) { return String(x.label).toLowerCase() < String(y.label).toLowerCase() ? -1 : 1 })
+        return a
+    }
+    function trayAppOf(pkg) {
+        if (realApps) { var a = Apps.appByPkg(pkg); if (a && a.pkg) return a }
+        for (var i = 0; i < demoApps.length; ++i) if (demoApps[i].pkg === pkg) return demoApps[i]
+        return ({ pkg: pkg, label: pkg })
+    }
+    property string trayLetter: ""
+    property string trayQuery: ""
+    readonly property var trayLetters: {
+        var l = []
+        for (var i = 0; i < trayAll.length; ++i) { var ch = String(trayAll[i].label).charAt(0).toUpperCase(); if (ch !== "" && l.indexOf(ch) < 0) l.push(ch) }
+        return l
+    }
+    // what the tray shows: the recent ones first (when nothing is filtered), then every app (A to Z)
+    readonly property var trayKeys: {
+        var q = trayQuery.toLowerCase(), out = []
+        var list = trayAll.filter(function (a) {
+            var n = String(a.label)
+            return (c.trayLetter === "" || n.charAt(0).toUpperCase() === c.trayLetter) && (q === "" || n.toLowerCase().indexOf(q) >= 0)
+        })
+        if (at("recent", true) && trayLetter === "" && q === "") {
+            var rec = realApps ? (Apps.recentApps || []) : demoApps.slice(0, 3), nr = Math.max(0, Math.min(12, atN("recentn", 4)))
+            for (var i = 0; i < rec.length && out.length < nr; ++i) if (rec[i] && rec[i].pkg) out.push("pkg:" + rec[i].pkg)
+        }
+        for (var j = 0; j < list.length; ++j) { var key = "pkg:" + list[j].pkg; if (out.indexOf(key) < 0) out.push(key) }
+        return out
+    }
+    function trayLaunch(k) {
+        var ap = appOf(k)
+        trayOpen = false; trayLetter = ""; trayQuery = ""
+        if (realApps && ap.pkg) Apps.openInBox(ap)
+    }
+    onTrayOpenChanged: if (trayOpen) idle.restart()
+
     readonly property var mainKey: ({ roof: "rtoggle", window: "wtoggle", volume: "vvol", bright: "bri", climate: "ctemp", camera: "cam", android: "aback", apps: "app1" })
     readonly property var groupIcon: ({ roof: "roof", window: "window", volume: "speaker", bright: "sun", climate: "fan", camera: "camera", android: "home", apps: "carplay" })
     readonly property var groupName: ({ roof: "ROOF", window: "WINDOWS", volume: "VOLUME", bright: "BRIGHTNESS", climate: "CLIMATE", camera: "CAMERA", android: "ANDROID", apps: "APPS" })
@@ -89,6 +153,7 @@ WidgetBase {
         return own.length ? own : (fullKeys[group] || []).slice()
     }
     readonly property var keys: {
+        if (isTray) return trayGrid ? [] : ["atray"]                 // S3v: the apps tray draws its own grid
         if (showFull) return setKeys
         // S3g: a single button can be any button (cl.button); the set's main action by default
         if (variant === "single" && cl.button && knownKeys.indexOf(cl.button) >= 0) return [cl.button]
@@ -117,6 +182,7 @@ WidgetBase {
         case "aexit": return "exithu"
         case "afull": return "fullscr"
         case "alist": return "widgets"
+        case "atray": return cl.at_icon || "widgets"
         case "menu": return groupIcon[group]
         case "close": return "close"
         }
@@ -151,9 +217,11 @@ WidgetBase {
         case "aexit": return "HEAD UNIT"
         case "afull": return "FULL SCREEN"
         case "alist": return "ALL APPS"
+        case "atray": return cl.at_label !== undefined ? String(cl.at_label) : "APPS"
         case "menu": return (cl.buttons && cl.buttons.length) ? "MENU" : groupName[group]
         case "close": return "CLOSE"
         }
+        if (isPkg(k)) return at("names", true) ? String(appOf(k).label || "") : ""
         if (isApp(k)) { var a = appOf(k); return a.label ? String(a.label).toUpperCase() : (favMode ? "ADD APP" : "") }
         return ""
     }
@@ -220,7 +288,9 @@ WidgetBase {
         case "aexit": android("exit"); break
         case "afull": android("full"); break
         case "alist": if (typeof Apps !== "undefined" && Apps.available) Apps.requestAppsMenu(); break     // S3v
+        case "atray": trayOpen = !trayOpen; trayLetter = ""; trayQuery = ""; break
         default:
+            if (isPkg(k)) { trayLaunch(k); break }
             if (isApp(k)) {
                 if (holdKey !== "") { holdKey = ""; return }
                 var ap = appOf(k)
@@ -250,8 +320,8 @@ WidgetBase {
     function touch() { idle.restart() }
     Timer {
         id: idle
-        interval: 6000
-        onTriggered: { c.slider = ""; if (c.variant === "menu") c.menuOpen = false }
+        interval: c.trayOpen ? 20000 : 6000          // the apps tray stays open longer: there is more to read
+        onTriggered: { c.slider = ""; if (c.variant === "menu") c.menuOpen = false; c.trayOpen = false }
     }
     onVariantChanged: { menuOpen = false; slider = "" }
     onGroupChanged: { menuOpen = false; slider = "" }
@@ -270,22 +340,26 @@ WidgetBase {
         property string k: ""
         property int idx: -1                   // its place in the tray (the dock grows the touched one)
         property real valueNow: -1
+        property string lk: c.look             // S3v: its look (an apps tray of plain icons draws its tiles "minimal")
+        property bool ownLab: false            // S3v: its name at its own size (apps tray tiles), not the tray's shared size
         readonly property bool on: c.isOn(k) || c.slider === k
         readonly property bool down: ma.pressed
         readonly property bool hot: down || on || (c.cfg.hot === true && c.keys.length > 0 && c.keys[0] === k)     // hot: colour-picker preview shows the lit state
-        readonly property color fg: (c.look === "minimal" || c.look === "neon") ? (hot ? c.accent : c.textColor) : (hot ? Theme.onAccent : c.textColor)
+        readonly property color fg: (b.lk === "minimal" || b.lk === "neon") ? (hot ? c.accent : c.textColor) : (hot ? Theme.onAccent : c.textColor)
         readonly property string valueText: c.isSlider(k) ? c.sTxt(k) : ""
-        readonly property string shown: (c.previewMenu && c.menuLayout !== "list") ? ""      // sub menu thumbnails: icons only
-                                        : c.look === "glass" ? valueText : (valueText !== "" ? c.label(k) + "  " + valueText : c.label(k))
+        readonly property string shown: c.isPkg(k) ? c.label(k)                     // S3v: an apps tray tile: its name (if names are on)
+                                        : (c.previewMenu && c.menuLayout !== "list") ? ""      // sub menu thumbnails: icons only
+                                        : b.lk === "glass" ? valueText : (valueText !== "" ? c.label(k) + "  " + valueText : c.label(k))
         // S3u: icon beside the name only when the button is wide enough for both (a tall pill keeps them stacked)
         readonly property bool wide: width > height * 1.9
         // S3u: every button's name is drawn at one size: the size the longest name fits at
-        readonly property real labW: wide ? width - height * 0.5 - height * 0.32 - height * 0.18 - height * 0.3 : width * (c.look === "tile" ? 0.7 : 0.88)
+        readonly property real labW: wide ? width - height * 0.5 - height * 0.32 - height * 0.18 - height * 0.3 : width * (b.lk === "tile" ? 0.7 : 0.88)
         readonly property real labH: wide ? height * 0.6 : height * 0.22
         TextMetrics { id: tm; font.bold: true; font.pixelSize: 100; text: b.shown }
         readonly property real fitPx: b.shown === "" ? 0 : Math.max(0.5, Math.min(labH, Math.max(0, labW) * 100 / Math.max(1, tm.advanceWidth)))
-        onFitPxChanged: c.noteLab(b, fitPx)
-        Component.onDestruction: c.noteLab(b, 0)
+        onFitPxChanged: if (!ownLab) c.noteLab(b, fitPx)
+        Component.onDestruction: if (!ownLab) c.noteLab(b, 0)
+        readonly property real labNow: ownLab ? fitPx : c.labPx
         // S3p: start-up (one after another) and 3D tilt
         readonly property real st: c.bstart === "none" ? 1 : Math.max(0, Math.min(1, c.startT * (1 + 0.3 * Math.max(0, c.keys.length - 1)) - 0.3 * Math.max(0, idx)))
         opacity: (c.isApp(k) && !c.favMode && !app.pkg && typeof Apps !== "undefined" && Apps.available ? 0.4 : 1) * (c.bstart === "pop" || c.bstart === "cascade" || c.bstart === "fade" ? st : 1)
@@ -293,10 +367,10 @@ WidgetBase {
             Translate { y: c.bstart === "cascade" ? (1 - b.st) * b.height * 0.5 : 0 },
             Scale { origin.x: b.width / 2; origin.y: b.height / 2; xScale: c.bstart === "pop" ? 0.3 + 0.7 * b.st : 1; yScale: xScale }
         ]
-        readonly property real pr: c.plateR(width, height)
-        readonly property bool plated: c.look !== "minimal"
+        readonly property real pr: c.plateR(width, height, b.lk)
+        readonly property bool plated: b.lk !== "minimal"
         // S3u: card-shaped plates (OEM, tiles) draw their glow, glass and finish on the shape itself, not on a box round it
-        readonly property bool shaped: c.look === "oem" || c.look === "tile"
+        readonly property bool shaped: b.lk === "oem" || b.lk === "tile"
         Item {                                 // S3p: glow round the button
             visible: c.bglow !== "off" && b.plated && !b.shaped
             anchors.fill: parent
@@ -328,9 +402,9 @@ WidgetBase {
             anchors.fill: parent
             sourceComponent: Item {
                 ShapeCard {
-                    visible: c.look === "oem" || c.look === "tile"
+                    visible: b.lk === "oem" || b.lk === "tile"
                     anchors.fill: parent
-                    shape: c.look === "tile" ? (c.cl.tileShape || "pod") : "notch"     // S3o: tiles take any card shape
+                    shape: b.lk === "tile" ? (c.cl.tileShape || "pod") : "notch"     // S3o: tiles take any card shape
                     fill: b.hot ? c.accent : Theme.button
                     glowColour: c.accent
                     patColour: Qt.rgba(1, 1, 1, 0.07)
@@ -347,7 +421,7 @@ WidgetBase {
             }
         }
         Rectangle {                          // S3o: tile: a bar in the accent colour while the button is on
-            visible: c.look === "tile" && b.on && !b.down
+            visible: b.lk === "tile" && b.on && !b.down
             width: parent.width * 0.4; height: Math.max(2, parent.height * 0.06)
             anchors.horizontalCenter: parent.horizontalCenter
             y: parent.height * 0.84
@@ -355,7 +429,7 @@ WidgetBase {
             color: c.accent
         }
         Item {                                // S3o: neon: a glowing outline in the accent colour, dark inside
-            visible: c.look === "neon"
+            visible: b.lk === "neon"
             anchors.fill: parent
             readonly property real rr: Math.min(width, height) * 0.16
             Rectangle { anchors.fill: parent; anchors.margins: -4; radius: parent.rr + 4; color: "transparent"; border.color: c.accent; border.width: 2; opacity: b.hot ? 0.35 : 0.15 }
@@ -364,18 +438,18 @@ WidgetBase {
                         border.color: c.accent; border.width: Math.max(1.5, Math.min(width, height) * 0.03) }
         }
         Rectangle {                           // S3o: minimal: nothing but a soft glow behind the icon when lit
-            visible: c.look === "minimal" && b.hot
+            visible: b.lk === "minimal" && b.hot
             width: Math.min(parent.width, parent.height) * 0.8; height: width; radius: width / 2
             anchors.centerIn: parent
             color: Qt.rgba(c.accent.r, c.accent.g, c.accent.b, 0.22)
         }
         Rectangle {
-            visible: c.look === "glass" || c.look === "pill" || c.look === "retro"
+            visible: b.lk === "glass" || b.lk === "pill" || b.lk === "retro"
             anchors.fill: parent
-            radius: c.look === "glass" ? Math.min(width, height) / 2 : (c.look === "pill" ? height / 2 : Math.min(width, height) * 0.1)
+            radius: b.lk === "glass" ? Math.min(width, height) / 2 : (b.lk === "pill" ? height / 2 : Math.min(width, height) * 0.1)
             color: b.hot ? c.accent : Theme.button
-            border.color: c.look === "retro" ? c.textColor : (b.hot ? Qt.lighter(c.accent, 1.3) : Theme.outline)
-            border.width: c.look === "retro" ? Math.max(2, Math.min(width, height) * 0.05) : (c.look === "glass" && b.on ? 3 : 1)
+            border.color: b.lk === "retro" ? c.textColor : (b.hot ? Qt.lighter(c.accent, 1.3) : Theme.outline)
+            border.width: b.lk === "retro" ? Math.max(2, Math.min(width, height) * 0.05) : (b.lk === "glass" && b.on ? 3 : 1)
         }
         Item {                                 // S3p: surface finish, glass reflection and rim, over the plate
             visible: b.plated && !b.shaped
@@ -416,7 +490,7 @@ WidgetBase {
                 }
             }
             Rectangle {                        // rim (card-shaped plates draw theirs on the shape)
-                visible: c.brim !== "none" && c.look !== "oem" && c.look !== "tile"
+                visible: c.brim !== "none" && b.lk !== "oem" && b.lk !== "tile"
                 anchors.fill: parent; anchors.margins: c.brim === "double" ? -3 : 0
                 radius: b.pr + (c.brim === "double" ? 3 : 0)
                 color: "transparent"
@@ -437,14 +511,14 @@ WidgetBase {
         readonly property bool appIcon: !!(app.icon)
         Item {
             id: ico
-            readonly property bool txt: b.shown !== "" && c.labPx >= 6.5
+            readonly property bool txt: b.shown !== "" && b.labNow >= 6.5
             width: b.wide ? parent.height * 0.5 : Math.min(parent.width, parent.height) * (txt ? 0.42 : 0.5); height: width
             x: b.wide ? parent.height * 0.32 : (parent.width - width) / 2
             y: b.wide ? (parent.height - height) / 2 : (txt ? parent.height * 0.12 : (parent.height - height) / 2)
             Loader {
                 id: icoL
                 anchors.fill: parent
-                sourceComponent: MenuIcon { name: c.icon(b.k) || ""; color: b.fg; lineW: 2.4 }
+                sourceComponent: MenuIcon { name: (b.app.glyph || c.icon(b.k)) || ""; color: b.fg; lineW: 2.4 }
                 visible: !b.appIcon
             }
             Image {
@@ -458,14 +532,14 @@ WidgetBase {
             Connections { target: remake; function onTriggered() { icoL.active = false; icoL.active = true } }
         }
         FitText {
-            visible: b.shown !== "" && c.labPx >= 6.5          // S3u: too narrow for the names: icons only (all alike)
+            visible: b.shown !== "" && b.labNow >= 6.5          // S3u: too narrow for the names: icons only (all alike)
             x: b.wide ? ico.x + ico.width + parent.height * 0.18 : (parent.width - b.labW) / 2
             y: b.wide ? parent.height * 0.2 : ico.y + ico.height + parent.height * 0.03
             width: b.labW
             height: b.labH
             horizontalAlignment: b.wide ? Text.AlignLeft : Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            font.pixelSize: c.labPx > 0 ? Math.min(c.labPx, Math.max(6, height)) : Math.max(8, height)
+            font.pixelSize: b.labNow > 0 ? Math.min(b.labNow, Math.max(6, height)) : Math.max(8, height)
             font.bold: true
             color: b.fg
             text: b.shown
@@ -479,7 +553,7 @@ WidgetBase {
             // S3n: hold a favourite app button: Change / Remove. S3v: holding an empty favourite picks its app; holding
             // a last-apps button opens the All apps menu
             onPressAndHold: {
-                if (!c.isApp(b.k) || typeof Apps === "undefined" || !Apps.available) return
+                if (!c.isApp(b.k) || c.isPkg(b.k) || typeof Apps === "undefined" || !Apps.available) return
                 if (c.favMode && b.app.pkg) c.holdKey = b.k
                 else if (c.favMode) Apps.requestFavourite(c.cfg.id || "", c.appSlot(b.k))
                 else Apps.requestAppsMenu()
@@ -665,7 +739,7 @@ WidgetBase {
     }
     Item {
         id: pop
-        parent: c.previewMenu ? c : (c.Window.window ? c.Window.window.contentItem : c)
+        parent: c.previewMenu ? c : c.screenRoot
         anchors.fill: c.previewMenu ? c : undefined
         z: 90000
         visible: c.pt > 0.01 && c.variant === "menu"
@@ -680,7 +754,7 @@ WidgetBase {
                 bx = L === "ring" ? W / 2 - bw / 2 : W * 0.04; by = H / 2 - bh / 2
             } else {
                 W = parent ? parent.width : 0; H = parent ? parent.height : 0
-                var p0 = gridBox.mapToItem(null, 0, 0), p1 = gridBox.mapToItem(null, gridBox.width, gridBox.height)
+                var p0 = gridBox.mapToItem(pop, 0, 0), p1 = gridBox.mapToItem(pop, gridBox.width, gridBox.height)
                 bx = Math.min(p0.x, p1.x); by = Math.min(p0.y, p1.y); bw = Math.abs(p1.x - p0.x); bh = Math.abs(p1.y - p0.y)
             }
             var sz = c.previewMenu ? H * (L === "line" ? 0.24 : 0.2) : Math.max(24, Math.min(bw, bh) * c.msub("msub_size", 1))
@@ -793,6 +867,179 @@ WidgetBase {
                       font.bold: true; color: c.textColor; text: c.label(c.slider) + "   " + c.sTxt(c.slider) }
             Fader { x: height * 0.15; y: parent.height * 0.42; width: parent.width - x * 2; height: parent.height * 0.5
                     value: c.sVal(c.slider); onMoved: (v) => c.sSet(c.slider, v) }
+        }
+    }
+
+    // ---------------------------------------------------------------- S3v: the apps tray's panel and its pop-out
+    // S3v: the theme's whole screen (HeadUnitScreen), so a pop-out opens on the screen it belongs to: in the FDC2
+    // Studio that is the canvas, drawn at the canvas's scale, not the Studio's own window
+    readonly property Item screenRoot: {
+        var p = c.parent
+        while (p) { if (p.objectName === "fdc2Screen") return p; p = p.parent }
+        return c.Window.window ? c.Window.window.contentItem : c
+    }
+    readonly property color trayBg: pc("trayBg", Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.94))
+    component TrayPanel: Item {
+        id: tp
+        property bool popped: false                  // the pop-out (with its own background and CLOSE)
+        readonly property real u: Math.max(1, Math.min(width, height))
+        readonly property real pad: popped ? u * 0.04 : 0
+        readonly property real headH: Math.max(18, u * c.atN("head", 0.1))
+        readonly property bool showSearch: c.at("search", false) === true
+        readonly property bool showLetters: c.at("letters", true) === true
+        readonly property real gap0: c.atN("gap", 0.12)
+        readonly property real gridW: width - 2 * pad
+        readonly property int cols: {
+            var n = Math.round(c.atN("cols", 0))
+            if (n > 0) return n
+            var t = Math.max(28, tp.u * c.atN("tile", 0.26))
+            return Math.max(1, Math.floor((gridW + t * gap0) / (t * (1 + gap0))))
+        }
+        readonly property real tile: (gridW - (cols - 1) * 0) / cols        // a cell; the button sits inside with the gap round it
+        Rectangle {                                   // the pop-out's own background
+            visible: tp.popped || c.at("bg", false) === true
+            anchors.fill: parent
+            radius: tp.u * 0.04
+            color: c.trayBg
+            border.color: Qt.rgba(c.accent.r, c.accent.g, c.accent.b, 0.7); border.width: Math.max(1, tp.u * 0.006)
+        }
+        Column {
+            id: head
+            x: tp.pad; y: tp.pad; width: tp.gridW
+            spacing: tp.headH * 0.2
+            Item {                                    // search box (and CLOSE on the pop-out)
+                visible: tp.showSearch || tp.popped
+                width: parent.width; height: tp.headH
+                Rectangle {
+                    visible: tp.showSearch
+                    width: parent.width - (tp.popped ? closeB.width + tp.headH * 0.3 : 0); height: parent.height
+                    radius: height / 2
+                    color: Qt.rgba(c.dimColor.r, c.dimColor.g, c.dimColor.b, 0.55); border.color: q.activeFocus ? c.accent : Theme.outline
+                    MenuIcon { x: parent.height * 0.25; y: parent.height * 0.2; width: parent.height * 0.6; height: width; name: "search"; color: c.dimText; lineW: 2 }
+                    TextInput {
+                        id: q
+                        x: parent.height; width: parent.width - x - parent.height * 0.4; height: parent.height
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: c.textColor; font.pixelSize: parent.height * 0.48
+                        clip: true
+                        text: c.trayQuery
+                        onTextEdited: { c.trayQuery = text; c.trayLetter = ""; c.touch() }
+                        Text { visible: q.text === ""; anchors.verticalCenter: parent.verticalCenter; text: "Search apps"
+                               color: c.dimText; font.pixelSize: q.font.pixelSize }
+                    }
+                }
+                Rectangle {
+                    id: closeB
+                    visible: tp.popped
+                    anchors.right: parent.right
+                    width: parent.height * 2.6; height: parent.height; radius: height * 0.2
+                    color: c.accent
+                    FitText { anchors.fill: parent; anchors.margins: parent.height * 0.22; horizontalAlignment: Text.AlignHCenter
+                              text: "CLOSE"; font.bold: true; color: Theme.onAccent }
+                    MouseArea { anchors.fill: parent; onClicked: { c.trayOpen = false; c.trayLetter = ""; c.trayQuery = "" } }
+                }
+            }
+            Flickable {                               // the letter row (swipe it sideways when there are many)
+                visible: tp.showLetters && c.trayLetters.length > 1
+                width: parent.width; height: tp.headH
+                contentWidth: lr.width; clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Row {
+                    id: lr
+                    spacing: tp.headH * 0.15
+                    Repeater {
+                        model: [""].concat(c.trayLetters)
+                        delegate: Rectangle {
+                            required property string modelData
+                            readonly property bool on: c.trayLetter === modelData
+                            width: modelData === "" ? tp.headH * 1.7 : tp.headH; height: tp.headH; radius: height * 0.22
+                            color: on ? c.accent : Qt.rgba(c.dimColor.r, c.dimColor.g, c.dimColor.b, 0.55)
+                            FitText { anchors.fill: parent; anchors.margins: parent.height * 0.24; horizontalAlignment: Text.AlignHCenter
+                                      text: modelData === "" ? "ALL" : modelData; font.bold: true; color: parent.on ? Theme.onAccent : c.textColor }
+                            MouseArea { anchors.fill: parent; onClicked: { c.trayLetter = modelData; c.trayQuery = ""; c.touch() } }
+                        }
+                    }
+                }
+            }
+        }
+        GridView {
+            id: gv
+            x: tp.pad; y: head.y + (head.childrenRect.height > 0 ? head.height + tp.headH * 0.25 : 0)
+            width: tp.gridW; height: tp.height - y - tp.pad
+            clip: true
+            cellWidth: tp.tile; cellHeight: tp.tile
+            boundsBehavior: Flickable.StopAtBounds
+            model: c.trayKeys
+            cacheBuffer: Math.max(0, tp.tile * 2)
+            onMovementStarted: c.touch()
+            delegate: Item {
+                required property string modelData
+                width: gv.cellWidth; height: gv.cellHeight
+                Btn {
+                    readonly property real m: gv.cellWidth * c.atN("gap", 0.12) / 2
+                    x: m; y: m; width: parent.width - 2 * m; height: parent.height - 2 * m
+                    k: parent.modelData
+                    lk: c.trayPlain ? "minimal" : c.look
+                    ownLab: true
+                }
+            }
+        }
+        Text {
+            visible: c.trayKeys.length === 0
+            anchors.centerIn: gv
+            text: c.trayQuery !== "" ? "No app called \"" + c.trayQuery + "\"" : "No apps"
+            color: c.dimText; font.pixelSize: tp.headH * 0.5
+        }
+    }
+    TrayPanel {                                       // always showing: the tray fills the item
+        visible: c.trayGrid
+        anchors.fill: parent
+    }
+    TrayPanel {                                       // the Parts gallery's thumbnail of the button version: shown open
+        visible: c.isTray && !c.trayGrid && c.cfg.previewMenu === true
+        anchors.fill: parent
+        popped: true
+    }
+    // the pop-out: from the apps button, on FDC2's top level, on the side with the most room (or the one set), its
+    // size a part of the screen
+    property real trayT: c.isTray && !c.trayGrid && (c.trayOpen || c.studioShow) && c.cfg.previewMenu !== true ? 1 : 0
+    Behavior on trayT { NumberAnimation { duration: 230; easing.type: Easing.OutCubic } }
+    Item {
+        id: trayPop
+        parent: c.screenRoot
+        anchors.fill: parent
+        z: 90001
+        visible: c.trayT > 0.01
+        MouseArea {                                   // a tap outside closes it
+            anchors.fill: parent
+            enabled: c.trayOpen
+            onClicked: { c.trayOpen = false; c.trayLetter = ""; c.trayQuery = "" }
+        }
+        readonly property var g: {
+            var vis = trayPop.visible, W = width, H = height
+            var p0 = gridBox.mapToItem(trayPop, 0, 0), p1 = gridBox.mapToItem(trayPop, gridBox.width, gridBox.height)
+            var bx = Math.min(p0.x, p1.x), by = Math.min(p0.y, p1.y), bw = Math.abs(p1.x - p0.x), bh = Math.abs(p1.y - p0.y)
+            var pw = Math.max(120, W * c.atN("pw", 0.5)), ph = Math.max(100, H * c.atN("ph", 0.62))
+            var room = { l: bx, r: W - bx - bw, u: by, d: H - by - bh }, side = "r"
+            for (var k in room) if (room[k] > room[side]) side = k
+            var forced = "" + c.at("side", "")
+            if (["r", "l", "u", "d"].indexOf(forced) >= 0) side = forced
+            var gap = Math.min(bw, bh) * 0.15, ox = bx + bw / 2, oy = by + bh / 2
+            var x = side === "r" ? bx + bw + gap : side === "l" ? bx - gap - pw : ox - pw / 2
+            var y = side === "d" ? by + bh + gap : side === "u" ? by - gap - ph : oy - ph / 2
+            var unit = Math.min(bw, bh), dist = c.atN("dist", 0) * unit, along = c.atN("shift", 0) * unit
+            var dv = ({ r: [1, 0], l: [-1, 0], d: [0, 1], u: [0, -1] })[side], horiz = side === "l" || side === "r"
+            x += dv[0] * dist + (horiz ? 0 : along); y += dv[1] * dist + (horiz ? along : 0)
+            x = Math.max(0, Math.min(W - pw, x)); y = Math.max(0, Math.min(H - ph, y))
+            return { x: x, y: y, w: pw, h: ph, ox: ox, oy: oy }
+        }
+        TrayPanel {
+            popped: true
+            x: trayPop.g.x; y: trayPop.g.y; width: trayPop.g.w; height: trayPop.g.h
+            opacity: c.trayT
+            transform: Scale { origin.x: trayPop.g.ox - trayPop.g.x; origin.y: trayPop.g.oy - trayPop.g.y
+                               xScale: 0.4 + 0.6 * c.trayT; yScale: xScale }
+            MouseArea { anchors.fill: parent; z: -1; onPressed: (m) => { m.accepted = false; c.touch() } }
         }
     }
 }

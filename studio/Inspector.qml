@@ -48,8 +48,9 @@ Rectangle {
     readonly property bool adjSmooth: item !== null && item.shapeadj !== undefined && item.shapeadj !== null && item.shapeadj.smooth === true
     function adjWith(pts) { var a = { pts: pts }; if (adjSmooth) a.smooth = true; return a }
     // S3v: the canvas shows a Buttons item's sub menu open while its sub menu settings are open (Move or Style tab)
-    readonly property bool menuEditing: item !== null && type === "controls" && (cl().variant || "full") === "menu"
-                                        && ((curTab === "layout" && subMenuSec.open) || (curTab === "style" && ctlAnimSec.open))
+    readonly property bool menuEditing: item !== null && type === "controls" && (((cl().variant || "full") === "menu"
+                                        && ((curTab === "layout" && subMenuSec.open) || (curTab === "style" && ctlAnimSec.open)))
+                                        || (cl().tray === true && cl().at_mode === "button" && ((curTab === "layout" && traySizeSec.open) || (curTab === "style" && trayStyleSec.open))))
     Binding { target: Studio; property: "showMenuFor"; value: ins.menuEditing ? ins.itemId : "" }
     // S3v: a shape point being dragged (Card tab or on screen). Only the dots and the outline follow the pointer on
     // every move; the item's own preview (the whole panel and the card drawn again) catches up 5 times a second, and
@@ -402,6 +403,7 @@ Rectangle {
         if (k === "shMid") return "#FFB020"
         if (k === "shHigh") return "#FF3030"
         if (k === "shFlash") return Theme.redZone
+        if (k === "trayBg") return Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.94)     // S3v: the apps tray's background
         if (k === "visLow") return "#00E5FF"                   // S3v: the visualiser's standard neon run
         if (k === "visMid") return "#7C4DFF"
         if (k === "visHigh") return "#FF2D95"
@@ -1019,6 +1021,55 @@ Rectangle {
             }
             // S3v: a Buttons item's sub menu: where it opens and how big its buttons are. The canvas shows it open
             // while this (or the Style tab's Sub menu) is open.
+            UiSection {
+                id: traySizeSec
+                title: "Apps tray layout"
+                tip: H.tip("apptraylayout")
+                shown: ins.isTab("layout") && ins.type === "controls" && ins.cl().tray === true
+                readonly property bool popOut: (ins.cl().at_mode || "grid") === "button"
+                function v(k, d) { var x = ins.cl()["at_" + k]; return x !== undefined && x !== "" && !isNaN(Number(x)) ? Number(x) : d }
+                note: popOut ? Math.round(v("pw", 0.5) * 100) + " x " + Math.round(v("ph", 0.62) * 100) + " %" : (v("cols", 0) > 0 ? v("cols", 0) + " across" : "")
+                UiChoice { tip: H.tip("apptraylayout"); label: "Opens to"; width: parent.width; visible: traySizeSec.popOut
+                           options: [{ k: "", n: "Most room" }, { k: "r", n: "Right" }, { k: "l", n: "Left" }, { k: "u", n: "Up" }, { k: "d", n: "Down" }]
+                           current: "" + (ins.cl().at_side || ""); onPicked: (k) => ins.setCl("at_side", k) }
+                Repeater {
+                    model: [{ k: "at_tile", n: "App size", lo: 0.08, hi: 0.8, d: 0.26, st: 0.01, pop: false, f: function (v) { return Math.round(v * 100) + " % of the tray" } },
+                            { k: "at_cols", n: "Apps across", lo: 0, hi: 12, d: 0, st: 1, pop: false, f: function (v) { return v === 0 ? "As many as fit" : "" + Math.round(v) } },
+                            { k: "at_gap", n: "Gap between apps", lo: 0, hi: 0.6, d: 0.12, st: 0.01, pop: false, f: function (v) { return Math.round(v * 100) + " % of an app" } },
+                            { k: "at_head", n: "Letters and search size", lo: 0.05, hi: 0.25, d: 0.1, st: 0.005, pop: false, f: function (v) { return Math.round(v * 100) + " % of the tray" } },
+                            { k: "at_pw", n: "Pop-out width", lo: 0.15, hi: 1, d: 0.5, st: 0.01, pop: true, f: function (v) { return Math.round(v * 100) + " % of the screen" } },
+                            { k: "at_ph", n: "Pop-out height", lo: 0.15, hi: 1, d: 0.62, st: 0.01, pop: true, f: function (v) { return Math.round(v * 100) + " % of the screen" } },
+                            { k: "at_dist", n: "Distance from the button", lo: -6, hi: 10, d: 0, st: 0.05, pop: true, f: function (v) { return (v >= 0 ? "+" : "") + v.toFixed(2) + " buttons" } },
+                            { k: "at_shift", n: "Slide along", lo: -10, hi: 10, d: 0, st: 0.05, pop: true, f: function (v) { return (v >= 0 ? "+" : "") + v.toFixed(2) + " buttons" } },
+                            { k: "at_recentn", n: "Recent apps shown first", lo: 0, hi: 12, d: 4, st: 1, pop: false, f: function (v) { return "" + Math.round(v) } }]
+                    Row {
+                        id: tsRow
+                        required property var modelData
+                        visible: !modelData.pop || traySizeSec.popOut
+                        width: traySizeSec.width - 24; spacing: S.sp1
+                        readonly property real now: traySizeSec.v(modelData.k.slice(3), modelData.d)
+                        function save(x) { var m = modelData; x = Math.round(Math.max(m.lo, Math.min(m.hi, x)) / m.st) * m.st; x = Math.round(x * 1000) / 1000
+                                           ins.setCl(m.k, Math.abs(x - m.d) < m.st / 2 ? "" : x) }
+                        UiSlider {
+                            width: parent.width - 2 * (S.ctrlH + S.sp1)
+                            label: tsRow.modelData.n; tip: H.tip("apptraylayout")
+                            value: (tsRow.now - tsRow.modelData.lo) / (tsRow.modelData.hi - tsRow.modelData.lo)
+                            valueText: tsRow.modelData.f(tsRow.now)
+                            function at(x) { var m = tsRow.modelData; return Math.round((m.lo + x * (m.hi - m.lo)) / m.st) * m.st }
+                            onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), tsRow.modelData.k, at(x)) }
+                            onReleased: (x) => { ins.tryProps = null; tsRow.save(at(x)) }
+                        }
+                        UiButton { anchors.bottom: parent.bottom; width: S.ctrlH; icon: "\u2212"; tip: "One step less"; onClicked: tsRow.save(tsRow.now - tsRow.modelData.st) }
+                        UiButton { anchors.bottom: parent.bottom; width: S.ctrlH; icon: "+"; tip: "One step more"; onClicked: tsRow.save(tsRow.now + tsRow.modelData.st) }
+                    }
+                }
+                UiButton { label: "Back to the standard layout"; tip: H.tip("apptraylayout")
+                           readonly property var ks: ["at_side", "at_tile", "at_cols", "at_gap", "at_head", "at_pw", "at_ph", "at_dist", "at_shift", "at_recentn"]
+                           visible: ks.some(function (k) { return ins.cl()[k] !== undefined && ins.cl()[k] !== "" })
+                           onClicked: { var c = M.copy(ins.cl()); ks.forEach(function (k) { delete c[k] }); ins.put({ cluster: c }) } }
+                Text { width: traySizeSec.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; visible: traySizeSec.popOut
+                       text: "The canvas shows the tray open while this is open." }
+            }
             UiSection {
                 id: subMenuSec
                 title: "Sub menu"
@@ -1911,10 +1962,42 @@ Rectangle {
             // ================================================================ ITEM: controls
             // S3p: the Buttons item, in fold-out sections like the gauges (each shows its value on the right). The
             // effects (glow, glass, finish, rim, tilt, start-up) are set for the whole tray and drawn on every button.
+            // ---- S3v: the apps tray (a Buttons item with cluster tray: true; e85ui/Controls.qml) ----
+            UiSection {
+                id: trayStyleSec
+                title: "Apps tray"
+                tip: H.tip("apptray")
+                shown: ins.isTab("style") && ins.type === "controls" && ins.cl().tray === true
+                open: true
+                function at(k, d) { var v = ins.cl()["at_" + k]; return v === undefined || v === "" || v === null ? d : v }
+                function set(k, v) { ins.setCl("at_" + k, v) }
+                note: (at("mode", "grid") === "grid" ? "Always showing" : "Opens from a button") + ", " + (at("icons", "buttons") === "plain" ? "plain icons" : "button look")
+                UiSegment { tip: H.tip("apptray"); width: parent.width
+                            options: [{ k: "grid", n: "Always showing" }, { k: "button", n: "Opens from a button" }]
+                            current: trayStyleSec.at("mode", "grid"); onPicked: (k) => trayStyleSec.set("mode", k) }
+                UiDropdown { tip: H.tip("apptray"); label: "App icons"; width: parent.width
+                             options: [{ k: "buttons", n: "In the button look (Look below)" }, { k: "plain", n: "Plain icons" }]
+                             current: trayStyleSec.at("icons", "buttons"); onPicked: (k) => trayStyleSec.set("icons", k === "buttons" ? "" : k) }
+                UiSwitch { tip: H.tip("apptray"); label: "App names"; checked: trayStyleSec.at("names", true) === true; onToggled: (on) => trayStyleSec.set("names", on ? "" : false) }
+                UiSwitch { tip: H.tip("apptray"); label: "Letter row (A, B, C ...)"; checked: trayStyleSec.at("letters", true) === true; onToggled: (on) => trayStyleSec.set("letters", on ? "" : false) }
+                UiSwitch { tip: H.tip("apptray"); label: "Search box"; checked: trayStyleSec.at("search", false) === true; onToggled: (on) => trayStyleSec.set("search", on ? true : "") }
+                UiSwitch { tip: H.tip("apptray"); label: "Recent apps first"; checked: trayStyleSec.at("recent", true) === true; onToggled: (on) => trayStyleSec.set("recent", on ? "" : false) }
+                UiSwitch { tip: H.tip("apptray"); label: "Background behind the tray"; visible: trayStyleSec.at("mode", "grid") === "grid"
+                           hint: "The pop-out always has one; its colour is in the Colours tab"
+                           checked: trayStyleSec.at("bg", false) === true; onToggled: (on) => trayStyleSec.set("bg", on ? true : "") }
+                Column {
+                    visible: trayStyleSec.at("mode", "grid") === "button"
+                    width: parent.width; spacing: S.sp1
+                    UiField { id: trayLab; tip: H.tip("apptray"); label: "Button name (empty: icon only)"; width: parent.width; text: "" + trayStyleSec.at("label", "APPS")
+                              onDone: trayStyleSec.set("label", trayLab.text === "APPS" ? "" : trayLab.text) }
+                }
+                Text { width: trayStyleSec.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "The Studio shows pretend apps; the car shows its own. How the buttons look (style, glow, glass, finish, rim) is in the sections below, the same as any Buttons item. Sizes and where it opens: Move and size tab > Apps tray layout." }
+            }
             UiSection {
                 id: ctlGroupSec
                 title: "Group"; tip: H.tip("controlsitem")
-                shown: ins.isTab("style") && ins.type === "controls"
+                shown: ins.isTab("style") && ins.type === "controls" && ins.cl().tray !== true
                 note: M.nameIn(M.ctlGroups, ins.cl().group || "roof", "Roof")
                 UiTiles { tip: H.tip("controlsitem"); columns: 3
                           options: !(ctlGroupSec.open && ins.type === "controls") ? [] : M.ctlGroups.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(M.with1(ins.bcl(), "buttons", ""), "group", g.k) }) } })
@@ -1924,7 +2007,7 @@ Rectangle {
             UiSection {
                 id: ctlTypeSec
                 title: "Button type"; tip: H.tip("controlsitem")
-                shown: ins.isTab("style") && ins.type === "controls"
+                shown: ins.isTab("style") && ins.type === "controls" && ins.cl().tray !== true
                 note: M.nameIn(M.ctlVariants, ins.cl().variant || "full", "Full set")
                 UiTiles { tip: H.tip("controlsitem"); columns: 3
                           options: !(ctlTypeSec.open && ins.type === "controls") ? [] : M.ctlVariants.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "variant", g.k) }) } })
@@ -1933,7 +2016,7 @@ Rectangle {
             UiSection {
                 id: ctlBtnSec
                 title: "Buttons"; tip: H.tip("btnsetup")
-                shown: ins.isTab("style") && ins.type === "controls"
+                shown: ins.isTab("style") && ins.type === "controls" && ins.cl().tray !== true
                 note: (ins.cl().variant || "full") === "single" ? M.nameIn(M.ctlAllButtons(), ins.cl().button || ((M.ctlButtons[ins.cl().group || "roof"] || [{ k: "" }])[0].k), "")
                                                               : btnSetup.list.length + (btnSetup.list.length === 1 ? " button" : " buttons")
                 UiDropdown { tip: H.tip("controlsitem"); visible: (ins.cl().variant || "full") === "single"; label: "Button shown"; width: parent.width
@@ -1980,7 +2063,7 @@ Rectangle {
             UiSection {
                 id: ctlAppSec
                 title: "App buttons show"; tip: H.tip("appbuttons")
-                shown: ins.isTab("style") && ins.type === "controls"
+                shown: ins.isTab("style") && ins.type === "controls" && ins.cl().tray !== true
                        && M.ctlButtonsNow(ins.cl()).concat([ins.cl().button || ""]).some(function (k) { return /^app[1-8]$/.test(k) })
                 note: M.nameIn(M.appShows, ins.cl().appShow || "last", "Last apps")
                 UiTiles { tip: H.tip("appbuttons"); columns: 2
@@ -1990,7 +2073,7 @@ Rectangle {
             UiSection {
                 id: ctlLaySec
                 title: "Layout"; tip: H.tip("traylayout")
-                shown: ins.isTab("style") && ins.type === "controls" && (ins.cl().variant || "full") === "full"
+                shown: ins.isTab("style") && ins.type === "controls" && ins.cl().tray !== true && (ins.cl().variant || "full") === "full"
                 note: M.nameIn(M.ctlLayouts, ins.cl().layout || "grid", "Grid")
                 UiTiles { tip: H.tip("traylayout"); columns: 3
                           options: !(ctlLaySec.open && ins.type === "controls") ? [] : M.ctlLayouts.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "layout", g.k) }) } })

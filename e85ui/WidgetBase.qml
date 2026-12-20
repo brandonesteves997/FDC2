@@ -33,6 +33,10 @@ Item {
     property color gaugeLabels: pc("gaugeLabels", Theme.gaugeLabels)
 
     // Z4 car and warning-lamp colours: the item's own set when it has one, otherwise the theme's
+    // S3v: every colour this widget can draw with, as one string: canvases redraw when it changes (a colour picked
+    // in the Studio's Colours tab, a palette, the theme or night mode)
+    readonly property string colourKey: palKey + "|" + JSON.stringify(pal) + "|" + [accent, needle, dialText, textColor, dimText, dimColor,
+        redZone, warningZone, scaleMarks, infill, needleHub, gaugeLabels, Theme.night].join("|")
     function pc(k, fallback) { return (ownColours && pal[k] !== undefined) ? pal[k] : fallback }
     readonly property color warnColor: pc("warning", Theme.warning)
     readonly property color carLines: pc("carLines", Theme.carLines)
