@@ -1,4 +1,6 @@
 #include "e85core.h"
+#include "audiospectrum.h"
+#include "visualiseritem.h"
 
 #include <QCommandLineParser>
 #include <QCoreApplication>
@@ -9,6 +11,7 @@
 #include <QJsonArray>
 #include <QFile>
 #include <QQmlContext>
+#include <QtQml/qqml.h>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QUrl>
@@ -128,6 +131,7 @@ E85Core::E85Core(const E85Options &opt)
 
     m_commands = std::make_unique<BusCommands>(m_ibus.get());
     m_audio = std::make_unique<AudioState>(m_vehicle.get(), m_config.get());
+    m_spectrum = std::make_unique<AudioSpectrum>();
     m_projection = std::make_unique<Projection>();
     m_profiles = std::make_unique<ScreenProfiles>(opt.dataDir);
     m_vehicles = std::make_unique<VehicleProfiles>(opt.dataDir);
@@ -166,7 +170,7 @@ static QVariantList sceneItems(const QString &modelsDir, const QString &kind)
             continue;
         const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
         if (o.isEmpty()) {
-            qWarning("Scene: models/%s/%s/model.json is not valid JSON", qPrintable(kind), qPrintable(folder));
+            qWarning("Scene: widgets/models/%s/%s/model.json is not valid JSON", qPrintable(kind), qPrintable(folder));
             continue;
         }
         QVariantMap m = o.toVariantMap();
@@ -191,9 +195,28 @@ static void moveInto(const QString &from, const QString &to)
 
 void E85Core::seedSceneFolders(const QString &root)
 {
-    // Everything for the 3D scene lives under <root>/models: model (what drives), ground, edging, prop and fx.
-    const QString scene = root + "/models";
+    // Everything for the 3D scene lives under <root>/widgets/models: model (what drives), ground, edging, prop and fx.
+    // S3v: models sat straight in <root>/models before the widgets folder: moved across once, the user's files too
+    const QString scene = modelsDir(root);
+    if (QFileInfo(root + "/models").isDir() && !QFileInfo::exists(scene)) {
+        QDir().mkpath(widgetsDir(root));
+        if (QDir().rename(root + "/models", scene))
+            qInfo("Scene: %s/models moved to %s", qPrintable(root), qPrintable(scene));
+    } else if (QFileInfo(root + "/models").isDir()) {             // both there: what is only in the old one goes across
+        for (const QString &kind : QDir(root + "/models").entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+            moveInto(root + "/models/" + kind, scene + "/" + kind);
+        QFile::remove(root + "/models/README.txt");
+        for (const QString &kind : QDir(root + "/models").entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+            QFile::remove(root + "/models/" + kind + "/README.txt");
+            QFile::remove(root + "/models/" + kind + "/.defaults_given");
+            QDir().rmdir(root + "/models/" + kind);
+        }
+        if (!QDir().rmdir(root + "/models"))
+            qInfo("Scene: %s/models still has files of yours: they belong in widgets/models now", qPrintable(root));
+    }
     QDir().mkpath(scene);
+    for (const QString &w : { QStringLiteral("gsensor"), QStringLiteral("visualiser") })     // the other widgets' folders
+        QDir().mkpath(widgetsDir(root) + "/" + w);
     const QStringList kinds{ "model", "ground", "edging", "prop", "fx" };
 
     // Older layouts: models straight in <root>/models, and <root>/grounds, edgings, props beside it
@@ -215,7 +238,7 @@ void E85Core::seedSceneFolders(const QString &root)
         QFile::remove(old + "/.defaults_given");
         QFile::remove(old + "/README.txt");
         if (!QDir().rmdir(old))
-            qInfo("Scene: %s still has files of yours: they now belong in models/%s", qPrintable(old), qPrintable(kinds[k + 1]));
+            qInfo("Scene: %s still has files of yours: they now belong in widgets/models/%s", qPrintable(old), qPrintable(kinds[k + 1]));
     }
     // models' own "given" list from the older layout
     if (QFileInfo::exists(scene + "/.defaults_given") && !QFileInfo::exists(scene + "/model/.defaults_given")) {
@@ -248,7 +271,7 @@ void E85Core::seedSceneFolders(const QString &root)
                 if (QFile::copy(res.filePath(name) + "/" + f, out))     // copies of built-in files are read-only: make them normal files
                     QFile::setPermissions(out, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
             }
-            qInfo("Scene: added models/%s/%s", qPrintable(kind), qPrintable(name));
+            qInfo("Scene: added widgets/models/%s/%s", qPrintable(kind), qPrintable(name));
         }
         if (changed && mark.open(QIODevice::WriteOnly | QIODevice::Truncate))
             mark.write(given.join('\n').toUtf8() + '\n');
@@ -343,6 +366,7 @@ void E85Core::publishModels(QQmlContext *ctx, const QString &modelsDir)
 
 void E85Core::publish(QQmlContext *ctx, bool editorEnabled, const QString &modelsDir)
 {
+    qmlRegisterType<VisualiserItem>("E85Vis", 1, 0, "VisualiserItem");     // S3v: the music visualiser's drawing
 #ifdef E85_QUICK3D
     qmlRegisterType<CarMesh>("E85Car3D", 1, 0, "CarMesh");
 #endif
@@ -352,13 +376,14 @@ void E85Core::publish(QQmlContext *ctx, bool editorEnabled, const QString &model
         seedArtwork(m_config->dataDir());
     }
     publishArtwork(ctx, modelsDir.isEmpty() ? m_config->dataDir() : QFileInfo(modelsDir).absolutePath());
-    publishModels(ctx, modelsDir.isEmpty() ? m_config->dataDir() + "/models" : modelsDir);
+    publishModels(ctx, modelsDir.isEmpty() ? E85Core::modelsDir(m_config->dataDir()) : modelsDir);
     ctx->setContextProperty("Power", m_power.get());
     ctx->setContextProperty("Config", m_config.get());
     ctx->setContextProperty("Theme", m_theme.get());
     ctx->setContextProperty("Layouts", m_layouts.get());
     ctx->setContextProperty("Commands", m_commands.get());
     ctx->setContextProperty("Audio", m_audio.get());
+    ctx->setContextProperty("Spectrum", m_spectrum.get());   // S3v: the music visualiser's sound
     ctx->setContextProperty("Projection", m_projection.get());
     // false in the head unit: no theme editing in the car (spec section "Head Unit runtime")
     ctx->setContextProperty("EditorEnabled", editorEnabled);
@@ -367,7 +392,7 @@ void E85Core::publish(QQmlContext *ctx, bool editorEnabled, const QString &model
     ctx->setContextProperty("Vehicles", m_vehicles.get());
     ctx->setContextProperty("Packages", m_importer.get());
     if (modelsDir.isEmpty())                       // the head unit: a theme that brings its own 3D models shows them straight away
-        QObject::connect(m_importer.get(), &ThemeImporter::modelsAdded, ctx, [this, ctx] { publishModels(ctx, m_config->dataDir() + "/models"); });
+        QObject::connect(m_importer.get(), &ThemeImporter::modelsAdded, ctx, [this, ctx] { publishModels(ctx, E85Core::modelsDir(m_config->dataDir())); });
     ctx->setContextProperty("Apps", m_apps.get());           // Android step 2 (does nothing on the desktop)
     ctx->setContextProperty("Obd", m_obd.get());
     if (modelsDir.isEmpty())

@@ -1,4 +1,4 @@
-FDC2 Studio | GROUND: WHAT IT DRIVES ON | edition 4
+FDC2 Studio | GROUND: WHAT IT DRIVES ON | edition 5
 ========================================================
 
 WHAT THIS FOLDER IS
@@ -24,7 +24,7 @@ Tie_rpm_grow, Tie_speed_spin, Tie_brake_glow, Tie_fuel_colour ... Join more than
 Tie_speed_grow+rpm_glow. The values are the car's: speed rpm throttle steer brake handbrake lights highbeam left right
 reverse roof doors doorleft doorright dsc dscoff yaw lean pitch boost coolant oil fuel sport fog cruise locked running
 night parking. The actions are: stretch grow glow show hide spin roll turn tilt lean lift slide push colour.
-(The model README, models/model, has the full tables of what each value and action does.)
+(The model README, widgets/models/model, has the full tables of what each value and action does.)
 Two Empties (Add > Empty > Plain Axes) work on the whole item:
   Scroll_<value>             what moves it along the road: Scroll_rpm makes it run with the revs. Without one it
                              moves with the road's speed.

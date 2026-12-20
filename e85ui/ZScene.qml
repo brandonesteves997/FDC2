@@ -6,7 +6,7 @@ import "SunMoon.js" as SM
 
 // The model widget's 3D scene: the Model driving along on a Ground, with an Edging down the sides, two Props
 // repeated beside the road and two FX (scan line, speed lines ...). Every item comes from the models folder
-// (models/model, ground, edging, prop, fx; see the README in each) and is drawn Solid, as an Outline or as a Mesh.
+// (widgets/models/model, ground, edging, prop, fx; see the README in each) and is drawn Solid, as an Outline or as a Mesh.
 // ZCar.qml works out the motion (speed, steering, slide, roof, brakes, camera), the drivers and the settings, and
 // draws the smoke and ground ring behind it. Every slot sits in a Placed wrapper: the sliders in the Studio move,
 // turn and resize it on the widget from the centre point (the ground under the car), and it stays put on screen
@@ -287,7 +287,7 @@ View3D {
         }
     }
 
-    // an effect (models/fx). Its model.json "motion" says how it moves by itself:
+    // an effect (widgets/models/fx). Its model.json "motion" says how it moves by itself:
     //   scroll  repeats every "length" metres along the road and scrolls with its driver (the speed lines)
     //   sweep   one copy slides from "from" to "to" at "rate" metres a second, then starts again (the scan line)
     //   none    stands still (it can still be tied to the car's values)

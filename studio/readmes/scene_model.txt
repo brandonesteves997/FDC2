@@ -1,4 +1,4 @@
-FDC2 Studio | MODEL: WHAT DRIVES ALONG | edition 8
+FDC2 Studio | MODEL: WHAT DRIVES ALONG | edition 9
 =======================================================
 
 WHAT THIS FOLDER IS
@@ -175,7 +175,7 @@ By hand, from the project folder:
 
 GOOD TO KNOW
 - Fixed colours (optional): add to its model.json  "colours": { "paint": "#b00020", "wheels": "#101010" }
-- Sharing a model is copying its folder. Copy it into the car's data folder (models/model) to use it there.
+- Sharing a model is copying its folder. Copy it into the car's data folder (widgets/models/model) to use it there.
 
 JOINTED MODELS: STANDING, RUNNING, FLYING, ROLLING
 Use this when limbs or parts must move together, or a model changes pose with speed. Iron Man works this way.
@@ -190,7 +190,7 @@ FROM A .blend TO A MODEL FOLDER (give an agent or helper the .blend and this fil
   4. Export <name>.glb and write <name>.behaviour.json beside it.
   5. Convert (Studio upload, or tools/blender/glb_to_car_mesh.py). The result is one folder:
        <name>/   model.json   the .bin parts   <name>.glb   <name>.behaviour.json
-     Put it in models/model and pick it in the Model widget. No upload is needed for a ready-made folder.
+     Put it in widgets/models/model and pick it in the Model widget. No upload is needed for a ready-made folder.
   6. Check it in Test Drive at each change of speed, going up and down, then steering and DSC.
 
 THE BEHAVIOUR FILE (axes of the .glb: +Y up, front +Z, left +X; angles in degrees [x, y, z])

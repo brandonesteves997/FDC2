@@ -6,6 +6,7 @@ import "HelpText.js" as H
 import "qrc:/E85/ZcSlots.js" as Z
 import "qrc:/E85/GaugeLayers.js" as GL
 import "qrc:/E85/Tilt.js" as Tilt
+import "qrc:/E85/VisDefaults.js" as VD
 
 // Settings panel (S2), right of the canvas.
 // With an item selected: a toolbar, a live preview, then tabs (Layout, Style, Shape, Text, Colours, Data) showing
@@ -129,7 +130,7 @@ Rectangle {
     property string tab: "layout"
     property string themeTab: "colours"
     property string openPart: ""                // Style tab: the design part whose styles are open ("" = the list)
-    readonly property bool hasStyle: gauge || type === "gforce" || type === "lamps" || type === "controls" || type === "zcar" || M.isInfoType(type) || type === "picture" || type === "line"   // S3g
+    readonly property bool hasStyle: gauge || type === "gforce" || type === "lamps" || type === "controls" || type === "zcar" || type === "visual" || M.isInfoType(type) || type === "picture" || type === "line"   // S3g
     readonly property var itemTabs: {
         if (!item) return []
         // S3v: Style first, then Move and size (every position, size, turn and tilt of the item and its parts)
@@ -401,6 +402,11 @@ Rectangle {
         if (k === "shMid") return "#FFB020"
         if (k === "shHigh") return "#FF3030"
         if (k === "shFlash") return Theme.redZone
+        if (k === "visLow") return "#00E5FF"                   // S3v: the visualiser's standard neon run
+        if (k === "visMid") return "#7C4DFF"
+        if (k === "visHigh") return "#FF2D95"
+        if (k === "visFloor") return "#4800E5FF"
+        if (k === "visFill") return "#E6000000"
         return Theme[k]
     }
     function roleColour(k) {
@@ -1056,6 +1062,130 @@ Rectangle {
                            onClicked: { var c = M.copy(ins.cl()); ["msub_side", "msub_size", "msub_gap", "msub_dist", "msub_shift"].forEach(function (k) { delete c[k] }); ins.put({ cluster: c }) } }
                 Text { width: subMenuSec.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
                        text: "The canvas shows the sub menu open while this is open. How it is laid out and how it opens: Style tab > Sub menu." }
+            }
+            // ---- S3v: the music visualiser (e85ui/Visualiser.qml, settings in VisDefaults.js) ----
+            UiSection {
+                id: visStyle
+                title: "Visualiser"
+                tip: H.tip("vis_style")
+                shown: ins.isTab("style") && ins.type === "visual"
+                open: true
+                readonly property var c: ins.type === "visual" ? ins.cl() : ({})
+                function g(k) { return VD.get(c, k) }
+                function set(k, v) { var m = M.copy(ins.cl()); if (v === VD.standard(m, k)) delete m["vz_" + k]; else m["vz_" + k] = v; ins.put({ cluster: m }) }
+                note: VD.labelOf(VD.styles, g("style")) + ", " + (g("3d") ? "3D" : "2D")
+                UiDropdown { tip: H.tip("vis_style"); label: "Style"; width: parent.width
+                             options: VD.styles.map(function (o) { return { k: o.key, n: o.label } }); current: visStyle.g("style")
+                             onPicked: (k) => { var m = M.copy(ins.cl()); m.vz_style = k; delete m.vz_var; ins.put({ cluster: m }) } }
+                UiDropdown { tip: H.tip("vis_style"); label: "Kind"; width: parent.width
+                             options: VD.variants[VD.styleOf(visStyle.c)].map(function (o) { return { k: o.key, n: o.label } }); current: visStyle.g("var")
+                             onPicked: (k) => visStyle.set("var", k) }
+                UiSegment { tip: H.tip("vis_2d3d"); width: parent.width; options: [{ k: "2d", n: "2D (flat, facing you)" }, { k: "3d", n: "3D (with depth)" }]
+                            current: visStyle.g("3d") ? "3d" : "2d"; onPicked: (k) => visStyle.set("3d", k === "3d") }
+                UiFold {
+                    label: "Effect"; tip: H.tip("vis_effect"); open: true
+                    value: "size " + Math.round(visStyle.g("size") * 100) + " %, intensity " + Math.round(visStyle.g("int") * 100) + " %"
+                    VisSlider { panel: ins; width: parent.width; key: "size"; label: "Effect size"; lo: 0.2; hi: 2.5; st: 0.05; tip: H.tip("vis_effect")
+                                fmt: function (v) { return Math.round(v * 100) + " %" } }
+                    VisSlider { panel: ins; width: parent.width; key: "depth"; label: "Depth"; lo: 0.1; hi: 3; st: 0.05; tip: H.tip("vis_effect")
+                                fmt: function (v) { return Math.round(v * 100) + " %" } }
+                    VisSlider { panel: ins; width: parent.width; key: "int"; label: "Intensity"; lo: 0.2; hi: 4; st: 0.05; tip: H.tip("vis_effect")
+                                fmt: function (v) { return Math.round(v * 100) + " %" } }
+                    VisSlider { panel: ins; width: parent.width; key: "smooth"; label: "Smoothing"; lo: 0; hi: 0.95; st: 0.05; tip: H.tip("vis_effect")
+                                fmt: function (v) { return Math.round(v * 100) + " %" } }
+                    VisSlider { panel: ins; width: parent.width; key: "count"; label: visStyle.g("style") === "sphere" ? "Lines round the ball" : "Bars across"; lo: 8; hi: 96; st: 1; tip: H.tip("vis_effect")
+                                fmt: function (v) { return "" + Math.round(v) } }
+                    VisSlider { panel: ins; width: parent.width; key: "rows"; label: "Lines back in time"; lo: 4; hi: 60; st: 1; tip: H.tip("vis_effect")
+                                visible: visStyle.g("style") === "terrain" || (visStyle.g("style") === "lines" && visStyle.g("var") === "stacked")
+                                fmt: function (v) { return "" + Math.round(v) } }
+                    VisSlider { panel: ins; width: parent.width; key: "speed"; label: "Roll speed"; lo: 0.1; hi: 3; st: 0.05; tip: H.tip("vis_effect")
+                                visible: visStyle.g("style") === "terrain" || (visStyle.g("style") === "lines" && visStyle.g("var") === "stacked")
+                                fmt: function (v) { return Math.round(v * 100) + " %" } }
+                }
+                UiFold {
+                    label: "Lines and glow"; tip: H.tip("vis_look")
+                    value: visStyle.g("lw") + " px, glow " + Math.round(visStyle.g("glow") * 100) + " %"
+                    VisSlider { panel: ins; width: parent.width; key: "lw"; label: "Line thickness"; lo: 0.5; hi: 8; st: 0.25; tip: H.tip("vis_look")
+                                fmt: function (v) { return v.toFixed(2) + " px" } }
+                    VisSlider { panel: ins; width: parent.width; key: "gap"; label: "Gap between bars"; lo: 0; hi: 0.9; st: 0.05; tip: H.tip("vis_look")
+                                visible: visStyle.g("style") === "bars"; fmt: function (v) { return Math.round(v * 100) + " %" } }
+                    VisSlider { panel: ins; width: parent.width; key: "glow"; label: "Glow"; lo: 0; hi: 1; st: 0.05; tip: H.tip("vis_look")
+                                fmt: function (v) { return Math.round(v * 100) + " %" } }
+                    VisSlider { panel: ins; width: parent.width; key: "fog"; label: "Far parts fade"; lo: 0; hi: 1; st: 0.05; tip: H.tip("vis_look")
+                                fmt: function (v) { return Math.round(v * 100) + " %" } }
+                    UiDropdown { tip: H.tip("vis_look"); label: "Colour by"; width: parent.width
+                                 options: VD.colourBy.map(function (o) { return { k: o.key, n: o.label } }); current: visStyle.g("colby")
+                                 onPicked: (k) => visStyle.set("colby", k) }
+                    UiSwitch { tip: H.tip("vis_look"); label: "Grows both ways from the middle"; checked: visStyle.g("mirror")
+                               visible: visStyle.g("style") === "bars" || visStyle.g("style") === "lines"; onToggled: (on) => visStyle.set("mirror", on) }
+                    UiSwitch { tip: H.tip("vis_look"); label: "Front lines hide the ones behind"; checked: visStyle.g("hide")
+                               visible: visStyle.g("style") !== "bars"; onToggled: (on) => visStyle.set("hide", on) }
+                    UiSwitch { tip: H.tip("vis_look"); label: "Floor grid (3D)"; checked: visStyle.g("floor"); visible: visStyle.g("3d")
+                               onToggled: (on) => visStyle.set("floor", on) }
+                    UiSwitch { tip: H.tip("vis_look"); label: "Smooth edges"; checked: visStyle.g("aa"); onToggled: (on) => visStyle.set("aa", on) }
+                }
+                UiFold {
+                    label: "When nothing is playing"; tip: H.tip("vis_idle")
+                    value: visStyle.g("idle") ? "Gentle motion" : "Still"
+                    UiSwitch { tip: H.tip("vis_idle"); label: "Gentle motion when silent"; checked: visStyle.g("idle"); onToggled: (on) => visStyle.set("idle", on) }
+                }
+                UiFold {
+                    label: "Custom Hz bands"; tip: H.tip("vis_bands")
+                    value: visStyle.g("bands") ? "On" : "Off (the whole sound)"
+                    UiSwitch { tip: H.tip("vis_bands"); label: "Custom Hz bands"; checked: visStyle.g("bands"); onToggled: (on) => visStyle.set("bands", on) }
+                    Repeater {
+                        model: visStyle.g("bands") ? [1, 2, 3] : []
+                        Column {
+                            id: bandCol
+                            required property int modelData
+                            readonly property string p: "b" + modelData
+                            width: visStyle.width - 24; spacing: S.sp1
+                            UiSwitch { tip: H.tip("vis_bands"); label: "Band " + bandCol.modelData; checked: visStyle.g(bandCol.p + "on")
+                                       hint: Math.round(visStyle.g(bandCol.p + "from")) + " to " + Math.round(visStyle.g(bandCol.p + "to")) + " Hz moves "
+                                             + VD.labelOf(VD.actions, visStyle.g(bandCol.p + "act")).toLowerCase()
+                                       onToggled: (on) => visStyle.set(bandCol.p + "on", on) }
+                            UiDropdown { tip: H.tip("vis_bands"); label: "What it moves"; width: parent.width; visible: visStyle.g(bandCol.p + "on")
+                                         options: VD.actions.map(function (o) { return { k: o.key, n: o.label } }); current: visStyle.g(bandCol.p + "act")
+                                         onPicked: (k) => visStyle.set(bandCol.p + "act", k) }
+                            VisSlider { panel: ins; width: parent.width; key: bandCol.p + "from"; label: "From"; lo: 20; hi: 16000; st: 10; tip: H.tip("vis_bands")
+                                        visible: visStyle.g(bandCol.p + "on"); fmt: function (v) { return Math.round(v) + " Hz" } }
+                            VisSlider { panel: ins; width: parent.width; key: bandCol.p + "to"; label: "To"; lo: 20; hi: 16000; st: 10; tip: H.tip("vis_bands")
+                                        visible: visStyle.g(bandCol.p + "on"); fmt: function (v) { return Math.round(v) + " Hz" } }
+                        }
+                    }
+                    Text { width: visStyle.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; visible: visStyle.g("bands")
+                           text: "20-150 Hz is the bass drum and bass, 150-2000 Hz voices and most instruments, 4000-16000 Hz hi-hats and cymbals." }
+                }
+                UiFold {
+                    label: "Sound"; tip: H.tip("vis_source")
+                    value: VD.labelOf(VD.sources, visStyle.g("src"))
+                    UiSegment { tip: H.tip("vis_source"); width: parent.width; options: VD.sources.map(function (o) { return { k: o.key, n: o.label } })
+                                current: visStyle.g("src"); onPicked: (k) => visStyle.set("src", k) }
+                    Text { width: visStyle.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                           text: "The Studio plays made-up demo music so you can see it move. The car hears what is playing (or the microphone); it can be changed there too, in the widget's settings." }
+                }
+            }
+            UiSection {
+                id: visView
+                title: "3D view"
+                tip: H.tip("vis_view")
+                shown: ins.isTab("layout") && ins.type === "visual"
+                readonly property var c: ins.type === "visual" ? ins.cl() : ({})
+                note: VD.get(c, "3d") ? "turn " + Math.round(VD.get(c, "yaw")) + "°, tilt " + Math.round(VD.get(c, "pitch")) + "°" : "zoom " + Math.round(VD.get(c, "zoom") * 100) + " %"
+                VisSlider { panel: ins; width: parent.width; key: "yaw"; label: "Turn"; lo: -180; hi: 180; st: 0.5; tip: H.tip("vis_view"); visible: VD.get(visView.c, "3d")
+                            fmt: function (v) { return v.toFixed(1) + "°" } }
+                VisSlider { panel: ins; width: parent.width; key: "pitch"; label: "Tilt"; lo: -30; hi: 85; st: 0.5; tip: H.tip("vis_view"); visible: VD.get(visView.c, "3d")
+                            fmt: function (v) { return v.toFixed(1) + "°" } }
+                VisSlider { panel: ins; width: parent.width; key: "spin"; label: "Turns by itself"; lo: -90; hi: 90; st: 1; tip: H.tip("vis_view")
+                            visible: VD.get(visView.c, "3d") || VD.get(visView.c, "style") === "sphere"
+                            fmt: function (v) { return v === 0 ? "Off" : Math.round(v) + "° a second" } }
+                VisSlider { panel: ins; width: parent.width; key: "zoom"; label: "Zoom"; lo: 0.3; hi: 3; st: 0.02; tip: H.tip("vis_view")
+                            fmt: function (v) { return Math.round(v * 100) + " %" } }
+                UiButton { label: "Back to the standard view"; tip: H.tip("vis_view")
+                           visible: ["vz_yaw", "vz_pitch", "vz_spin", "vz_zoom"].some(function (k) { return visView.c[k] !== undefined })
+                           onClicked: { var m = M.copy(ins.cl()); ["vz_yaw", "vz_pitch", "vz_spin", "vz_zoom"].forEach(function (k) { delete m[k] }); ins.put({ cluster: m }) } }
+                Text { width: visView.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "The widget itself moves, resizes and tilts like any item, above. These turn the camera inside it." }
             }
             UiSection {
                 id: zScene
@@ -2618,6 +2748,13 @@ Rectangle {
                         key: modelData
                     }
                 }
+            }
+            UiSection {
+                title: "Visualiser"; tip: H.tip("vis_look")
+                shown: ins.isTab("colours") && ins.rolesIn("vis").length > 0
+                note: ins.groupNote("vis")
+                open: true
+                RoleRows { group: "vis" }
             }
             UiSection {
                 title: "Other"; tip: H.tip("tab_colours")

@@ -1,4 +1,4 @@
-FDC2 Studio | THE THEMES AND PARTS FOLDER | edition 3
+FDC2 Studio | THE THEMES AND PARTS FOLDER | edition 4
 ==========================================================
 
 This folder holds everything the FDC2 Studio uses to build a theme: the themes themselves, their colours,
@@ -18,13 +18,16 @@ New to this? Start with BUILD_SPEC.txt in this folder: a step-by-step guide to b
   pictures         pictures you can put anywhere on the screen (Picture items)
   shapes           custom shapes for cards and items
   artwork          the pictures behind the built-in Artwork designs (change them to restyle a design)
-  models           the 3D scene of the Model widget:
-                     model   what drives along (the solid Z4 comes with it)
-                     ground  the road it drives on
-                     edging  kerbs or a verge down the sides
-                     prop    lamp posts, trees and other things beside the road
-                     fx      effects: a scan line, speed lines
+  widgets          one folder for each widget that has things of its own:
+                     models      the 3D scene of the Model widget:
+                                   model   what drives along (the solid Z4 comes with it)
+                                   ground  the road it drives on
+                                   edging  kerbs or a verge down the sides
+                                   prop    lamp posts, trees and other things beside the road
+                                   fx      effects: a scan line, speed lines
+                     gsensor     the G-force widget (looks you save)
+                     visualiser  the music visualiser widget (looks you save)
 
 To use another folder: in the Studio, File > Themes and parts folder.
-The car (head unit) keeps its own copy of models and artwork in its data folder; themes reach it by USB
+The car (head unit) keeps its own copy of widgets/models and artwork in its data folder; themes reach it by USB
 (File > Export to USB).

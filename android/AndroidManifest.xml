@@ -50,6 +50,11 @@
         <service android:name="com.fdc2.cluster.KeepAlive" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Car head unit dashboard kept ready while other apps are shown"/>
         </service>
+        <!-- S3v: the music visualiser: Android's "share the audio" question (see-through, closes at once), and the
+             service that captures what is playing when Android's Visualizer gives nothing (AudioTap.java) -->
+        <activity android:name="com.fdc2.cluster.AudioTap$CaptureAsk" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true"/>
+        <service android:name="com.fdc2.cluster.AudioCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
         <!-- The pairing code typed into FDC2's notification (HelperStarter.java) -->
         <receiver android:name="com.fdc2.cluster.HelperStarter$PairReceiver" android:exported="false"/>
     </application>
@@ -81,6 +86,11 @@
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"/>
     <!-- S3v: FDC2's number pad for the pairing code, floating over Settings (PairPad.java) -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <!-- S3v: the music visualiser hears the music (Android's Visualizer) or the microphone; FDC2 records nothing -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
     <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
 </manifest>

@@ -1,0 +1,35 @@
+FDC2 Studio | WIDGETS/VISUALISER: THE MUSIC VISUALISER | edition 1
+====================================================================
+
+WHAT THIS FOLDER IS
+The music visualiser widget's own folder. The widget moves with the music playing on the car (or the microphone).
+
+THE STYLES
+Each style comes flat (2D, facing you) and in 3D (with depth, seen from an angle you set):
+  Bars     a row of bars, one for each slice of the sound from low (left) to high (right)
+           3D: blocks standing on a floor.    Ring: the bars stand round a circle.
+  Lines    a wave line. 3D: many lines one behind the other, rolling away from you as time goes on
+  Terrain  a landscape of the sound: the newest sound at the front, older sound moving back
+           Look: wire grid or spiky
+  Sphere   a ball that bulges with the sound. 3D: a turning wire ball. 2D: a round outline
+
+THE SETTINGS (Studio > select the visualiser)
+  Style tab         style, 2D or 3D, effect size, depth, intensity, smoothing, number of bars or lines,
+                    idle motion when silent, and the custom Hz bands
+  Move and size     the camera angle, turn, tilt and zoom of the 3D view
+  Colours tab       low, middle and high colours, glow, floor and background
+
+CUSTOM HZ BANDS
+Switch on "Custom Hz bands" to choose which sounds move what. There are three bands. Each has a From and To
+(in Hz: 20 is the deepest bass, 250 the top of the bass, 4000 the top of voices, 16000 the very top) and what it moves:
+  height    how tall the bars, lines or bulges get
+  movement  how fast the 3D view turns and waves roll
+  glow      how bright the colours and glow get
+  pulse     how much the whole visualiser grows with each beat
+Example: band 1 20-150 Hz pulse, band 2 150-2000 Hz height, band 3 4000-16000 Hz glow.
+
+IN THE CAR
+Side menu > Widgets > Visualiser (or long-press the visualiser): choose where the sound comes from (Device audio:
+whatever is playing, or Microphone), the intensity, the style and 2D or 3D. Device audio first uses Android's
+visualiser feature; when that gives nothing it asks to capture the audio (Android 10 or newer; some apps don't allow it).
+Both need the Microphone permission, which Android asks for the first time.

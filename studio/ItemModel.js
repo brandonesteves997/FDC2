@@ -9,7 +9,7 @@
 // ------------------------------------------------------------------ what can be placed
 var names = { rpm: "RPM", speed: "Speed", coolant: "Coolant", oil: "Oil", fuel: "Fuel", volt: "Battery", throttle: "Throttle",
               clock: "Clock", obc: "Trip info", lamps: "Lamps", roof: "Roof and windows", zcar: "Model", carplay: "CarPlay",
-              volume: "Volume", gforce: "G-force", laptimer: "Lap timer", gear: "Gear", controls: "Controls",
+              volume: "Volume", gforce: "G-force", visual: "Visualiser", laptimer: "Lap timer", gear: "Gear", controls: "Controls",
               boost: "Boost", shape: "Shape", camera: "Camera",
               iat: "Intake air", maf: "Airflow", baro: "Outside pressure", load: "Engine load", timing: "Ignition timing",
               runtime: "Run time", stft: "Short fuel trim", ltft: "Long fuel trim", o2: "O2 sensor", fuelp: "Fuel pressure",
@@ -24,7 +24,7 @@ var obdGaugeTypes = ["iat", "maf", "baro", "load", "timing", "runtime", "stft", 
 var dieselTypes = ["dpfp", "dpft", "egr", "boostcmd"]
 var gaugeTypes = ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost"].concat(obdGaugeTypes)
 function isGauge(t) { return gaugeTypes.indexOf(t) >= 0 }
-var singleTypes = ["zcar", "carplay", "roof", "clock", "obc", "volume", "gforce", "laptimer", "gear", "camera", "dtc"]
+var singleTypes = ["carplay"]           // S3v: every other item can be on the screen more than once, each with its own settings
 
 // S3: Designs left the gallery (Layout and Style do that job); Shapes are their own group
 var categories = [ { k: "all", n: "All" }, { k: "can", n: "CAN bus" }, { k: "obd", n: "OBD" }, { k: "gauges", n: "Gauges" }, { k: "lamps", n: "Lamps" }, { k: "car", n: "Widgets" },
@@ -77,6 +77,7 @@ var parts = [
     { id: "lmp_one", type: "lamps", cat: "lamps", n: "Single lamp", h: "One lamp of your choice", kw: "one lamp", cluster: { group: "one", lamp: "left", look: "oem", show: "always" } },
     { id: "zcar", type: "zcar", cat: "car", n: "Model", h: "A 3D model (the Z4 as standard) driving along a road, reacting to the car", kw: "car z4 3d model scene road wireframe hologram e85" },
     { id: "gforce", type: "gforce", cat: "car", n: "G-force", h: "G-force circle (estimated)", kw: "g meter g-meter cornering" },
+    { id: "visual", type: "visual", cat: "car", n: "Music visualiser", h: "Moves with the music: bars, lines, a terrain or a sphere, flat or in 3D", kw: "music audio sound visualiser visualizer spectrum equaliser equalizer bars wave terrain sphere" },
     { id: "clock", type: "clock", cat: "info", n: "Clock", h: "Time and date", kw: "time date" },
     { id: "obc", type: "obc", cat: "info", n: "Trip info", h: "Range, average, consumption", kw: "trip computer obc range mpg" },
     { id: "laptimer", type: "laptimer", cat: "info", n: "Lap timer", h: "Tap start and stop, double tap resets", kw: "lap timer stopwatch track" },
@@ -770,6 +771,7 @@ var otherTexts = {
     laptimer: { accent: "Running time", dialText: "Stopped time", dimText: "Previous times" },
     gear: { dialText: "Gear number", dimText: "Caption", redZone: "Reverse" },
     dtc: { accent: "Fault codes", dialText: "Heading", dimText: "Meanings and hints", redZone: "Engine light on" },
+    visual: { visLow: "Low sound (bass)", visMid: "Middle sound", visHigh: "High sound", visFloor: "Floor grid", visFill: "Hiding fill" },
     gforce: { accent: "Dot glow and rings", needle: "G dot", dialText: "G number", dimText: "Outer ring and labels", track: "Grid lines", redZone: "Hard cornering" },
     clock: { text: "Time", dimText: "Date" },
     obc: { text: "Trip numbers", dimText: "Trip headings" },
@@ -854,6 +856,7 @@ function colourRoles(o, models) {
     } else {
         switch (t) {
         case "gforce": keys = ["accent", "needle", "dialText", "dimText", "track", "redZone"]; break
+        case "visual": keys = ["visLow", "visMid", "visHigh", "visFloor", "visFill"]; break
         case "clock": case "obc": keys = ["text", "dimText"]; break
         case "roof": keys = ["accent", "text", "dimText"]; break
         case "volume": keys = ["accent", "dialText", "track"]; break
@@ -880,7 +883,7 @@ function colourRoles(o, models) {
 var colourGroups = [ { g: "card", n: "Card" }, { g: "face", n: "Face and pattern" }, { g: "needle", n: "Needle" },
                      { g: "fill", n: "Fill, bar and scale" }, { g: "text", n: "Text and numbers" }, { g: "warn", n: "Warnings" },
                      { g: "glow", n: "Glow" }, { g: "shift", n: "Shift lights" }, { g: "accent", n: "Highlights" },
-                     { g: "lamps", n: "Lamps" }, { g: "line", n: "Line" }, { g: "model", n: "Model" }, { g: "other", n: "Other" } ]
+                     { g: "lamps", n: "Lamps" }, { g: "line", n: "Line" }, { g: "model", n: "Model" }, { g: "vis", n: "Visualiser" }, { g: "other", n: "Other" } ]
 function colourGroup(k, type) {
     switch (k) {
     case "card": case "cardBorder": return "card"
@@ -893,6 +896,7 @@ function colourGroup(k, type) {
     case "shLow": case "shMid": case "shHigh": case "shFlash": return "shift"
     case "accent": return "accent"
     case "lampOff": return "lamps"
+    case "visLow": case "visMid": case "visHigh": case "visFloor": case "visFill": return "vis"
     }
     return type === "zcar" ? "model" : "other"
 }

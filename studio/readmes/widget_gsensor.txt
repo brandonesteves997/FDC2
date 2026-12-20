@@ -1,0 +1,12 @@
+FDC2 Studio | WIDGETS/GSENSOR: THE G-FORCE WIDGET | edition 1
+===============================================================
+
+WHAT THIS FOLDER IS
+The G-force widget's own folder. The widget shows how hard the car is braking, speeding up and cornering as a dot
+in a circle, with a trail.
+
+HOW TO USE IT
+In the Studio: Parts > Widgets > G-force. Style it in the Style, Move and size, and Colours tabs. You can put more
+than one on the screen; each has its own settings.
+
+This folder is kept for looks you save and for things the widget is given later.

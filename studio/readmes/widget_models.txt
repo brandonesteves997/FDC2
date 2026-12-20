@@ -1,7 +1,8 @@
-FDC2 Studio | MODELS: THE 3D SCENE | edition 4
+FDC2 Studio | WIDGETS/MODELS: THE 3D SCENE | edition 5
 ===================================================
 
 WHAT THIS FOLDER IS
+(It used to be called models, at the top of the folder. The Studio and the car moved it into widgets by themselves.)
 Everything the Model widget's 3D scene is built from, one folder for each part of the scene:
   model    what drives along: a car, a bike, a dinosaur (the solid Z4 comes with the Studio)
   ground   what it drives on: a tile that repeats along the way (a road comes with the Studio)
@@ -29,5 +30,5 @@ settings are kept. In a theme file the copies are zc_<section>-2 ... zc_<section
 
 GOOD TO KNOW
 - Things that came with the Studio are given once: delete one and it stays deleted.
-- The car reads the same layout from its own data folder (models/model, models/ground ...): copy an item's folder
+- The car reads the same layout from its own data folder (widgets/models/model, widgets/models/ground ...): copy an item's folder
   there to use it in the car.

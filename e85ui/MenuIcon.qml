@@ -113,6 +113,7 @@ Canvas {
         case "lamps":    poly([12, 3, 22, 20, 2, 20]); line([12, 9, 12, 14]); dot(12, 17, 1); break
         case "roof":     arc(12, 14, 9, 3.4, 5.9); line([3, 14, 21, 14]); ring(7, 17, 2); ring(17, 17, 2); break
         case "zcar":     box(7, 2, 10, 20, 4); line([7, 8, 17, 8]); line([8, 16, 16, 16]); line([4, 6, 7, 6]); line([17, 6, 20, 6]); line([4, 18, 7, 18]); line([17, 18, 20, 18]); break
+        case "visual":   line([4, 20, 4, 14]); line([8, 20, 8, 8]); line([12, 20, 12, 4]); line([16, 20, 16, 10]); line([20, 20, 20, 15]); break   // S3v: the visualiser
         case "carplay":  box(6, 2, 12, 20, 2.5); c.beginPath(); c.moveTo(10, 8); c.lineTo(10, 15); c.lineTo(15, 11.5); c.closePath(); c.fill(); break
         case "nav":      poly([12, 3, 19, 20, 12, 16, 5, 20]); break
         case "music":    line([9, 17, 9, 5, 19, 3, 19, 15]); ring(6.5, 17, 2.5); ring(16.5, 15, 2.5); break

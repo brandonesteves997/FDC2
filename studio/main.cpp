@@ -233,9 +233,9 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     // the shared module "E85" lives at qrc:/E85 (its qmldir lists HeadUnitScreen etc.); Qt 6.4 does not search qrc:/ by itself
     engine.addImportPath(QStringLiteral("qrc:/"));
-    core.publish(engine.rootContext(), true, StudioBackend::libraryRootFor(opt.dataDir) + QStringLiteral("/models"));
+    core.publish(engine.rootContext(), true, E85Core::modelsDir(StudioBackend::libraryRootFor(opt.dataDir)));
     QObject::connect(&studio, &StudioBackend::modelsChanged, &engine, [&] {
-        core.publishModels(engine.rootContext(), StudioBackend::libraryRootFor(opt.dataDir) + QStringLiteral("/models"));
+        core.publishModels(engine.rootContext(), E85Core::modelsDir(StudioBackend::libraryRootFor(opt.dataDir)));
     });
     engine.rootContext()->setContextProperty("Studio", &studio);
     engine.rootContext()->setContextProperty("Drive", &drive);

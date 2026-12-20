@@ -9,7 +9,7 @@ Item {
     property var cfg: ({})
     property var editor: null                  // edit controller from Main.qml
     readonly property bool editing: Layouts.editing && editor !== null
-    readonly property bool isGauge: ["clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "gforce", "controls", "laptimer", "gear", "dtc", "shape", "camera", "picture", "line"].indexOf(cfg.type) < 0
+    readonly property bool isGauge: ["clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "gforce", "visual", "controls", "laptimer", "gear", "dtc", "shape", "camera", "picture", "line"].indexOf(cfg.type) < 0
     // S3: fx = { rot: degrees, edge: { h, v } or { split: true, l, r, t, b } (soft-edge distance, 1 = standard),
     //            card: card effect (see ShapeCard.fx) }
     readonly property var fx: cfg.fx || ({})
@@ -271,6 +271,7 @@ Item {
             case "carplay": return carplayC
             case "volume": return volumeC
             case "gforce": return gforceC
+            case "visual": return visualC                  // S3v: the music visualiser
             case "laptimer": return lapC
             case "gear": return gearC
             case "dtc": return dtcC                        // S3m: OBD-II fault codes
@@ -419,6 +420,7 @@ Item {
     Component { id: gearC; GearIndicator { anchors.fill: parent; cfg: host.cfg } }
     Component { id: dtcC; FaultCodes { anchors.fill: parent; cfg: host.cfg } }
     Component { id: gforceC; GForce { anchors.fill: parent; cfg: host.cfg } }
+    Component { id: visualC; Visualiser { anchors.fill: parent; cfg: host.cfg } }
     Component { id: infoC; InfoText { anchors.fill: parent; cfg: host.cfg } }
     Component { id: cameraC; CameraView { anchors.fill: parent } }
     // S3g: a Picture item: a picture the theme carries (pictures/ folder), fitted, filling or stretched to the item

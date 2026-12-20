@@ -1,0 +1,16 @@
+FDC2 Studio | WIDGETS | edition 1
+===================================
+
+WHAT THIS FOLDER IS
+One folder for each widget that has files of its own, so everything for a widget is in one place:
+  models      the Model widget's 3D scene: what drives along, the road, kerbs, props and effects
+              (each kind has its own folder and README inside)
+  gsensor     the G-force widget
+  visualiser  the music visualiser widget
+New widgets get their own folder here as they are added.
+
+GOOD TO KNOW
+- A theme keeps each widget's settings (look, colours, sizes) itself. These folders hold the things a widget
+  is built from, like 3D models, and looks you save to reuse in other themes.
+- Every widget can be on the screen more than once. Each copy has its own settings.
+- The car keeps the same layout in its own data folder (widgets/models ...).

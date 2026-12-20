@@ -1,5 +1,6 @@
 import QtQuick
 import "ZcSlots.js" as Z
+import "VisDefaults.js" as VD
 
 // OEM-style side menu. Slides in from the left edge (tap the small edge tab).
 //   left column  : scrollable list with sub-lists (Menu > Widgets > Gauges > Speed ...)
@@ -31,7 +32,7 @@ Item {
     // ---------------------------------------------------------------- data
     readonly property var wNames: ({ rpm: "RPM", speed: "Speed", coolant: "Coolant", oil: "Oil", fuel: "Fuel",
                                      volt: "Battery", throttle: "Throttle", clock: "Clock", obc: "Trip info",
-                                     lamps: "Lamps", roof: "Roof and window panel", zcar: "Model", carplay: "CarPlay", volume: "Volume", gforce: "G-force", laptimer: "Lap timer", gear: "Gear", controls: "Controls",
+                                     lamps: "Lamps", roof: "Roof and window panel", zcar: "Model", carplay: "CarPlay", volume: "Volume", gforce: "G-force", visual: "Visualiser", laptimer: "Lap timer", gear: "Gear", controls: "Controls",
                                      ctl_roof: "Roof controls", ctl_window: "Window controls", ctl_volume: "Volume controls",
                                      ctl_bright: "Brightness controls", ctl_climate: "Climate controls",
                                      boost: "Boost", iat: "Intake air", maf: "Airflow", baro: "Outside pressure", load: "Engine load",
@@ -58,7 +59,7 @@ Item {
                                      zcar: "3D Z4 that reacts to the car",
                                      carplay: "Phone screen (video needs the dongle)",
                                      volume: "Volume bar with mute and source",
-                                     gforce: "G-force circle (estimated)", laptimer: "Tap start and stop, double tap resets", gear: "Gear number (estimated)", controls: "Roof, window, volume, climate buttons",
+                                     gforce: "G-force circle (estimated)", visual: "Music visualiser: bars, lines, terrain or a sphere", laptimer: "Tap start and stop, double tap resets", gear: "Gear number (estimated)", controls: "Roof, window, volume, climate buttons",
                                      ctl_roof: "Open and close the soft top",
                                      ctl_window: "Driver and passenger windows",
                                      ctl_volume: "Mute, volume and source",
@@ -113,7 +114,7 @@ Item {
         w_gauges: { title: "Gauges", types: ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle"] },
         w_obd:    { title: "OBD readings", types: ["iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp",
                                                   "fuelrate", "lambdacmd", "lambda", "pedal", "torque", "milkm", "cat", "egt", "dpfp", "dpft", "rail", "egr", "boostcmd", "dtc"] },
-        w_car:    { title: "Car",    types: ["zcar", "roof", "gforce"] },
+        w_car:    { title: "Car",    types: ["zcar", "roof", "gforce", "visual"] },
         w_lamps:  { title: "Lamps",  types: ["lmp_all", "lmp_signals", "lmp_lights", "lmp_warn", "lmp_status", "lmp_one"] },
         w_info:   { title: "Info",   types: ["clock", "obc", "laptimer", "gear"] },
         w_media:  { title: "Media",  types: ["carplay", "volume"] },
@@ -635,6 +636,12 @@ Item {
             dialText: ["Gear number", "The big gear number."],
             dimText: ["Caption", "The small word under the number."],
             redZone: ["Reverse", "The R shown when reverse is on."] },
+        visual: {
+            visLow: ["Low sound", "The bass end: the left bars, the front of a ball, the middle of a terrain."],
+            visMid: ["Middle sound", "Voices and most instruments: the middle of the colour run."],
+            visHigh: ["High sound", "The top end: hi-hats and cymbals, the right bars."],
+            visFloor: ["Floor grid", "The grid under the 3D bars and lines."],
+            visFill: ["Hiding fill", "What hides the lines behind the front ones (stacked lines, terrain, ball). Clear it to see through."] },
         gforce: {
             accent: ["Dot glow and rings", "The inner rings, the cross lines and the glow around the G dot."],
             needle: ["G dot", "The dot that shows the force on the car. It turns red above 0.8 G."],
@@ -791,6 +798,7 @@ Item {
         case "gear": return ["dialText", "dimText", "redZone"]
         case "controls": return (wCl && wCl.look === "retro") ? ["accent", "text", "track", "dimText"] : ["accent", "text", "track"]
         case "carplay": return ["accent"]
+        case "visual": return ["visLow", "visMid", "visHigh", "visFloor", "visFill"]
         case "zcar": return (Z.get(wCl, {}, "model_look") === "solid"
                              ? ["solidPaint", "solidRoof", "solidWheels", "solidTyres", "solidBrakes", "solidGlass", "solidInterior", "solidSeats", "solidTrim", "solidChrome", "solidExhaust", "solidMirrors"]
                              : ["carLines", "carRoof", "carWheels", "carGlass"]).concat(["carHeadlights", "carTaillights", "carSignal", "carReverse", "carHighlight", "roadMarks", "carPaint"])
@@ -1474,7 +1482,20 @@ Item {
                 add("page", "Design", "rpm", "cl_root", clusterSummary())
             if (isGauge(wType) || wType === "gforce")
                 add("page", "Text", "obc", "txt", txtSummary())
-            if (isGauge(wType) || wType === "volume" || wType === "gforce" || wType === "laptimer" || wType === "gear")
+            if (wType === "visual") {                                  // S3v: the music visualiser's own settings
+                add("cycle", "Sound from", "volume", "vz|src", VD.labelOf(VD.sources, VD.get(wCl, "src")), false, VD.sources.map(s => s.label).join("|"))
+                add("cycle", "Intensity", "volume", "vz|int", Math.round(VD.get(wCl, "int") * 100) + " %", false, "50 %|75 %|100 %|150 %|200 %|300 %")
+                add("cycle", "Style", "theme", "vz|style", VD.labelOf(VD.styles, VD.get(wCl, "style")), false, VD.styles.map(s => s.label).join("|"))
+                add("cycle", "Kind", "theme", "vz|var", VD.labelOf(VD.variants[VD.styleOf(wCl)], VD.get(wCl, "var")), false,
+                    VD.variants[VD.styleOf(wCl)].map(s => s.label).join("|"))
+                add("cycle", "2D or 3D", "layout", "vz|3d", VD.get(wCl, "3d") ? "3D" : "2D", false, "2D|3D")
+                add("cycle", "Smoothing", "active", "vz|smooth", Math.round(VD.get(wCl, "smooth") * 100) + " %", false, "0 %|30 %|60 %|85 %")
+                add("cycle", "Turning by itself", "active", "vz|spin", VD.get(wCl, "spin") === 0 ? "Off" : Math.round(VD.get(wCl, "spin")) + " °/s", false, "Off|8 °/s|20 °/s|45 °/s")
+                add("cycle", "Glow", "theme", "vz|glow", Math.round(VD.get(wCl, "glow") * 100) + " %", false, "0 %|50 %|100 %")
+                add("cycle", "Gentle motion when silent", "active", "vz|idle", VD.get(wCl, "idle") ? "On" : "Off", false, "On|Off")
+                add("head", (typeof Spectrum !== "undefined" ? Spectrum.statusText : "").toUpperCase(), "", "", "")
+            }
+            if (isGauge(wType) || wType === "volume" || wType === "gforce" || wType === "laptimer" || wType === "gear" || wType === "visual")
                 add("page", "This item's colours", "theme", "p_pal", wPal === "" ? "Follows the theme" : palName(wPal))
             if (isInfoType(wType)) {
                 add("cycle", "Text align", "obc", "talign", alignList[wAlign].n)
@@ -2036,7 +2057,7 @@ Item {
 
     // S2: Z4 wireframe settings of the item being edited (theme defaults when the item does not set them)
     function zcOn(k) { return Z.on(wCl, {}, k) }
-    function zcList(k) {                                  // the items in a slot's folder (models/model, ground, edging, prop)
+    function zcList(k) {                                  // the items in a slot's folder (widgets/models/model, ground, edging, prop)
         var n = (Z.slot(k) || {}).list
         if (n === "CarModels") return typeof CarModels !== "undefined" ? CarModels : []
         if (n === "SceneGrounds") return typeof SceneGrounds !== "undefined" ? SceneGrounds : []
@@ -2085,6 +2106,31 @@ Item {
             }
             wCl = zm2; wClTry = null; pvTick++
             setHint(what, shown)
+            return
+        }
+        if (what.indexOf("vz|") === 0) {                         // S3v: the visualiser's settings (stored in the theme)
+            var vk = what.slice(3), vm = {}, shownV = ""
+            for (var vq in wCl) vm[vq] = wCl[vq]
+            function nextOf(list, now) { var i = list.indexOf(now); return list[(i + 1) % list.length] }
+            if (vk === "src" || vk === "style" || vk === "var") {
+                var opts = vk === "src" ? VD.sources : (vk === "style" ? VD.styles : VD.variants[VD.styleOf(wCl)])
+                var keys = opts.map(o => o.key), nk = nextOf(keys, VD.get(wCl, vk))
+                vm["vz_" + vk] = nk
+                if (vk === "style") delete vm.vz_var              // the new style's own standard kind
+                shownV = VD.labelOf(opts, nk)
+            } else if (vk === "3d" || vk === "idle") {
+                vm["vz_" + vk] = !VD.get(wCl, vk); shownV = vk === "3d" ? (vm.vz_3d ? "3D" : "2D") : (vm.vz_idle ? "On" : "Off")
+            } else {
+                var steps = { int: [0.5, 0.75, 1, 1.5, 2, 3], smooth: [0, 0.3, 0.6, 0.85], spin: [0, 8, 20, 45], glow: [0, 0.5, 1] }[vk]
+                var cur = VD.get(wCl, vk), at = 0
+                for (var si = 0; si < steps.length; ++si) if (Math.abs(steps[si] - cur) < Math.abs(steps[at] - cur)) at = si
+                var nv = steps[(at + 1) % steps.length]
+                vm["vz_" + vk] = nv
+                shownV = vk === "spin" ? (nv === 0 ? "Off" : nv + " °/s") : Math.round(nv * 100) + " %"
+            }
+            wCl = vm; wClTry = null; pvTick++
+            setHint(what, shownV)
+            if (vk === "style") refillKeep()
             return
         }
         if (what.indexOf("zc_") === 0 && page === "p_look") {     // the item's own Z4 settings (stored in the theme)

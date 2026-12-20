@@ -43,9 +43,10 @@ QJsonObject readJson(const QString &path, bool *ok)
     *ok = d.isObject();
     return d.object();
 }
-const QStringList kPartFolders{ "themes", "colour palettes", "faces", "needles", "rings", "patterns", "pictures", "shapes", "models",
+const QStringList kPartFolders{ "themes", "colour palettes", "faces", "needles", "rings", "patterns", "pictures", "shapes", "widgets",
                                 "artwork" };
-const QStringList kSceneFolders{ "model", "ground", "edging", "prop", "fx" };   // inside models
+const QStringList kSceneFolders{ "model", "ground", "edging", "prop", "fx" };   // inside widgets/models
+const QStringList kWidgetFolders{ "models", "gsensor", "visualiser" };          // S3v: inside widgets, one per widget
 QJsonObject readSettings(const QString &dir)
 {
     QFile f(dir + "/settings.json");
@@ -229,8 +230,10 @@ void StudioBackend::ensureLibraryFolders()
     }
     E85Core::seedSceneFolders(m_libRoot);          // the road, kerbs, lamp post, tree and the solid Z4, given once
     E85Core::seedArtwork(m_libRoot);               // the built-in dial artwork sets, given once
-    for (const QString &k : kSceneFolders)          // models/model, ground, edging, prop: each with its own README
-        writeGuide("scene_" + k, m_libRoot + "/models/" + k + "/README.txt");
+    for (const QString &k : kWidgetFolders)          // S3v: widgets/models, gsensor, visualiser: each with its README
+        writeGuide("widget_" + k, E85Core::widgetsDir(m_libRoot) + "/" + k + "/README.txt");
+    for (const QString &k : kSceneFolders)          // widgets/models/model, ground, edging, prop: each with its own README
+        writeGuide("scene_" + k, E85Core::modelsDir(m_libRoot) + "/" + k + "/README.txt");
     writeGuide("top", m_libRoot + "/README.txt");
     writeGuide("build_spec", m_libRoot + "/BUILD_SPEC.txt");
     writeGuide("start_up", m_libRoot + "/START_UP.txt");   // how to start FDC2 on Ubuntu, until there is an app
@@ -342,7 +345,7 @@ QString StudioBackend::addCarModel()
 QString StudioBackend::addSceneModel(const QString &kind)
 {
 #ifdef E85_HAVE_WIDGETS
-    static const QMap<QString, QString> folders{ { "model", "models/model" }, { "ground", "models/ground" }, { "edging", "models/edging" }, { "prop", "models/prop" }, { "fx", "models/fx" } };
+    static const QMap<QString, QString> folders{ { "model", "widgets/models/model" }, { "ground", "widgets/models/ground" }, { "edging", "widgets/models/edging" }, { "prop", "widgets/models/prop" }, { "fx", "widgets/models/fx" } };
     static const QMap<QString, QString> words{ { "model", "model" }, { "ground", "ground" }, { "edging", "edging" }, { "prop", "prop" }, { "fx", "effect" } };
     if (!folders.contains(kind))
         return QString();

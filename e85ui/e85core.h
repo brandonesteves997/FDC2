@@ -24,6 +24,7 @@ class IbusSource;
 class LayoutManager;
 class BusCommands;
 class AudioState;
+class AudioSpectrum;
 class Projection;
 class AppLauncher;
 class ObdReader;
@@ -58,6 +59,10 @@ public:
     // older layouts there). Each is given once only (listed in that folder's .defaults_given), so one the owner
     // deletes does not come back.
     static void seedSceneFolders(const QString &root);
+    // S3v: the widgets' own folders: <root>/widgets/models (the model widget's scene items), widgets/gsensor and
+    // widgets/visualiser. An older <root>/models is moved into widgets/ the first time (seedSceneFolders).
+    static QString modelsDir(const QString &root) { return root + QStringLiteral("/widgets/models"); }
+    static QString widgetsDir(const QString &root) { return root + QStringLiteral("/widgets"); }
     // Copies the built-in dial artwork sets (e85ui/art) into <root>/artwork/<set>/ once each (listed in
     // artwork/.defaults_given), and publishes ArtFiles: "<set>_<file>" -> the folder's picture, used before the built-in one.
     static void seedArtwork(const QString &root);
@@ -83,6 +88,7 @@ private:
     std::unique_ptr<LayoutManager> m_layouts;
     std::unique_ptr<BusCommands> m_commands;
     std::unique_ptr<AudioState> m_audio;
+    std::unique_ptr<AudioSpectrum> m_spectrum;  // S3v: the music visualiser's sound
     std::unique_ptr<Projection> m_projection;
     std::unique_ptr<ScreenProfiles> m_profiles;
     std::unique_ptr<VehicleProfiles> m_vehicles;

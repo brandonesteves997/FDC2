@@ -3,7 +3,7 @@
 // FDC2 Studio. Stored in the item's cluster as zc_<key>; the car's Widgets menu can override some for one theme
 // without changing the theme (Config.widgetOverrides: the same keys without "zc_").
 //
-// Seven slots, each an item from the models folder (models/<kind>/<folder>, id "folder:<folder>"):
+// Seven slots, each an item from the widgets/models folder (widgets/models/<kind>/<folder>, id "folder:<folder>"):
 //   model   what drives along            zc_model, zc_model_look
 //   ground  what it drives on            zc_ground, zc_ground_on, zc_ground_look
 //   edging  the strip down the sides     zc_edging, zc_edging_on, zc_edging_look, zc_edging_side

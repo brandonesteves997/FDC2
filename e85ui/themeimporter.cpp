@@ -4,6 +4,7 @@
 #include "config.h"
 #include "layoutmanager.h"
 #include "themepackage.h"
+#include "e85core.h"
 
 #include <QDir>
 #include <QFile>
@@ -154,7 +155,7 @@ QString ThemeImporter::importFile(const QString &path)
     if (!ThemePackage::install(doc, key, m_layouts->layoutsDir(), m_cfg->packagesRoot(), &err))
         return err;
     // the 3D models its Model widgets use, when this device does not have them yet
-    if (ThemePackage::installModels(doc, m_cfg->dataDir() + "/models") > 0) {
+    if (ThemePackage::installModels(doc, E85Core::modelsDir(m_cfg->dataDir())) > 0) {
         qInfo("Import: added the theme's 3D models");
         emit modelsAdded();
     }

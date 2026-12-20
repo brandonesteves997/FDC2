@@ -2,6 +2,8 @@
 # A static library that also holds the QML module "E85" (loaded as qrc:/E85/...).
 qt_add_library(e85ui STATIC
     e85core.cpp e85core.h
+    audiospectrum.cpp audiospectrum.h
+    visualiseritem.cpp visualiseritem.h
     vehiclestate.cpp vehiclestate.h obdreader.cpp obdreader.h phonemotion.cpp phonemotion.h drivesim.cpp drivesim.h
     cansource.cpp cansource.h ibussource.cpp ibussource.h
     config.cpp config.h powermanager.cpp powermanager.h thememanager.cpp thememanager.h
@@ -50,7 +52,7 @@ qt_add_qml_module(e85ui
               TellTales.qml TelltaleArt.js RoofPanel.qml InfoText.qml PresetBar.qml PdcPanel.qml
               ActionButton.qml EditPanel.qml WidgetPicker.qml ThemePicker.qml SettingsPanel.qml ThemeEditor.qml TouchSlider.qml ClusterWindow.qml ZCar.qml
               MenuIcon.qml ShapeCard.qml EdgeShade.qml GlowFx.qml FaceFx.js GaugeLayers.js ZcSlots.js Tilt.js LampFit.js ZcBehaviour.js SunMoon.js CarPlayPanel.qml AppBox.qml HelperSetup.qml ObdSetup.qml AppsMenu.qml MiniScreen.qml SideMenu.qml OSK.qml StyleGlyph.qml Controls.qml ItemColours.qml
-              VolumeBar.qml VolumeWidget.qml VolumeStrip.qml CameraView.qml GForce.qml LapTimer.qml GearIndicator.qml FaultCodes.qml
+              VolumeBar.qml VolumeWidget.qml VolumeStrip.qml CameraView.qml GForce.qml Visualiser.qml VisDefaults.js LapTimer.qml GearIndicator.qml FaultCodes.qml
               ${E85_QML_3D}
 )
 

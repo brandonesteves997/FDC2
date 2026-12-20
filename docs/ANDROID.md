@@ -149,6 +149,13 @@ Bouncy Castle 1.81 (MIT-style), Conscrypt 2.5.3 (Apache-2.0).
 - **Apps that jump to the main screen** (CarPlay / Android Auto apps especially) are moved back into the box for a
   few seconds after they open. An app that insists on the main screen is left there.
 
+## The music visualiser (S3v)
+The visualiser widget hears the music through Android's own Visualizer (needs the Microphone permission, asked the first
+time a visualiser shows). On head units where that stays silent while music plays, FDC2 asks once (each time it starts) to
+capture the playback instead (Android 10+; some apps don't allow their sound to be captured). Set a visualiser to
+Microphone in its widget settings to use the car's microphone. Nothing is recorded or kept: the sound only becomes the
+picture, and nothing listens while no visualiser is on the screen.
+
 ## What is not there yet
 USB OBD adapters (Bluetooth and Wi-Fi ELM327 adapters work). Testing on a computer: `python3 tools/fake_elm327.py`
 is a pretend car; start the head unit with `E85_OBD_TCP=127.0.0.1:35000`.

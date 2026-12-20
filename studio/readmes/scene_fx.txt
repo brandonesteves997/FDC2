@@ -1,4 +1,4 @@
-FDC2 Studio | FX: EFFECTS IN THE SCENE | edition 1
+FDC2 Studio | FX: EFFECTS IN THE SCENE | edition 2
 ====================================================
 
 WHAT THIS FOLDER IS
@@ -32,7 +32,7 @@ Tie_speed_show makes it appear above a speed), more than one joined with + (Tie_
 Drive_<value>_<action> on the whole effect. ANY value can drive ANY action. The values are the car's: speed rpm throttle
 steer brake handbrake lights highbeam left right reverse roof doors doorleft doorright dsc dscoff yaw lean pitch boost
 coolant oil fuel sport fog cruise locked running night parking. The actions are: stretch grow glow show hide spin roll
-turn tilt lean lift slide push colour (see the model README, models/model, for what each does).
+turn tilt lean lift slide push colour (see the model README, widgets/models/model, for what each does).
 Where a value starts and finishes goes in <name>.behaviour.json beside the .glb, in the value's own units:
   { "ranges": { "*": { "speed_stretch": { "from": 0, "to": 80 }, "speed_show": { "from": 6, "to": 10 } } },
     "motion": { "length": 14 }, "alpha": { "lines": 0.6 }, "place": { "pos": [0, 0, 0], "rot": [0, 0, 0], "scale": 1 } }
