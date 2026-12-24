@@ -12,7 +12,7 @@ Column {
     width: parent ? parent.width : 280
     spacing: S.sp1
     readonly property string where: insp && insp.item ? insp.layerNote(part) : ""
-    Text { text: ls.label + (ls.where !== "" ? "  ·  " + ls.where : ""); color: S.text; font.pixelSize: S.fs }
+    Text { text: ls.label + (ls.where !== "" ? ", " + ls.where : ""); color: S.text; font.pixelSize: S.fs }
     Row {
         spacing: S.sp2
         UiButton { icon: "\u25B2"; label: "Bring forward"; tip: H.tip("partlayer"); enabled: ls.where !== "On top"; onClicked: ls.insp.layerMove(ls.part, 1) }

@@ -26,17 +26,23 @@ Column {
                         anchors.verticalCenter: parent.verticalCenter; color: dd.nameOf(dd.current) ? (dd.nameOf(dd.current).c1 || "transparent") : "transparent" }
             Rectangle { visible: dd.nameOf(dd.current) !== null && (dd.nameOf(dd.current).c2 || "") !== ""; width: 14; height: 14; radius: 3
                         anchors.verticalCenter: parent.verticalCenter; color: dd.nameOf(dd.current) ? (dd.nameOf(dd.current).c2 || "transparent") : "transparent" }
-            Text { text: dd.nameOf(dd.current) ? dd.nameOf(dd.current).n : "Choose ..."; color: S.text; font.pixelSize: S.fs
+            Text { text: dd.nameOf(dd.current) ? dd.nameOf(dd.current).n : "Choose…"; color: S.text; font.pixelSize: S.fs
                    width: dd.width - 48; elide: Text.ElideRight }
         }
         Text { anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
                text: dd.open ? "▴" : "▾"; color: S.dim; font.pixelSize: S.fs }
         MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; onClicked: dd.open = !dd.open }
+        UiKey {
+            name: dd.label + (dd.nameOf(dd.current) ? ", " + dd.nameOf(dd.current).n : ""); role: Accessible.ComboBox; steps: true
+            onPress: dd.open = !dd.open
+            onStep: (by) => { for (var i = 0; i < dd.options.length; ++i) if (dd.options[i].k === dd.current) break
+                              var j = i >= dd.options.length ? 0 : i - by; if (j >= 0 && j < dd.options.length) dd.picked(dd.options[j].k) }
+        }
         UiTip { text: dd.tip; hovered: bm.containsMouse && !dd.open }
     }
     Rectangle {
         visible: dd.open
-        width: parent.width; height: Math.min(dd.options.length, dd.maxRows) * 28 + 4; radius: S.radius
+        width: parent.width; height: Math.min(dd.options.length, dd.maxRows) * 32 + 4; radius: S.radius
         color: S.panel2; border.color: S.line
         ListView {
             interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
@@ -47,7 +53,7 @@ Column {
             model: dd.options
             delegate: Rectangle {
                 required property var modelData
-                width: lv.width; height: 28; radius: 4
+                width: lv.width; height: 32; radius: 4
                 color: modelData.k === dd.current ? S.accentDim : (rm.containsMouse ? S.hover : "transparent")
                 Row {
                     x: 8; anchors.verticalCenter: parent.verticalCenter; spacing: S.sp2

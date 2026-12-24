@@ -305,6 +305,7 @@ Rectangle {
                     Text { anchors.right: parent.right; anchors.rightMargin: S.sp2; anchors.verticalCenter: parent.verticalCenter
                            text: "" + ins.roleColour(rr.modelData.k); color: S.faint; font.pixelSize: S.fsSmall; font.family: "monospace" }
                     MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; onClicked: ins.openRole = ins.openRole === rr.modelData.k ? "" : rr.modelData.k }
+                    UiKey { name: rr.modelData.n || rr.modelData.k; onPress: ins.openRole = ins.openRole === rr.modelData.k ? "" : rr.modelData.k }
                 }
                 ColourPicker {
                     visible: ins.openRole === rr.modelData.k
@@ -374,7 +375,7 @@ Rectangle {
         if (n === "SceneFx") return typeof SceneFx !== "undefined" ? SceneFx : []
         return typeof SceneProps !== "undefined" ? SceneProps : []
     }
-    function zcOptions(k) { return zcList(k).map(function (m) { return { k: m.id, n: m.name } }).concat([{ k: "@add", n: "Upload from your computer ..." }]) }
+    function zcOptions(k) { return zcList(k).map(function (m) { return { k: m.id, n: m.name } }).concat([{ k: "@add", n: "Upload from your computer…" }]) }
     function zcSet(o) {                          // several settings in one change (one Undo step)
         clearTry()
         var c = M.copy((item && item.cluster) || ({}))
@@ -485,6 +486,7 @@ Rectangle {
                 color: fm.containsMouse ? S.hover : "transparent"
                 Text { anchors.centerIn: parent; text: "\u00BB"; color: S.dim; font.pixelSize: S.fsLarge }
                 MouseArea { id: fm; anchors.fill: parent; hoverEnabled: true; onClicked: ins.collapse() }
+                UiKey { name: "Fold the settings away"; onPress: ins.collapse() }
                 UiTip { text: H.tip("panels"); hovered: fm.containsMouse }
             }
             Rectangle {                         // X: close the item, back to the theme settings
@@ -493,6 +495,7 @@ Rectangle {
                 color: xm.containsMouse ? S.hover : "transparent"; border.color: xm.containsMouse ? S.line : "transparent"
                 Text { anchors.centerIn: parent; text: "\u2715"; color: S.text; font.pixelSize: S.fs }
                 MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; onClicked: ins.closed() }
+                UiKey { name: "Close"; onPress: ins.closed() }
                 UiTip { text: H.tip("closeitem"); hovered: xm.containsMouse }
             }
             Rectangle {                         // S3n: which car data drives it: OBD, CAN BUS or OBD/CAN
@@ -510,17 +513,17 @@ Rectangle {
             }
             UiInfo { x: insTitle.x + insTitle.width + 8; y: 11; tip: ins.item ? H.tip("itemtools") + " Pick a tab below for the item's settings." : "Nothing is selected, so these settings change the whole theme. Click an item on the canvas for its own settings." }
             Text { x: 12; y: 28; width: parent.width - 24; elide: Text.ElideRight; color: S.faint; font.pixelSize: S.fsSmall
-                   text: ins.item ? M.zoneOf(ins.item, ins.screenAspect) + "  ·  layer " + ((ins.item.z || 0) + 1)
+                   text: ins.item ? M.zoneOf(ins.item, ins.screenAspect) + ", layer " + ((ins.item.z || 0) + 1)
                                   : (ins.nightView ? "Night colours are showing: colour changes go to the night palette" : "Nothing selected: these settings are for the whole theme") }
         }
         // item tools
         Flow {
             visible: ins.item !== null
             x: 12; width: parent.width - 24; spacing: S.sp1; bottomPadding: S.sp2
-            UiButton { visible: ins.item !== null && M.invertRelevant(ins.item); icon: "\u21C4"; label: "Flip"; active: ins.flipped(false)
+            UiButton { visible: ins.item !== null && M.invertRelevant(ins.item); icon: "\u21C4"; label: "Flip across"; active: ins.flipped(false)
                        tip: ins.item && M.invertRelevant(ins.item) ? "Flip it left to right (the numbers stay readable). Key: F" : ""
                        onClicked: ins.flipItem(false) }
-            UiButton { visible: ins.item !== null && M.invertRelevant(ins.item); icon: "\u21C5"; label: "Flip"; active: ins.flipped(true)
+            UiButton { visible: ins.item !== null && M.invertRelevant(ins.item); icon: "\u21C5"; label: "Flip over"; active: ins.flipped(true)
                        tip: ins.item && M.invertRelevant(ins.item) ? "Flip it upside down (the numbers stay readable). Key: Shift+F" : ""
                        onClicked: ins.flipItem(true) }
             UiButton { label: "Duplicate"; visible: M.singleTypes.indexOf(ins.type) < 0; tip: H.tip("duplicate")
@@ -1866,7 +1869,7 @@ Rectangle {
                 note: ins.cl().pic || "None"
                 UiDropdown { tip: H.tip("pictureitem"); label: "Picture"; width: parent.width
                     readonly property var pics: Studio.assets.pictures || []
-                    options: [{ k: "", n: "Choose a picture ..." }, { k: "@add", n: "Add from your computer ..." }].concat(
+                    options: [{ k: "", n: "Choose a picture…" }, { k: "@add", n: "Add from your computer…" }].concat(
                              (ins.cl().pic && pics.filter(function (p) { return p.name === ins.cl().pic }).length === 0) ? [{ k: "@" + ins.cl().pic, n: ins.cl().pic + " (in the theme)" }] : [],
                              pics.map(function (p) { return { k: p.file, n: p.name } }))
                     current: ""
@@ -1934,7 +1937,7 @@ Rectangle {
                             width: picCol.width; label: picCol.modelData.n
                             readonly property bool has: picCol.has
                             readonly property string usedName: ((ins.cl().pics || {})[picCol.modelData.k] || {}).name || ""
-                            options: [{ k: "", n: has ? (usedName !== "" ? "In use: " + usedName : "In use (from the theme)") : "None" }, { k: "@add", n: "Add from your computer ..." }].concat(has ? [{ k: "@clear", n: "Remove it" }] : [],
+                            options: [{ k: "", n: has ? (usedName !== "" ? "In use: " + usedName : "In use (from the theme)") : "None" }, { k: "@add", n: "Add from your computer…" }].concat(has ? [{ k: "@clear", n: "Remove it" }] : [],
                                      (Studio.assets[picCol.modelData.f] || []).map(function (p) { return { k: p.file, n: p.name } }))
                             current: ""
                             onPicked: (k) => {

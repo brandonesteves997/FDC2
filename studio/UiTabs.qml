@@ -30,6 +30,7 @@ Rectangle {
                        text: tab.modelData.n; color: tab.on ? S.text : S.dim; font.pixelSize: S.fs; font.bold: tab.on }
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: tab.on ? 3 : 1; color: tab.on ? S.accent : S.line }
                 MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: tb.picked(tab.modelData.k) }
+                UiKey { name: tab.modelData.n; role: Accessible.PageTab; radius: 0; onPress: tb.picked(tab.modelData.k) }
                 UiTip { text: tab.modelData.tip || ""; hovered: tm.containsMouse }
             }
         }

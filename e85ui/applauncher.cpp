@@ -7,6 +7,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
+#include <QGuiApplication>
 #include <QTimer>
 
 #ifdef Q_OS_ANDROID
@@ -27,6 +28,14 @@ static void tellWantHome(bool on)
 AppLauncher::AppLauncher(const QString &dataDir, QObject *parent)
     : QObject(parent), m_file(dataDir + "/android.json")
 {
+    m_worker.setMaxThreadCount(1);
+    m_saveTimer.setSingleShot(true);
+    m_saveTimer.setInterval(400);
+    connect(&m_saveTimer, &QTimer::timeout, this, &AppLauncher::write);
+    if (auto *app = qobject_cast<QGuiApplication *>(QCoreApplication::instance()))      // put away: don't lose the last change
+        connect(app, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState s) {
+            if (s != Qt::ApplicationActive && m_saveTimer.isActive()) { m_saveTimer.stop(); write(); }
+        });
     load();
 #ifdef Q_OS_ANDROID
     // the whole screen, behind the camera cut-out too, with Android's own bars hidden (themes with no app window too)
@@ -44,17 +53,28 @@ AppLauncher::AppLauncher(const QString &dataDir, QObject *parent)
 #endif
 }
 
+AppLauncher::~AppLauncher()
+{
+    m_worker.waitForDone();
+    if (m_saveTimer.isActive())
+        write();
+}
+
 bool AppLauncher::available() const
 {
 #ifdef Q_OS_ANDROID
     return true;
 #else
-    return false;
+    static const bool fake = qEnvironmentVariableIsSet("FDC2_FAKE_ANDROID");      // desktop test only: the Android app's menus
+    return fake;
 #endif
 }
 
 void AppLauncher::load()
 {
+    QFile a(QFileInfo(m_file).absolutePath() + "/apps.json");
+    if (a.open(QIODevice::ReadOnly))
+        m_apps = QJsonDocument::fromJson(a.readAll()).array().toVariantList();
     QFile f(m_file);
     if (!f.open(QIODevice::ReadOnly))
         return;
@@ -67,11 +87,13 @@ void AppLauncher::load()
     m_prev = o.value("prev_app").toObject().toVariantMap();
     m_promptOff = o.value("helper_prompt_off").toBool();
     m_homeSkip = o.value("home_skip").toBool();
+    m_setupStep = o.value("setup_step").toString();
+    m_menusTurn = o.contains("menus_turn") ? (o.value("menus_turn").toBool() ? 1 : 0) : -1;
     m_appScale = qBound(40, o.value("app_scale").toInt(70), 150);
     m_carData = o.value("car_data").toString() == "obd" ? "obd" : "can";
     {
         const QString l = o.value("obd_link").toString();
-        m_obdLink = (l == "usb" || l == "wifi") ? l : "bt";
+        m_obdLink = l == "wifi" ? l : QStringLiteral("bt");      // "usb": never supported yet, not in the menu any more
     }
     m_shapes = o.value("app_shapes").toObject().toVariantMap();
     m_views = o.value("app_views").toObject().toVariantMap();
@@ -83,7 +105,7 @@ void AppLauncher::load()
     m_obdUsb = o.value("obd_usb").toString() == "esp32" ? "esp32" : "std";
 }
 
-void AppLauncher::save() const
+void AppLauncher::write() const
 {
     QJsonObject o;
     o.insert("screen_profile", m_profile);
@@ -93,6 +115,8 @@ void AppLauncher::save() const
     o.insert("prev_app", QJsonObject::fromVariantMap(m_prev));
     o.insert("helper_prompt_off", m_promptOff);
     o.insert("home_skip", m_homeSkip);
+    o.insert("setup_step", m_setupStep);
+    if (m_menusTurn >= 0) o.insert("menus_turn", m_menusTurn == 1);
     o.insert("app_scale", m_appScale);
     o.insert("car_data", m_carData);
     o.insert("obd_link", m_obdLink);
@@ -116,19 +140,42 @@ void AppLauncher::save() const
 void AppLauncher::refresh()
 {
 #ifdef Q_OS_ANDROID
-    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
-    const QJniObject json = QJniObject::callStaticObjectMethod(kJavaClass, "listApps",
-        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object());
-    m_apps = QJsonDocument::fromJson(json.toString().toUtf8()).array().toVariantList();
-    qInfo("Apps: %d apps", int(m_apps.size()));
-    emit appsChanged();
+    if (m_listing || (!m_apps.isEmpty() && m_listed.isValid() && m_listed.elapsed() < 20000))
+        return;
+    m_listing = true;
+    m_worker.start([this] {
+        QElapsedTimer t;
+        t.start();
+        QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+        const QString json = QJniObject::callStaticObjectMethod(kJavaClass, "listApps",
+            "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
+        const QVariantList apps = QJsonDocument::fromJson(json.toUtf8()).array().toVariantList();
+        qInfo("Apps: %d apps, read in %d ms", int(apps.size()), int(t.elapsed()));
+        QMetaObject::invokeMethod(this, [this, apps] {
+            m_listing = false;
+            m_listed.start();
+            setApps(apps);
+        }, Qt::QueuedConnection);
+    });
 #else
     // desktop test only: FDC2_FAKE_APPS = a JSON list like the Android one ([{ pkg, cls, label, icon }])
     if (qEnvironmentVariableIsSet("FDC2_FAKE_APPS")) {
-        m_apps = QJsonDocument::fromJson(qgetenv("FDC2_FAKE_APPS")).array().toVariantList();
-        emit appsChanged();
+        setApps(QJsonDocument::fromJson(qgetenv("FDC2_FAKE_APPS")).array().toVariantList());
     }
 #endif
+}
+
+void AppLauncher::setApps(const QVariantList &apps)
+{
+    if (apps.isEmpty() || apps == m_apps)         // empty: Android did not answer, keep the list there is
+        return;
+    m_apps = apps;
+    QSaveFile f(QFileInfo(m_file).absolutePath() + "/apps.json");
+    if (f.open(QIODevice::WriteOnly)) {
+        f.write(QJsonDocument(QJsonArray::fromVariantList(apps)).toJson(QJsonDocument::Compact));
+        f.commit();
+    }
+    emit appsChanged();
 }
 
 void AppLauncher::rememberPrev(const QVariantMap &app)
@@ -769,6 +816,103 @@ QVariantMap AppLauncher::setupCheck() const
     return m;
 }
 
+bool AppLauncher::menusTurn() const
+{
+    if (m_menusTurn >= 0) return m_menusTurn == 1;
+#ifdef Q_OS_ANDROID
+    static int phone = -1;
+    if (phone < 0) {
+        QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+        phone = QJniObject::callStaticMethod<jboolean>("com/fdc2/cluster/Turn", "phone", "(Landroid/content/Context;)Z", ctx.object()) ? 1 : 0;
+    }
+    return phone == 1;
+#else
+    return qEnvironmentVariableIsSet("FDC2_FAKE_TURN");         // desktop test only
+#endif
+}
+
+void AppLauncher::setMenusTurn(bool on)
+{
+    if (on == menusTurn()) return;
+    m_menusTurn = on ? 1 : 0;
+    save();
+    updateTurn();
+    emit turnChanged();
+}
+
+void AppLauncher::updateTurn()
+{
+    int t = 0;
+    qreal cut = 0;
+    if (menusTurn()) {
+#ifdef Q_OS_ANDROID
+        static bool listening = false;
+        QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+        if (!listening) {
+            listening = true;
+            auto listen = [](Qt::ApplicationState s) {
+                QJniObject c = QNativeInterface::QAndroidApplication::context();
+                QJniObject::callStaticMethod<void>("com/fdc2/cluster/Turn", "listen", "(Landroid/content/Context;Z)V", c.object(),
+                                                   jboolean(s == Qt::ApplicationActive));
+            };
+            connect(qApp, &QGuiApplication::applicationStateChanged, this, listen);
+            listen(QGuiApplication::applicationState());
+        }
+        t = QJniObject::callStaticMethod<jint>("com/fdc2/cluster/Turn", "now", "(Landroid/content/Context;)I", ctx.object());
+        if (t != 0)
+            cut = QJniObject::callStaticMethod<jint>("com/fdc2/cluster/Turn", "cutOut", "(Landroid/content/Context;)I", ctx.object())
+                  / qMax(1.0, qApp->devicePixelRatio());
+#else
+        t = qEnvironmentVariableIntValue("FDC2_FAKE_TURN");     // desktop test only: 0, 90 or 270
+#endif
+    }
+    if (t == m_turn && qFuzzyCompare(cut + 1, m_cutOut + 1)) return;
+    m_turn = t;
+    m_cutOut = cut;
+    emit turnChanged();
+}
+
+void AppLauncher::letWindowTurn(bool on)
+{
+    on = on && menusTurn();
+    if (on == m_windowFree) return;
+    m_windowFree = on;
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    QJniObject::callStaticMethod<void>("com/fdc2/cluster/Turn", "window", "(Landroid/content/Context;Z)V", ctx.object(), jboolean(on));
+#endif
+}
+
+QVariantList AppLauncher::permissions() const
+{
+    QString s;
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    s = QJniObject::callStaticObjectMethod("com/fdc2/cluster/Permissions", "state",
+        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
+#else
+    for (const char *id : { "near", "notify", "mic", "files", "over" })      // desktop test only: allowed once asked for
+        s += QStringLiteral("%1:%2,").arg(QLatin1String(id)).arg(m_fakePerms.contains(QLatin1String(id)) ? 1 : 0);
+#endif
+    QVariantList out;
+    for (const QString &p : s.split(',', Qt::SkipEmptyParts))
+        out << QVariantMap{ { "id", p.section(':', 0, 0) }, { "ok", p.section(':', 1, 1) == QLatin1String("1") } };
+    return out;
+}
+
+void AppLauncher::askPermission(const QString &id)
+{
+    qInfo("Apps: ask for %s", qPrintable(id));
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    QJniObject::callStaticMethod<void>("com/fdc2/cluster/Permissions", "ask", "(Landroid/content/Context;Ljava/lang/String;)V",
+        ctx.object(), QJniObject::fromString(id).object<jstring>());
+#else
+    if (id == QLatin1String("popups")) m_fakePerms << "near" << "notify";       // the microphone is "refused"
+    else m_fakePerms << id;
+#endif
+}
+
 void AppLauncher::openSetting(const QString &what)
 {
 #ifdef Q_OS_ANDROID
@@ -790,7 +934,7 @@ QString AppLauncher::navigate(const QString &what)
         return QString();
     }
     if (what == "back")
-        return sendBack() ? QString() : QStringLiteral("Back needs FDC2's helper: Menu > App window");
+        return sendBack() ? QString() : QStringLiteral("Back needs the app window: Menu > Apps");
     return QStringLiteral("This theme has no app window");
 }
 

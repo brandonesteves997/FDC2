@@ -51,23 +51,21 @@ Item {
     // ================================================================= toolbar
     Rectangle {
         id: toolbar
-        x: 0; y: 0; width: parent.width - td.rightW; height: 48
+        x: 0; y: 0; width: parent.width - td.rightW; height: tools.height + 16
         color: S.panel
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: S.line }
-        Row {
-            x: 12; anchors.verticalCenter: parent.verticalCenter
+        Flow {                                   // on a narrow view the tools take a second line
+            id: tools
+            x: 12; y: 8; width: parent.width - 24
             spacing: S.sp2
             UiButton { label: "‹  Back to edit"; tip: H.tip("td_back"); onClicked: td.backToEdit("") }
-            Rectangle { width: 1; height: S.sp6; color: S.line }
             UiSegment {
                 options: [{ k: "fit", n: "Fit" }, { k: "real", n: "Real size" }]
                 current: td.viewMode; tip: H.tip("td_view")
                 onPicked: (k) => td.viewMode = k
             }
             UiButton { label: "▶ Preview"; tip: H.tip("fullpreview"); onClicked: td.fullScreen() }
-            Rectangle { width: 1; height: S.sp6; color: S.line }
             UiButton { label: "Touch sizes"; active: td.touchOn; tip: H.tip("td_touch"); onClicked: td.touchOn = !td.touchOn }
-            Rectangle { width: 1; height: S.sp6; color: S.line }
             UiSegment {
                 options: [{ k: "day", n: "Day" }, { k: "night", n: "Night" }]
                 current: (td.v.dimmer || 0) > 0 ? "night" : "day"; tip: H.tip("td_quick")
@@ -75,21 +73,22 @@ Item {
             }
             UiButton { label: "Sport"; active: td.v.sport === true; tip: H.tip("td_quick"); onClicked: { Drive.active = true; Drive.set("sport", !td.v.sport) } }
             UiButton { label: "CarPlay"; active: Projection.state !== "idle"; tip: H.tip("td_quick"); onClicked: Drive.mockCarPlay(Projection.state === "idle") }
-        }
-        // another screen: preview only
-        Item {
-            anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
-            width: 260; height: S.ctrlH
-            Rectangle {
-                anchors.fill: parent; radius: S.radius
-                color: pvm.containsMouse ? S.hover : S.bg; border.color: td.previewId !== "" ? S.warn : S.line
-                Text { x: 10; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 30; elide: Text.ElideRight
-                       text: "Screen: " + (td.vprof.name || "-") + (td.previewId !== "" ? "  (preview)" : "")
-                       color: td.previewId !== "" ? S.warn : S.text; font.pixelSize: S.fs }
-                Text { anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
-                       text: pvList.visible ? "▴" : "▾"; color: S.dim; font.pixelSize: S.fs }
-                MouseArea { id: pvm; anchors.fill: parent; hoverEnabled: true; onClicked: pvList.visible = !pvList.visible }
-                UiTip { text: H.tip("td_preview"); hovered: pvm.containsMouse && !pvList.visible }
+            // another screen: preview only
+            Item {
+                id: pvBox
+                width: 260; height: S.ctrlH
+                Rectangle {
+                    anchors.fill: parent; radius: S.radius
+                    color: pvm.containsMouse ? S.hover : S.bg; border.color: td.previewId !== "" ? S.warn : S.line
+                    Text { x: 10; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 30; elide: Text.ElideRight
+                           text: "Screen: " + (td.vprof.name || "-") + (td.previewId !== "" ? "  (preview)" : "")
+                           color: td.previewId !== "" ? S.warn : S.text; font.pixelSize: S.fs }
+                    Text { anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
+                           text: pvList.visible ? "▴" : "▾"; color: S.dim; font.pixelSize: S.fs }
+                    MouseArea { id: pvm; anchors.fill: parent; hoverEnabled: true; onClicked: pvList.visible = !pvList.visible }
+                    UiKey { name: "Screen, " + (td.vprof.name || ""); onPress: pvList.visible = !pvList.visible }
+                    UiTip { text: H.tip("td_preview"); hovered: pvm.containsMouse && !pvList.visible }
+                }
             }
         }
     }
@@ -98,7 +97,7 @@ Item {
         id: pvList
         visible: false
         z: 50
-        x: toolbar.width - 272; y: toolbar.height - 4
+        x: tools.x + pvBox.x; y: tools.y + pvBox.y + pvBox.height + 4
         width: 260; height: Math.min(8, pvRep.count + 1) * S.ctrlH + 6; radius: S.radius
         color: S.panel2; border.color: S.line
         ListView {
@@ -112,9 +111,10 @@ Item {
                 width: ListView.view.width; height: S.ctrlH; radius: S.radius
                 color: pm.containsMouse ? S.hover : "transparent"
                 Text { x: 8; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 16; elide: Text.ElideRight
-                       text: parent.modelData.name + (parent.modelData.width_px ? "  ·  " + parent.modelData.width_px + " x " + parent.modelData.height_px : "")
+                       text: parent.modelData.name + (parent.modelData.width_px ? ", " + parent.modelData.width_px + " x " + parent.modelData.height_px : "")
                        color: (parent.modelData.id || "") === td.previewId ? S.accent : S.text; font.pixelSize: S.fs }
                 MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; onClicked: { td.previewId = parent.modelData.id || ""; pvList.visible = false } }
+                UiKey { name: parent.modelData.name || ""; onPress: { td.previewId = parent.modelData.id || ""; pvList.visible = false } }
             }
         }
     }
@@ -193,13 +193,15 @@ Item {
     // ================================================================= drives
     Rectangle {
         id: drivesBar
-        x: 0; y: parent.height - height; width: toolbar.width; height: 112
+        x: 0; y: parent.height - height; width: toolbar.width; height: drives.height + 80
         color: S.panel
         Rectangle { width: parent.width; height: 1; color: S.line }
-        Row {
-            x: 16; y: 12; spacing: S.sp3
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "Drive"; color: S.dim; font.pixelSize: S.fsHead; font.bold: true }
-            UiInfo { anchors.verticalCenter: parent.verticalCenter; tip: H.tip("td_drives") }
+        Flow {
+            id: drives
+            x: 16; y: 12; width: parent.width - 32; spacing: S.sp2
+            Item { width: drvLab.implicitWidth + 32; height: S.ctrlH
+                   Text { id: drvLab; anchors.verticalCenter: parent.verticalCenter; text: "Drive"; color: S.dim; font.pixelSize: S.fsHead; font.bold: true }
+                   UiInfo { anchors.left: drvLab.right; anchors.leftMargin: S.sp2; anchors.verticalCenter: parent.verticalCenter; tip: H.tip("td_drives") } }
             Repeater {
                 model: Drive.scenarios
                 Rectangle {
@@ -208,12 +210,13 @@ Item {
                     color: Drive.scenario === modelData.key ? S.accent : (dm.pressed ? S.btnPress : (dm.containsMouse ? S.btnHover : S.btn))   // S3e: the button look
                     Text { id: dn; anchors.centerIn: parent; text: parent.modelData.name; color: Drive.scenario === parent.modelData.key ? S.bg : S.text; font.pixelSize: S.fs; font.bold: Drive.scenario === parent.modelData.key }
                     MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; onClicked: { Drive.load(parent.modelData.key); Drive.play() } }
+                    UiKey { name: parent.modelData.name || parent.modelData.key; onPress: { Drive.load(parent.modelData.key); Drive.play() } }
                     UiTip { text: parent.modelData.hint + " (" + Math.round(parent.modelData.length) + " s)"; hovered: dm.containsMouse }
                 }
             }
         }
         Row {
-            x: 16; y: 54; spacing: S.sp3
+            x: 16; y: drives.height + 20; spacing: S.sp3
             UiButton { width: 74; label: Drive.playing ? "Pause" : "Play"; primary: !Drive.playing; enabled: Drive.scenario !== ""
                        tip: H.tip("td_play"); onClicked: Drive.playing ? Drive.pause() : Drive.play() }
             UiSegment {
@@ -225,7 +228,7 @@ Item {
                    text: Drive.position.toFixed(1) + " s"; color: S.dim; font.pixelSize: S.fs }
             Item {
                 id: scrub
-                width: drivesBar.width - 16 - 74 - 220 - 70 - 90 - 50; height: 30
+                width: Math.max(60, drivesBar.width - 16 - 74 - 220 - 70 - 90 - 50); height: 30
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 4; radius: 2; color: S.line }
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width * (Drive.length > 0 ? Drive.position / Drive.length : 0); height: 4; radius: 2; color: S.accent }
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; x: parent.width * (Drive.length > 0 ? Drive.position / Drive.length : 0) - 7
@@ -240,14 +243,13 @@ Item {
             Text { anchors.verticalCenter: parent.verticalCenter; width: 50; text: Drive.length.toFixed(0) + " s"; color: S.dim; font.pixelSize: S.fs }
         }
         Text {
-            x: 16; y: 90; width: parent.width - 32; elide: Text.ElideRight
+            x: 16; y: drives.height + 56; width: parent.width - 32; elide: Text.ElideRight
             color: S.dim; font.pixelSize: S.fs
             text: (Drive.scenario !== "" ? "Now: " + (Drive.step || "-") + "    " : "Pick a drive above, or set the values by hand (Controls)    ")
                   + (Drive.active ? "" : "Simulator off: the Studio is listening to e85_sim.py    ")
                   + (Checks.hasRun ? "Checks: " + Checks.blocks + " to fix, " + Checks.warns + " warning" + (Checks.warns === 1 ? "" : "s")
                                      + (Checks.fresh ? " (" + Checks.checkedAt + ")" : " (theme changed since, run again)")
                                    : "Checks not run yet")
-                  + "    Pi 5 frame rate estimate: comes in S8"
         }
     }
 

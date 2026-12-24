@@ -54,6 +54,7 @@ Rectangle {
                        text: H.items.filter(function (i) { return i.g === entry.modelData.g }).length; color: S.faint; font.pixelSize: S.fsSmall }
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: S.line }
                 MouseArea { id: gm; anchors.fill: parent; hoverEnabled: true; onClicked: hp.toggleGroup(entry.modelData.g) }
+                UiKey { name: H.groups.filter(function (g) { return g.k === entry.modelData.g }).map(function (g) { return g.n }).join(""); on: hp.groupOpen(entry.modelData.g) ? "yes" : "no"; onPress: hp.toggleGroup(entry.modelData.g) }
             }
             Rectangle {
                 visible: hp.groupOpen(entry.modelData.g)
@@ -62,6 +63,7 @@ Rectangle {
                 Text { x: 24; anchors.verticalCenter: parent.verticalCenter; text: (entry.open ? "▾  " : "▸  ") + entry.modelData.n
                        color: S.text; font.pixelSize: S.fs; font.bold: entry.open }
                 MouseArea { id: em; anchors.fill: parent; hoverEnabled: true; onClicked: hp.openId = entry.open ? "" : entry.modelData.id }
+                UiKey { name: entry.modelData.n; on: entry.open ? "yes" : "no"; onPress: hp.openId = entry.open ? "" : entry.modelData.id }
             }
             Rectangle {
                 visible: entry.open && hp.groupOpen(entry.modelData.g)

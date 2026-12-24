@@ -75,7 +75,7 @@ public class PairPad {
         });
     }
 
-    // what is happening ("Pairing ...", "Refused: check the 6 digits"); ok = done, the pad closes by itself shortly
+    // what is happening ("Pairing\u2026", "Refused: check the 6 digits"); ok = done, the pad closes by itself shortly
     public static void status(final String text, final boolean ok, final boolean clear) {
         main.post(() -> {
             if (root == null) return;
@@ -130,10 +130,19 @@ public class PairPad {
         WindowManager wm = (WindowManager) appCtx.getSystemService(Context.WINDOW_SERVICE);
         android.util.DisplayMetrics m = appCtx.getResources().getDisplayMetrics();
         int shortSide = Math.min(m.widthPixels, m.heightPixels);
-        int w = Math.min((int) (m.widthPixels * 0.34f), (int) (shortSide * 0.78f));
-        int keyH = Math.max(dp(40), Math.min(dp(64), (int) (m.heightPixels * 0.11f)));
+        // upright phone: a low pad across the bottom (or top), so the code in the middle stays in view.
+        // sideways: a tall pad down one side; on a low screen its keys go four across so it all fits
+        boolean upright = m.heightPixels > m.widthPixels, low = !upright && m.heightPixels < dp(480);
+        int cols = upright ? 6 : low ? 4 : 3;
+        int w = upright ? Math.min((int) (m.widthPixels * 0.96f), dp(520))
+                        : Math.max(dp(250), Math.min((int) (m.widthPixels * 0.34f), (int) (shortSide * 0.78f)));
+        int keyH = upright || low ? dp(48) : Math.max(dp(48), Math.min(dp(64), (int) (m.heightPixels * 0.11f)));
 
-        LinearLayout col = new LinearLayout(appCtx);
+        LinearLayout col = new LinearLayout(appCtx) {
+            @Override protected void onConfigurationChanged(android.content.res.Configuration c) {      // turned: lay it out again
+                main.post(() -> { if (root == this) rebuild(); });
+            }
+        };
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(12), dp(10), dp(12), dp(12));
         col.setBackground(box(Color.argb(245, 14, 17, 22), ACCENT, 14));
@@ -147,9 +156,9 @@ public class PairPad {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         top.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        Button move = key(onLeft ? "\u2192" : "\u2190", 18, v -> { onLeft = !onLeft; rebuild(); });
-        move.setContentDescription("Move the number pad to the other side");
-        top.addView(move, new LinearLayout.LayoutParams(dp(48), dp(40)));
+        Button move = key(upright ? (onLeft ? "\u2193" : "\u2191") : (onLeft ? "\u2192" : "\u2190"), 18, v -> { onLeft = !onLeft; rebuild(); });
+        move.setContentDescription("Move the number pad");
+        top.addView(move, new LinearLayout.LayoutParams(dp(56), dp(48)));
         col.addView(top);
 
         TextView how = new TextView(appCtx);
@@ -157,7 +166,7 @@ public class PairPad {
         how.setTextColor(Color.rgb(200, 206, 214));
         how.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         how.setPadding(0, dp(4), 0, dp(6));
-        col.addView(how);
+        if (!low) col.addView(how);
 
         digitsView = new TextView(appCtx);
         digitsView.setTextColor(Color.WHITE);
@@ -169,11 +178,11 @@ public class PairPad {
         col.addView(digitsView, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         GridLayout grid = new GridLayout(appCtx);
-        grid.setColumnCount(3);
+        grid.setColumnCount(cols);
         grid.setPadding(0, dp(8), 0, dp(4));
         String[] keys = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "\u232B", "0", "C" };
         int gap = dp(5);
-        int kw = (w - dp(24) - 2 * gap) / 3;
+        int kw = (w - dp(24) - cols * gap) / cols;
         for (String k : keys) {
             Button b = key(k, 22, v -> press(k));
             if (k.equals("C")) b.setContentDescription("Clear");
@@ -186,14 +195,21 @@ public class PairPad {
         }
         col.addView(grid);
 
-        pairBtn = key("PAIR", 18, v -> {
+        pairBtn = key("Pair", 18, v -> {
             if (digits.length() == 6) {
-                status("Pairing ...", false, false);
+                status("Pairing\u2026", false, false);
                 HelperStarter.pairWithCode(appCtx, digits.toString());
             }
         });
         pairBtn.setBackground(box(ACCENT, 0, 10));
-        col.addView(pairBtn, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, keyH));
+        Button cancel = key("Cancel", 15, v -> HelperStarter.cancelPairing(appCtx));
+        cancel.setBackground(box(Color.TRANSPARENT, Color.rgb(90, 98, 110), 10));
+        LinearLayout foot = new LinearLayout(appCtx);
+        LinearLayout.LayoutParams one = new LinearLayout.LayoutParams(0, dp(48), 1f), two = new LinearLayout.LayoutParams(0, dp(48), 1.6f);
+        two.setMarginStart(dp(8));
+        foot.addView(cancel, one);
+        foot.addView(pairBtn, two);
+        col.addView(foot);
 
         statusView = new TextView(appCtx);
         statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
@@ -202,17 +218,13 @@ public class PairPad {
         statusView.setText("Keep the pairing code box open while you type.");
         col.addView(statusView);
 
-        Button cancel = key("Cancel", 15, v -> HelperStarter.cancelPairing(appCtx));
-        cancel.setBackground(box(Color.TRANSPARENT, Color.rgb(90, 98, 110), 10));
-        col.addView(cancel, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42)));
-
         int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                                                  : WindowManager.LayoutParams.TYPE_PHONE;
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(w, WindowManager.LayoutParams.WRAP_CONTENT, type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
-        lp.gravity = (onLeft ? Gravity.START : Gravity.END) | Gravity.CENTER_VERTICAL;
-        lp.x = dp(8);
+        if (upright) { lp.gravity = (onLeft ? Gravity.TOP : Gravity.BOTTOM) | Gravity.CENTER_HORIZONTAL; lp.y = dp(32); }
+        else { lp.gravity = (onLeft ? Gravity.START : Gravity.END) | Gravity.CENTER_VERTICAL; lp.x = dp(8); }
         wm.addView(col, lp);
         root = col;
         refresh();
@@ -230,7 +242,7 @@ public class PairPad {
         else if (digits.length() < 6) digits.append(k);
         refresh();
         if (digits.length() == 6 && !HelperStarter.busy()) {      // all 6 in: pair straight away
-            status("Pairing ...", false, false);
+            status("Pairing\u2026", false, false);
             HelperStarter.pairWithCode(appCtx, digits.toString());
         }
     }

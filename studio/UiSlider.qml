@@ -21,6 +21,10 @@ Item {
     readonly property real shown: dragging ? dragV : Math.max(0, Math.min(1, value))
     MouseArea { id: slh; x: 0; y: 0; width: parent.width; height: 20; hoverEnabled: true; acceptedButtons: Qt.NoButton }
     UiTip { text: sl.tip; hovered: slh.containsMouse }
+    UiKey {
+        name: sl.label + (sl.valueText !== "" ? ", " + sl.valueText : ""); role: Accessible.Slider; steps: true; anchors.topMargin: 18
+        onStep: (by, fine) => { var v = Math.max(0, Math.min(1, sl.shown + by * (fine ? 0.002 : 0.01))); sl.moved(v); sl.released(v) }
+    }
     Text { x: 0; y: 0; text: sl.label; color: S.text; font.pixelSize: S.fs; width: parent.width * 0.6; elide: Text.ElideRight }
     Rectangle { anchors.right: parent.right; y: -1; visible: sl.valueText !== ""; height: 20; width: vt.implicitWidth + 12; radius: 10; color: S.row
                 Text { id: vt; anchors.centerIn: parent; text: sl.valueText; color: S.text; font.pixelSize: S.fsSmall } }

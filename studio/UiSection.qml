@@ -23,6 +23,7 @@ Column {
         Text { anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
                text: sec.note; color: S.faint; font.pixelSize: S.fsSmall }
         MouseArea { id: hm; anchors.fill: parent; hoverEnabled: !sec.flat; enabled: !sec.flat; onClicked: sec.open = !sec.open }
+        UiKey { visible: !sec.flat; name: sec.title; on: sec.open ? "yes" : "no"; radius: 0; onPress: sec.open = !sec.open }
         UiInfo { visible: sec.tip !== ""; x: titleText.x + titleText.implicitWidth + 8; anchors.verticalCenter: parent.verticalCenter; tip: sec.tip }
     }
     Column {

@@ -195,6 +195,7 @@ signals:
 private:
     bool m_cameraManual = false;
     bool save();
+    bool m_saveSoon = false;                 // a slider (brightness): written once, a moment later
     void writeDisplayFiles();
     QString m_dir;
     int m_startRotation = 0;

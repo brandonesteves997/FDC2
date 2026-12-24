@@ -7,6 +7,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
+#include <QTimer>
 #include <QtGlobal>
 
 namespace {
@@ -318,7 +319,10 @@ void Config::setHiddenLayouts(const QStringList &l)
 void Config::setBrightness(double v)
 {
     m_json.insert(QStringLiteral("brightness"), qBound(0.15, v, 1.0));
-    save();
+    if (!m_saveSoon) {
+        m_saveSoon = true;
+        QTimer::singleShot(500, this, [this] { m_saveSoon = false; save(); });
+    }
     emit settingsChanged();
 }
 

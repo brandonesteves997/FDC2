@@ -48,7 +48,7 @@ Item {
         anchors.centerIn: parent
         width: parent.width * 0.86; height: parent.height * 0.86
         MouseArea { anchors.fill: parent }                              // taps on the panel stay in it
-        ShapeCard { anchors.fill: parent; shape: "notch"; fill: Theme.bg; stroke: Theme.accent; strokeW: 1.6 }
+        ShapeCard { anchors.fill: parent; shape: "notch"; adjSize: 0.4; fill: Theme.bg; stroke: Theme.accent; strokeW: 1.6 }
 
         Text {
             id: head
@@ -63,15 +63,15 @@ Item {
             id: closeBtn
             anchors.right: parent.right; anchors.rightMargin: am.u * 0.04
             y: am.u * 0.03
-            width: am.u * 0.26; height: am.u * 0.09
-            label: "CLOSE"
+            width: am.u * 0.26; height: Math.max(48, am.u * 0.09)
+            label: "Close"
             onClicked: am.close()
         }
         // the first letters, to jump through a long list without a keyboard
         Flickable {
             id: abc
             x: am.u * 0.05; anchors.top: head.bottom; anchors.topMargin: am.u * 0.03
-            width: parent.width - 2 * x; height: am.letters.length > 8 ? am.u * 0.085 : 0
+            width: parent.width - 2 * x; height: am.letters.length > 8 ? Math.max(48, am.u * 0.085) : 0
             visible: height > 0
             contentWidth: abcRow.width; clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -82,10 +82,10 @@ Item {
                     model: [""].concat(am.letters)
                     Rectangle {
                         required property string modelData
-                        width: modelData === "" ? am.u * 0.14 : am.u * 0.085; height: am.u * 0.075; radius: height * 0.2
+                        width: Math.max(48, modelData === "" ? am.u * 0.14 : am.u * 0.085); height: Math.max(48, am.u * 0.075); radius: height * 0.2
                         color: am.filter === modelData ? Theme.accent : Qt.rgba(1, 1, 1, 0.08)
-                        Text { anchors.centerIn: parent; text: parent.modelData === "" ? "ALL" : parent.modelData
-                               font.pixelSize: am.u * 0.035; font.bold: true
+                        Text { anchors.centerIn: parent; text: parent.modelData === "" ? "All" : parent.modelData
+                               font.pixelSize: Math.max(15, am.u * 0.035); font.bold: true
                                color: am.filter === parent.modelData ? Theme.onAccent : Theme.text }
                         MouseArea { anchors.fill: parent; onClicked: am.filter = parent.modelData }
                     }
@@ -107,6 +107,7 @@ Item {
             delegate: Item {
                 required property var modelData
                 width: grid.cellWidth; height: grid.cellHeight
+                Accessible.role: Accessible.Button; Accessible.name: modelData.label || modelData.pkg || ""; Accessible.onPressAction: am.pick(modelData)
                 Rectangle {
                     anchors.fill: parent; anchors.margins: am.u * 0.008; radius: am.u * 0.02
                     color: tileMa.pressed ? Qt.rgba(1, 1, 1, 0.16) : "transparent"
@@ -126,7 +127,7 @@ Item {
                     width: parent.width * 0.92
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
-                    font.pixelSize: am.u * 0.032
+                    font.pixelSize: Math.max(13, am.u * 0.032)
                     color: Theme.text
                     text: modelData.label || modelData.pkg || ""
                 }
@@ -137,8 +138,8 @@ Item {
             anchors.centerIn: grid
             visible: am.all.length === 0
             width: grid.width * 0.8; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: am.u * 0.04; color: Theme.dimText
-            text: "Looking for the apps on this device ..."
+            font.pixelSize: Math.max(15, am.u * 0.04); color: Theme.dimText
+            text: "Looking for the apps on this device…"
         }
     }
 }

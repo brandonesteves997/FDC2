@@ -10,6 +10,55 @@ CarPlay widget becomes the app window, where other apps appear. Car data (OBD2 /
 3. When it finishes, download the artifact: `fdc2-x86_64` for BlueStacks and emulators, `fdc2-arm64_v8a` for phones and
    most head units.
 
+## The signing key (once)
+Android installs an update over FDC2 only when both were signed with the same key. Run this once in Ubuntu:
+
+    ./scripts/make-signing-key.sh
+
+It makes the key, puts it in the GitHub repository's Secrets (the build reads it from there) and keeps a backup in
+`Downloads/FDC2 project/signing key`. Never put that folder on GitHub or send it to anyone, and don't lose it: with
+another key, everyone has to uninstall FDC2 before they can update. The first build with the new key also needs the
+old FDC2 uninstalled once.
+
+## First-boot setup
+
+`e85ui/FirstRun.qml` opens the first time FDC2 starts, until it is finished or skipped once. The step is kept in
+`android.json` (`setup_step`), so a restart part-way carries on there. Menu > Settings > Setup and permissions runs it again.
+
+1. **Permissions** (`Permissions.java`): Nearby devices (location before Android 12), notifications (13+), microphone,
+   all files, display over other apps. Allow all asks Android's pop-up questions together, then opens the two Settings
+   switches one after the other. Each can be left out.
+2. **Car data**: Bluetooth OBD-II (`ObdSetup.qml`), Wi-Fi OBD-II (tries 192.168.0.10, 192.168.4.1 and 192.168.1.10, port
+   35000), or the CAN bus (stored, but it needs FDC2's own box, which isn't available yet).
+3. **App window** (`HelperSetup.qml`), with the home screen.
+
+Desktop test: `FDC2_FAKE_ANDROID=1 FDC2_FAKE_INLINE=need-pair`, with `tools/fake_elm327.py` as the Wi-Fi adapter.
+
+## Turning the menus
+
+The theme is always landscape and never moves. On an upright phone the menus, setup pages, All apps and messages turn to
+face you (`Turn.java` reads the tilt sensor, `HeadUnitScreen.qml` turns the overlay they sit in). While a setup page is open
+the Android window turns too, so Android's own permission questions are upright, and `Main.qml` turns the theme back so it
+stays where it was. On for phones; off for head units and tablets, whose sensor can be mounted sideways: Menu > Settings >
+**Menus turn with the phone**. The pairing number pad (`PairPad.java`) lays itself out again when the screen turns.
+
+Desktop test: add `FDC2_FAKE_TURN=90` (or 270); with a tall `E85_SCREEN=360x800` it shows the turned window.
+
+## Back
+
+From Qt 6.12 Android's Back no longer closes the window: it is a key, and FDC2 goes to the background when nothing takes it.
+`Main.qml` takes it and `HeadUnitScreen.goBack()` closes or steps back in whatever is on top, else goes to the app window.
+
+## The menu
+`e85ui/SideMenu.qml` says what is on each page, `MenuRow.qml` how each kind of row works (switch, choices, slider, list),
+`Toaster.qml` shows the short messages. The theme editor that used to be in here is gone: themes are made in FDC2 Studio.
+
+- **Menu:** Themes, Widgets (only when the theme has a Model widget), Apps, Volume, Settings, Demo drive, Exit to head unit.
+- **One tap:** a theme tapped in Themes, or imported, shows at once and the menu closes. The bin deletes it (asks first).
+- **Closing:** the X, a tap beside the menu, or drag the menu back to its edge.
+- **Find:** the magnifying glass searches settings, themes and apps.
+- **Apps list:** read in the background and kept in `apps.json`, so it never holds up starting or changing theme.
+
 ## Installing
 - **BlueStacks:** drag the `.apk` onto its window (or Install APK in its side bar). Use the x86_64 one.
 - **Phone / head unit:** `adb install fdc2-arm64_v8a.apk`, or copy the file across and open it.
@@ -27,7 +76,7 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
   has a switch, **Also make FDC2 the home screen** (on unless turned off): the helper does that, so there is no home
   screen step.
   Each step moves on by itself once done. **Later** closes it (tapping the app window opens it again),
-  **Don't ask again** stops it opening by itself. Menu > App window > **Set up step by step** opens it too.
+  **Don't ask again** stops it opening by itself. Menu > Apps > **Set up the app window** opens it too.
 - **The app window lists your apps.** Tap one and it runs inside the window at exactly its size. FDC2 never uses
   floating windows: until the app window is set up, tapping it opens the setup wizard.
 - **Tap the app window** to bring the app back. **Press and hold** it to pick a different app.
@@ -39,7 +88,7 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
 - **Bluetooth:** Menu > Settings > **Bluetooth** opens Android's Bluetooth settings in the app window (full screen until
   the app window is set up), to pair the OBD adapter or a phone.
 - **Exit to head unit:** Menu > **Exit to head unit** opens the head unit's own home screen. Home brings FDC2 back.
-- **OBD setup wizard:** Menu > Settings > Car data > **Connect an adapter step by step** (it also opens by itself
+- **OBD setup wizard:** Menu > Settings > Car data > **Find my adapter** (it also opens by itself
   when OBD-II is picked with no adapter yet). One step at a time over the cluster: plug the adapter in with the
   ignition on and its own app closed (Carista EVO: force stop the Carista app), Bluetooth on and Nearby devices
   allowed, then a 15-second search that lists classic and **Bluetooth LE** adapters (Carista EVO, Veepeak BLE,
@@ -68,11 +117,11 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
     The phone can sit in its holder at any angle.
   - Items a theme has that OBD cannot give (most lamps, the roof, parking sensors, window controls) stay where they
     are, greyed out with dashes. On CAN bus the OBD-only gauges and the fault codes grey out instead.
-- **Choose the app:** Menu > App window > **Choose the app** lists the last 4 apps opened in the app window, **Home**
-  (the list of all your apps) and **Close all**, which stops every app opened there (tap twice).
-- **Orientation:** Menu > App window > **Orientation**: Landscape (the box's own shape, the standard) or Portrait,
+- **Apps:** Menu > **Apps** has **All apps**, the last 4 apps used, and **Close all apps**, which stops every app
+  opened in the app window (asks first).
+- **Orientation:** Menu > Apps > **Shape**: Landscape (the box's own shape, the standard) or Portrait,
   kept for each app.
-- **Position:** Menu > App window > **Position** closes the menu and puts the sliders beside the app window, so the
+- **Position:** Menu > Apps > **Position and zoom** closes the menu and puts the sliders beside the app window, so the
   app moves live as you slide (Done, or it closes itself after 30 seconds untouched): Zoom (the app's screen bigger than the box, so its edges go out of
   view), Left / right and Up / down, kept for each app; Reset fits the box again. For example Google Maps: zoom in
   and move it left so the directions panel goes out of the box and the car sits in the middle.
@@ -83,13 +132,16 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
   Only what the car data source gives moves. It goes back to the car by itself; tap again to stop early.
 - **Full screen:** FDC2 fills the whole screen, behind a camera cut-out too, with Android's own bars hidden (a swipe
   in from the edge shows them for a moment).
-- **Import from storage:** Menu > Themes > Library > **Import from storage** finds FDC2 theme files (`.e85theme`) on
+- **Import from storage:** Menu > Themes > **Import from storage** finds FDC2 theme files (`.e85theme`) on
   the device's own storage, an SD card or a USB stick, in `E85/themes`, `Download` or `Documents`. The first time,
   tap **Allow access to storage**: Android opens FDC2's "All files access" switch; turn it on and come back.
+  Theme files are read and unpacked in the background: the gauges keep moving and a message says when the theme is in.
+- **A theme that stops FDC2:** if FDC2 stops twice in a row while showing a theme (within 5 seconds of it appearing),
+  the next start shows the built-in Standard theme and says so. The theme stays in the Library and can be picked again.
 - **Browse:** under Import from storage, **Browse** lists the device's storage places (internal storage, SD card,
   USB). Open folders and tap any `.e85theme` file to import it.
-- **Volume:** in the Android app the menu has **Volume** instead of Sound and Phone. Louder, Quieter, Mute, a
-  Volume level list (0-100%) and Android sound settings. It sets Android's own media volume, which Maps, Spotify and
+- **Volume:** in the Android app the menu has a **Volume** slider instead of Sound and Phone (all the way
+  down is off). Android's own sound settings are in Menu > Settings. It sets Android's own media volume, which Maps, Spotify and
   the other apps play at.
 - **Apps inside the window (FDC2's own helper, no root, no other apps):** a chosen app runs on an invisible screen
   exactly the size of the app window and FDC2 shows it there: fixed in the cluster, the right size, touches go straight
@@ -112,7 +164,7 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
   must be connected). **Start the helper** does it by hand. From a computer instead (any Android 10+ device):
   `adb shell sh /sdcard/Android/data/com.fdc2.cluster/files/fdc2-helper.sh`. Emulators with adb on 127.0.0.1:5555
   (BlueStacks) are found without pairing.
-  Menu > App window > **Choose the app** changes the app.
+  Menu > Apps > **All apps** changes the app.
 - **Android buttons for themes:** in the FDC2 Studio, Parts > Controls > **Android buttons** (Back, Home, Recent,
   Head unit), as a full set, a single button or a sub menu, in the controls' styles. Back goes back in the app in the
   app window, Home shows the window's app list, Recent swaps to the app before, Head unit opens the head unit's own

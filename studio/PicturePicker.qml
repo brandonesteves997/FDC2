@@ -27,7 +27,7 @@ Column {
     UiDropdown {
         visible: pp.chooser
         width: pp.width; label: pp.label; tip: H.tip("picplace")
-        options: [{ k: "", n: pp.name !== "" ? "In use: " + pp.name : "None" }, { k: "@add", n: "Add from your computer ..." }]
+        options: [{ k: "", n: pp.name !== "" ? "In use: " + pp.name : "None" }, { k: "@add", n: "Add from your computer…" }]
                  .concat(pp.name !== "" ? [{ k: "@clear", n: "Remove it" }] : [],
                          (Studio.assets.pictures || []).map(function (p) { return { k: p.file, n: p.name } }))
         current: ""

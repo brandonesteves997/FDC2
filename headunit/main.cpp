@@ -16,6 +16,7 @@
 #include <QtQml/qqmlextensionplugin.h>
 
 #include "e85core.h"
+#include "startguard.h"
 
 Q_IMPORT_QML_PLUGIN(E85Plugin)
 
@@ -44,7 +45,9 @@ int main(int argc, char *argv[])
     app.setApplicationName("e85-headunit");
     e85InstallAppFont(app);                       // plugin trial: same typeface as the car
 
-    E85Core core(e85ParseOptions(app));
+    E85Options opt = e85ParseOptions(app);
+    opt.startGuard = true;
+    E85Core core(opt);
 
     QQmlApplicationEngine engine;
     core.publish(engine.rootContext(), false);
@@ -62,7 +65,7 @@ int main(int argc, char *argv[])
         w->setPersistentGraphics(true);
         w->setPersistentSceneGraph(true);
         auto shown = std::make_shared<bool>(false);
-        QObject::connect(w, &QQuickWindow::frameSwapped, &app, [=, &startClock]() {
+        QObject::connect(w, &QQuickWindow::frameSwapped, &app, [=, &startClock, &core]() {
             if (*shown) return;
             *shown = true;
             const qint64 firstMs = startClock.elapsed() - setupMs - loadMs;
@@ -71,6 +74,7 @@ int main(int argc, char *argv[])
                 .arg(setupMs / 1000.0, 0, 'f', 1).arg(loadMs / 1000.0, 0, 'f', 1).arg(firstMs / 1000.0, 0, 'f', 1);
             startup->insert(QStringLiteral("text"), t);
             qInfo("Startup: %s", qPrintable(t));
+            core.startGuard()->onScreen();
 #ifdef Q_OS_ANDROID
             QNativeInterface::QAndroidApplication::hideSplashScreen(250);      // the logo goes once FDC2 has drawn
 #endif

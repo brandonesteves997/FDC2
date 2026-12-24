@@ -25,5 +25,6 @@ Item {
                     Behavior on x { NumberAnimation { duration: 120 } } }
     }
     MouseArea { id: swm; anchors.fill: parent; hoverEnabled: true; onClicked: sw.toggled(!sw.checked) }
+    UiKey { name: sw.label; on: sw.checked ? "yes" : "no"; onPress: sw.toggled(!sw.checked) }
     UiTip { text: sw.tip; hovered: swm.containsMouse }
 }

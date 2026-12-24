@@ -76,7 +76,7 @@ public class ObdLink {
     // ---------------------------------------------------------------- permission and state
     // Android 12+ asks for "Nearby devices" before an app may use Bluetooth; Android 11 and older need location for a
     // search (FDC2 never uses the location itself)
-    private static String[] needed() {
+    static String[] needed() {
         if (Build.VERSION.SDK_INT >= 31) return new String[] { Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN };
         if (Build.VERSION.SDK_INT >= 23) return new String[] { Manifest.permission.ACCESS_FINE_LOCATION };
         return new String[0];

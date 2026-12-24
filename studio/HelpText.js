@@ -4,7 +4,7 @@
 
 var groups = [ { k: "start", n: "Getting started" }, { k: "canvas", n: "Canvas" }, { k: "parts", n: "Parts" },
                { k: "settings", n: "Item settings" }, { k: "theme", n: "Theme settings" }, { k: "testdrive", n: "Test Drive and checks" },
-               { k: "files", n: "Files and screens" } ]
+               { k: "files", n: "Files and screens" }, { k: "items", n: "Item types" } ]
 
 var items = [
     // ---- getting started
@@ -130,7 +130,7 @@ var items = [
     { id: "flip", g: "settings", n: "Flip",
       tip: "Make the gauge run the other way. The button tells you which way it runs now.",
       what: "Mirrors a gauge so it runs the other way: a needle sweeping right to left, an arc growing from the right, a bar filling from the right or from the top. Every number and word stays the right way round: the value, the label, the scale numbers on dials, bars and artwork. Only your own face pictures with numbers painted in are mirrored with the gauge; use a face without numbers instead.",
-      how: "Select a gauge and press Flip at the top of the settings panel; press it again to flip back. A speed and RPM pair often look best facing each other.",
+      how: "Select a gauge and press Flip across (left to right) or Flip over (top to bottom) at the top of the settings panel; press it again to flip back. A speed and RPM pair often look best facing each other.",
       shows: "The button is lit while the gauge is flipped; hover it to read which way it runs now." },
     { id: "itemtools", g: "settings", n: "Item tools",
       tip: "Duplicate, copy and paste a look, reset or remove the selected item.",
@@ -279,7 +279,7 @@ var items = [
     { id: "fullpreview", g: "canvas", n: "Preview (full screen)",
       tip: "The theme full screen on black, with a floating test menu. Esc closes it.",
       what: "See the theme as big as your monitor allows, like a film, and test it there.",
-      how: "Press Preview in the top bar (or Full screen in Test Drive). Tap the screen like the car's. The see-through TEST menu floats on top: drag it by its bar, fold it with the arrow, play a drive, flick switches or slide values. Esc closes the Preview.",
+      how: "Press Preview in the top bar (or Full screen in Test Drive). Tap the screen like the car's. The see-through Test menu floats on top: drag it by its bar, fold it with the arrow, play a drive, flick switches or slide values. Esc closes the Preview.",
       shows: "Only the head-unit screen and the test menu." },
     // ---- S3: test drive and checks
     { id: "testdrive", g: "testdrive", n: "Test Drive tab",
@@ -837,7 +837,7 @@ var items = [
       shows: "The percentage beside the slider; the canvas and the preview follow as you drag." },
     { id: "keys", g: "start", n: "Keyboard controls",
       tip: "Keys for the selected item: Delete, Ctrl+C / Ctrl+V, Ctrl+D, F, R, the arrow keys, Esc.",
-      what: "Click an item on the canvas, then:\nDelete (or Backspace) - remove it\nCtrl+C - copy it;  Ctrl+V - paste a copy\nCtrl+D - duplicate it\nF - flip it\nR - rotate it with the mouse: move to turn, click to keep, Esc or right-click to put it back (Ctrl: ten times finer, Shift: 15 degree steps)\nArrow keys - nudge it one pixel (Shift: ten)\nShift+click - add another item to the selection (or take it away)\nMouse wheel - zoom the canvas; hold the middle button and drag (anywhere on the canvas, even over items or while editing shape points) - move round a zoomed canvas\nEsc - close the item\nAlways: Ctrl+Z undo, Ctrl+Y or Ctrl+Shift+Z redo, Ctrl+S save.",
+      what: "Click an item on the canvas, then:\nDelete (or Backspace) - remove it\nCtrl+C - copy it;  Ctrl+V - paste a copy\nCtrl+D - duplicate it\nF - flip it\nR - rotate it with the mouse: move to turn, click to keep, Esc or right-click to put it back (Ctrl: ten times finer, Shift: 15 degree steps)\nArrow keys - nudge it one pixel (Shift: ten)\nShift+click - add another item to the selection (or take it away)\nMouse wheel - zoom the canvas; hold the middle button and drag (anywhere on the canvas, even over items or while editing shape points) - move round a zoomed canvas\nEsc - close the item\nAlways: Ctrl+Z undo, Ctrl+Y or Ctrl+Shift+Z redo, Ctrl+S save.\nWithout the mouse: Tab and Shift+Tab move from control to control (a white ring shows where you are), Space or Enter presses it, the arrow keys change a slider or drop-down (Shift: finer).",
       how: "The item keys only work when an item is selected and no text box has the cursor, so typing a name never deletes or flips anything.",
       shows: "The canvas follows each key straight away; Undo takes any of them back." },
     { id: "contentsize", g: "settings", n: "Content size",

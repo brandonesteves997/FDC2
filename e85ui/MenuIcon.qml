@@ -117,6 +117,8 @@ Canvas {
         case "carplay":  box(6, 2, 12, 20, 2.5); c.beginPath(); c.moveTo(10, 8); c.lineTo(10, 15); c.lineTo(15, 11.5); c.closePath(); c.fill(); break
         case "nav":      poly([12, 3, 19, 20, 12, 16, 5, 20]); break
         case "music":    line([9, 17, 9, 5, 19, 3, 19, 15]); ring(6.5, 17, 2.5); ring(16.5, 15, 2.5); break
+        case "bluetooth": line([7, 7, 17, 17, 12, 21.5, 12, 2.5, 17, 7, 7, 17]); break
+        case "wifi":     line([2.5, 9.5, 6.5, 6.3, 12, 5, 17.5, 6.3, 21.5, 9.5]); line([6, 13.5, 8.5, 11.3, 12, 10.5, 15.5, 11.3, 18, 13.5]); line([9.7, 17, 12, 15.8, 14.3, 17]); line([12, 20, 12, 20.4]); break
         case "phone":    line([6, 4, 10, 4, 11, 9, 9, 10.5, 13.5, 15, 15, 13, 20, 14, 20, 18, 17, 20, 12, 18, 6, 12, 4, 7, 6, 4]); break
         case "msg":      line([4, 5, 20, 5, 20, 16, 11, 16, 7, 20, 7, 16, 4, 16, 4, 5]); break
         case "camera":   box(3, 7, 18, 12, 2); ring(12, 13, 3.5); line([8, 7, 9.5, 4, 14.5, 4, 16, 7]); break

@@ -21,16 +21,17 @@ Rectangle {
          : (primary || active) ? (ma.pressed ? S.accentDim : (ma.containsMouse ? S.accentHi : S.accent))
          : danger ? (ma.pressed || ma.containsMouse ? S.btnDangerHover : S.btnDanger)
          : (ma.pressed ? S.btnPress : (ma.containsMouse ? S.btnHover : S.btn))
-    opacity: enabled ? 1 : 0.4
+    opacity: enabled ? 1 : 0.5
     Row {
         id: row
         anchors.centerIn: parent
         spacing: S.sp2
         Text { visible: b.icon !== ""; anchors.verticalCenter: parent.verticalCenter; text: b.icon
-               color: b.danger ? S.danger : ((b.primary || b.active) ? S.bg : S.text); font.pixelSize: S.fs }
+               color: b.danger ? S.danger : ((b.primary || b.active) && b.enabled ? S.bg : S.text); font.pixelSize: S.fs }
         Text { visible: b.label !== ""; anchors.verticalCenter: parent.verticalCenter; text: b.label
-               color: b.danger ? S.danger : ((b.primary || b.active) ? S.bg : S.text); font.pixelSize: S.fs; font.bold: b.primary || b.active }
+               color: b.danger ? S.danger : ((b.primary || b.active) && b.enabled ? S.bg : S.text); font.pixelSize: S.fs; font.bold: b.primary || b.active }
     }
     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; onClicked: b.clicked() }
+    UiKey { name: b.label !== "" ? b.label : b.tip; on: b.active ? "yes" : ""; onPress: b.clicked() }
     UiTip { text: b.tip; hovered: ma.containsMouse }
 }

@@ -7,6 +7,8 @@
 //   screen_profile, screen_w, screen_h   the shape the cluster keeps (black bars on other screens); 0 = fill the screen
 //   box_app {pkg, cls, label, icon}      the app last opened in the box
 //   prev_app                             the app before it (the theme's Recent button swaps back to it)
+//   menus_turn                           the menus turn on an upright device (missing = on for phones only)
+//   setup_step                           how far the first-boot setup got (FirstRun.qml): "" = not begun, "done"
 //   home_skip                            true: the setup wizard's "make FDC2 the home screen" step was skipped
 //   helper_prompt_off                    true: don't show the first-time "apps inside the window" prompt again
 //   car_data                             where the car data comes from: "can" (CAN bus) or "obd" (OBD-II)
@@ -14,8 +16,11 @@
 //   app_scale                            the app window's app size, % of normal (smaller fits more in the window)
 //   obd_usb                              USB adapter: "std" (standard OBD USB cable) or "esp32" (ESP32 + ELM327, over USB)
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QString>
+#include <QThreadPool>
+#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -56,12 +61,20 @@ class AppLauncher : public QObject
     Q_PROPERTY(QString helperStatus READ helperStatus NOTIFY inlineChanged)   // the last start / pairing result
     Q_PROPERTY(QString helperScript READ helperScript CONSTANT)               // for a computer: adb shell sh <this>
     // The first-time prompt (HelperSetup.qml) was answered "Don't ask again"
+    // The first-boot setup (FirstRun.qml): "" (never opened), "allow", "source", "app", "done"
+    Q_PROPERTY(QString setupStep READ setupStep WRITE setSetupStep NOTIFY setupStepChanged)
+    // The menus and setup pages turn to face you on an upright phone; the theme never does (Turn.java).
+    // turn: 0, 90 or 270 degrees clockwise on top of the landscape theme, refreshed by updateTurn()
+    Q_PROPERTY(bool menusTurn READ menusTurn WRITE setMenusTurn NOTIFY turnChanged)
+    Q_PROPERTY(int turn READ turn NOTIFY turnChanged)
+    Q_PROPERTY(qreal cutOut READ cutOut NOTIFY turnChanged)
     Q_PROPERTY(bool homeSkip READ homeSkip WRITE setHomeSkip NOTIFY inlineChanged)   // wizard: home screen step skipped
     Q_PROPERTY(bool helperPromptOff READ helperPromptOff WRITE setHelperPromptOff NOTIFY inlineChanged)
     Q_PROPERTY(bool menuOpen READ menuOpen WRITE setMenuOpen NOTIFY menuOpenChanged)   // the side menu is showing
 
 public:
     explicit AppLauncher(const QString &dataDir, QObject *parent = nullptr);
+    ~AppLauncher() override;
 
     bool available() const;
     QVariantList apps() const { return m_apps; }
@@ -122,12 +135,27 @@ public:
     QString helperScript() const;
     bool helperPromptOff() const { return m_promptOff; }
     bool homeSkip() const { return m_homeSkip; }
+    QString setupStep() const { return m_setupStep; }
+    void setSetupStep(const QString &s) { if (s != m_setupStep) { m_setupStep = s; save(); emit setupStepChanged(); } }
+    bool menusTurn() const;
+    void setMenusTurn(bool on);
+    int turn() const { return m_turn; }
+    qreal cutOut() const { return m_cutOut; }
+    Q_INVOKABLE void updateTurn();
+    Q_INVOKABLE void letWindowTurn(bool on);
+    // The permissions FDC2 uses on this Android version [{ id, ok }], and asking for one (Permissions.java)
+    Q_INVOKABLE QVariantList permissions() const;
+    Q_INVOKABLE void askPermission(const QString &id);
+    Q_INVOKABLE void requestFirstRun() { emit firstRunRequested(); }
     void setHomeSkip(bool on);       // S3v: also tells the helper whether to make FDC2 the home screen
     void setHelperPromptOff(bool on) { if (on != m_promptOff) { m_promptOff = on; save(); emit inlineChanged(); } }
     bool menuOpen() const { return m_menuOpen; }
     void setMenuOpen(bool on) { if (on != m_menuOpen) { m_menuOpen = on; emit menuOpenChanged(); } }
 
-    Q_INVOKABLE void refresh();                                    // re-reads the installed apps
+    // Re-reads the installed apps on a thread of its own (asking Android for every app's name and icon takes seconds
+    // on a head unit); appsChanged() when the list is different. The last list is kept in <dataDir>/apps.json, so
+    // names and icons are there as FDC2 opens.
+    Q_INVOKABLE void refresh();
     // Opens the app in a window at x, y, w, h (screen pixels) and remembers it as the box's app.
     Q_INVOKABLE bool open(const QVariantMap &app, int x, int y, int w, int h);
     Q_INVOKABLE void forgetBoxApp();
@@ -204,16 +232,25 @@ signals:
     void pickRequested();
     void navRequested(const QString &what);
     void setupRequested();
+    void setupStepChanged();
+    void turnChanged();
+    void firstRunRequested();
     void obdSetupRequested();
     void appScaleChanged();
 
 private:
     void load();
-    void save() const;
+    void save() { m_saveTimer.start(); }        // written a moment later, once: a slider changes this many times a second
+    void write() const;
+    void setApps(const QVariantList &apps);
     void rememberPrev(const QVariantMap &app);
     bool settingsInWindow(const char *action);   // Bluetooth / sound settings inside the app window    // the app in the box becomes the previous one (Recent button)
 
     QString m_file;
+    QTimer m_saveTimer;
+    QThreadPool m_worker;                       // reads the installed apps
+    bool m_listing = false;
+    QElapsedTimer m_listed;                     // since the last reading
     QVariantList m_apps;
     QVariantMap m_box, m_prev;
     QString m_error, m_profile, m_carData = "can", m_obdLink = "bt", m_obdUsb = "std", m_obdDev, m_obdDevName, m_obdWifi;
@@ -232,6 +269,12 @@ private:
     int m_boxes = 0;
     bool m_promptOff = false, m_homeSkip = false;
     qint64 m_fakeScanEnds = 0;          // desktop test only: the pretend adapter search
+    QString m_setupStep;
+    int m_menusTurn = -1;                // -1 = not chosen: on for phones, off for head units
+    int m_turn = 0;
+    qreal m_cutOut = 0;
+    bool m_windowFree = false;
+    QStringList m_fakePerms;            // desktop test only
     int m_appScale = 70;
     bool m_inlineUsed = false;
     bool m_menuOpen = false;                    // an app is shown inside the window (its picture follows the box)

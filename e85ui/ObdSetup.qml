@@ -21,6 +21,7 @@ Item {
     property string chosenName: ""
     property int waited: 0                      // seconds on the connect step
     property string note: ""
+    readonly property real rowH: Math.max(56, u * 0.1)
     property bool forceShow: false              // desktop test only
 
     readonly property bool avail: forceShow || (typeof Apps !== "undefined" && Apps.available)
@@ -81,18 +82,22 @@ Item {
         id: card
         anchors.centerIn: parent
         width: Math.min(parent.width * 0.9, os.u * 1.7)
-        height: col.height + os.u * 0.1
+        height: Math.min(parent.height * 0.96, col.height + os.u * 0.1)
         ShapeCard {
             anchors.fill: parent
-            shape: "notch"
+            shape: "notch"; adjSize: 0.4
             fill: Theme.bg
             stroke: Theme.accent
             strokeW: 1.6
         }
+        Flickable {
+        anchors.fill: parent; anchors.margins: 2
+        contentHeight: col.height + os.u * 0.1 - 4; clip: interactive; interactive: contentHeight > height + 1
+        boundsBehavior: Flickable.StopAtBounds
         Column {
             id: col
             x: os.u * 0.05; y: os.u * 0.05
-            width: parent.width - 2 * x
+            width: card.width - 2 * x
             spacing: os.u * 0.026
 
             Row {                                // STEP 2 OF 4 and a bar per step
@@ -100,9 +105,9 @@ Item {
                 spacing: os.u * 0.015
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    font.pixelSize: os.u * 0.034; font.bold: true; font.letterSpacing: 1
+                    font.pixelSize: Math.max(13, os.u * 0.034); font.bold: true
                     color: Theme.dimText
-                    text: "STEP " + os.stepNo + " OF " + os.steps.length + "   "
+                    text: "Step " + os.stepNo + " of " + os.steps.length + "  "
                 }
                 Repeater {
                     model: os.steps.length
@@ -131,7 +136,7 @@ Item {
                 width: parent.width
                 visible: text !== ""
                 wrapMode: Text.WordWrap
-                font.pixelSize: os.u * 0.042
+                font.pixelSize: Math.max(15, os.u * 0.042)
                 lineHeight: 1.18
                 color: Theme.text
                 text: ({
@@ -140,10 +145,10 @@ Item {
                           + "3. Close any other app that uses the adapter: only one app can talk to it at a time. For "
                           + "a Carista EVO, force stop the Carista app (Android Settings > Apps > Carista).",
                     bt: os.btSt === "none" ? "FDC2 can't find Bluetooth on this device. A Wi-Fi adapter works instead: "
-                                             + "Menu > Settings > Car data > OBD adapter > ELM327 Wi-Fi."
+                                             + "Menu > Settings > Car data > Wi-Fi."
                         : os.btSt === "noaccess" ? "FDC2 needs Android's Nearby devices permission to find and talk to "
-                                                   + "the adapter. Tap ALLOW, then Allow in the question that appears."
-                        : "Tap TURN ON, then Allow.",
+                                                   + "the adapter. Tap Allow, then Allow in the question that appears."
+                        : "Tap Turn on, then Allow.",
                     find: "",
                     connect: "",
                     done: os.chosenName + " is reading your car. FDC2 connects to it by itself from now on." })[os.step]
@@ -153,17 +158,17 @@ Item {
             Item {
                 visible: os.step === "find"
                 width: parent.width
-                height: Math.min(os.devs.length, 4) * (os.u * 0.115) + (os.devs.length === 0 ? os.u * 0.12 : 0)
+                height: Math.min(os.devs.length, 4) * (os.rowH + os.u * 0.015) + (os.devs.length === 0 ? os.u * 0.12 : 0)
                 Text {
                     anchors.fill: parent
                     visible: os.devs.length === 0
                     wrapMode: Text.WordWrap
                     verticalAlignment: Text.AlignVCenter
-                    font.pixelSize: os.u * 0.04
+                    font.pixelSize: Math.max(15, os.u * 0.04)
                     color: Theme.text
-                    text: os.secsLeft > 0 ? "Searching ..."
+                    text: os.secsLeft > 0 ? "Searching…"
                           : "Nothing found. Check that the adapter is plugged in, the ignition is on and no other app "
-                            + "is connected to it, then tap SEARCH AGAIN."
+                            + "is connected to it, then tap Search again."
                 }
                 ListView {
                     id: list
@@ -175,7 +180,8 @@ Item {
                     delegate: Item {
                         required property var modelData
                         width: list.width
-                        height: os.u * 0.1
+                        height: os.rowH
+                        Accessible.role: Accessible.Button; Accessible.name: modelData.name; Accessible.description: os.kindText(modelData); Accessible.onPressAction: os.choose(modelData)
                         ShapeCard {
                             anchors.fill: parent
                             shape: "notch"
@@ -189,13 +195,13 @@ Item {
                             width: parent.width - 2 * x
                             Text {
                                 width: parent.width; elide: Text.ElideRight
-                                font.pixelSize: os.u * 0.042; font.bold: true
+                                font.pixelSize: Math.max(15, os.u * 0.042); font.bold: true
                                 color: Theme.text
                                 text: modelData.name + (modelData.obd ? "   \u2022 looks like an OBD adapter" : "")
                             }
                             Text {
                                 width: parent.width; elide: Text.ElideRight
-                                font.pixelSize: os.u * 0.03
+                                font.pixelSize: Math.max(13, os.u * 0.03)
                                 color: Theme.dimText
                                 text: os.kindText(modelData)
                             }
@@ -228,7 +234,7 @@ Item {
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            font.pixelSize: os.u * 0.042; font.bold: parent.now
+                            font.pixelSize: Math.max(15, os.u * 0.042); font.bold: parent.now
                             color: parent.done || parent.now ? Theme.text : Theme.dimText
                             text: modelData[0]
                         }
@@ -238,7 +244,7 @@ Item {
                     visible: os.linked
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    font.pixelSize: os.u * 0.04
+                    font.pixelSize: Math.max(15, os.u * 0.04)
                     color: Theme.text
                     text: typeof Obd === "undefined" ? "" : (Obd.protocol !== "" ? "Protocol: " + Obd.protocol + "\n" : "")
                           + Math.round(Obd.rate) + " readings a second. Engine speed now: "
@@ -250,28 +256,29 @@ Item {
                 width: parent.width
                 visible: text !== ""
                 wrapMode: Text.WordWrap
-                font.pixelSize: os.u * 0.036; font.bold: true
-                color: os.note !== "" ? "#FF6B6B" : Theme.dimText
+                font.pixelSize: Math.max(15, os.u * 0.036); font.bold: true
+                color: os.note !== "" ? Theme.error : Theme.dimText
                 text: os.note !== "" ? os.note
                       : os.step === "find" ? (os.secsLeft > 0 ? "Searching: " + os.secsLeft + " s left" : "")
                       : os.step === "connect" && !os.linked
                         ? (typeof Vehicle !== "undefined" ? Vehicle.obdStatus : "")
-                          + (os.waited >= 40 ? "\nStill not connected: tap TRY AGAIN, or CHOOSE ANOTHER adapter." : "")
+                          + (os.waited >= 40 ? "\nStill not connected: tap Try again, or Choose another adapter." : "")
                       : os.step === "bt" ? "FDC2 moves on by itself when this step is done."
                       : ""
             }
 
-            Row {
+            Grid {                               // three across, two on a narrow screen
+                columns: col.width > os.u * 1.2 ? 3 : 2
                 spacing: os.u * 0.025
-                readonly property real bh: os.u * 0.1
-                readonly property real bw: (col.width - 2 * spacing) / 3
+                readonly property real bh: Math.max(48, os.u * 0.1)
+                readonly property real bw: (col.width - (columns - 1) * spacing) / columns
                 ActionButton {                   // the step's own action
                     width: parent.bw; height: parent.bh; highlight: true
                     visible: label !== ""
-                    label: ({ plug: "NEXT",
-                              bt: os.btSt === "noaccess" ? "ALLOW" : os.btSt === "off" ? "TURN ON" : "",
-                              find: os.secsLeft > 0 ? "" : "SEARCH AGAIN",
-                              connect: os.waited >= 40 ? "TRY AGAIN" : "",
+                    label: ({ plug: "Next",
+                              bt: os.btSt === "noaccess" ? "Allow" : os.btSt === "off" ? "Turn on" : "",
+                              find: os.secsLeft > 0 ? "" : "Search again",
+                              connect: os.waited >= 40 ? "Try again" : "",
                               done: "OK" })[os.step]
                     onClicked: {
                         switch (os.step) {
@@ -286,16 +293,17 @@ Item {
                 ActionButton {
                     width: parent.bw; height: parent.bh
                     visible: os.step === "connect"
-                    label: "CHOOSE ANOTHER"
+                    label: "Choose another"
                     onClicked: os.next()
                 }
                 ActionButton {
                     width: parent.bw; height: parent.bh
                     visible: os.step !== "done"
-                    label: "CLOSE"
+                    label: "Close"
                     onClicked: os.close()
                 }
             }
+        }
         }
     }
 }

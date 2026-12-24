@@ -23,6 +23,7 @@ Column {
         Text { id: chev; anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
                text: fd.open ? "▴" : "▾"; color: S.text; font.pixelSize: S.fs }
         MouseArea { id: fm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: fd.open = !fd.open }
+        UiKey { name: fd.label; on: fd.open ? "yes" : "no"; onPress: fd.open = !fd.open }
         UiTip { text: fd.tip; hovered: fm.containsMouse }
     }
     Column {

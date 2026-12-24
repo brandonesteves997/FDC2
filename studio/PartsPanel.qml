@@ -48,7 +48,7 @@ Rectangle {
             id: qf
             width: parent.width
             suffix: "   "                    // room for the clear button
-            placeholder: "Search: rpm, arc, retro, lamps ..."
+            placeholder: "Search: rpm, arc, retro, lamps…"
             tip: H.tip("search")
             onEdited: pp.query = text.trim()
             Text { visible: qf.text !== ""; anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
@@ -66,6 +66,7 @@ Rectangle {
                     color: on ? S.accent : (cm.pressed ? S.btnPress : (cm.containsMouse ? S.btnHover : S.btn))   // S3e: the button look
                     Text { id: ct; anchors.centerIn: parent; text: parent.modelData.n; color: parent.on ? S.bg : S.text; font.pixelSize: S.fsSmall; font.bold: parent.on }
                     MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; onClicked: pp.cat = parent.modelData.k }
+                    UiKey { name: parent.modelData.n || parent.modelData.k; onPress: pp.cat = parent.modelData.k }
                     UiTip { text: parent.modelData.k === "shapes" ? H.tip("shapes") : H.tip("categories"); hovered: cm.containsMouse }
                 }
             }
@@ -127,6 +128,7 @@ Rectangle {
                        text: M.sourceNote(card.modelData, pp.cat) !== "" ? M.sourceNote(card.modelData, pp.cat) : card.modelData.h
                        color: M.sourceNote(card.modelData, pp.cat) !== "" ? S.warn : S.faint; font.pixelSize: S.fsSmall }
             }
+            UiKey { anchors.margins: S.sp1; name: card.modelData.n + (card.modelData.h ? ", " + card.modelData.h : ""); onPress: card.modelData.group === true ? pp.cat = "shapes" : pp.addPart(card.modelData) }
             UiTip { text: card.modelData.group === true ? "Click to see every shape" : "Click to add, or drag onto the canvas"; hovered: cma.containsMouse && !cma.pressed }
             MouseArea {
                 id: cma

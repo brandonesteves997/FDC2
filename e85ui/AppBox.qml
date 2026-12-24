@@ -199,10 +199,10 @@ Item {
             text: Apps.inlineError !== "" ? Apps.inlineError
                   : Apps.lastError !== "" ? "Could not open it: " + Apps.lastError
                   : ab.inside ? "Tap to show  ·  hold to change app"
-                  : Apps.inlineState === "starting" ? "Starting the app window ..."
+                  : Apps.inlineState === "starting" ? "Starting the app window…"
                   : Apps.inlineState === "off" ? "Waiting for Wi-Fi to start the app window  ·  tap for help"
                   : Apps.inlineState === "old-android" ? "Apps inside this window need Android 10 or newer"
-                  : Apps.inlineState === "pc-only" ? "Android 10: start FDC2's helper from a computer (Menu > App window)"
+                  : Apps.inlineState === "pc-only" ? "Android 10: start FDC2's helper from a computer (Menu > Apps)"
                   : "Tap to set up the app window"
         }
         MouseArea {
@@ -306,7 +306,7 @@ Item {
             font.pixelSize: ab.u * 0.065; font.bold: true
             color: ab.ink
             elide: Text.ElideRight
-            text: ab.favFor !== "" ? "Choose the app for this button" : "Choose an app for this window"
+            text: ab.favFor !== "" ? "Pick this button's app" : "Choose an app"
         }
         GridView {
             id: grid
@@ -349,7 +349,7 @@ Item {
             visible: grid.count === 0
             font.pixelSize: ab.u * 0.05
             color: ab.dim
-            text: "Looking for apps ..."
+            text: "Looking for apps…"
         }
         // bottom row: Back (once an app has been chosen). The screen shape is in the main menu: Screen size.
         Item {

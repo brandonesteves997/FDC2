@@ -103,7 +103,7 @@ void ObdReader::start(const QString &link, const QString &target)
     m_link = link;
     m_target = target;
     if (m_link == QLatin1String("bt") && m_target.isEmpty()) {
-        setStatus(QStringLiteral("Choose your adapter (OBD adapter > Bluetooth device)"));
+        setStatus(QStringLiteral("No adapter chosen yet"));
         return;
     }
     if (m_link != QLatin1String("bt") && m_link != QLatin1String("wifi")) {

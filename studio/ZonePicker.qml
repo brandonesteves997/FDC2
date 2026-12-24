@@ -77,7 +77,7 @@ Column {
             Text { width: parent.width; elide: Text.ElideRight; font.pixelSize: S.fs; color: S.text
                    text: zp.hover ? zp.zname(zp.hover) : (zp.now ? "Now in: " + zp.zname(zp.now) : "Not in a zone (placed by hand)") }
             Text { width: parent.width; elide: Text.ElideRight; font.pixelSize: S.fsSmall; color: S.faint
-                   text: zp.hover ? Math.round(Math.max(0.06, zp.hover.w) * zp.mmW) + " x " + Math.round(Math.max(0.06, zp.hover.h) * zp.mmH) + " mm  ·  click to move and fit the item here"
+                   text: zp.hover ? Math.round(Math.max(0.06, zp.hover.w) * zp.mmW) + " x " + Math.round(Math.max(0.06, zp.hover.h) * zp.mmH) + " mm, click to move and fit the item here"
                                   : "Hover a zone on the screen above, click to put the item there" }
         }
     }

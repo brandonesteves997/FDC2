@@ -95,6 +95,7 @@ Item {
                     text: tile.modelData.n; color: S.text; font.pixelSize: S.fsSmall; font.bold: tile.now
                 }
                 MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: tl.picked(tile.modelData.k) }
+                UiKey { name: tile.modelData.n; on: tile.now ? "yes" : "no"; role: Accessible.RadioButton; onPress: tl.picked(tile.modelData.k) }
                 UiTip { text: tile.modelData.h ? (tile.modelData.h === "Standard" ? tile.modelData.n : tile.modelData.h) : tile.modelData.n; hovered: tm.containsMouse }
             }
         }

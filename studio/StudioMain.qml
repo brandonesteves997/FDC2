@@ -19,6 +19,7 @@ Window {
     visible: true
     width: Math.min(1680, Screen.width * 0.92)
     height: Math.min(980, Screen.height * 0.9)
+    minimumWidth: 1040; minimumHeight: 600
     title: "FDC2 Studio" + (Studio.hasDoc ? " - " + Studio.docName + (Studio.dirty ? " *" : "") : "")
     color: S.bg
 
@@ -229,7 +230,9 @@ Window {
         Row {
             id: barRow
             anchors.right: parent.right; anchors.rightMargin: S.sp4; anchors.verticalCenter: parent.verticalCenter
-            spacing: S.sp2
+            spacing: tight > 0 ? S.sp1 + 2 : S.sp2
+            // on a narrower window: shorter names, then no dividers, then no car, then no screen (the File tab has both)
+            readonly property int tight: win.width >= 1560 ? 0 : win.width >= 1400 ? 1 : win.width >= 1310 ? 2 : win.width >= 1190 ? 3 : 4
             // grouped left to right: editor or test drive | what the theme is for | how the canvas shows it | canvas tools | history and saving
             UiSegment {
                 id: editSeg
@@ -240,9 +243,9 @@ Window {
                 onPicked: (k) => { if (k === "test") win.openTestDrive(false); else win.closeTestDrive("") }
             }
             Sep {}
-            BarButton { id: screenBtn; label: "Screen: " + (prof.name || "-") + "  ▾"; maxW: 220; active: screenMenu.visible; tip: H.tip("screen")
+            BarButton { id: screenBtn; visible: barRow.tight < 4; label: (barRow.tight > 0 ? "" : "Screen: ") + (prof.name || "-") + "  ▾"; maxW: barRow.tight > 0 ? 130 : 220; active: screenMenu.visible; tip: H.tip("screen")
                         onClicked: screenMenu.openUnder(screenBtn) }
-            BarButton { id: carBtn; label: "Car: " + win.carName; maxW: 170; tip: H.tip("car"); onClicked: panel.go("car") }
+            BarButton { id: carBtn; visible: barRow.tight < 3; label: (barRow.tight > 0 ? "" : "Car: ") + win.carName; maxW: barRow.tight > 0 ? 110 : 170; tip: H.tip("car"); onClicked: panel.go("car") }
             UiSegment {
                 id: modeSeg
                 options: [{ k: "head_unit", n: "Head unit" }, { k: "cluster", n: "Cluster" }]
@@ -359,6 +362,7 @@ Window {
             Text { anchors.centerIn: parent; text: "\u00AB"; color: cDim; font.pixelSize: S.fsLarge }
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: cLine }
             MouseArea { id: lfm; anchors.fill: parent; hoverEnabled: true; onClicked: win.leftOpen = false }
+            UiKey { name: "Fold the panel away"; onPress: win.leftOpen = false }
             UiTip { text: H.tip("panels"); hovered: lfm.containsMouse }
         }
 
@@ -405,10 +409,10 @@ Window {
                     visible: panel.page === "root"
                     MenuRow { tip: H.tip("newtheme"); label: "New theme"; hint: "Choose the screen and starting colours"; accent: true; arrow: true; onClicked: panel.go("newtheme") }
                     MenuRow { tip: H.tip("library"); label: "Library"; hint: Studio.library.length + " saved theme" + (Studio.library.length === 1 ? "" : "s"); arrow: true; onClicked: panel.go("library") }
-                    MenuRow { tip: H.tip("screen"); label: "Screen"; hint: (prof.name || "-") + "  ·  " + pxW + " x " + pxH; arrow: true; onClicked: panel.go("screen") }
-                    MenuRow { tip: H.tip("car"); label: "Car"; hint: win.carName + (Studio.hasDoc ? "" : "  ·  for new themes"); arrow: true; onClicked: panel.go("car") }
+                    MenuRow { tip: H.tip("screen"); label: "Screen"; hint: (prof.name || "-") + ", " + pxW + " x " + pxH; arrow: true; onClicked: panel.go("screen") }
+                    MenuRow { tip: H.tip("car"); label: "Car"; hint: win.carName + (Studio.hasDoc ? "" : ", for new themes"); arrow: true; onClicked: panel.go("car") }
                     MenuRow { tip: H.tip("partsfolder"); label: "Themes and parts folder"; hint: Studio.libraryRoot; arrow: true; onClicked: panel.go("folder") }
-                    MenuRow { tip: H.tip("details"); label: "Theme details"; hint: Studio.hasDoc ? Studio.docName + (Studio.docAuthor !== "" ? "  ·  " + Studio.docAuthor : "") : "No theme open"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("details") }
+                    MenuRow { tip: H.tip("details"); label: "Theme details"; hint: Studio.hasDoc ? Studio.docName + (Studio.docAuthor !== "" ? ", " + Studio.docAuthor : "") : "No theme open"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("details") }
                     MenuRow { tip: H.tip("save"); label: "Save"; hint: !Studio.hasDoc ? "No theme open" : (Studio.dirty ? "Unsaved changes" : "Saved"); enabled: Studio.hasDoc; onClicked: win.doSave("") }
                     MenuRow { tip: H.tip("saveas"); label: "Save as"; hint: "Save a copy under a new name"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("saveas") }
                     MenuRow { tip: H.tip("export"); label: "Export to USB"; hint: "Copy this theme to E85/themes on a stick"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("usb") }
@@ -427,7 +431,7 @@ Window {
                         MenuRow { tip: H.tip("library");
                             label: modelData.name
                             hint: modelData.problem !== "" ? modelData.problem
-                                  : "Made for " + modelData.designedFor + "  ·  " + modelData.modified
+                                  : "Made for " + modelData.designedFor + ", " + modelData.modified
                             marked: modelData.file === Studio.docPath
                             warn: modelData.problem !== ""
                             arrow: modelData.file !== Studio.docPath
@@ -486,14 +490,14 @@ Window {
                     Item { width: 1; height: 4 }
                     UiDropdown { tip: H.tip("newtheme");
                         label: "Screen size"
-                        options: nt.sizes.map(function (z) { return { k: z, n: z + " inch" } }).concat([{ k: "custom", n: "Custom size ..." }])
+                        options: nt.sizes.map(function (z) { return { k: z, n: z + " inch" } }).concat([{ k: "custom", n: "Custom size…" }])
                         current: nt.size
                         onPicked: (k) => nt.size = k
                     }
                     UiField { tip: H.tip("newtheme"); id: ntD; visible: nt.size === "custom"; width: parent.width; label: "Diagonal"; suffix: "inch"; numeric: true; placeholder: "10.1" }
                     UiDropdown { tip: H.tip("newtheme");
                         label: "Resolution"
-                        options: nt.resList.map(function (r) { return { k: r, n: r.replace("x", " x ") } }).concat([{ k: "custom", n: "Custom resolution ..." }])
+                        options: nt.resList.map(function (r) { return { k: r, n: r.replace("x", " x ") } }).concat([{ k: "custom", n: "Custom resolution…" }])
                         current: nt.res
                         onPicked: (k) => nt.res = k
                     }
@@ -519,7 +523,7 @@ Window {
                     Text {
                         width: parent.width; wrapMode: Text.WordWrap; color: cDim; font.pixelSize: S.fsSmall
                         text: nt.w > 0 && nt.h > 0 && nt.pv.width_mm > 0
-                              ? "Screen " + nt.pv.width_mm + " x " + nt.pv.height_mm + " mm  ·  shape " + nt.pv.shape + "  ·  " + nt.pv.px_per_mm.toFixed(1) + " px per mm"
+                              ? "Screen " + nt.pv.width_mm + " x " + nt.pv.height_mm + " mm, shape " + nt.pv.shape + ", " + nt.pv.px_per_mm.toFixed(1) + " px per mm"
                               : "Enter the width and height in pixels"
                     }
                     MenuRow { tip: H.tip("newtheme");
@@ -540,8 +544,8 @@ Window {
                         model: panel.page === "screen" ? Profiles.list : []
                         MenuRow { tip: H.tip("screen");
                             label: modelData.name
-                            hint: modelData.width_px + " x " + modelData.height_px + "  ·  " + modelData.diagonal_in + " in  ·  "
-                                  + Math.round(modelData.width_mm) + " x " + Math.round(modelData.height_mm) + " mm" + (modelData.custom ? "  ·  yours" : "")
+                            hint: modelData.width_px + " x " + modelData.height_px + ", " + modelData.diagonal_in + " in, "
+                                  + Math.round(modelData.width_mm) + " x " + Math.round(modelData.height_mm) + " mm" + (modelData.custom ? ", yours" : "")
                             marked: modelData.id === Studio.profileId
                             onClicked: Studio.setProfile(modelData.id)
                         }
@@ -563,7 +567,7 @@ Window {
                     Field { id: npH; label: "Height (pixels)"; placeholder: "800"; numeric: true }
                     InfoText {
                         text: np.pv.width_px > 0 && np.pv.width_mm > 0
-                              ? "Shape " + np.pv.shape + "  ·  " + np.pv.width_mm + " x " + np.pv.height_mm + " mm  ·  "
+                              ? "Shape " + np.pv.shape + ", " + np.pv.width_mm + " x " + np.pv.height_mm + " mm, "
                                 + np.pv.px_per_mm.toFixed(1) + " px per mm"
                               : "Fill in the diagonal and the resolution"
                     }
@@ -588,8 +592,8 @@ Window {
                             width: parent.width; spacing: 0
                             MenuRow { tip: H.tip("car");
                                 label: modelData.name
-                                hint: "Redline " + modelData.redline_rpm + " rpm" + (modelData.engine ? "  ·  " + modelData.engine : "")
-                                      + (modelData.custom ? "  ·  made by you" : "  ·  built in")
+                                hint: "Redline " + modelData.redline_rpm + " rpm" + (modelData.engine ? ", " + modelData.engine : "")
+                                      + (modelData.custom ? ", made by you" : ", built in")
                                 marked: modelData.id === win.carId
                                 onClicked: win.useCar(modelData.id)
                             }
@@ -745,7 +749,7 @@ Window {
                     }
                     SectionHead { text: "Or another folder" }
                     Field { id: usbPath; label: "Folder"; placeholder: "/mnt/e" }
-                    MenuRow { tip: H.tip("export"); label: checkRunner.busy ? "Checking the theme ..." : "Export to this folder"; accent: true; onClicked: win.doExport(usbPath.text) }
+                    MenuRow { tip: H.tip("export"); label: checkRunner.busy ? "Checking the theme…" : "Export to this folder"; accent: true; onClicked: win.doExport(usbPath.text) }
                     InfoText { text: Studio.themeMode === "cluster"
                                         ? "Before it is written, the theme goes through the standards checks (day and night). A Cluster mode theme with anything to fix is refused; the list is in Test Drive > Checks."
                                         : "The standards checks run first (day and night) as advice. Head unit themes export however you like; anything flagged is listed in Test Drive > Checks." }
@@ -951,7 +955,7 @@ Window {
                 Rectangle { anchors.fill: parent; anchors.margins: -7; z: -1; radius: 6; color: "transparent"
                             border.color: Qt.rgba(0.30, 0.60, 1.0, 0.22); border.width: 5 }
                 Text { anchors.bottom: parent.top; anchors.bottomMargin: S.sp2; anchors.horizontalCenter: parent.horizontalCenter
-                       text: "←  " + win.pxW + " px  ·  " + (prof.width_mm || 0) + " mm  →"; color: S.dim; font.pixelSize: S.fsSmall }
+                       text: "←  " + win.pxW + " px, " + (prof.width_mm || 0) + " mm  →"; color: S.dim; font.pixelSize: S.fsSmall }
                 Text { anchors.right: parent.left; anchors.rightMargin: S.sp2; anchors.verticalCenter: parent.verticalCenter
                        text: win.pxH + " px"; color: S.dim; font.pixelSize: S.fsSmall }
 
@@ -1658,6 +1662,7 @@ Window {
                     width: 26; height: 26; radius: 13; color: lfold.containsMouse ? S.hover : S.row; border.color: S.line
                     Text { anchors.centerIn: parent; text: layers.folded ? "▸" : "▾"; color: S.text; font.pixelSize: S.fs }
                     MouseArea { id: lfold; anchors.fill: parent; hoverEnabled: true; onClicked: layers.folded = !layers.folded }
+                    UiKey { name: "Layers"; on: layers.folded ? "no" : "yes"; onPress: layers.folded = !layers.folded }
                     UiTip { text: layers.folded ? "Show the layers" : "Fold the layers away"; hovered: lfold.containsMouse }
                 }
                 Text { id: layHead; anchors.verticalCenter: parent.verticalCenter; text: "Layers (" + layers.order.length + " item" + (layers.order.length === 1 ? "" : "s") + ", front first)"
@@ -1686,6 +1691,7 @@ Window {
                     color: sel ? S.accentDim : (lcm.containsMouse ? S.hover : S.row)
                     border.color: sel ? cAccent : cLine; border.width: sel ? 2 : 1
                     MouseArea { id: lcm; anchors.fill: parent; hoverEnabled: true; onClicked: win.selId = lcard.modelData.id }
+                    UiKey { name: "Layer " + (lcard.modelData.type || ""); on: win.selId === lcard.modelData.id ? "yes" : "no"; onPress: win.selId = lcard.modelData.id }
                     // layer number, big
                     Rectangle {
                         x: 8; y: 8; width: 34; height: 34; radius: 17
@@ -1727,11 +1733,11 @@ Window {
             x: 24; anchors.bottom: parent.bottom; anchors.bottomMargin: 20
             width: parent.width - 48; elide: Text.ElideRight
             color: cDim; font.pixelSize: S.fs
-            text: (prof.name || "") + "  ·  " + win.pxW + " x " + win.pxH + " px  ·  "
-                  + (prof.width_mm || 0) + " x " + (prof.height_mm || 0) + " mm  ·  "
+            text: (prof.name || "") + ", " + win.pxW + " x " + win.pxH + " px, "
+                  + (prof.width_mm || 0) + " x " + (prof.height_mm || 0) + " mm, "
                   + (win.realSize ? "Real size (monitor " + Screen.pixelDensity.toFixed(2) + " px/mm, so check with a ruler)"
                                   : "Fit " + Math.round(canvasArea.k * 100) + " %")
-                  + (Math.abs(canvasArea.zoom - 1) > 0.01 ? "  ·  zoomed " + Math.round(canvasArea.zoom * 100) + " % (wheel to zoom, hold the middle button and drag to move round, Fit to go back)" : "")
+                  + (Math.abs(canvasArea.zoom - 1) > 0.01 ? ", zoomed " + Math.round(canvasArea.zoom * 100) + " % (wheel to zoom, hold the middle button and drag to move round, Fit to go back)" : "")
         }
     }
 
@@ -1830,7 +1836,7 @@ Window {
             UiScrollBar { target: smList }
             id: smList
             anchors.fill: parent; anchors.margins: S.sp1; clip: true; boundsBehavior: Flickable.StopAtBounds
-            model: screenMenu.visible ? Profiles.list.concat([{ id: "__custom", name: "Custom resolution ...", custom_row: true }]) : []
+            model: screenMenu.visible ? Profiles.list.concat([{ id: "__custom", name: "Custom resolution…", custom_row: true }]) : []
             delegate: Rectangle {
                 required property var modelData
                 width: ListView.view.width; height: 40; radius: 4
@@ -1838,7 +1844,7 @@ Window {
                 color: cur ? S.accentDim : (smm.containsMouse ? S.hover : "transparent")
                 Text { x: 10; y: 4; width: parent.width - 20; elide: Text.ElideRight; text: parent.modelData.name; color: parent.modelData.custom_row ? S.accentHi : S.text; font.pixelSize: S.fs; font.bold: parent.cur }
                 Text { x: 10; y: 22; visible: !parent.modelData.custom_row; width: parent.width - 20; elide: Text.ElideRight; color: S.faint; font.pixelSize: S.fsSmall
-                       text: parent.modelData.custom_row ? "" : parent.modelData.width_px + " x " + parent.modelData.height_px + "  ·  " + parent.modelData.diagonal_in + " in" + (parent.modelData.custom ? "  ·  yours" : "") }
+                       text: parent.modelData.custom_row ? "" : parent.modelData.width_px + " x " + parent.modelData.height_px + ", " + parent.modelData.diagonal_in + " in" + (parent.modelData.custom ? ", yours" : "") }
                 MouseArea {
                     id: smm; anchors.fill: parent; hoverEnabled: true
                     onClicked: {
@@ -1892,7 +1898,7 @@ Window {
         Text {
             x: 20; anchors.verticalCenter: parent.verticalCenter
             width: parent.width - 40; elide: Text.ElideRight
-            text: checkRunner.busy ? "Checking the theme on the real screen, by day and at night ..." : Studio.status
+            text: checkRunner.busy ? "Checking the theme on the real screen, by day and at night…" : Studio.status
             color: cDim; font.pixelSize: S.fs
             // S3v: a message ("Changed", "Undone" ...) fades 3 s after it shows; a running check stays
             opacity: checkRunner.busy || statusShow.running ? 1 : 0
@@ -1920,6 +1926,7 @@ Window {
         Text { id: bbText; anchors.centerIn: parent; width: Math.min(implicitWidth, bb.maxW - S.sp4); elide: Text.ElideRight
                text: bb.label; color: bb.warn || bb.active ? S.bg : S.text; font.pixelSize: S.fs; font.bold: bb.active }
         MouseArea { id: bbMa; anchors.fill: parent; hoverEnabled: true; onClicked: bb.clicked() }
+        UiKey { name: bb.label.replace("  ▾", "").replace("▶ ", "").replace("?", "Help"); on: bb.active ? "yes" : ""; onPress: bb.clicked() }
         UiTip { text: bb.tip; hovered: bbMa.containsMouse }
     }
 
@@ -1934,6 +1941,7 @@ Window {
         border.color: S.line
         Text { anchors.horizontalCenter: parent.horizontalCenter; y: S.sp2; text: ss.arrow; color: S.text; font.pixelSize: S.fsLarge }
         MouseArea { id: ssm; anchors.fill: parent; hoverEnabled: true; onClicked: ss.open() }
+        UiKey { name: "Open the panel"; onPress: ss.open() }
         UiTip { text: ss.tip; hovered: ssm.containsMouse }
     }
     // the edge between a side panel and the canvas: drag it to resize the panel
@@ -1952,7 +1960,7 @@ Window {
         UiTip { text: H.tip("panels"); hovered: spm.containsMouse && !spm.pressed }
     }
 
-    component Sep: Rectangle { width: 1; height: S.sp6; color: S.line; anchors.verticalCenter: parent ? parent.verticalCenter : undefined }
+    component Sep: Rectangle { visible: win.width >= 1400; width: 1; height: S.sp6; color: S.line; anchors.verticalCenter: parent ? parent.verticalCenter : undefined }
 
     component MenuRow: Rectangle {
         id: mr
@@ -1985,6 +1993,7 @@ Window {
         Text { visible: mr.marked; anchors.right: parent.right; anchors.rightMargin: S.sp4; anchors.verticalCenter: parent.verticalCenter
                text: "✓"; color: S.accent; font.pixelSize: S.fs; font.bold: true }
         MouseArea { id: mrMa; anchors.fill: parent; hoverEnabled: true; onClicked: mr.clicked(); onDoubleClicked: mr.doubleClicked() }
+        UiKey { name: mr.label + (mr.hint !== "" ? ", " + mr.hint : ""); radius: 0; onPress: mr.clicked(); onOpen: mr.doubleClicked() }
         UiTip { text: mr.tip; hovered: mrMa.containsMouse }
     }
 

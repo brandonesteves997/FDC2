@@ -8,8 +8,16 @@
 // the home folder and, on Android, the device's storage, SD card and USB sticks. In each of those it reads
 // E85/themes, FDC2/themes, Download, Downloads, Download/E85/themes and Documents.
 
+//
+// Reading and unpacking theme files happens on a thread of its own, one job at a time, so the gauges keep moving
+// (a 13 MB theme takes seconds on a small head unit). scan() and importTheme() return at once; changed() and
+// importFinished() say when they are done. Everything the screen uses (Config, Layouts) is only touched on the
+// main thread, after the files are in place.
+
+#include <QHash>
 #include <QObject>
 #include <QStringList>
+#include <QThreadPool>
 #include <QVariantList>
 
 class Config;
@@ -20,34 +28,49 @@ class ThemeImporter : public QObject
     Q_OBJECT
     Q_PROPERTY(QVariantList usbThemes READ usbThemes NOTIFY changed)   // { file, name, problem, key, installed }
     Q_PROPERTY(int usbCount READ usbCount NOTIFY changed)
+    Q_PROPERTY(bool scanning READ scanning NOTIFY busyChanged)          // looking for theme files
+    Q_PROPERTY(bool importing READ importing NOTIFY busyChanged)        // bringing one in
 
 public:
     ThemeImporter(Config *config, LayoutManager *layouts, QObject *parent = nullptr);
+    ~ThemeImporter() override;
 
     static QStringList stickRoots();                      // folders that may hold E85/themes
     QVariantList usbThemes() const { return m_found; }
     int usbCount() const { return m_found.size(); }
+    bool scanning() const { return m_scanning; }
+    bool importing() const { return m_importing; }
 
-    Q_INVOKABLE int scanUsb();                            // refresh usbThemes, returns how many were found
-    // Imports every theme found. Returns a short report for the side menu, e.g. "2 themes imported".
-    Q_INVOKABLE QString importUsb();
-    // Imports one package file. Returns "" when it worked, otherwise the reason.
-    Q_INVOKABLE QString importFile(const QString &path);
+    // Looks for theme files in the background; changed() when usbThemes is up to date.
+    Q_INVOKABLE void scan();
+    // Imports one theme file in the background, then importFinished({ ok, key, name, error }). False = one is
+    // being imported already.
+    Q_INVOKABLE bool importTheme(const QString &path);
+    // Deletes a theme from the Library, and an imported one's pictures and stored copy with it.
+    Q_INVOKABLE void removeTheme(const QString &key);
     // Browse: the storage places on this device ({name, path}), and one folder's sub-folders and theme files
     // ({name, path, dir}); hidden folders are left out.
     Q_INVOKABLE QVariantList storagePlaces() const;
     Q_INVOKABLE QVariantList browse(const QString &folder) const;
-    // S3: imports one theme picked from the USB list and refreshes the Library.
-    // Returns { ok, key, name, error } so the menu can show the new theme straight away.
-    Q_INVOKABLE QVariantMap importTheme(const QString &path);
 
 signals:
     void changed();
+    void busyChanged();
+    void importFinished(const QVariantMap &result);
     void modelsAdded();         // the theme brought 3D models: the scene's lists are read again
 
 private:
+    struct Seen { qint64 size = 0, modified = 0; QVariantMap info; };   // a file read before, unless it changed
     static QString keyFor(const QString &id, const QString &name);
+    static QVariantList readFolders(const QStringList &folders, const QString &layoutsDir, QHash<QString, Seen> *seen);
+    static QVariantMap unpack(const QString &path, const QString &dataDir, const QString &layoutsDir,
+                              const QString &packagesRoot);
+    void finishImport(QVariantMap result);
+
     Config *m_cfg;
     LayoutManager *m_layouts;
     QVariantList m_found;
+    bool m_scanning = false, m_importing = false;
+    QHash<QString, Seen> m_seen;        // only touched by the worker thread
+    QThreadPool m_worker;               // one thread: a scan and an import never run at the same time
 };

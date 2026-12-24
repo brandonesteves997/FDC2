@@ -31,7 +31,8 @@ Item {
             anchors.fill: parent; anchors.leftMargin: S.sp2; anchors.rightMargin: S.sp2 + sfx.implicitWidth
             verticalAlignment: TextInput.AlignVCenter
             color: S.text; font.pixelSize: S.fs; font.family: f.mono ? "monospace" : Qt.application.font.family
-            clip: true; selectByMouse: true
+            clip: true; selectByMouse: true; activeFocusOnTab: true
+            Accessible.role: Accessible.EditableText; Accessible.name: f.label !== "" ? f.label : f.placeholder
             validator: f.validator !== null ? f.validator : (f.numeric ? numVal : null)
             onAccepted: { f.done(); focus = false }
             onActiveFocusChanged: if (!activeFocus) f.done()

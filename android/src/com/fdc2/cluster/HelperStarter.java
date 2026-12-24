@@ -223,7 +223,7 @@ public class HelperStarter {
             if (new File(d).exists()) { hasSu = true; break; }
         if (!hasSu) return false;
         try {
-            status = "Starting the helper with root ...";
+            status = "Starting the helper with root\u2026";
             Process pr = Runtime.getRuntime().exec(new String[] { "su", "-c", setupLine(ctx) + command(ctx) + " sleep 2" });
             boolean done = Build.VERSION.SDK_INT >= 26 ? pr.waitFor(25, TimeUnit.SECONDS) : pr.waitFor() >= 0;
             if (!done) { pr.destroy(); return false; }
@@ -254,7 +254,7 @@ public class HelperStarter {
             }
             if (adb == null && Build.VERSION.SDK_INT >= 30) {
                 Adb a = new Adb(ctx);
-                status = "Connecting to Wireless debugging ...";
+                status = "Connecting to Wireless debugging\u2026";
                 try {
                     if (a.connectTls(ctx, 10000)) { adb = a; viaTls = true; }
                 } catch (AdbPairingRequiredException e) {
@@ -309,7 +309,7 @@ public class HelperStarter {
                     else return "Could not connect again after switching adb on: tap START NOW";
                 }
             }
-            status = "Starting the helper ...";
+            status = "Starting the helper\u2026";
             // sleep 2: the helper must have left this adb session before it closes, or Android stops it with it
             String out = shell(adb, setupLine(ctx) + command(ctx) + " sleep 2; echo FDC2-STARTED; pidof fdc2_helper");
             Log.i(TAG, "shell: " + out.trim());
@@ -477,16 +477,16 @@ public class HelperStarter {
         final Context app = ctx.getApplicationContext();
         if (busy) return;
         busy = true;
-        status = "Looking for the pairing screen ...";
-        notice(app, "FDC2: pairing ...", status, false);
+        status = "Looking for the pairing screen\u2026";
+        notice(app, "FDC2: pairing\u2026", status, false);
         PairPad.status(status, false, false);
         work().post(() -> {
             String result;
             try {
                 result = doPair(app, code);
                 if (result.isEmpty()) {
-                    notice(app, "FDC2: paired", "Starting the helper ...", false);
-                    PairPad.status("Paired. Starting the app window ...", false, false);
+                    notice(app, "FDC2: paired", "Starting the helper\u2026", false);
+                    PairPad.status("Paired. Starting the app window\u2026", false, false);
                     result = doStart(app);
                     if (result.isEmpty()) result = "Done: apps now open inside the app window";
                 }
@@ -518,7 +518,7 @@ public class HelperStarter {
         } finally {
             mdns.stop();
         }
-        status = "Pairing ...";
+        status = "Pairing\u2026";
         Log.i(TAG, "pairing with " + host.get().getHostAddress() + ":" + port.get());
         if (!new Adb(ctx).pair(host.get().getHostAddress(), port.get(), code))
             return "Pairing was refused: check the 6 digits and tap Pair again";

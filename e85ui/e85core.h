@@ -14,6 +14,7 @@ class QCommandLineParser;
 class ScreenProfiles;
 class VehicleProfiles;
 class ThemeImporter;
+class StartGuard;
 class QQmlContext;
 class Config;
 class VehicleState;
@@ -39,6 +40,7 @@ struct E85Options {
     QString themesDir;          // empty = keep the remembered one
     int graceSeconds = -1;      // -1 = from config.json
     bool realPoweroff = false;  // image only
+    bool startGuard = false;    // the head unit: a theme that stops it twice in a row is swapped for the built-in one
 };
 
 // Command-line options shared by both apps (--can, --ibus, --data, --grace, --themes, --real-poweroff).
@@ -72,6 +74,7 @@ public:
     Config &config() { return *m_config; }
     LayoutManager &layouts() { return *m_layouts; }
     ThemeManager &theme() { return *m_theme; }
+    StartGuard *startGuard() { return m_guard.get(); }      // null unless E85Options::startGuard
     ScreenProfiles &profiles() { return *m_profiles; }
     VehicleProfiles &vehicles() { return *m_vehicles; }
     VehicleState &vehicle() { return *m_vehicle; }          // S3: the Studio's Test Drive simulator feeds it
@@ -80,6 +83,7 @@ public:
 private:
     // declared in construction order, so they are destroyed in reverse
     std::unique_ptr<Config> m_config;
+    std::unique_ptr<StartGuard> m_guard;
     std::unique_ptr<VehicleState> m_vehicle;
     std::unique_ptr<PowerManager> m_power;
     std::unique_ptr<ThemeManager> m_theme;

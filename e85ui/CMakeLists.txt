@@ -10,7 +10,7 @@ qt_add_library(e85ui STATIC
     layoutmanager.cpp layoutmanager.h buscommands.cpp buscommands.h audio.cpp audio.h
     projection.cpp projection.h applauncher.cpp applauncher.h
     e85zip.cpp e85zip.h screenprofiles.cpp screenprofiles.h themepackage.cpp themepackage.h
-    themeimporter.cpp themeimporter.h appfont.h)
+    themeimporter.cpp themeimporter.h startguard.cpp startguard.h appfont.h)
 
 # Shipped screen profiles and car profiles (repo folders profiles/ and vehicles/), read as :/e85data/...
 file(GLOB E85_PROFILE_FILES ${CMAKE_CURRENT_SOURCE_DIR}/../profiles/*.json ${CMAKE_CURRENT_SOURCE_DIR}/../vehicles/*.json)
@@ -35,7 +35,7 @@ target_link_libraries(e85ui PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::N
 file(GLOB E85_ART RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} art/*.png)
 
 # qmlcachegen (Qt 6.4.2) segfaults on Gauge.qml. Skip the ahead-of-time cache for that one file; it is compiled when the app starts instead.
-set_source_files_properties(Gauge.qml StyleGlyph.qml PROPERTIES QT_QML_SKIP_CACHEGEN TRUE)
+set_source_files_properties(Gauge.qml PROPERTIES QT_QML_SKIP_CACHEGEN TRUE)
 
 set(E85_QML_3D "")
 find_package(Qt6 6.4 QUIET OPTIONAL_COMPONENTS Quick3D)
@@ -49,9 +49,9 @@ qt_add_qml_module(e85ui
     VERSION 1.0
     RESOURCES ${E85_ART}
     QML_FILES Main.qml HeadUnitScreen.qml FitText.qml WidgetBase.qml WidgetHost.qml WidgetRegion.qml Gauge.qml
-              TellTales.qml TelltaleArt.js RoofPanel.qml InfoText.qml PresetBar.qml PdcPanel.qml
-              ActionButton.qml EditPanel.qml WidgetPicker.qml ThemePicker.qml SettingsPanel.qml ThemeEditor.qml TouchSlider.qml ClusterWindow.qml ZCar.qml
-              MenuIcon.qml ShapeCard.qml EdgeShade.qml GlowFx.qml FaceFx.js GaugeLayers.js ZcSlots.js Tilt.js LampFit.js ZcBehaviour.js SunMoon.js CarPlayPanel.qml AppBox.qml HelperSetup.qml ObdSetup.qml AppsMenu.qml MiniScreen.qml SideMenu.qml OSK.qml StyleGlyph.qml Controls.qml ItemColours.qml
+              TellTales.qml TelltaleArt.js RoofPanel.qml InfoText.qml PdcPanel.qml
+              ActionButton.qml TouchSlider.qml ClusterWindow.qml ZCar.qml
+              MenuIcon.qml ShapeCard.qml EdgeShade.qml GlowFx.qml FaceFx.js GaugeLayers.js ZcSlots.js Tilt.js LampFit.js ZcBehaviour.js SunMoon.js CarPlayPanel.qml AppBox.qml HelperSetup.qml FirstRun.qml ObdSetup.qml AppsMenu.qml SideMenu.qml MenuRow.qml Toaster.qml Controls.qml
               VolumeBar.qml VolumeWidget.qml VolumeStrip.qml CameraView.qml GForce.qml Visualiser.qml VisDefaults.js LapTimer.qml GearIndicator.qml FaultCodes.qml
               ${E85_QML_3D}
 )

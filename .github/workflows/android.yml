@@ -1,5 +1,9 @@
-# Builds the FDC2 Android app (a debug APK) for arm64 (phones, most head units), armv7 (32-bit head units) and x86_64 (BlueStacks, emulators).
+# Builds the FDC2 Android app (a release APK) for arm64 (phones, most head units), armv7 (32-bit head units) and x86_64 (BlueStacks, emulators).
 # Run it from GitHub: Actions > "Android APK" > Run workflow. The APKs are under "Artifacts" when it finishes.
+#
+# Signing: Android only installs an update over FDC2 when both are signed with the same key. The key is kept in this
+# repository's Secrets (FDC2_KEYSTORE_B64 and FDC2_KEYSTORE_PASS), put there once by scripts/make-signing-key.sh. Without
+# them the APK is signed with a key made for that one run, and has to be installed fresh.
 name: Android APK
 
 on:
@@ -100,24 +104,35 @@ jobs:
             -DQT_HOST_PATH="$QT_HOST" \
             -DANDROID_SDK_ROOT="$ANDROID_HOME" \
             -DANDROID_NDK_ROOT="$ANDROID_HOME/ndk/${NDK_VERSION}" \
-            -DCMAKE_BUILD_TYPE=Debug
+            -DCMAKE_BUILD_TYPE=Release      # Debug left FDC2's own code unoptimised and the app debuggable
 
       - name: Build the APK
         run: cmake --build build --target apk
 
       - name: Collect and sign
+        env:
+          KEYSTORE_B64: ${{ secrets.FDC2_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.FDC2_KEYSTORE_PASS }}
         run: |
           mkdir -p out
           SRC="build/headunit/android-build/e85-headunit.apk"
           [ -f "$SRC" ] || SRC="$(find build -name '*.apk' | head -1)"
           echo "Using $SRC"
           BT="$ANDROID_HOME/build-tools/${BUILD_TOOLS}"
-          keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
-            -alias fdc2debug -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FDC2 Debug"
+          KS="$RUNNER_TEMP/fdc2.p12"
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KS_PASS" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$KS"
+          else
+            echo "::warning::No signing key in this repository's Secrets: this APK will not install over another build. Run scripts/make-signing-key.sh once."
+            export KS_PASS=temporary
+            keytool -genkeypair -storetype PKCS12 -keystore "$KS" -storepass "$KS_PASS" \
+              -alias fdc2 -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FDC2 temporary"
+          fi
           "$BT/zipalign" -P 16 -f 4 "$SRC" aligned.apk     # 16 KB pages: needed on newer phones
-          "$BT/apksigner" sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android \
+          "$BT/apksigner" sign --ks "$KS" --ks-type PKCS12 --ks-pass env:KS_PASS \
             --out out/fdc2-${{ matrix.abi }}.apk aligned.apk
-          "$BT/apksigner" verify --verbose out/fdc2-${{ matrix.abi }}.apk
+          rm -f "$KS"
+          "$BT/apksigner" verify --verbose --print-certs out/fdc2-${{ matrix.abi }}.apk
 
       - uses: actions/upload-artifact@v4
         with:

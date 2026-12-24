@@ -855,7 +855,7 @@ QString StudioBackend::convertAll()
 QString StudioBackend::saveBlocker() const
 {
     // S3g: only Cluster mode is strict. In Head unit mode the checks are advice: the theme saves and
-    // exports however the user likes, and what the checks found stays listed in TEST DRIVE > Checks.
+    // exports however the user likes, and what the checks found stays listed in Test Drive > Checks.
     if (!hasDoc() || themeMode() != QLatin1String("cluster"))
         return QString();
     QStringList blocks;
@@ -870,7 +870,7 @@ QString StudioBackend::saveBlocker() const
     if (themeMode() == QLatin1String("cluster") && s.startsWith(QStringLiteral("Cluster mode needs")))
         s += QStringLiteral(" (or switch the theme to Head unit mode)");
     if (blocks.size() > 1)
-        s += QStringLiteral(" (and %1 more: see TEST DRIVE > Checks)").arg(blocks.size() - 1);
+        s += QStringLiteral(" (and %1 more: see Test Drive > Checks)").arg(blocks.size() - 1);
     return s;
 }
 
@@ -943,7 +943,7 @@ QString StudioBackend::exportTo(const QString &stickRoot)
     const bool strict = themeMode() == QLatin1String("cluster");
     QString why;
     if (strict && m_checks && !m_checks->passedFor(m_doc, &why)) {
-        setStatus(QStringLiteral("Export refused: ") + why + QStringLiteral(" (Cluster mode must pass every check: see TEST DRIVE > Checks)"));
+        setStatus(QStringLiteral("Export refused: ") + why + QStringLiteral(" (Cluster mode must pass every check: see Test Drive > Checks)"));
         return status();
     }
     if (dirty() || m_path.isEmpty()) {
@@ -966,7 +966,7 @@ QString StudioBackend::exportTo(const QString &stickRoot)
     }
     QString note;
     if (!strict && m_checks && m_checks->hasRun() && m_checks->blocks() > 0)
-        note = QStringLiteral(" (the checks flagged %1 thing%2: see TEST DRIVE > Checks)")
+        note = QStringLiteral(" (the checks flagged %1 thing%2: see Test Drive > Checks)")
                    .arg(m_checks->blocks()).arg(m_checks->blocks() == 1 ? QString() : QStringLiteral("s"));
     setStatus(QStringLiteral("Exported ") + docName() + QStringLiteral(" to ") + dir + note);
     return status();

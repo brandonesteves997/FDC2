@@ -28,6 +28,7 @@ Item {
                 color: on ? S.accent : (cm.pressed ? S.btnPress : (cm.containsMouse ? S.btnHover : S.btn))     // S3e: the button look
                 Text { id: lt; anchors.centerIn: parent; text: parent.modelData.n; color: parent.on ? S.bg : S.text; font.pixelSize: S.fs; font.bold: parent.on }
                 MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; onClicked: ch.picked(parent.modelData.k) }
+                UiKey { name: parent.modelData.n; on: parent.on ? "yes" : "no"; role: Accessible.RadioButton; onPress: ch.picked(parent.modelData.k) }
             }
         }
     }

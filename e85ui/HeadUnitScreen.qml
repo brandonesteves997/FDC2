@@ -15,7 +15,7 @@ Item {
     property bool previewOnly: false
     // S2: the FDC2 Studio canvas has its own Edit panel, so the screen's own side menu and its hints are hidden there
     property bool showMenu: true
-    // drive-mode tone (menu: Sport > Mode sound): plays when Comfort / Eco / Sport changes
+    // drive-mode tone (a theme setting): plays when Comfort / Eco / Sport changes
     readonly property string modeNow: Vehicle.sport ? "sport" : Config.driveMode
     property string modePrev: ""
     onModeNowChanged: { if (!previewOnly && modePrev !== "" && Config.modeSound && modeNow !== "off") Audio.chime(modeNow); modePrev = modeNow }
@@ -110,16 +110,6 @@ Item {
                 GradientStop { position: 1.0; color: "transparent" }
             }
         }
-    }
-
-    PresetBar {
-        visible: win.menuShown
-        z: 46
-        x: win.pad; y: win.pad
-        width: win.innerW; height: win.headerH
-        onThemeClicked: { if (!Theme.editing) { sideMenu.open(); sideMenu.push(win.editorOn ? "layouts" : "styles") } }
-        onSettingsClicked: { if (!Theme.editing) { sideMenu.open(); sideMenu.push("settings") } }
-        onInstallerRequested: { if (!Theme.editing) { sideMenu.open(); sideMenu.push("installer") } }
     }
 
     WidgetRegion {
@@ -259,35 +249,8 @@ Item {
                 width: at.w * stage.width
                 height: at.h * stage.height
                 z: d.z
-                // while a theme is being edited with the menu open: tap an item to edit it, press and hold for the quick sheet
-                MouseArea {
-                    anchors.fill: parent
-                    z: 1000
-                    enabled: win.editorOn && Layouts.styling && sideMenu.shown && !sideMenu.naming && !Theme.editing
-                    onClicked: sideMenu.editById(parent.d.id)
-                    onPressAndHold: sideMenu.qsId = parent.d.id
-                }
             }
         }
-    }
-
-    // ---- Edit Layout mode: panel in the centre viewport ----
-    EditPanel {
-        visible: win.editorOn && Layouts.editing && !editCtl.picking
-        z: 30
-        edit: editCtl
-        x: win.panelX; y: win.bodyY
-        width: win.panelW; height: win.bodyH
-    }
-
-
-    // ---- Edit Layout mode: "what goes here?" picker (tap a card or an empty area) ----
-    WidgetPicker {
-        visible: win.editorOn && Layouts.editing && editCtl.picking
-        z: 31
-        edit: editCtl
-        x: win.panelX; y: win.bodyY
-        width: win.panelW; height: win.bodyH
     }
 
     // ---- Edit Layout mode: which card / area is being picked (no dragging) ----
@@ -319,38 +282,102 @@ Item {
         enabled: false
     }
 
-    // ---- OEM side menu (edge tab opens it; layouts, widgets, themes, placement with live preview) ----
-    SideMenu {
-        id: sideMenu
-        anchors.fill: parent
+    // ---- the menu's corner tab: part of the screen, so it never turns ----
+    Item {
+        visible: win.showMenu && !sideMenu.shown
         z: 47
-        visible: win.showMenu
-        suppressed: win.menuShown
-        clusterTestOn: win.clusterTestOn
-        onClusterTest: (on) => win.clusterTestOn = on
-        // Android: an app shown inside the app window is hidden while the menu is open (it would cover the menu)
-        onShownChanged: if (typeof Apps !== "undefined" && Apps.available) Apps.menuOpen = shown
+        width: Math.max(48, win.u * 0.1); height: width
+        x: Config.menuCorner.charAt(1) === "r" ? win.width - width : 0
+        y: Config.menuCorner.charAt(0) === "b" ? win.height - height : 0
+        opacity: 0.6
+        Accessible.role: Accessible.Button; Accessible.name: "Menu"; Accessible.onPressAction: sideMenu.open()
+        ShapeCard { anchors.fill: parent; shape: "notch"; fill: Theme.panel; stroke: Theme.accent; strokeW: 1 }
+        MenuIcon { anchors.centerIn: parent; width: parent.width * 0.5; height: width; name: "menu"; color: Theme.text }
+        MouseArea { anchors.fill: parent; anchors.margins: -win.u * 0.02; onClicked: sideMenu.open() }
     }
 
-    // ---- Android app: the setup wizard for apps inside the app window (pairing with Wireless debugging) ----
-    HelperSetup {
-        anchors.fill: parent
-        z: 48
-        menuOpen: sideMenu.shown
-    }
-
-    // ---- Android app, S3v: the All apps menu (the All apps button, and picking a favourite app button's app) ----
-    AppsMenu {
-        anchors.fill: parent
+    // ---- menus and setup pages: on an upright phone they turn to face you, the theme behind stays put ----
+    property bool windowTurned: false            // Main.qml: Android has turned the window itself (a setup page is open)
+    readonly property bool onAndroid: typeof Apps !== "undefined" && Apps.available
+    readonly property int turn: onAndroid && !win.previewOnly ? Apps.turn : 0
+    readonly property bool setupOpen: helperSetup.open || obdSetup.open || firstRun.open
+    onSetupOpenChanged: if (onAndroid) { Apps.updateTurn(); Apps.letWindowTurn(setupOpen) }
+    Component.onCompleted: if (onAndroid) { Apps.updateTurn(); Apps.letWindowTurn(setupOpen) }
+    Timer { interval: 200; repeat: true; running: win.onAndroid && win.coverOpen; triggeredOnStart: true; onTriggered: Apps.updateTurn() }
+    Item {
+        id: overlay
+        anchors.centerIn: parent
         z: 47
-        menuOpen: sideMenu.shown
-    }
+        width: win.turn === 0 ? win.width : win.height
+        height: win.turn === 0 ? win.height : win.width
+        rotation: win.turn
+        onRotationChanged: if (win.coverOpen && !Config.reduceMotion) turnFade.restart()
+        NumberAnimation { id: turnFade; target: overlay; property: "opacity"; from: 0; to: 1; duration: 180 }
 
-    // ---- Android app, S3v: the OBD setup wizard (find the adapter, connect, check the car answers) ----
-    ObdSetup {
-        anchors.fill: parent
-        z: 48
-        menuOpen: sideMenu.shown
+        // ---- the side menu (the corner tab opens it) ----
+        SideMenu {
+            id: sideMenu
+            anchors.fill: parent
+            z: 47
+            visible: win.showMenu
+            sceneTurn: win.windowTurned ? 0 : win.turn
+            cutOut: win.turn === 0 ? 0 : Apps.cutOut
+            preview: win.previewOnly
+            clusterTestOn: win.clusterTestOn
+            onClusterTest: (on) => win.clusterTestOn = on
+        }
+        // ---- Android app: the first-boot setup (permissions, car data, app window), again from Menu > Settings ----
+        Loader {
+            id: firstRun
+            anchors.fill: parent
+            z: 49
+            readonly property bool open: item !== null && item.open
+            property bool again: false
+            active: win.showMenu && typeof Apps !== "undefined" && Apps.available && (Apps.setupStep !== "done" || again)
+            sourceComponent: FirstRun { helper: helperSetup; obdWizard: obdSetup; onFinished: firstRun.again = false }
+            Connections {
+                target: typeof Apps !== "undefined" ? Apps : null
+                function onFirstRunRequested() { firstRun.again = true; firstRun.item.show("allow") }
+            }
+        }
+
+        // ---- Android app: the setup wizard for apps inside the app window (pairing with Wireless debugging) ----
+        HelperSetup {
+            id: helperSetup
+            hold: true
+            anchors.fill: parent
+            z: 48
+            menuOpen: sideMenu.shown
+        }
+
+        // ---- Android app, S3v: the All apps menu (the All apps button, and picking a favourite app button's app) ----
+        AppsMenu {
+            id: appsMenu
+            anchors.fill: parent
+            z: 47
+            menuOpen: sideMenu.shown
+        }
+
+        // ---- Android app, S3v: the OBD setup wizard (find the adapter, connect, check the car answers) ----
+        ObdSetup {
+            id: obdSetup
+            anchors.fill: parent
+            z: 48
+            menuOpen: sideMenu.shown
+        }
+    }
+    // Android: an app shown inside the app window is hidden while the menu or a setup screen is open (it would cover it)
+    readonly property bool coverOpen: sideMenu.shown || helperSetup.open || obdSetup.open || appsMenu.open || firstRun.open
+    onCoverOpenChanged: if (typeof Apps !== "undefined" && Apps.available) Apps.menuOpen = coverOpen
+
+    // Android's Back button or gesture: closes or steps back in whatever is on top; with nothing open it goes to the app window
+    function goBack() {
+        if (appsMenu.open) appsMenu.close()
+        else if (obdSetup.open) obdSetup.close()
+        else if (helperSetup.open) helperSetup.close()
+        else if (firstRun.open) firstRun.item.back()
+        else if (sideMenu.shown) sideMenu.back()
+        else Apps.navigate("back")
     }
 
     // ---- empty style hint ----
@@ -361,7 +388,7 @@ Item {
         width: parent.width * 0.5; height: win.u * 0.06
         horizontalAlignment: Text.AlignHCenter
         color: Theme.dimText
-        text: "Empty style  -  tap the tab on the left to add your first item"
+        text: "This theme is empty. Choose another in the menu, or add items in FDC2 Studio"
     }
 
     // ---- layout change: quick fade through the background colour ----
@@ -388,15 +415,6 @@ Item {
         onUserClosed: win.clusterTestOn = false
     }
 
-    // ---- pop-ups opened from the header (z below the ignition-off dimmer) ----
-    ThemePicker {
-        id: themePicker
-        visible: false
-        z: 51
-        anchors.fill: parent
-        onClosed: { visible = false; forSport = false }
-        onEditColours: { if (!win.editorOn) return; visible = false; sideMenu.open(); sideMenu.push("layouts"); Theme.startEdit() }
-    }
     // ---- Ignition-off: dim + countdown (PowerManager) ----
     Rectangle {
         id: dimmer
@@ -416,7 +434,7 @@ Item {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             color: win.accent; font.bold: true; font.pixelSize: win.u * 0.12
-            text: Power.state === "countdown" ? "Shutting down in " + Power.secondsLeft + " s" : "POWER OFF"
+            text: Power.state === "countdown" ? "Shutting down in " + Power.secondsLeft + " s" : "Power off"
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter

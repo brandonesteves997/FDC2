@@ -5,7 +5,7 @@ qt_add_qml_module(e85-studio
     URI E85Studio
     VERSION 1.0
     QML_FILES StudioMain.qml PartsPanel.qml Inspector.qml ColourPicker.qml
-              UiSection.qml UiSwitch.qml UiSlider.qml UiButton.qml UiChoice.qml UiField.qml UiDropdown.qml
+              UiSection.qml UiKey.qml UiSwitch.qml UiSlider.qml UiButton.qml UiChoice.qml UiField.qml UiDropdown.qml
               UiTip.qml UiInfo.qml UiTabs.qml HelpPanel.qml ZonePicker.qml DemoPlayer.qml StudioMap.qml TestDrive.qml UiTiles.qml FullPreview.qml FadeTone.qml UiFold.qml UiSegment.qml UiScrollBar.qml PlaceSliders.qml SlotControls.qml ModelColours.qml GradientEditor.qml PicturePicker.qml LayerSteps.qml VisSlider.qml
               ItemModel.js UiStyle.js HelpText.js HelpDemos.js CarList.js
 )

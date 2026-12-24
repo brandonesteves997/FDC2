@@ -180,8 +180,9 @@ Window {
         height: S.ctrlH; width: sbt.implicitWidth + S.sp4; radius: S.radius
         color: lit ? S.accent : (sbm.containsMouse ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.10))
         border.color: Qt.rgba(1, 1, 1, 0.2)
-        Text { id: sbt; anchors.centerIn: parent; text: sb.label; color: S.white; font.pixelSize: S.fs }
+        Text { id: sbt; anchors.centerIn: parent; text: sb.label; color: sb.lit ? S.bg : S.white; font.pixelSize: S.fs }
         MouseArea { id: sbm; anchors.fill: parent; hoverEnabled: true; onClicked: sb.clicked() }
+        UiKey { name: sb.label || ""; onPress: sb.clicked() }
         UiTip { text: sb.tip; hovered: sbm.containsMouse }
     }
 }

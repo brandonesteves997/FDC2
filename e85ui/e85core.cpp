@@ -33,6 +33,7 @@
 #include "powermanager.h"
 #include "projection.h"
 #include "screenprofiles.h"
+#include "startguard.h"
 #include "themeimporter.h"
 #include "thememanager.h"
 #include "vehiclestate.h"
@@ -117,7 +118,13 @@ E85Core::E85Core(const E85Options &opt)
     m_theme = std::make_unique<ThemeManager>(m_vehicle.get(), m_config.get());
     m_can = std::make_unique<CanSource>(m_vehicle.get(), opt.canIfaces);
     m_ibus = std::make_unique<IbusSource>(m_vehicle.get(), opt.ibusPorts);
+    if (opt.startGuard) {                          // before the theme is loaded
+        m_guard = std::make_unique<StartGuard>(m_config.get());
+        m_guard->beforeStart();
+    }
     m_layouts = std::make_unique<LayoutManager>(m_vehicle.get(), m_config.get(), m_theme.get());
+    if (m_guard)
+        m_guard->watch(m_layouts.get());
 
     LayoutManager *layouts = m_layouts.get();
     ThemeManager *theme = m_theme.get();
@@ -334,15 +341,21 @@ void E85Core::publishArtwork(QQmlContext *ctx, const QString &root)
 void E85Core::applyCarData()
 {
     QString source = QStringLiteral("can"), link, target;
+    bool app = false;
 #ifdef Q_OS_ANDROID
-    source = m_apps->carData();
-    link = m_apps->obdLink();
-    target = link == QLatin1String("wifi") ? m_apps->obdWifi() : m_apps->obdDevice();
+    app = true;
 #else
-    // on a computer: E85_OBD_TCP=host:port reads an OBD adapter (or tools/fake_elm327.py) over the network
-    const QString tcp = qEnvironmentVariable("E85_OBD_TCP");
-    if (!tcp.isEmpty()) { source = QStringLiteral("obd"); link = QStringLiteral("wifi"); target = tcp; }
+    app = qEnvironmentVariableIsSet("FDC2_FAKE_ANDROID") && !qEnvironmentVariableIsSet("E85_OBD_TCP");     // desktop test of the app
 #endif
+    if (app) {
+        source = m_apps->carData();
+        link = m_apps->obdLink();
+        target = link == QLatin1String("wifi") ? m_apps->obdWifi() : m_apps->obdDevice();
+    } else {
+        // on a computer: E85_OBD_TCP=host:port reads an OBD adapter (or tools/fake_elm327.py) over the network
+        const QString tcp = qEnvironmentVariable("E85_OBD_TCP");
+        if (!tcp.isEmpty()) { source = QStringLiteral("obd"); link = QStringLiteral("wifi"); target = tcp; }
+    }
     if (m_vehicle->source() == QLatin1String("all"))      // the Studio shows everything, whatever the setting
         return;
     m_vehicle->setSource(source);
@@ -391,6 +404,8 @@ void E85Core::publish(QQmlContext *ctx, bool editorEnabled, const QString &model
     ctx->setContextProperty("Profiles", m_profiles.get());
     ctx->setContextProperty("Vehicles", m_vehicles.get());
     ctx->setContextProperty("Packages", m_importer.get());
+    if (m_guard)
+        ctx->setContextProperty("StartGuard", m_guard.get());
     if (modelsDir.isEmpty())                       // the head unit: a theme that brings its own 3D models shows them straight away
         QObject::connect(m_importer.get(), &ThemeImporter::modelsAdded, ctx, [this, ctx] { publishModels(ctx, E85Core::modelsDir(m_config->dataDir())); });
     ctx->setContextProperty("Apps", m_apps.get());           // Android step 2 (does nothing on the desktop)

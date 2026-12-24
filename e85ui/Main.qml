@@ -7,13 +7,15 @@ Window {
     visible: true
     title: "FDC2 OS"
     // Android: the device's Back button would close FDC2 (Qt closes the window when nothing takes Back). FDC2 is the
-    // home screen, so it stays open: Back goes to the app in the app window instead (or closes its app list).
+    // home screen, so it stays open: Back closes what is open on top (HeadUnitScreen.goBack), else goes to the app window.
     onClosing: (close) => {
         if (typeof Apps !== "undefined" && Apps.available) {
             close.accepted = false
-            Apps.navigate("back")
+            screen.goBack()
         }
     }
+    // From Qt 6.12 Back is no close any more: with nothing taking the key, Android puts FDC2 in the background
+    Shortcut { sequences: ["Back"]; enabled: typeof Apps !== "undefined" && Apps.available; onActivated: screen.goBack() }
     // E85_PROFILE=<id> or E85_SCREEN=WxH picks the shape of the real screen; the window shrinks to fit the monitor but keeps the aspect ratio
     readonly property real simK: SimW > 0 ? Math.min(1, Screen.width * 0.95 / SimW, Screen.height * 0.88 / SimH) : 1
     width: SimW > 0 ? Math.round(SimW * simK) : Screen.width * 0.6
@@ -24,9 +26,22 @@ Window {
                                        ? Apps.screenW / Apps.screenH : 0
     color: barsAspect > 0 ? "black" : Theme.bg
 
+    // A setup page on an upright phone: Android turns the window, and the theme is turned back so it stays where it was.
+    // heldTurn keeps the last turn until the window is landscape again. A screen that is upright by nature has none.
+    property int heldTurn: 0
+    readonly property int turnNow: typeof Apps !== "undefined" && Apps.available ? Apps.turn : 0
+    onTurnNowChanged: if (turnNow !== 0) heldTurn = turnNow
+    readonly property bool upright: heldTurn !== 0 && height > width
+    onUprightChanged: if (!upright && turnNow === 0) heldTurn = 0
+
     HeadUnitScreen {
+        id: screen
         anchors.centerIn: parent
-        width: huWindow.barsAspect > 0 ? Math.min(parent.width, parent.height * huWindow.barsAspect) : parent.width
-        height: huWindow.barsAspect > 0 ? width / huWindow.barsAspect : parent.height
+        readonly property real availW: huWindow.upright ? parent.height : parent.width
+        readonly property real availH: huWindow.upright ? parent.width : parent.height
+        width: huWindow.barsAspect > 0 ? Math.min(availW, availH * huWindow.barsAspect) : availW
+        height: huWindow.barsAspect > 0 ? width / huWindow.barsAspect : availH
+        rotation: huWindow.upright ? (360 - huWindow.heldTurn) % 360 : 0
+        windowTurned: huWindow.upright
     }
 }

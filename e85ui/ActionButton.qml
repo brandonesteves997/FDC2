@@ -8,6 +8,9 @@ Item {
     property bool highlight: false
     property bool danger: false
     signal clicked()
+    Accessible.role: Accessible.Button
+    Accessible.name: label
+    Accessible.onPressAction: if (enabled) clicked()
 
     opacity: enabled ? 1.0 : 0.35
 
@@ -20,12 +23,13 @@ Item {
     }
     FitText {
         anchors.fill: parent
-        anchors.margins: parent.height * 0.16
+        anchors.leftMargin: parent.height * 0.2; anchors.rightMargin: parent.height * 0.2      // one text size for every button of a height;
+        anchors.topMargin: parent.height * 0.27; anchors.bottomMargin: anchors.topMargin         // only a long label goes smaller
         horizontalAlignment: Text.AlignHCenter
         font.bold: true
         text: btn.label
         color: (ma.pressed || btn.highlight) ? Theme.onAccent
-               : (btn.danger ? (Theme.light ? "#C00018" : "#FF6060") : Theme.text)
+               : (btn.danger ? Theme.error : Theme.text)
     }
     MouseArea { id: ma; anchors.fill: parent; onClicked: btn.clicked() }
 }
