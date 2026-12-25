@@ -25,6 +25,7 @@ class LayoutManager;
 class BusCommands;
 class AudioState;
 class AudioSpectrum;
+class MediaState;
 class Projection;
 class CodeWidgets;
 class AppLauncher;
@@ -92,6 +93,7 @@ private:
     std::unique_ptr<LayoutManager> m_layouts;
     std::unique_ptr<BusCommands> m_commands;
     std::unique_ptr<AudioState> m_audio;
+    std::unique_ptr<MediaState> m_music;        // the Music player: what is playing
     std::unique_ptr<AudioSpectrum> m_spectrum;  // S3v: the music visualiser's sound
     std::unique_ptr<Projection> m_projection;
     std::unique_ptr<CodeWidgets> m_code;

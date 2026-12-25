@@ -10,6 +10,7 @@ import "TiltFit.js" as TiltFit
 import "qrc:/FDC2/Speeds.js" as Speeds
 import "qrc:/FDC2/VisDefaults.js" as VD
 import "qrc:/FDC2/VolDefaults.js" as VL
+import "qrc:/FDC2/PlayerDefaults.js" as PL
 
 // Settings panel (S2), right of the canvas.
 // With an item selected: a toolbar, a live preview, then tabs (Layout, Style, Shape, Text, Colours, Data) showing
@@ -77,10 +78,63 @@ Rectangle {
     property bool tiltOther: false              // the other lean that fits as well
     property bool tiltPlace: false              // size and place too, not only the turn and lean
     readonly property var tiltFit: tiltOnScreen && tiltPins ? TiltFit.match(tiltPins.p, tiltPins.a, tiltPins.b, tiltPins.d, tiltFrom, tiltOther) : null
-    onCurTabChanged: if (curTab !== "layout") tiltOnScreen = false        // its buttons are on that tab
+    onCurTabChanged: if (curTab !== "layout") { tiltOnScreen = false; partsOnScreen = false }        // their buttons are on that tab
+    // ---- Music player > Move the parts: each part dragged and resized on the canvas (StudioMain draws the boxes)
+    property bool partsOnScreen: false
+    property string partSel: ""                 // the part being moved, here and on the canvas
+    onPartsOnScreenChanged: if (partsOnScreen) { ptsOnScreen = false; tiltOnScreen = false; if (partSel === "" || !PL.shows(cl(), partSel)) partSel = PL.shown(cl())[0] || "" }
+    function partRect(p) { return PL.place(cl(), p) }
+    function partsWith(p, r) {                  // the settings with part p at r (fractions of the player)
+        var c = M.copy((item && item.cluster) || ({})), a = M.copy(c.pl_at || ({}))
+        var w = Math.min(1, r[2]), h = Math.min(1, r[3])          // always inside the player
+        a[p] = [Math.max(0, Math.min(1 - w, r[0])), Math.max(0, Math.min(1 - h, r[1])), w, h].map(function (v) { return Math.round(v * 10000) / 10000 })
+        c.pl_at = a
+        return c
+    }
+    function partPut(p, r) { tryProps = null; put({ cluster: partsWith(p, r) }) }
+    function setPl(k, v) { var m = M.copy(cl()); if (v === PL.standard(m, k)) delete m["pl_" + k]; else m["pl_" + k] = v; put({ cluster: m }) }
+    function showPart(p, on) {
+        var m = M.copy(cl()), s = M.copy(m.pl_show || ({}))
+        s[p] = on; m.pl_show = s
+        put({ cluster: m })
+        if (on) partSel = p; else if (partSel === p) partSel = ""
+    }
+    // the box in the shape a style is drawn for, covering as much of the screen as it does now
+    function boxFor(st) {
+        var h = Math.sqrt(item.w * stageRatio * item.h / st.aspect), w = h * st.aspect / stageRatio
+        if (w > 0.98) { w = 0.98; h = w * stageRatio / st.aspect }
+        if (h > 0.92) { h = 0.92; w = h * st.aspect / stageRatio }
+        if (h < 0.06) { h = 0.06; w = Math.min(0.98, h * st.aspect / stageRatio) }
+        var cx = item.x + item.w / 2, cy = item.y + item.h / 2
+        return { x: r5(Math.max(0, Math.min(1 - w, cx - w / 2))), y: r5(Math.max(0, Math.min(1 - h, cy - h / 2))), w: r5(w), h: r5(h) }
+    }
+    function boxFits(st) { return item !== null && Math.abs(Math.log(item.w * stageRatio / item.h / st.aspect)) < 0.12 }
+    // every part becomes an item of its own, where it is now; one Undo step
+    function splitPlayer() {
+        if (!item) return
+        var o = item, list = PL.split(cl()), mk = Studio.undoMark(), ids = [], ratio = stageRatio, rot = Number(fxOf(o).rot || 0) * Math.PI / 180
+        partsOnScreen = false
+        Layouts.setSnap(false); Layouts.beginBatch()
+        list.forEach(function (p) {
+            var pw = p.r[2] * o.w, ph = p.r[3] * o.h, w = Math.max(0.06, pw), h = Math.max(0.06, ph)       // no item is smaller than this
+            // the middle of the part, turned with the player
+            var dx = (p.r[0] + p.r[2] / 2 - 0.5) * o.w * ratio, dy = (p.r[1] + p.r[3] / 2 - 0.5) * o.h
+            var cx = o.x + o.w / 2 + (dx * Math.cos(rot) - dy * Math.sin(rot)) / ratio, cy = o.y + o.h / 2 + dx * Math.sin(rot) + dy * Math.cos(rot)
+            if (w > pw || h > ph) p.cl.pl_in = [(1 - pw / w) / 2, (1 - ph / h) / 2, pw / w, ph / h]
+            var id = Layouts.placeWidget("music", cx - w / 2, cy - h / 2, w, h, "", true, "", false, 0)
+            if (id === "") return
+            Layouts.updateWidget(id, { cluster: p.cl, palette: o.palette || "", cols: o.cols || ({}), fx: o.fx || ({}), x: r5(cx - w / 2), y: r5(cy - h / 2), w: r5(w), h: r5(h) })
+            ids.push(id)
+        })
+        Layouts.removePlaced(o.id)
+        Layouts.endBatch(); Layouts.setSnap(true)
+        Studio.undoJoin(mk)
+        splitDone(ids)
+    }
+    signal splitDone(var ids)
     onTiltOnScreenChanged: {
         if (!tiltOnScreen || !item) { tiltPins = null; return }
-        ptsOnScreen = false
+        ptsOnScreen = false; partsOnScreen = false
         var g = Tilt.angles(item), rot = Number(fxOf(item).rot || 0), R = Math.PI / 180
         tiltFrom = { rot: rot, lr: g[0], ud: g[1] }; tiltOther = false
         var c = TiltFit.corners((item.x + item.w / 2) * stageRatio, item.y + item.h / 2, item.w * stageRatio, item.h, rot * R, g[0] * R, g[1] * R)
@@ -176,7 +230,7 @@ Rectangle {
     property string tab: "layout"
     property string themeTab: "colours"
     property string openPart: ""                // Style tab: the design part whose styles are open ("" = the list)
-    readonly property bool hasStyle: gauge || type === "gforce" || type === "lamps" || type === "controls" || type === "zcar" || type === "visual" || type === "volume" || type === "carplay" || type === "custom" || M.isInfoType(type) || type === "picture" || type === "line"   // S3g
+    readonly property bool hasStyle: gauge || type === "gforce" || type === "lamps" || type === "controls" || type === "zcar" || type === "visual" || type === "volume" || type === "music" || type === "carplay" || type === "custom" || M.isInfoType(type) || type === "picture" || type === "line"   // S3g
     readonly property var itemTabs: {
         if (!item) return []
         // S3v: Style first, then Move and size (every position, size, turn and tilt of the item and its parts)
@@ -226,7 +280,7 @@ Rectangle {
     // ---- S3l: one click uses a look straight away (Undo, top bar, takes it back); tryProps stays for live drags ----
     property string tryTag: ""
     property var tryProps: null
-    onItemIdChanged: { tryTag = ""; tryProps = null; openRole = ""; themeRole = ""; openPart = ""; ptsOnScreen = false; tiltOnScreen = false }
+    onItemIdChanged: { tryTag = ""; tryProps = null; openRole = ""; themeRole = ""; openPart = ""; ptsOnScreen = false; tiltOnScreen = false; partsOnScreen = false; partSel = ""; Music.pretendNone = false }
     function clearTry() { tryTag = ""; tryProps = null }
     function put(p) {                            // change the item on the canvas
         if (itemId === "") return
@@ -377,6 +431,23 @@ Rectangle {
         getv: function (c, k) { return VL.get(c, k) }
         stdv: function (c, k) { return VL.standard(c, k) }
     }
+    component PlSlider: VisSlider {
+        panel: ins; width: parent.width; pre: "pl_"
+        getv: function (c, k) { return PL.get(c, k) }
+        stdv: function (c, k) { return PL.standard(c, k) }
+    }
+    // one side of the selected part's box, in percent of the player
+    component PartSlider: UiSlider {
+        property int side: 0                     // 0 x, 1 y, 2 width, 3 height
+        readonly property var r: ins.partSel !== "" ? ins.partRect(ins.partSel) : [0, 0, 1, 1]
+        readonly property real lo: side < 2 ? 0 : 0.02
+        readonly property real hi: side < 2 ? Math.max(0.01, 1 - r[side + 2]) : 1
+        from: lo * 100; to: hi * 100; stepBy: 0.5; tip: H.tip("music_parts")
+        value: (r[side] - lo) / (hi - lo); valueText: (r[side] * 100).toFixed(1) + " %"
+        function with_(x) { var a = r.slice(); a[side] = Math.round((lo + x * (hi - lo)) * 1000) / 1000; return a }
+        onMoved: (x) => ins.tryProps = { cluster: ins.partsWith(ins.partSel, with_(x)) }
+        onReleased: (x) => ins.partPut(ins.partSel, with_(x))
+    }
     component FxSlider: UiSlider {
         from: lo * mul; to: hi * mul; stepBy: Math.max(1, mul / Math.pow(10, dec)); std: d * mul
         property string key: ""
@@ -473,6 +544,7 @@ Rectangle {
         if (k === "shMid") return "#FFB020"
         if (k === "shHigh") return "#FF3030"
         if (k === "shFlash") return Theme.redZone
+        if (k === "trayBg" && type === "music") return Theme.card
         if (k === "trayBg") return Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.94)     // S3v: the apps tray's background
         if (k === "visLow") return "#00E5FF"                   // S3v: the visualiser's standard neon run
         if (k === "visMid") return "#7C4DFF"
@@ -1164,6 +1236,113 @@ Rectangle {
                            onClicked: { var c = M.copy(ins.cl()); ["msub_side", "msub_size", "msub_gap", "msub_dist", "msub_shift"].forEach(function (k) { delete c[k] }); ins.put({ cluster: c }) } }
                 Text { width: subMenuSec.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
                        text: "The canvas shows the sub menu open while this is open. How it is laid out and how it opens: Style tab > Sub menu." }
+            }
+            // ---- the Music player (fdc2ui/MusicWidget.qml, settings in PlayerDefaults.js) ----
+            UiSection {
+                id: plSec
+                title: "Player style"
+                tip: H.tip("music_style")
+                shown: ins.isTab("style") && ins.type === "music" && one === ""
+                open: true
+                readonly property var c: ins.type === "music" ? ins.cl() : ({})
+                readonly property string one: PL.only(c)                      // one part on its own
+                readonly property var st: PL.preset(c)
+                function g(k) { return PL.get(c, k) }
+                function has(p) { return PL.shows(c, p) }
+                note: PL.labelOf(PL.styles, g("style"))
+                UiTiles {
+                    tip: H.tip("music_style"); columns: 3
+                    options: !(plSec.shown && ins.baseCfg.type === "music") ? [] : PL.styles.map(function (o) {
+                        return { k: o.key, n: o.label, aspect: o.aspect, cfg: ins.cfgWith({ cluster: PL.withStyle(ins.bcl(), o.key), bare: true }) } })
+                    current: plSec.g("style")
+                    onPicked: (k) => {
+                        if (k === current && !PL.moved(plSec.c)) return
+                        var to = PL.styles.filter(function (o) { return o.key === k })[0], p = { cluster: PL.withStyle(ins.cl(), k) }
+                        if (ins.boxFits(plSec.st)) { var b = ins.boxFor(to); for (var x in b) p[x] = b[x] }       // still the old style's shape: takes the new one's
+                        ins.put(p)
+                    }
+                }
+                UiButton { visible: ins.item !== null && ins.type === "music" && !ins.boxFits(plSec.st); label: "Shape the box to fit this style"; tip: H.tip("music_style"); onClicked: ins.put(ins.boxFor(plSec.st)) }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "A style is a starting point. Move or resize any part in Move and size." }
+            }
+            UiSection {
+                title: "What it shows"
+                tip: H.tip("music_shows")
+                shown: ins.isTab("style") && ins.type === "music" && plSec.one === ""
+                Repeater {
+                    model: plSec.shown ? PL.parts.filter(function (o) { return o.key !== "app" }) : []        // the app is an extra
+                    UiSwitch { required property var modelData; tip: H.tip("music_shows"); label: modelData.label; checked: plSec.has(modelData.key); onToggled: (on) => ins.showPart(modelData.key, on) }
+                }
+            }
+            UiSection {
+                title: "Cover and background"
+                tip: H.tip("music_look")
+                shown: ins.isTab("style") && ins.type === "music" && (plSec.one === "" || plSec.one === "cover" || plSec.one === "back")
+                UiDropdown { tip: H.tip("music_look"); label: "Cover drawn as"; width: parent.width; visible: plSec.has("cover"); options: PL.covers.map(function (o) { return { k: o.key, n: o.label } }); current: plSec.g("cover"); onPicked: (k) => ins.setPl("cover", k) }
+                UiDropdown { tip: H.tip("music_look"); label: "Behind the player"; width: parent.width; visible: plSec.one !== "cover"; options: PL.backs.filter(function (o) { return plSec.one !== "back" || o.key !== "none" }).map(function (o) { return { k: o.key, n: o.label } }); current: plSec.g("back"); onPicked: (k) => ins.setPl("back", k) }
+                PlSlider { key: "corner"; label: "Round corners"; lo: 0; hi: 1; st: 0.05; tip: H.tip("music_look"); fmt: function (v) { return Math.round(v * 100) + " %" } }
+                PlSlider { key: "shade"; label: "Darken the cover"; lo: 0; hi: 1; st: 0.05; tip: H.tip("music_look"); visible: plSec.has("cover") && (plSec.g("cover") === "square" || plSec.g("cover") === "circle"); fmt: function (v) { return v < 0.01 ? "Off" : Math.round(v * 100) + " %" } }
+                UiSwitch { tip: H.tip("music_look"); label: "Turns while it plays"; visible: plSec.has("cover") && (plSec.g("cover") === "vinyl" || plSec.g("cover") === "tape"); checked: plSec.g("spin"); onToggled: (on) => ins.setPl("spin", on) }
+            }
+            UiSection {
+                title: "Scrub bar"
+                tip: H.tip("music_bar")
+                shown: ins.isTab("style") && ins.type === "music" && plSec.has("bar")
+                note: PL.labelOf(PL.bars, plSec.g("bar"))
+                UiDropdown { tip: H.tip("music_bar"); label: "Design"; width: parent.width; options: PL.bars.map(function (o) { return { k: o.key, n: o.label } }); current: plSec.g("bar"); onPicked: (k) => ins.setPl("bar", k) }
+                PlSlider { key: "thick"; label: "Thickness"; lo: 0.2; hi: 1; st: 0.05; tip: H.tip("music_bar"); fmt: function (v) { return Math.round(v * 100) + " %" } }
+                PlSlider { key: "segs"; label: "How many pieces"; lo: 8; hi: 80; st: 1; tip: H.tip("music_bar"); visible: PL.barUses(plSec.c, "segs"); fmt: function (v) { return "" + Math.round(v) } }
+                PlSlider { key: "gap"; label: "Gap between them"; lo: 0; hi: 0.8; st: 0.05; tip: H.tip("music_bar"); visible: PL.barUses(plSec.c, "gap"); fmt: function (v) { return Math.round(v * 100) + " %" } }
+                UiDropdown { tip: H.tip("music_bar"); label: "Handle"; width: parent.width; visible: PL.barUses(plSec.c, "handle"); options: VL.handles.map(function (o) { return { k: o.key, n: o.label } }); current: plSec.g("handle"); onPicked: (k) => ins.setPl("handle", k) }
+                PlSlider { key: "glow"; label: "Glow"; lo: 0; hi: 1; st: 0.05; tip: H.tip("music_bar"); fmt: function (v) { return v < 0.01 ? "Off" : Math.round(v * 100) + " %" } }
+            }
+            UiSection {
+                title: "Words and buttons"
+                tip: H.tip("music_words")
+                shown: ins.isTab("style") && ins.type === "music" && ["cover", "bar", "back"].indexOf(plSec.one) < 0
+                UiChoice { tip: H.tip("music_words"); label: "Words line up"; visible: plSec.one === "" || !PL.hasButtons(plSec.c); options: PL.aligns.map(function (o) { return { k: o.key, n: o.label } }); current: plSec.g("align"); onPicked: (k) => ins.setPl("align", k) }
+                UiDropdown { tip: H.tip("music_words"); label: "Second line"; width: parent.width; visible: plSec.has("artist"); options: PL.lines.map(function (o) { return { k: o.key, n: o.label } }); current: plSec.g("line2"); onPicked: (k) => ins.setPl("line2", k) }
+                UiSwitch { tip: H.tip("music_words"); label: "Scroll long names"; hint: "Once for each new song. Off cuts them short."; visible: plSec.has("title") || plSec.has("artist"); checked: plSec.g("scroll"); onToggled: (on) => ins.setPl("scroll", on) }
+                UiSwitch { tip: H.tip("music_words"); label: "Count down what is left"; hint: "In place of the song's length"; visible: plSec.has("total"); checked: plSec.g("remain"); onToggled: (on) => ins.setPl("remain", on) }
+                UiChoice { tip: H.tip("music_words"); label: "Play button"; visible: plSec.has("play"); options: PL.plays.map(function (o) { return { k: o.key, n: o.label } }); current: plSec.g("play"); onPicked: (k) => ins.setPl("play", k) }
+                UiChoice { tip: H.tip("music_words"); label: "Skip buttons"; visible: plSec.has("prev") || plSec.has("next"); options: VL.looks.map(function (o) { return { k: o.key, n: o.label } }); current: plSec.g("look"); onPicked: (k) => ins.setPl("look", k) }
+            }
+            UiSection {
+                title: "Extras"
+                tip: H.tip("music_extras")
+                shown: ins.isTab("style") && ins.type === "music"
+                UiSwitch { tip: H.tip("music_extras"); label: "Colours from the cover"; hint: "The bar and buttons change with every song"; visible: plSec.has("bar") || PL.hasButtons(plSec.c) || plSec.has("cover"); checked: plSec.g("covercol"); onToggled: (on) => ins.setPl("covercol", on) }
+                UiSwitch { tip: H.tip("music_extras"); label: "Tap the cover to open the app"; visible: plSec.has("cover"); checked: plSec.g("tapopen"); onToggled: (on) => ins.setPl("tapopen", on) }
+                UiSwitch { tip: H.tip("music_extras"); label: "Swipe the cover to skip"; visible: plSec.has("cover"); checked: plSec.g("swipe"); onToggled: (on) => ins.setPl("swipe", on) }
+                UiSwitch { tip: H.tip("music_extras"); label: "Music app's icon and name"; visible: plSec.one === ""; checked: plSec.has("app"); onToggled: (on) => ins.showPart("app", on) }
+                UiChoice { tip: H.tip("music_extras"); label: "When nothing is playing"; options: PL.idles.map(function (o) { return { k: o.key, n: o.label } }); current: plSec.g("idle"); onPicked: (k) => ins.setPl("idle", k) }
+                UiSwitch { tip: H.tip("music_extras"); label: "See it with nothing playing"; hint: "Only here, until you pick something else"; checked: Music.pretendNone; onToggled: (on) => Music.pretendNone = on }
+            }
+            UiSection {
+                id: partSec
+                title: "Move the parts"
+                tip: H.tip("music_parts")
+                shown: ins.isTab("layout") && ins.type === "music" && plSec.one === ""
+                open: true
+                note: PL.shown(plSec.c).length + " parts"
+                UiButton { icon: "✥"; label: ins.partsOnScreen ? "Done moving parts" : "Move parts on screen"; active: ins.partsOnScreen; tip: H.tip("music_parts"); onClicked: ins.partsOnScreen = !ins.partsOnScreen }
+                Text { visible: ins.partsOnScreen; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "Drag a part to move it, or a corner to resize it. Arrow keys nudge it." }
+                UiDropdown { tip: H.tip("music_parts"); label: "Part"; width: parent.width; options: PL.shown(plSec.c).map(function (p) { return { k: p, n: PL.partName(p) } }); current: ins.partSel; onPicked: (k) => ins.partSel = k }
+                PartSlider { side: 0; label: "Left / right"; visible: ins.partSel !== "" }
+                PartSlider { side: 1; label: "Up / down"; visible: ins.partSel !== "" }
+                PartSlider { side: 2; label: "Width"; visible: ins.partSel !== "" }
+                PartSlider { side: 3; label: "Height"; visible: ins.partSel !== "" }
+                Flow {
+                    width: parent.width; spacing: S.sp1
+                    UiButton { visible: ins.partSel !== "" && (plSec.c.pl_at || ({}))[ins.partSel] !== undefined; label: "Put this part back"; tip: H.tip("music_parts")
+                               onClicked: { var c = M.copy(ins.cl()), a = M.copy(c.pl_at); delete a[ins.partSel]; if (Object.keys(a).length) c.pl_at = a; else delete c.pl_at; ins.put({ cluster: c }) } }
+                    UiButton { visible: PL.moved(plSec.c); label: "Put all parts back"; tip: H.tip("music_parts"); onClicked: { var c = M.copy(ins.cl()); delete c.pl_at; ins.put({ cluster: c }) } }
+                }
+                UiButton { label: "Split into separate items"; tip: H.tip("music_split"); onClicked: ins.splitPlayer() }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "Splitting makes every part an item of its own, with its own tilt, layer and settings. Undo puts the player back together." }
             }
             // ---- the Volume widget (fdc2ui/VolumeWidget.qml, settings in VolDefaults.js) ----
             UiSection {

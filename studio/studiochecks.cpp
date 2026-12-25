@@ -48,7 +48,7 @@ QString itemName(const QString &type)
         { "speed", "Speed gauge" }, { "rpm", "Rev counter" }, { "fuel", "Fuel gauge" }, { "coolant", "Coolant gauge" },
         { "oil", "Oil temperature gauge" }, { "volt", "Voltage gauge" }, { "throttle", "Throttle gauge" }, { "lamps", "Warning lamps" },
         { "clock", "Clock" }, { "obc", "Trip computer" }, { "gear", "Gear indicator" }, { "laptimer", "Lap timer" },
-        { "zcar", "Model" }, { "roof", "Roof" }, { "controls", "Controls" }, { "volume", "Volume" }, { "gforce", "G-force" },
+        { "zcar", "Model" }, { "roof", "Roof" }, { "controls", "Controls" }, { "volume", "Volume" }, { "music", "Music player" }, { "gforce", "G-force" },
         { "boost", "Boost gauge" }, { "shape", "Shape" }, { "camera", "Camera" } };
     return n.value(type, type.isEmpty() ? QStringLiteral("Screen") : type.left(1).toUpper() + type.mid(1));
 }

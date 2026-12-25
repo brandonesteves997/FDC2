@@ -18,7 +18,7 @@
 namespace {
 const QStringList kRegions{"top", "left", "right", "bottom", "free"};
 const QStringList kTypes{"rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost",
-                         "clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "gforce", "visual", "controls", "laptimer", "gear", "custom",
+                         "clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "music", "gforce", "visual", "controls", "laptimer", "gear", "custom",
                          "shape", "camera",       // S3: boost gauge, a plain shape, an always-on camera picture
                          "picture", "line",       // S3g: a picture from the theme, a straight line
                          "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp",     // S3m: OBD-II readings

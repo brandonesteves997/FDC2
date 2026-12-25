@@ -71,3 +71,5 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 46. A note that does not fit gets its own line. Names wrap, they are not cut short.
 47. A figure that is not confirmed says so ("about 6500 rpm"). What the app measures on the real car beats what a list says.
 48. Every drop-down jumps to a name when its first letters are typed, however it was opened.
+49. Words on a picture are always readable: a pale picture is brought down behind them, and dark text turns white there.
+50. A part with pieces inside can be taken apart: move the pieces on the canvas, put them back, or split them into items. Each is one Undo.

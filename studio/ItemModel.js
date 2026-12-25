@@ -1,6 +1,7 @@
 .pragma library
 .import "qrc:/FDC2/ZcSlots.js" as Z
 .import "qrc:/FDC2/VolDefaults.js" as VL
+.import "qrc:/FDC2/PlayerDefaults.js" as PL
 // FDC2 Studio item model (S2): what can be placed, which settings each item has, and the rules that keep
 // every option relevant to the item being edited. Pure functions over an item's settings
 // ({ type, style, cluster, lim, txt, shape, ... } as LayoutManager.currentShapes() returns them), so the
@@ -10,7 +11,7 @@
 // ------------------------------------------------------------------ what can be placed
 var names = { rpm: "RPM", speed: "Speed", coolant: "Coolant", oil: "Oil", fuel: "Fuel", volt: "Battery", throttle: "Throttle",
               clock: "Clock", obc: "Trip info", lamps: "Lamps", roof: "Roof and windows", zcar: "Model", custom: "Widget", carplay: "App window",
-              volume: "Volume", gforce: "G-force", visual: "Visualiser", laptimer: "Lap timer", gear: "Gear", controls: "Controls",
+              volume: "Volume", music: "Music player", gforce: "G-force", visual: "Visualiser", laptimer: "Lap timer", gear: "Gear", controls: "Controls",
               boost: "Boost", shape: "Shape", camera: "Camera",
               iat: "Intake air", maf: "Airflow", baro: "Outside pressure", load: "Engine load", timing: "Ignition timing",
               runtime: "Run time", stft: "Short fuel trim", ltft: "Long fuel trim", o2: "O2 sensor", fuelp: "Fuel pressure",
@@ -36,7 +37,7 @@ var partGroupList = [
     { k: "press",  n: "Pressures",         h: "Boost, fuel, rail, outside air" },
     { k: "lamps",  n: "Lamps and faults",  h: "Warning lamps, indicators, fault codes" },
     { k: "widgets", n: "Widgets",          h: "3D model, G-force, music visualiser and your own" },
-    { k: "media",  n: "Media and phone",   h: "App window, volume, reverse camera" },
+    { k: "media",  n: "Media and phone",   h: "App window, music player, volume, reverse camera" },
     { k: "buttons", n: "Buttons and apps", h: "Any buttons, the apps tray" },
     { k: "shapes", n: "Shapes and lines",  h: "Cards, panels, frames" },
     { k: "pictures", n: "Pictures",        h: "From your pictures folder" } ]
@@ -47,7 +48,7 @@ var groupOfType = {
     coolant: "temp", oil: "temp", iat: "temp", cat: "temp", egt: "temp", dpft: "temp",
     boost: "press", boostcmd: "press", fuelp: "press", rail: "press", baro: "press", dpfp: "press",
     lamps: "lamps", dtc: "lamps", zcar: "widgets", gforce: "widgets", visual: "widgets", custom: "widgets", camera: "media",
-    carplay: "media", volume: "media", controls: "buttons", shape: "shapes", line: "shapes", picture: "pictures" }
+    carplay: "media", volume: "media", music: "media", controls: "buttons", shape: "shapes", line: "shapes", picture: "pictures" }
 // how a gauge looks when it is first added (and in its thumbnail): each reading starts with a face that suits it, so no
 // two in a group look the same. Everything can be changed in the Style tab.
 var stockLook = {
@@ -111,6 +112,8 @@ var parts = [
     { id: "laptimer", type: "laptimer", cat: "info", n: "Lap timer", h: "Tap start and stop, double tap resets", kw: "lap timer stopwatch track" },
     { id: "gear", type: "gear", cat: "info", n: "Gear", h: "Gear number (estimated)", kw: "gear indicator" },
     { id: "carplay", type: "carplay", cat: "media", n: "App window", h: "Where the device's apps show: Maps, music, anything", kw: "app window apps screen phone maps carplay android auto media" },
+    { id: "music", type: "music", cat: "media", n: "Music player", h: "What is playing: cover, song, scrub bar, play, pause and skip, in nine styles you can take apart",
+      kw: "music player song track album cover art spotify play pause skip next previous scrub seek vinyl record cassette tape now playing media" },
     { id: "volume", type: "volume", cat: "media", n: "Volume", h: "The volume as a bar, slider, blocks, knob, ring and more, with mute and - and + if you want them", kw: "sound audio volume mute knob slider ring loud" },
     { id: "camera", type: "camera", cat: "media", n: "Reverse camera", h: "The rear camera picture, always on", kw: "camera reverse rear parking video" },
     // S3o: one Buttons part: any buttons (roof, windows, volume, brightness, climate, camera, Android, apps), any mix
@@ -185,7 +188,7 @@ function onObd(p) {
 }
 // S3n: the tag by an item's name in the Inspector: which car data can drive it ("" = needs no car data)
 function sourceTag(o) {
-    if (!o || ["shape", "picture", "line", "carplay", "volume", "visual", "clock", "laptimer", "camera"].indexOf(o.type) >= 0) return ""
+    if (!o || ["shape", "picture", "line", "carplay", "volume", "music", "visual", "clock", "laptimer", "camera"].indexOf(o.type) >= 0) return ""
     if (o.type === "controls" && ["android", "apps", "camera", "media"].indexOf((o.cluster || {}).group) >= 0) return ""
     var c = onCan(o), d = onObd(o)
     return c && d !== "" ? "OBD/CAN" : (c ? "CAN BUS" : (d !== "" ? "OBD" : ""))
@@ -235,6 +238,7 @@ function newItemProps(p) {
 function defaultRect(t, aspect) {
     var z = zones(aspect), pick
     function zi(g, n) { for (var i = 0; i < z.length; ++i) if (z[i].g === g && z[i].n === n) return z[i]; return z[0] }
+    if (t === "music") { var mw = 0.38, mh = Math.min(0.9, mw * aspect / 2.6); return { x: 0.31, y: Math.max(0.02, 0.62 - mh / 2), w: mw, h: mh } }      // the shape its first style is drawn for
     if (t === "zcar" || t === "carplay" || t === "custom") pick = zi("Centre", "Centre stage")
     else if (t === "shape" || t === "picture") pick = zi("Inner top", "Middle")
     else if (t === "line") { var lz = zi("Inner top", "Middle"); return { x: lz.x, y: lz.y + lz.h * 0.4, w: lz.w, h: Math.max(0.02, lz.h * 0.2) } }   // S3g
@@ -400,6 +404,7 @@ function itemName(o) {
     if (o.type === "controls" && cl.buttons && cl.buttons.length) return "Buttons"      // S3o: a tray of its own buttons
     if (o.type === "controls") return (cl.group === "camera" ? "Camera button" : cl.group === "android" ? "Android buttons"
                                        : ((cl.group || "roof") === "apps" ? "App buttons" : nameIn(ctlGroups, cl.group || "roof", "Roof") + " controls"))
+    if (o.type === "music" && PL.only(cl) !== "") return PL.only(cl) === "back" ? "Player background" : PL.partName(PL.only(cl))
     if (o.type === "shape") return nameIn(shapeList, o.shape || "", "Shape") + " shape"
     if (o.type === "picture") return "Picture" + (cl.pic ? ": " + cl.pic : "")       // S3g
     if (o.type === "line") return "Line"
@@ -833,6 +838,7 @@ var otherTexts = {
     clock: { text: "Time", dimText: "Date" },
     obc: { text: "Trip numbers", dimText: "Trip headings" },
     roof: { accent: "Pressed button", text: "Button names", dimText: "Status line" },
+    music: { accent: "Played part and play button", track: "Rest of the bar, filled buttons", trayBg: "Panel, empty cover, cassette", dialText: "Song name", dimText: "Artist, times, app", text: "Skip buttons", needle: "Scrub handle" },
     volume: { accent: "Volume level", track: "Empty part", dialText: "Volume number", text: "Icons and buttons", needle: "Handle or pointer", dimText: "Scale marks", redZone: "Loud colour" },
     controls: { accent: "Active button", text: "Button names", track: "Slider track", dimText: "Fader ticks, search hint", trayBg: "Apps tray background" },
     custom: { accent: "Main colour", needle: "Needle or marker", dialText: "Numbers", text: "Text", dimText: "Small text", track: "Empty part", redZone: "Danger", warningZone: "Warning" },
@@ -918,6 +924,7 @@ function colourRoles(o, models) {
         case "clock": case "obc": keys = ["text", "dimText"]; break
         case "roof": keys = ["accent", "text", "dimText"]; break
         case "volume": keys = VL.colours(cl); break
+        case "music": keys = PL.colours(cl); break
         case "laptimer": keys = ["accent", "dialText", "dimText"]; break
         case "gear": keys = ["dialText", "dimText", "redZone"]; break
         case "dtc": keys = ["accent", "dialText", "dimText", "redZone"]; break
@@ -954,7 +961,7 @@ function colourGroup(k, type) {
     case "warningZone": case "redZone": return "warn"
     case "glow": return "glow"
     case "shLow": case "shMid": case "shHigh": case "shFlash": return "shift"
-    case "accent": return type === "volume" ? "fill" : "accent"
+    case "accent": return type === "volume" || type === "music" ? "fill" : "accent"
     case "lampOff": return "lamps"
     case "visLow": case "visMid": case "visHigh": case "visFloor": case "visFill": return "vis"
     case "trayBg": return "card"

@@ -53,7 +53,11 @@ Item {
                     x: 4; y: 4; width: parent.width - 8; height: parent.height - tl.capH - 4; radius: 3
                     color: Theme.bg; clip: true
                     Loader {
-                        anchors.fill: parent; anchors.margins: S.sp1
+                        // aspect: the shape it is drawn for, when it should not be stretched over the tile
+                        readonly property real asp: tile.modelData.aspect || 0
+                        readonly property real fw: parent.width - 2 * S.sp1
+                        readonly property real fh: parent.height - 2 * S.sp1
+                        width: asp > 0 ? Math.min(fw, fh * asp) : fw; height: asp > 0 ? width / asp : fh; anchors.centerIn: parent
                         active: tile.modelData.cfg !== undefined
                         sourceComponent: WidgetHost { cfg: tile.modelData.cfg; enabled: false }
                     }

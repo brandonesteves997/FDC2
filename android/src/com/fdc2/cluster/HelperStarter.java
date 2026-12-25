@@ -198,6 +198,7 @@ public class HelperStarter {
         b.append("appops set ").append(p).append(" MANAGE_EXTERNAL_STORAGE allow 2>/dev/null; ");
         b.append("appops set ").append(p).append(" SYSTEM_ALERT_WINDOW allow 2>/dev/null; ");
         b.append("appops set ").append(p).append(" RUN_ANY_IN_BACKGROUND allow 2>/dev/null; ");
+        b.append("cmd notification allow_listener ").append(p).append("/com.fdc2.cluster.MediaListener >/dev/null 2>&1; ");      // the Music player
         b.append("dumpsys deviceidle whitelist +").append(p).append(" >/dev/null 2>&1; ");
         if (prefs(ctx).getBoolean("want_home", true) && !isHome(ctx))
             b.append("cmd role add-role-holder --user 0 android.app.role.HOME ").append(p).append(" 2>/dev/null || cmd package set-home-activity ")

@@ -3,6 +3,8 @@ import QtQuick.Window
 import FDC2
 import "ItemModel.js" as M
 import "TiltFit.js" as TiltFit
+import "qrc:/FDC2/Tilt.js" as Tilt
+import "qrc:/FDC2/PlayerDefaults.js" as PL
 import "qrc:/FDC2/Speeds.js" as Speeds
 import "CarList.js" as CL
 import "UiStyle.js" as S
@@ -192,7 +194,7 @@ Window {
     Shortcut { sequences: [StandardKey.Redo]; onActivated: Studio.redo() }
     Shortcut { sequence: "Ctrl+Y"; onActivated: Studio.redo() }
     // S3e: Esc first cancels an R rotation, otherwise closes the selected item
-    Shortcut { sequence: "Esc"; onActivated: { if (screenMenu.visible) screenMenu.visible = false; else if (overlay.rotKeyOn()) overlay.cancelRotKey(); else if (inspector.ptsOnScreen) inspector.ptsOnScreen = false; else if (inspector.tiltOnScreen) inspector.tiltOnScreen = false; else win.selId = "" } }
+    Shortcut { sequence: "Esc"; onActivated: { if (screenMenu.visible) screenMenu.visible = false; else if (overlay.rotKeyOn()) overlay.cancelRotKey(); else if (inspector.ptsOnScreen) inspector.ptsOnScreen = false; else if (inspector.tiltOnScreen) inspector.tiltOnScreen = false; else if (inspector.partsOnScreen) inspector.partsOnScreen = false; else win.selId = "" } }
     // S3e: item keys (Help > Keyboard). They stay off while a text box has the cursor, so typing is never taken.
     readonly property bool typing: activeFocusItem !== null && activeFocusItem !== undefined && ("cursorPosition" in activeFocusItem)
     readonly property bool itemKeys: Studio.hasDoc && Studio.previewPath === "" && !win.testDrive && !win.typing
@@ -202,7 +204,7 @@ Window {
     Shortcut { sequences: ["Ctrl+D"]; enabled: win.itemKeys && win.selId !== ""; onActivated: { var nid = inspector.duplicateItem(); if (nid !== "") win.selId = nid } }
     Shortcut { sequence: "F"; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.flipItem(false) }
     Shortcut { sequence: "Shift+F"; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.flipItem(true) }
-    Shortcut { sequence: "R"; enabled: win.itemKeys && win.selId !== "" && overlay.drag === null && !inspector.ptsOnScreen && !inspector.tiltOnScreen; onActivated: overlay.startRotKey() }
+    Shortcut { sequence: "R"; enabled: win.itemKeys && win.selId !== "" && overlay.drag === null && !inspector.ptsOnScreen && !inspector.tiltOnScreen && !inspector.partsOnScreen; onActivated: overlay.startRotKey() }
     Shortcut { sequences: [StandardKey.Save]; onActivated: win.doSave("") }
 
     // Save at once, then add a Library preview grabbed from the canvas (if the grab works on this PC).
@@ -865,6 +867,7 @@ Window {
         visible: Studio.hasDoc && win.rightOpen && !win.testDrive
         onCollapse: win.rightOpen = false
         item: win.shapeById(win.selId)
+        onSplitDone: (ids) => Qt.callLater(function () { if (ids.length === 0) return; win.selId = ids[ids.length - 1]; if (ids.length > 1) win.selIds = ids })
         screenAspect: win.pxW / win.pxH
         // the item area in mm: the screen's width and height less the head unit's edge margins
         stageRatio: canvasScreen.freeW / Math.max(1, canvasScreen.freeH)
@@ -1490,7 +1493,7 @@ Window {
                         id: selBox
                         readonly property var b: { var x = overlay.liveMulti; return overlay.selBoxNow() }
                         readonly property bool below: b !== null && overlay.rotBelow(b)
-                        visible: b !== null && !tiltLayer.on
+                        visible: b !== null && !tiltLayer.on && !partsLayer.on
                         x: b ? overlay.sx + b.x * overlay.sw : 0; y: b ? overlay.sy + b.y * overlay.sh : 0
                         width: b ? b.w * overlay.sw : 0; height: b ? b.h * overlay.sh : 0
                         rotation: overlay.selRotNow()
@@ -1539,7 +1542,7 @@ Window {
                         anchors.fill: parent
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                        enabled: Studio.hasDoc && Studio.previewPath === "" && !inspector.ptsOnScreen
+                        enabled: Studio.hasDoc && Studio.previewPath === "" && !inspector.ptsOnScreen && !inspector.partsOnScreen
                         cursorShape: overlay.drag !== null ? (overlay.drag.mode === "rot" || overlay.drag.mode === "rotkey" ? Qt.CrossCursor : Qt.ClosedHandCursor)
                                      : (overlay.handleAt(mouseX, mouseY) === "rot" ? Qt.PointingHandCursor : Qt.ArrowCursor)
                         onWheel: (w) => { var p = mapToItem(canvasFlick, w.x, w.y); canvasArea.zoomAt(p.x, p.y, w.angleDelta.y > 0 ? 1.15 : 1 / 1.15) }     // S3k
@@ -1683,6 +1686,161 @@ Window {
                             height: 28; width: ptsHint.implicitWidth + S.sp4; radius: S.radius; color: S.tipBg
                             Text { id: ptsHint; anchors.centerIn: parent; color: S.text; font.pixelSize: S.fsSmall
                                    text: "Editing the shape on screen: drag a dot. Done editing on screen (Card tab) or Esc to finish." }
+                        }
+                    }
+                    // ---- Music player > Move parts on screen: a box round every part, leaned and turned with the player ----
+                    Item {
+                        id: partsLayer
+                        anchors.fill: parent
+                        z: 50
+                        readonly property bool on: inspector.partsOnScreen && win.selId !== "" && inspector.item !== null && inspector.item.type === "music"
+                        visible: on
+                        onOnChanged: if (on) Qt.callLater(function () { partsMa.forceActiveFocus() })
+                        readonly property var o: on ? inspector.item : null
+                        readonly property var box: on ? overlay.rectOf(win.selId) : null
+                        readonly property var lean: on ? Tilt.angles(o) : [0, 0]
+                        readonly property var keys: on ? PL.shown(o.cluster || ({})) : []
+                        property var held: null                // the part's box while it is dragged: { p, r }
+                        property var guides: []
+                        function rect(p) { return held && held.p === p ? held.r : inspector.partRect(p) }
+                        // a point of the player (0..1) in canvas pixels, and back
+                        function toPx(fx, fy) {
+                            var W = overlay.sw / overlay.sh, bw = box.w * W, bh = box.h, m = Math.min(bw, bh), R = Math.PI / 180
+                            var pad = o.bare === true ? 0.01 : 0.04 + 0.012 * Number((o.fx || ({})).radius || 1), cs = Number((o.fx || ({})).cscale || 1)
+                            var ax = pad * m / bw, ay = pad * m / bh
+                            var kx = (ax + fx * (1 - 2 * ax) - 0.5) * cs * 2, ky = (ay + fy * (1 - 2 * ay) - 0.5) * cs * 2
+                            var q = TiltFit.at((box.x + box.w / 2) * W, box.y + box.h / 2, bw, bh, Number((o.fx || ({})).rot || 0) * R, lean[0] * R, lean[1] * R, kx, ky)
+                            return { x: overlay.sx + q[0] * overlay.sh, y: overlay.sy + q[1] * overlay.sh }
+                        }
+                        function toFrac(px, py) {
+                            var x = 0.5, y = 0.5, e = 0.002
+                            for (var i = 0; i < 8; ++i) {
+                                var a = toPx(x, y), b = toPx(x + e, y), c = toPx(x, y + e)
+                                var xx = (b.x - a.x) / e, xy = (c.x - a.x) / e, yx = (b.y - a.y) / e, yy = (c.y - a.y) / e, d = xx * yy - xy * yx, dx = px - a.x, dy = py - a.y
+                                if (Math.abs(d) < 1e-6) break
+                                x += (dx * yy - dy * xy) / d; y += (dy * xx - dx * yx) / d
+                            }
+                            return { x: x, y: y }
+                        }
+                        function corners(p) { var r = rect(p); return [toPx(r[0], r[1]), toPx(r[0] + r[2], r[1]), toPx(r[0] + r[2], r[1] + r[3]), toPx(r[0], r[1] + r[3])] }
+                        function handleAt(px, py) {
+                            var s = inspector.partSel
+                            if (s === "" || keys.indexOf(s) < 0) return -1
+                            var c = corners(s)
+                            for (var i = 0; i < 4; ++i) if (Math.hypot(c[i].x - px, c[i].y - py) < 11) return i
+                            return -1
+                        }
+                        // the part under the mouse: the smallest one there, so a button on a big cover can be reached
+                        function partAt(px, py) {
+                            var f = toFrac(px, py), best = "", ba = 1e9
+                            keys.forEach(function (p) { var r = rect(p), a = r[2] * r[3]
+                                                        if (f.x >= r[0] && f.x <= r[0] + r[2] && f.y >= r[1] && f.y <= r[1] + r[3] && a < ba) { ba = a; best = p } })
+                            return best
+                        }
+                        // lines to catch on: the player's edges and middle, and the other parts'
+                        function catches(p, axis) {
+                            var out = [0, 0.5, 1]
+                            keys.forEach(function (k) { if (k !== p) { var r = rect(k); out.push(r[axis], r[axis] + r[axis + 2] / 2, r[axis] + r[axis + 2]) } })
+                            return out
+                        }
+                        function near(v, list, tol) { var b = tol, r = null; list.forEach(function (t) { if (Math.abs(t - v) < b) { b = Math.abs(t - v); r = t } }); return r }
+                        function drag(d, px, py, free) {
+                            var f = toFrac(px, py), dx = f.x - d.f.x, dy = f.y - d.f.y, r = d.r.slice(), g = [], i
+                            var size = [Math.hypot(toPx(1, 0.5).x - toPx(0, 0.5).x, toPx(1, 0.5).y - toPx(0, 0.5).y), Math.hypot(toPx(0.5, 1).x - toPx(0.5, 0).x, toPx(0.5, 1).y - toPx(0.5, 0).y)]
+                            var by = [dx, dy]
+                            for (i = 0; i < 2; ++i) {
+                                var tol = free ? 0 : 6 / Math.max(1, size[i]), list = catches(d.p, i), t
+                                if (d.h < 0) {
+                                    r[i] = d.r[i] + by[i]
+                                    var best = null
+                                    ;[0, 0.5, 1].forEach(function (k) { var e = near(r[i] + r[i + 2] * k, list, tol); if (e !== null && (best === null || Math.abs(e - r[i] - r[i + 2] * k) < Math.abs(best.by))) best = { by: e - r[i] - r[i + 2] * k, at: e } })
+                                    if (best) { r[i] += best.by; g.push([i, best.at]) }
+                                    r[i] = Math.max(0, Math.min(1 - r[i + 2], r[i]))                  // a part stays inside the player: a leaned one would cut it off
+                                } else {
+                                    var far = i === 0 ? d.h === 1 || d.h === 2 : d.h >= 2, a = d.r[i], b = d.r[i] + d.r[i + 2], v = (far ? b : a) + by[i]
+                                    t = near(v, list, tol); if (t !== null) { v = t; g.push([i, t]) }
+                                    v = Math.max(0, Math.min(1, v))
+                                    if (far) b = Math.max(a + 0.02, v); else a = Math.min(b - 0.02, v)
+                                    r[i] = a; r[i + 2] = b - a
+                                }
+                            }
+                            guides = g; held = { p: d.p, r: r }
+                            partsPush.start_()
+                        }
+                        property int mark: -1
+                        Timer { id: partsPush; interval: 60; function start_() { if (!running) start() } onTriggered: if (partsLayer.held) inspector.put({ cluster: inspector.partsWith(partsLayer.held.p, partsLayer.held.r) }) }
+                        Canvas {
+                            anchors.fill: parent
+                            property var key: [partsLayer.on, partsLayer.o, partsLayer.held, partsLayer.guides, inspector.partSel, partsMa.over, overlay.sw, overlay.sh, overlay.sx, overlay.sy]
+                            onKeyChanged: requestPaint()
+                            onPaint: {
+                                var g = getContext("2d"); g.reset()
+                                if (!partsLayer.on || !partsLayer.box) return
+                                function quad(c) { g.beginPath(); g.moveTo(c[0].x, c[0].y); for (var i = 1; i < 4; ++i) g.lineTo(c[i].x, c[i].y); g.closePath() }
+                                partsLayer.guides.forEach(function (d) { var a = d[0] === 0 ? partsLayer.toPx(d[1], -0.08) : partsLayer.toPx(-0.08, d[1]), b = d[0] === 0 ? partsLayer.toPx(d[1], 1.08) : partsLayer.toPx(1.08, d[1])
+                                                                         g.strokeStyle = S.guide; g.lineWidth = 1; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke() })
+                                partsLayer.keys.forEach(function (p) {
+                                    if (p === inspector.partSel) return
+                                    quad(partsLayer.corners(p)); g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,0.45)"; g.stroke()
+                                    g.lineWidth = p === partsMa.over ? 2 : 1; g.strokeStyle = p === partsMa.over ? S.accentHi : "rgba(255,255,255,0.65)"; g.stroke()
+                                })
+                                if (partsLayer.keys.indexOf(inspector.partSel) >= 0) {
+                                    var c = partsLayer.corners(inspector.partSel)
+                                    quad(c); g.lineWidth = 4; g.strokeStyle = "rgba(0,0,0,0.5)"; g.stroke(); g.lineWidth = 2; g.strokeStyle = S.accent; g.stroke()
+                                    c.forEach(function (k) { g.fillStyle = S.white; g.strokeStyle = S.accent; g.lineWidth = 2; g.beginPath(); g.rect(k.x - 5, k.y - 5, 10, 10); g.fill(); g.stroke() })
+                                }
+                            }
+                        }
+                        MouseArea {
+                            id: partsMa
+                            anchors.fill: parent
+                            hoverEnabled: true; preventStealing: true; acceptedButtons: Qt.AllButtons
+                            property var d: null
+                            property string over: ""
+                            property int hh: -1
+                            Accessible.role: Accessible.Canvas; Accessible.name: "Parts of the music player"
+                            cursorShape: d ? Qt.ClosedHandCursor : hh >= 0 ? (hh % 2 === 0 ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor) : over !== "" ? Qt.SizeAllCursor : Qt.ArrowCursor
+                            onPressed: (m) => {
+                                forceActiveFocus()
+                                if (m.button !== Qt.LeftButton) return
+                                var h = partsLayer.handleAt(m.x, m.y), p = h >= 0 ? inspector.partSel : partsLayer.partAt(m.x, m.y)
+                                if (p === "") return
+                                inspector.partSel = p
+                                d = { p: p, h: h, f: partsLayer.toFrac(m.x, m.y), r: inspector.partRect(p).slice(), x: m.x, y: m.y, went: false }
+                                partsLayer.mark = Studio.undoMark()
+                            }
+                            onPositionChanged: (m) => {
+                                if (d) { if (!d.went && Math.hypot(m.x - d.x, m.y - d.y) < 3) return
+                                         d.went = true; partsLayer.drag(d, m.x, m.y, (m.modifiers & Qt.AltModifier) !== 0); return }
+                                hh = partsLayer.handleAt(m.x, m.y); over = partsLayer.partAt(m.x, m.y)
+                            }
+                            onReleased: finish()
+                            onCanceled: finish()
+                            function finish() {
+                                partsPush.stop()
+                                if (d && d.went && partsLayer.held) { inspector.partPut(partsLayer.held.p, partsLayer.held.r); Studio.undoJoin(partsLayer.mark) }
+                                d = null; partsLayer.held = null; partsLayer.guides = []
+                            }
+                            onWheel: (w) => { var p = mapToItem(canvasFlick, w.x, w.y); canvasArea.zoomAt(p.x, p.y, w.angleDelta.y > 0 ? 1.15 : 1 / 1.15) }
+                            Timer { id: nudgeEnd; interval: 700; onTriggered: { Studio.undoJoin(partsLayer.mark); partsLayer.mark = -1 } }
+                            Keys.onPressed: (e) => {                     // arrows move the part by a pixel (Shift: ten), as one Undo step
+                                var s = (e.modifiers & Qt.ShiftModifier) ? 10 : 1, p = inspector.partSel
+                                var v = e.key === Qt.Key_Left ? [-s, 0] : e.key === Qt.Key_Right ? [s, 0] : e.key === Qt.Key_Up ? [0, -s] : e.key === Qt.Key_Down ? [0, s] : null
+                                if (!v || p === "") return
+                                e.accepted = true
+                                if (!nudgeEnd.running) partsLayer.mark = Studio.undoMark()
+                                var r = inspector.partRect(p).slice(), a = partsLayer.toPx(r[0], r[1]), f = partsLayer.toFrac(a.x + v[0], a.y + v[1])
+                                r[0] = f.x; r[1] = f.y
+                                inspector.partPut(p, r); nudgeEnd.restart()
+                            }
+                        }
+                        Rectangle {                     // which part it is
+                            readonly property var c: partsLayer.on && partsLayer.box && partsLayer.keys.indexOf(inspector.partSel) >= 0 ? partsLayer.corners(inspector.partSel) : null
+                            visible: c !== null
+                            height: 22; width: partTag.implicitWidth + 14; radius: 4; color: S.accent
+                            x: c ? Math.max(4, Math.min(parent.width - width - 4, Math.min(c[0].x, c[3].x))) : 0
+                            y: c ? (Math.min(c[0].y, c[1].y) > 34 ? Math.min(c[0].y, c[1].y) - 30 : Math.max(c[2].y, c[3].y) + 8) : 0
+                            Text { id: partTag; anchors.centerIn: parent; color: S.bg; font.pixelSize: S.fsSmall; font.bold: true; text: PL.partName(inspector.partSel) }
                         }
                     }
                     // ---- 3D tilt > Match lines on screen: a pin with two lines, laid over what is drawn in the picture ----

@@ -7,7 +7,8 @@ package com.fdc2.cluster;
 //   mic     the microphone: the music visualiser
 //   files   all files: importing themes from the storage or a USB stick
 //   over    display over other apps: the pairing number pad
-// near, notify and mic are Android's own pop-up questions; files and over are switches on a Settings screen.
+//   music   notification access: what is playing, for the Music player
+// near, notify and mic are Android's own pop-up questions; files, over and music are switches on a Settings screen.
 
 import android.Manifest;
 import android.app.Activity;
@@ -41,6 +42,7 @@ public class Permissions {
             add(b, "mic", has(ctx, Manifest.permission.RECORD_AUDIO));
             add(b, "files", AppLauncher.hasStorageAccess(ctx));
             add(b, "over", PairPad.allowed(ctx));
+            add(b, "music", MediaTap.allowed(ctx));
         } catch (Throwable e) {
             Log.w(TAG, "permissions: " + e);
         }
@@ -57,6 +59,7 @@ public class Permissions {
         try {
             if (id.equals("files")) { AppLauncher.requestStorageAccess(ctx); return; }
             if (id.equals("over")) { PairPad.askAllowed(ctx); return; }
+            if (id.equals("music")) { MediaTap.askAllowed(ctx); return; }
             if (id.equals("details")) {
                 Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.getPackageName()));
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

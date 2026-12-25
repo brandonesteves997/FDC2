@@ -28,7 +28,7 @@ function reads(o, codeReads) {
     if (t === "lamps") return ["lamps"]
     if (t === "custom") return codeReads || []
     if (t === "controls") return c.group === "roof" ? ["roof"] : (c.group === "window" ? ["windows"] : [])
-    if (["dtc", "shape", "picture", "line", "carplay", "volume", "visual", "clock", "laptimer", "camera", "roof", "saved", ""].indexOf(t || "") >= 0) return []
+    if (["dtc", "shape", "picture", "line", "carplay", "volume", "music", "visual", "clock", "laptimer", "camera", "roof", "saved", ""].indexOf(t || "") >= 0) return []
     return [t]                                                             // a gauge: its own reading
 }
 // its speed as it comes: "fast" | "medium" | "slow", or "" for an item that needs no reading. veh: the Vehicle object
@@ -52,6 +52,7 @@ function looks(o) {
     else if (o.type === "visual") n += 20
     else if (o.type === "carplay") n += 10
     else if (o.type === "custom") n += 6
+    else if (o.type === "music") n += (o.cluster || {}).pl_only ? 0.4 : 4           // one part of a split player is a tenth of it
     else if (o.type === "camera") n += 10
     function on(v) { return v !== undefined && v !== null && v !== "" && v !== "off" && v !== 0 && v !== false && v !== "0" }
     for (k in c) if (/glow|scan|shim|puls|sweep/.test(k) && on(c[k])) { n += 1.5; break }

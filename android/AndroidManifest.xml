@@ -55,6 +55,12 @@
         <activity android:name="com.fdc2.cluster.AudioTap$CaptureAsk" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true"/>
         <service android:name="com.fdc2.cluster.AudioCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
+        <!-- The Music player widget: Android only says what is playing to an app with this (MediaListener.java). FDC2 reads no
+             notifications. -->
+        <service android:name="com.fdc2.cluster.MediaListener" android:exported="true" android:label="FDC2 Music player"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+        </service>
         <!-- The pairing code typed into FDC2's notification (HelperStarter.java) -->
         <receiver android:name="com.fdc2.cluster.HelperStarter$PairReceiver" android:exported="false"/>
     </application>

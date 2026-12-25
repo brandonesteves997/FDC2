@@ -891,7 +891,7 @@ QVariantList AppLauncher::permissions() const
     s = QJniObject::callStaticObjectMethod("com/fdc2/cluster/Permissions", "state",
         "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
 #else
-    for (const char *id : { "near", "notify", "mic", "files", "over" })      // desktop test only: allowed once asked for
+    for (const char *id : { "near", "notify", "mic", "files", "over", "music" })      // desktop test only: allowed once asked for
         s += QStringLiteral("%1:%2,").arg(QLatin1String(id)).arg(m_fakePerms.contains(QLatin1String(id)) ? 1 : 0);
 #endif
     QVariantList out;

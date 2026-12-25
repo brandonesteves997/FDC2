@@ -53,17 +53,19 @@ Item {
                                     notify: ["Notifications", "Asks for the pairing code"],
                                     mic: ["Microphone", "Moves the music visualiser"],
                                     files: ["Files", "Imports your themes"],
-                                    over: ["Display over other apps", "Number pad for pairing"] })
+                                    over: ["Display over other apps", "Number pad for pairing"],
+                                    music: ["Notification access", "Shows the song that is playing"] })
+    readonly property var onPages: ["files", "over", "music"]        // switches on a page of Android's settings, not pop-ups
     function ask(id) {
         var a = Object.assign({}, asked), n = (a[id] || 0) + 1
         a[id] = n; asked = a; still = 0
         // Android stops showing its question after two refusals: then FDC2's own Settings page is the way
-        Apps.askPermission(n > 2 && id !== "files" && id !== "over" ? "details" : id)
+        Apps.askPermission(n > 2 && onPages.indexOf(id) < 0 ? "details" : id)
     }
     function askNext() {
-        var popups = perms.filter(function (p) { return !p.ok && p.id !== "files" && p.id !== "over" })
+        var popups = perms.filter(function (p) { return !p.ok && onPages.indexOf(p.id) < 0 })
         if (popups.length > 0 && !asked.popups) { ask("popups"); return }
-        var screens = perms.filter(function (p) { return !p.ok && (p.id === "files" || p.id === "over") && !asked[p.id] })
+        var screens = perms.filter(function (p) { return !p.ok && onPages.indexOf(p.id) >= 0 && !asked[p.id] })
         if (screens.length > 0) { ask(screens[0].id); return }
         running = false
     }

@@ -11,7 +11,7 @@ Item {
     property var cfg: ({})
     property var editor: null                  // edit controller from Main.qml
     readonly property bool editing: Layouts.editing && editor !== null
-    readonly property bool isGauge: ["clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "gforce", "visual", "custom", "controls", "laptimer", "gear", "dtc", "shape", "camera", "picture", "line"].indexOf(cfg.type) < 0
+    readonly property bool isGauge: ["clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "music", "gforce", "visual", "custom", "controls", "laptimer", "gear", "dtc", "shape", "camera", "picture", "line"].indexOf(cfg.type) < 0
     // S3: fx = { rot: degrees, edge: { h, v } or { split: true, l, r, t, b } (soft-edge distance, 1 = standard),
     //            card: card effect (see ShapeCard.fx) }
     readonly property var fx: cfg.fx || ({})
@@ -270,6 +270,7 @@ Item {
             case "zcar": return zcarC
             case "carplay": return carplayC
             case "volume": return volumeC
+            case "music": return musicC
             case "gforce": return gforceC
             case "visual": return visualC                  // S3v: the music visualiser
             case "laptimer": return lapC
@@ -417,6 +418,7 @@ Item {
     Component { id: carplayC; AppWindow { anchors.fill: parent; cfg: host.cfg; live: host.editor !== null } }
     Component { id: zcarC; ZCar { anchors.fill: parent; cfg: host.cfg } }
     Component { id: volumeC; VolumeWidget { anchors.fill: parent; anchors.margins: host.cfg.bare === true ? 0 : Math.min(host.width, host.height) * 0.09; cfg: host.cfg } }
+    Component { id: musicC; MusicWidget { anchors.fill: parent; cfg: host.cfg } }
     Component { id: controlsC; Controls { anchors.fill: parent; cfg: host.cfg } }
     Component { id: lapC; LapTimer { anchors.fill: parent; cfg: host.cfg } }
     Component { id: gearC; GearIndicator { anchors.fill: parent; cfg: host.cfg } }

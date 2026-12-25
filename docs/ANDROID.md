@@ -213,6 +213,19 @@ capture the playback instead (Android 10+; some apps don't allow their sound to 
 Microphone in its widget settings to use the car's microphone. Nothing is recorded or kept: the sound only becomes the
 picture, and nothing listens while no visualiser is on the screen.
 
+## The Music player part
+
+Shows the song from whichever app is playing (Spotify, YouTube Music, Bluetooth audio) and controls it: play, pause, skip,
+and moving through the song where the app allows it.
+
+- **Notification access:** Android only tells an app what is playing if it has this switch. FDC2 uses it for the song and does
+  not read your notifications. FDC2's own helper turns it on by itself. Without the helper: Menu > Settings > Setup and
+  permissions > Notification access, then switch FDC2 on.
+- **The switch is grey** (Android 13 and later, for apps not from the Play Store): open Android's page for FDC2 (App info),
+  tap the three dots at the top right, then **Allow restricted settings**. Go back and switch it on.
+- **No cover, or no moving through the song:** some apps and radio do not give them. The rest still works.
+- The last song and its cover are kept on the device, for when nothing is playing.
+
 ## What is not there yet
 USB OBD adapters (Bluetooth and Wi-Fi ELM327 adapters work). Testing on a computer: `python3 tools/fake_elm327.py`
 is a pretend car; start the head unit with `FDC2_OBD_TCP=127.0.0.1:35000`.

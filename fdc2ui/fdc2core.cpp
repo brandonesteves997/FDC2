@@ -1,6 +1,8 @@
 #include "fdc2core.h"
 #include "codewidget.h"
 #include "audiospectrum.h"
+#include "coveritem.h"
+#include "mediastate.h"
 #include "visualiseritem.h"
 
 #include <QCommandLineParser>
@@ -150,6 +152,7 @@ FDC2Core::FDC2Core(const FDC2Options &opt)
     m_commands = std::make_unique<BusCommands>(m_ibus.get());
     m_audio = std::make_unique<AudioState>(m_vehicle.get(), m_config.get());
     m_spectrum = std::make_unique<AudioSpectrum>();
+    m_music = std::make_unique<MediaState>(m_config->dataDir());
     m_projection = std::make_unique<Projection>();
     m_profiles = std::make_unique<ScreenProfiles>(opt.dataDir);
     m_vehicles = std::make_unique<VehicleProfiles>(opt.dataDir);
@@ -365,6 +368,8 @@ void FDC2Core::publish(QQmlContext *ctx, bool editorEnabled, const QString &mode
     ctx->setContextProperty("Layouts", m_layouts.get());
     ctx->setContextProperty("Commands", m_commands.get());
     ctx->setContextProperty("Audio", m_audio.get());
+    qmlRegisterType<CoverItem>("FDC2Vis", 1, 0, "CoverItem");               // the Music player's album cover
+    ctx->setContextProperty("Music", m_music.get());
     ctx->setContextProperty("Spectrum", m_spectrum.get());   // S3v: the music visualiser's sound
     ctx->setContextProperty("Projection", m_projection.get());
     m_code = std::make_unique<CodeWidgets>(codeDir(modelsDir.isEmpty() ? m_config->dataDir() : QFileInfo(QFileInfo(modelsDir).absolutePath()).absolutePath()),
