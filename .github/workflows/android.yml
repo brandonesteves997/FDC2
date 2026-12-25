@@ -79,10 +79,32 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;${BUILD_TOOLS}" "ndk;${NDK_VERSION}"
           ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
 
+      # Kept between runs: the sites these come from sometimes turn GitHub away for a while (error 429, too many requests)
+      - name: Kept copies of the helper libraries
+        id: libs
+        uses: actions/cache@v4
+        with:
+          path: android/libs
+          key: helper-libs-${{ env.LIBADB_VERSION }}-${{ env.SPAKE2_VERSION }}-${{ env.BC_VERSION }}-${{ env.CONSCRYPT_VERSION }}
+
       - name: Libraries for starting the helper (Wireless debugging)
+        if: steps.libs.outputs.cache-hit != 'true'
         run: |
           mkdir -p android/libs
-          get() { echo "$2"; curl -fsSL --retry 3 -o "android/libs/$1" "$2"; }
+          # get <file> <address>: for Maven Central, Google's copy of it is tried when the site itself is busy
+          get() {
+            local mirror="${2/https:\/\/repo1.maven.org\/maven2/https://maven-central.storage-download.googleapis.com/maven2}"
+            for try in 1 2 3 4 5; do
+              for from in "$2" "$mirror"; do
+                echo "$from"
+                if curl -fsSL --connect-timeout 20 -o "android/libs/$1.part" "$from"; then mv "android/libs/$1.part" "android/libs/$1"; return 0; fi
+                [ "$mirror" = "$2" ] && break
+              done
+              echo "Try $try did not work, waiting $((try * 20)) s"; sleep $((try * 20))
+            done
+            echo "::error::Could not download $1. The site is busy: wait a while, then press Re-run failed jobs."
+            return 1
+          }
           get libadb-android-${LIBADB_VERSION}.aar \
             "https://jitpack.io/com/github/MuntashirAkon/libadb-android/${LIBADB_VERSION}/libadb-android-${LIBADB_VERSION}.aar"
           get spake2-android-${SPAKE2_VERSION}.aar \
