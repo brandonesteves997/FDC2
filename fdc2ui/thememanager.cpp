@@ -1160,12 +1160,16 @@ const std::vector<PartCat> &partCats()
         { "dialv", "Artwork", {
             { "round", "Round dial", "classic" }, { "wing", "Wing", "curved" },
             { "arc", "Open arc", "future" }, { "twin", "Twin side arcs", "jdm" },
-            { "step", "Angled path", "race" } } },
+            { "step", "Angled path", "race" }, { "path", "Drawn shape", "" } } },
         { "dialf", "Dial style", {
             { "full", "Full sweep", "" }, { "half", "Half sweep", "" }, { "quarter", "Quarter sweep", "" }, { "ring", "Filled ring", "" }, { "marker", "Arrow, no needle", "" }, { "ringblocks", "Ring of blocks", "" }, { "ringfins", "Ring of fins", "" }, { "ringfade", "Fading ring", "" }, { "ringdots", "Ring of dots", "" } } },
         { "wingv", "Wing style", {
             { "solid", "Thickening", "" }, { "even", "Even band", "" }, { "blocks", "Blocks", "" }, { "ticks", "Fine ticks", "" }, { "line", "Line and marker", "" },
             { "dots", "Dots", "" }, { "chev", "Chevrons", "" }, { "dbl", "Double line", "" }, { "outline", "Outlined", "" }, { "fins", "Fins", "" }, { "pills", "Capsules", "" }, { "fade", "Fading band", "" }, { "rail", "Twin rails", "" } } },
+        { "pathv", "Line style", {
+            { "round", "Round ends", "" }, { "even", "Square ends", "" }, { "point", "Pointed ends", "" }, { "slash", "Slanted ends", "" }, { "blocks", "Blocks", "" }, { "ticks", "Fine ticks", "" }, { "taper", "Tapered", "" },
+            { "line", "Line and marker", "" }, { "dots", "Dots", "" }, { "chev", "Chevrons", "" }, { "dbl", "Double line", "" }, { "outline", "Outlined", "" }, { "hexes", "Hexagons", "" },
+            { "fins", "Fins", "" }, { "pills", "Capsules", "" }, { "fade", "Fading band", "" }, { "rail", "Twin rails", "" } } },
         { "arcv", "Arc style", {
             { "solid", "Round ends", "" }, { "even", "Square ends", "" }, { "blocks", "Blocks", "" }, { "ticks", "Fine ticks", "" }, { "taper", "Tapered", "" },
             { "line", "Line and marker", "" }, { "dots", "Dots", "" }, { "chev", "Chevrons", "" }, { "dbl", "Double line", "" }, { "outline", "Outlined", "" }, { "hexes", "Hexagons", "" }, { "fins", "Fins", "" }, { "pills", "Capsules", "" }, { "fade", "Fading band", "" }, { "rail", "Twin rails", "" } } },

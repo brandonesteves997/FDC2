@@ -420,4 +420,7 @@ Item {
         visible: !win.previewOnly && ((Config.dualDisplay && Qt.application.screens.length > 1) || win.clusterTestOn)
         onUserClosed: win.clusterTestOn = false
     }
+    // gauges near their limit light up the edges of the whole screen here (Gauge.qml > LimitGlow)
+    readonly property Item limitLayer: limitTop
+    Item { id: limitTop; anchors.fill: parent; z: 42; enabled: false }
 }

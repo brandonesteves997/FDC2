@@ -32,6 +32,9 @@ endif()
 
 target_include_directories(fdc2ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(fdc2ui PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Network)
+if(WIN32)
+    target_link_libraries(fdc2ui PUBLIC winmm)      # the limit chime
+endif()
 
 
 # qmlcachegen (Qt 6.4.2) segfaults on Gauge.qml. Skip the ahead-of-time cache for that one file; it is compiled when the app starts instead.
@@ -51,7 +54,7 @@ qt_add_qml_module(fdc2ui
               TellTales.qml TelltaleArt.js RoofPanel.qml InfoText.qml PdcPanel.qml
               ActionButton.qml StepBar.qml TouchSlider.qml ClusterWindow.qml ZCar.qml
               MenuIcon.qml ShapeCard.qml EdgeShade.qml GlowFx.qml FaceFx.js GaugeStyles.js GaugeLayers.js ZcSlots.js Tilt.js Speeds.js LampFit.js ZcBehaviour.js SunMoon.js AppWindow.qml CustomWidget.qml AppBox.qml HelperSetup.qml FirstRun.qml ObdSetup.qml AppsMenu.qml SideMenu.qml MenuRow.qml Toaster.qml Controls.qml
-              VolumeBar.qml VolumeWidget.qml VolumeStrip.qml CameraView.qml GForce.qml Visualiser.qml VisDefaults.js VolDefaults.js LevelView.qml KeyButton.qml PlayerDefaults.js MusicWidget.qml KitWidget.qml KitPart.qml KitText.qml ClockWidget.qml TripWidget.qml GearWidget.qml LapWidget.qml FaultWidget.qml CameraWidget.qml PartKit.js LapTimer.qml GearIndicator.qml FaultCodes.qml
+              VolumeBar.qml VolumeWidget.qml VolumeStrip.qml CameraView.qml GForce.qml Visualiser.qml VisDefaults.js VolDefaults.js LevelView.qml LimitGlow.qml PathShape.js PathGauge.qml KeyButton.qml PlayerDefaults.js MusicWidget.qml KitWidget.qml KitPart.qml KitText.qml ClockWidget.qml TripWidget.qml GearWidget.qml LapWidget.qml FaultWidget.qml CameraWidget.qml PartKit.js LapTimer.qml GearIndicator.qml FaultCodes.qml
               ${FDC2_QML_3D}
 )
 

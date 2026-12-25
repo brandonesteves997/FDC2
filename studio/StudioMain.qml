@@ -193,17 +193,17 @@ Window {
     Shortcut { sequences: [StandardKey.Redo]; onActivated: Studio.redo() }
     Shortcut { sequence: "Ctrl+Y"; onActivated: Studio.redo() }
     // S3e: Esc first cancels an R rotation, otherwise closes the selected item
-    Shortcut { sequence: "Esc"; onActivated: { if (screenMenu.visible) screenMenu.visible = false; else if (overlay.rotKeyOn()) overlay.cancelRotKey(); else if (inspector.ptsOnScreen) inspector.ptsOnScreen = false; else if (inspector.tiltOnScreen) inspector.tiltOnScreen = false; else if (inspector.partsOnScreen) inspector.partsOnScreen = false; else win.selId = "" } }
+    Shortcut { sequence: "Esc"; onActivated: { if (screenMenu.visible) screenMenu.visible = false; else if (overlay.rotKeyOn()) overlay.cancelRotKey(); else if (inspector.pathOnScreen) pathLayer.stepBack(); else if (inspector.ptsOnScreen) inspector.ptsOnScreen = false; else if (inspector.tiltOnScreen) inspector.tiltOnScreen = false; else if (inspector.partsOnScreen) inspector.partsOnScreen = false; else win.selId = "" } }
     // S3e: item keys (Help > Keyboard). They stay off while a text box has the cursor, so typing is never taken.
     readonly property bool typing: activeFocusItem !== null && activeFocusItem !== undefined && ("cursorPosition" in activeFocusItem)
     readonly property bool itemKeys: Studio.hasDoc && Studio.previewPath === "" && !win.testDrive && !win.typing
-    Shortcut { sequences: ["Delete", "Backspace"]; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.removeItem() }
+    Shortcut { sequences: ["Delete", "Backspace"]; enabled: win.itemKeys && win.selId !== "" && !inspector.pathOnScreen; onActivated: inspector.removeItem() }
     Shortcut { sequences: [StandardKey.Copy]; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.copyItem() }
     Shortcut { sequences: [StandardKey.Paste]; enabled: win.itemKeys && inspector.itemClip !== null; onActivated: { var nid = inspector.pasteItem(); if (nid !== "") win.selId = nid } }
     Shortcut { sequences: ["Ctrl+D"]; enabled: win.itemKeys && win.selId !== ""; onActivated: { var nid = inspector.duplicateItem(); if (nid !== "") win.selId = nid } }
     Shortcut { sequence: "F"; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.flipItem(false) }
     Shortcut { sequence: "Shift+F"; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.flipItem(true) }
-    Shortcut { sequence: "R"; enabled: win.itemKeys && win.selId !== "" && overlay.drag === null && !inspector.ptsOnScreen && !inspector.tiltOnScreen && !inspector.partsOnScreen; onActivated: overlay.startRotKey() }
+    Shortcut { sequence: "R"; enabled: win.itemKeys && win.selId !== "" && overlay.drag === null && !inspector.ptsOnScreen && !inspector.tiltOnScreen && !inspector.partsOnScreen && !inspector.pathOnScreen; onActivated: overlay.startRotKey() }
     Shortcut { sequences: [StandardKey.Save]; onActivated: win.doSave("") }
 
     // Save at once, then add a Library preview grabbed from the canvas (if the grab works on this PC).
@@ -875,6 +875,7 @@ Window {
         visible: Studio.hasDoc && win.rightOpen && !win.testDrive
         onCollapse: win.rightOpen = false
         item: win.shapeById(win.selId)
+        onShapeMade: (id) => Qt.callLater(function () { win.selId = id })
         onSplitDone: (ids) => Qt.callLater(function () { if (ids.length === 0) return; win.selId = ids[ids.length - 1]; if (ids.length > 1) win.selIds = ids })
         screenAspect: win.pxW / win.pxH
         // the item area in mm: the screen's width and height less the head unit's edge margins
@@ -1384,7 +1385,7 @@ Window {
                         id: inkStage
                         x: -30000; y: 0
                         readonly property var src: win.selId !== "" ? win.shapeById(win.selId) : null
-                        readonly property bool pieces: src !== null && inspector.curTab === "layout" && (inspector.textParts || inspector.hasParts || ["volume", "lamps", "controls"].indexOf(src.type) >= 0 || inspector.kit)
+                        readonly property bool pieces: src !== null && (inspector.curTab === "style" && inspector.gauge || inspector.curTab === "layout" && (inspector.textParts || inspector.hasParts || ["volume", "lamps", "controls"].indexOf(src.type) >= 0 || inspector.kit))
                         readonly property bool drawnBox: src !== null && src.bare === true && ["zcar", "carplay", "camera", "shape"].indexOf(src.type) < 0
                         readonly property bool wanted: drawnBox || pieces
                         onPiecesChanged: partsRead.restart()
@@ -1513,7 +1514,7 @@ Window {
                         id: selBox
                         readonly property var b: { var x = overlay.liveMulti; return overlay.selBoxNow() }
                         readonly property bool below: b !== null && overlay.rotBelow(b)
-                        visible: b !== null && !tiltLayer.on && !partsLayer.on
+                        visible: b !== null && !tiltLayer.on && !partsLayer.on && !pathLayer.on
                         x: b ? overlay.sx + b.x * overlay.sw : 0; y: b ? overlay.sy + b.y * overlay.sh : 0
                         width: b ? b.w * overlay.sw : 0; height: b ? b.h * overlay.sh : 0
                         rotation: overlay.selRotNow()
@@ -1562,7 +1563,7 @@ Window {
                         anchors.fill: parent
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                        enabled: Studio.hasDoc && Studio.previewPath === "" && !inspector.ptsOnScreen && !inspector.partsOnScreen
+                        enabled: Studio.hasDoc && Studio.previewPath === "" && !inspector.ptsOnScreen && !inspector.partsOnScreen && !inspector.pathOnScreen
                         cursorShape: overlay.drag !== null ? (overlay.drag.mode === "rot" || overlay.drag.mode === "rotkey" ? Qt.CrossCursor : Qt.ClosedHandCursor)
                                      : (overlay.handleAt(mouseX, mouseY) === "rot" ? Qt.PointingHandCursor : Qt.ArrowCursor)
                         onWheel: (w) => { var p = mapToItem(canvasFlick, w.x, w.y); canvasArea.zoomAt(p.x, p.y, w.angleDelta.y > 0 ? 1.15 : 1 / 1.15) }     // S3k
@@ -1708,6 +1709,8 @@ Window {
                                    text: "Editing the shape on screen: drag a dot. Done editing on screen (Card tab) or Esc to finish." }
                         }
                     }
+                    // ---- Style tab > Gauge shape > Edit on screen: the gauge's own line, point by point ----
+                    PathLayer { id: pathLayer; anchors.fill: parent; z: 50; insp: inspector; ov: overlay; sel: win.selId; onZoom: (x, y, k) => { var p = mapToItem(canvasFlick, x, y); canvasArea.zoomAt(p.x, p.y, k) } }
                     // ---- Music player > Move parts on screen: a box round every part, leaned and turned with the player ----
                     Item {
                         id: partsLayer

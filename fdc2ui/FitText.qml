@@ -53,6 +53,7 @@ Text {
         }
         return 0
     }
+    readonly property real pop: isLabel ? 1 : (upProp("popK") || 1)      // near the limit the number can grow
     readonly property real mx: mirrorOf(0)
     readonly property real my: mirrorOf(1)
     font.pixelSize: Math.max(8, height)
@@ -66,6 +67,7 @@ Text {
     transform: [
         Scale { origin.x: ft.width / 2; origin.y: ft.height / 2; xScale: ft.passK; yScale: ft.passK },
         Scale { origin.x: ft.width / 2; origin.y: ft.height / 2; xScale: ft.isLabel ? ft.labRatio : 1; yScale: ft.isLabel ? ft.labRatio : 1 },
+        Scale { origin.x: ft.width / 2; origin.y: ft.height / 2; xScale: ft.pop; yScale: ft.pop },
         Scale { origin.x: ft.width / 2; origin.y: ft.height / 2; xScale: ft.mx; yScale: ft.my },
         Translate { x: ft.offX; y: ft.offY },
         Translate { x: -ft.bodyOf(0) * ft.mx; y: -ft.bodyOf(1) * ft.my },

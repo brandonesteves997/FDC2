@@ -23,7 +23,7 @@ Item {
     property color dialText: pc("dialText", Theme.dialText)          // the numbers on gauges
     property color textColor: Theme.night ? Qt.darker(pc("text", Theme.text), 1.5) : (pc("text", Theme.text))
     readonly property color dimText: Theme.night ? Qt.darker(pc("dimText", Theme.dimText), 1.5) : (pc("dimText", Theme.dimText))
-    readonly property color dimColor: pc("track", Theme.track)
+    property color dimColor: pc("track", Theme.track)
     // step 18 roles
     property color redZone: pc("redZone", Theme.redZone)
     property color warningZone: pc("warningZone", Theme.warningZone)

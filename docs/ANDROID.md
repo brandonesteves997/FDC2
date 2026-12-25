@@ -128,6 +128,9 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
   app moves live as you slide (Done, or it closes itself after 30 seconds untouched): Zoom (the app's screen bigger than the box, so its edges go out of
   view), Left / right and Up / down, kept for each app; Reset fits the box again. For example Google Maps: zoom in
   and move it left so the directions panel goes out of the box and the car sits in the middle.
+- **Near the red line:** a gauge can light the screen's edges, tint the screen, grow its number or chime as it reaches its red line
+  (FDC2 Studio > Style tab > Near the red line; all off unless the theme switches them on). The chime plays once each time, at the
+  device's own media volume.
 - **App buttons:** a theme's App buttons tray (designed in the Studio) shows the device's apps with their own icons:
   either the last apps opened (the one showing first) or favourites. A favourite button starts with a plus: tap it
   and pick the app; hold it later to change or remove it.

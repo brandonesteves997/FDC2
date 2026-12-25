@@ -2,6 +2,7 @@ import QtQuick
 import FDC2
 import "UiStyle.js" as S
 import "ItemModel.js" as M
+import "qrc:/FDC2/PathShape.js" as PS
 import "HelpText.js" as H
 import "qrc:/FDC2/ZcSlots.js" as Z
 import "qrc:/FDC2/GaugeLayers.js" as GL
@@ -79,7 +80,7 @@ Rectangle {
     property bool tiltOther: false              // the other lean that fits as well
     property bool tiltPlace: false              // size and place too, not only the turn and lean
     readonly property var tiltFit: tiltOnScreen && tiltPins ? TiltFit.match(tiltPins.p, tiltPins.a, tiltPins.b, tiltPins.d, tiltFrom, tiltOther) : null
-    onCurTabChanged: if (curTab !== "layout") { tiltOnScreen = false; partsOnScreen = false }        // their buttons are on that tab
+    onCurTabChanged: { if (curTab !== "layout") { tiltOnScreen = false; partsOnScreen = false } if (curTab !== "style") pathOnScreen = false }        // their buttons are on that tab
     // ---- Move the parts: every item that has pieces can have them moved, resized and split off (StudioMain draws the boxes on
     // the canvas). Items made of parts know their places (PartKit.js); a gauge, G-force, Volume, Lamps and Buttons are asked where
     // their pieces are drawn (partRects, from the hidden copy of the item that StudioMain keeps: liveParts, liveBox).
@@ -343,14 +344,83 @@ Rectangle {
     // ---- S3l: one click uses a look straight away (Undo, top bar, takes it back); tryProps stays for live drags ----
     property string tryTag: ""
     property var tryProps: null
-    onItemIdChanged: { tryTag = ""; tryProps = null; openRole = ""; themeRole = ""; openPart = ""; ptsOnScreen = false; tiltOnScreen = false; partsOnScreen = false; partSel = ""; Music.pretendNone = false; Trip.showEmpty = false }
+    onItemIdChanged: { tryTag = ""; tryProps = null; openRole = ""; themeRole = ""; openPart = ""; ptsOnScreen = false; tiltOnScreen = false; partsOnScreen = false; pathOnScreen = false; pathSel = -1; partSel = ""; Music.pretendNone = false; Trip.showEmpty = false }
     function clearTry() { tryTag = ""; tryProps = null }
     function put(p) {                            // change the item on the canvas
         if (itemId === "") return
         Layouts.setSnap(false)
+        var tw = p.cluster ? shapeTwin() : null, mark = tw ? Studio.undoMark() : -1
         Layouts.updateWidget(itemId, p)
+        if (tw) { Layouts.updateWidget(tw.id, { cluster: twinWith(tw, p.cluster) }); if (mark >= 0) Studio.undoJoin(mark) }
         Layouts.setSnap(true)
     }
+    // ---- a gauge's own shape (Style tab > Gauge shape, PathShape.js) ----
+    readonly property bool isPath: gauge && M.isPath(item)
+    readonly property var gpNow: pathDrag ? pathDrag : PS.has(cl().gp) ? cl().gp : PS.starts[0].gp
+    property bool pathOnScreen: false           // the points are on the canvas (PathLayer draws them there)
+    property var pathDraft: null                // drawing a new line: the points so far
+    property int pathSel: -1                    // the point that is picked, here and on the canvas
+    property var pathDrag: null                 // the shape while a point is being dragged
+    onPathOnScreenChanged: { if (pathOnScreen) { ptsOnScreen = false; tiltOnScreen = false; partsOnScreen = false } else { pathDraft = null; pathDrag = null; pathSel = -1 } }
+    onIsPathChanged: if (!isPath) pathOnScreen = false
+    function pathMove(gp) { pathDrag = gp; if (!pathPush.running) pathPush.start() }
+    Timer { id: pathPush; interval: 40; onTriggered: if (ins.pathDrag) ins.tryProps = { cluster: M.with1(ins.item.cluster || ({}), "gp", ins.pathDrag) } }
+    function pathPut(gp) { pathPush.stop(); clearTry(); pathDrag = null; put({ cluster: M.with1((item && item.cluster) || ({}), "gp", gp) }) }
+    // today's dial, wing, arc, twin arcs, angled path or bar becomes a line of points that looks the same
+    function shapeFrom() {
+        if (!M.canShape(item)) return
+        var lb = liveBox || [0, 0, 1, 1], r = PS.convert(item, item.w * stageRatio * 1000 * lb[2], item.h * 1000 * lb[3])
+        if (!r) return
+        var c = M.copy(item.cluster || ({})), was = { style: item.style || "dial", cluster: M.copy(item.cluster || ({})) }
+        delete was.cluster.was; delete c.barup; delete c.art
+        Object.keys(c).forEach(function (k) { if (k.indexOf("gp_") === 0) delete c[k] })
+        for (var k in r.set) c[k] = r.set[k]
+        c.dialv = "path"; c.gp = r.gp; c.was = was
+        clearTry(); put({ style: "dial", cluster: c })
+    }
+    function shapeBack() { var w = cl().was; if (!w) return
+                           var c = M.copy(w.cluster), now = cl()          // the colours and effects set since then stay
+                           Object.keys(c).concat(Object.keys(now)).forEach(function (k) { if (k.indexOf("csw") === 0 || k.indexOf("rl_") === 0) { if (now[k] === undefined) delete c[k]; else c[k] = now[k] } })
+                           pathOnScreen = false; clearTry(); put({ style: w.style, cluster: c }) }
+    // a second gauge with this shape mirrored, for another reading; linked: a change to one shape changes the other
+    function shapeCopy(axis, reading, linked) {
+        if (!isPath) return ""
+        var o = M.copy(item), mark = Studio.undoMark(), pr = gpNow.pair
+        var gap = 0.02, x = axis === "x" ? (o.x + o.w * 1.5 + gap <= 1 || o.x + o.w / 2 < 0.5 ? Math.min(1 - o.w, 1 - o.x - o.w) : Math.max(0, 1 - o.x - o.w)) : o.x, y = axis === "y" ? Math.max(0, Math.min(1 - o.h, 1 - o.y - o.h)) : o.y
+        if (axis === "x" && Math.abs(x - o.x) < o.w * 0.6) x = o.x + o.w / 2 < 0.5 ? Math.min(1 - o.w, o.x + o.w + gap) : Math.max(0, o.x - o.w - gap)
+        if (axis === "y" && Math.abs(y - o.y) < o.h * 0.6) y = o.y + o.h / 2 < 0.5 ? Math.min(1 - o.h, o.y + o.h + gap) : Math.max(0, o.y - o.h - gap)
+        o.type = reading; if (reading !== item.type) o.lim = ({})
+        o.cluster = M.copy(item.cluster || ({})); delete o.cluster.was; delete o.cluster.gplink
+        if (item.lim && item.lim.inv === true) o.lim = M.with1(o.lim, "inv", true)
+        if (item.lim && item.lim.inv2 === true) o.lim = M.with1(o.lim, "inv2", true)
+        o.cluster.gp = PS.mirrored(gpNow, axis); if (pr) o.cluster.gp.pair = pr
+        if (o.cluster.gp_hub) o.cluster.gp_hub = axis === "y" ? [o.cluster.gp_hub[0], 1 - o.cluster.gp_hub[1]] : [1 - o.cluster.gp_hub[0], o.cluster.gp_hub[1]]
+        if (reading !== "rpm") delete o.cluster.shift
+        var fx = o.fx || ({}); if (fx.rot) o.fx = M.with1(fx, "rot", -Number(fx.rot))
+        var mine = itemId, nid = placeCopy(o, x - o.x, y - o.y)
+        if (nid !== "" && linked) {
+            Layouts.updateWidget(nid, { cluster: M.with1(o.cluster, "gplink", { id: mine, axis: axis }) })
+            Layouts.updateWidget(mine, { cluster: M.with1(item.cluster || ({}), "gplink", { id: nid, axis: axis }) })
+        }
+        Studio.undoJoin(mark)
+        return nid
+    }
+    function shapeTwin() {                       // the gauge this one is linked to, while both still say so
+        var l = item && item.cluster ? item.cluster.gplink : null
+        if (!l || !isPath) return null
+        var o = Layouts.currentShapes().find(function (x) { return x.id === l.id }), m = o && o.cluster ? o.cluster.gplink : null
+        return m && m.id === itemId && M.isPath(o) ? o : null
+    }
+    function twinWith(tw, c) {                   // the linked gauge's settings after a change here: its shape, line and scale follow
+        var o = M.copy(tw.cluster), axis = o.gplink.axis
+        if (!c.gplink || c.dialv !== "path") { delete o.gplink; return o }
+        Object.keys(o).forEach(function (k) { if (k.indexOf("gp_") === 0) delete o[k] }); delete o.pathv
+        for (var k in c) if (k.indexOf("gp_") === 0 || k === "pathv") o[k] = c[k]
+        if (c.gp) { o.gp = PS.mirrored(c.gp, axis); if (c.gp.pair) o.gp.pair = c.gp.pair }
+        if (c.gp_hub) o.gp_hub = axis === "y" ? [c.gp_hub[0], 1 - c.gp_hub[1]] : [1 - c.gp_hub[0], c.gp_hub[1]]
+        return o
+    }
+    signal shapeMade(string id)
     function tryOrUse(tag, p) { clearTry(); put(p) }
     // ---- S3k: the layers inside a gauge (GaugeLayers.js). Bring forward / Send back move a part one step past the
     // next part that is switched on; pressing again keeps going.
@@ -378,13 +448,22 @@ Rectangle {
     }
     // S3g: artId lets the preview show the item's own pictures
     // with the car still a gauge would sit at its bottom end, where glow, finish, peak and the rest have nothing lit to change
+    // Near the red line open: the preview runs up to the red line and back, so what it does there can be seen
+    property real nearRun: 0.62
+    SequentialAnimation on nearRun {
+        running: ins.showPart_ && limitPanel.open && limitPanel.any; loops: Animation.Infinite
+        NumberAnimation { to: 1; duration: 1800; easing.type: Easing.InOutSine }
+        PauseAnimation { duration: 700 }
+        NumberAnimation { to: 0.5; duration: 1300; easing.type: Easing.InOutSine }
+        PauseAnimation { duration: 500 }
+    }
     readonly property bool showPart_: gauge && !testOn && (curTab === "style" || curTab === "colours") && Vehicle.rpm < 1 && Vehicle.speedMph < 1
     readonly property var previewCfg: shownItem ? ({ id: "inspector_preview", artId: ins.itemId, type: shownItem.type, style: shownItem.style || "", region: "free",
         bare: shownItem.bare === true, shape: shownItem.shape || "", shapeadj: shownItem.shapeadj || ({}), clip: shownItem.clip === true,
         fade: shownItem.fade || 0, align: shownItem.align || "", tfit: shownItem.tfit !== false, wrap: shownItem.wrap === true,
         palette: shownItem.palette || "", cols: shownItem.cols || ({}), lim: shownItem.lim || ({}), cluster: shownItem.cluster || ({}),
         txt: shownItem.txt || ({}), fx: M.with1(shownItem.fx || ({}), "rot", ""),
-        testv: !gauge ? "" : testOn ? testV : showPart_ ? testRange()[0] + (testRange()[1] - testRange()[0]) * 0.62 : "", testlit: shownItem.type === "lamps" && (!testOn || testLit),
+        testv: !gauge ? "" : testOn ? testV : showPart_ ? testRange()[0] + (testRange()[1] - testRange()[0]) * (limitPanel.open && limitPanel.any ? nearRun : 0.62) : "", testlit: shownItem.type === "lamps" && (!testOn || testLit),
         ztest: testOn && shownItem.type === "zcar" ? ({ speed: testSpeed, steer: testSteer, brake: testBrake }) : null,
         visView: shownItem.type === "visual" ? ins.saveVisView : undefined,          // S3v: dragging the preview sets the view
         demo: "", x: 0, y: 0, w: 1, h: 1, z: 0 }) : ({})
@@ -617,6 +696,7 @@ Rectangle {
         if (k === "pattern") return Theme.light ? Qt.darker(Theme.track, 1.5) : Qt.lighter(Theme.track, 2.0)
         if (k === "artNums") return M.artNumDefault(cl())
         if (k === "glow") return Theme.needle
+        if (k === "rlGlow") return roleColour("redZone")
         if (k === "shLow") return "#33DD66"
         if (k === "shMid") return "#FFB020"
         if (k === "shHigh") return "#FF3030"
@@ -1782,6 +1862,7 @@ Rectangle {
                     onToggled: (on) => { ins.clearTry(); ins.put(M.withBarUp(ins.item, on)) }
                 }
             }
+            ShapePanel { insp: ins; shown: ins.isTab("style") && ins.gauge && (ins.isPath || M.canShape(ins.item)) }
             // the G-meter's own style comes first, as every part's does
             component PartSection: UiSection {
                 id: partSec
@@ -1801,6 +1882,8 @@ Rectangle {
                 model: designSec.shownHere && !ins.gauge && designSec.firstKeys !== "" ? designSec.firstKeys.split(",") : []
                 PartSection { open: true }
             }
+            LinePanel { insp: ins; part: "line"; shown: ins.isTab("style") && ins.isPath }
+            LinePanel { insp: ins; part: "scale"; shown: ins.isTab("style") && ins.isPath }
             // ================================================================ gauges and G-force: what it shows
             UiSection {
                 title: "What it shows"
@@ -1858,7 +1941,7 @@ Rectangle {
                                       return out }
                 readonly property var rows: (isStep ? [{ key: "stepbar", label: "Path style", options: M.stepBars }] : [])
                                             .concat(groups.filter(function (g) { return ["bglayer", "shiftside", "shiftqty"].indexOf(g.key) < 0 }))
-                readonly property var firstOrder: ["dialf", "wingv", "arcv", "twinv", "stepbar", "barv", "graphv", "minv", "digv", "textv", "bartrack", "barmarks", "gdesign", "scale", "needle", "bg"]
+                readonly property var firstOrder: ["dialf", "wingv", "arcv", "twinv", "stepbar", "pathv", "barv", "graphv", "minv", "digv", "textv", "bartrack", "barmarks", "gdesign", "scale", "needle", "bg"]
                 readonly property var lastOrder: ["bezel", "depth", "glass", "vignette", "glow", "texture", "shimmer", "trail", "peak", "shift", "startup"]
                 function run(order, rest) { var ks = rows.map(function (r) { return r.key }), out = order.filter(function (k) { return ks.indexOf(k) >= 0 })
                                             if (rest) out = out.concat(ks.filter(function (k) { return firstOrder.indexOf(k) < 0 && lastOrder.indexOf(k) < 0 }))
@@ -2074,6 +2157,7 @@ Rectangle {
                 PartSection { }
             }
             // your own face, needle, ring and pattern pictures, then where things sit
+            LimitPanel { id: limitPanel; insp: ins; shown: ins.isTab("style") && ins.gauge }
             UiSection {
                 id: picSec
                 title: "Your own pictures"
@@ -3271,76 +3355,10 @@ Rectangle {
                                             a.push({ v: Math.min(barCol.hi, Math.round(last + (barCol.hi - last) / 2)), c: "" + Theme.warningZone }); barCol.setPts(a) } }
                 }
 
-                // S3t: colour sweep: start / middle / end colours along the scale, blending from one to the next
-                Column {
-                    id: swSec
-                    width: parent.width; spacing: S.sp2
-                    visible: ins.gauge
-                    Text { text: "Colour sweep"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
-                    readonly property var cols: { var c = ins.cl().cswc; return c && c.length === 3 ? c : ["#3CD070", "#FFC400", "#FF3B30"] }
-                    readonly property var pts: { var p = ins.cl().cswp; return p && p.length === 3 ? p.map(Number) : [0, 0.5, 1] }
-                    readonly property var parts: { var p = ins.cl().cswparts; return p && p.length !== undefined ? p : ["fill", "needle", "num", "glow"] }
-                    readonly property real lo: ins.item ? Number(M.limVal(ins.item, "min", ins.limUnit)) : 0
-                    readonly property real hi: ins.item ? Math.max(lo + 1, Number(M.limVal(ins.item, "max", ins.limUnit))) : 1
-                    readonly property var info: ins.item ? M.limInfo(ins.item.type, ins.limUnit, ins.item) : ({ unit: "", st: 1 })
-                    property int openCol: -1
-                    function fmt(f) { var v = lo + f * (hi - lo); return (info.st < 1 ? v.toFixed(1) : Math.round(v)) + " " + info.unit }
-                    function ptsWith(i, f) {                     // the three stay in order: start <= middle <= end
-                        var p = pts.slice(); p[i] = Math.round(Math.max(0, Math.min(1, f)) * 100) / 100
-                        for (var j = 0; j < i; ++j) p[j] = Math.min(p[j], p[i])
-                        for (var k = i + 1; k < 3; ++k) p[k] = Math.max(p[k], p[i])
-                        return p
-                    }
-                    UiSwitch { tip: H.tip("coloursweep"); label: "Colour sweep"
-                               hint: ins.cl().csw === true ? "The colour changes along the scale" : "Off: the gauge's own colours"
-                               checked: ins.cl().csw === true; onToggled: (on) => ins.setCl("csw", on ? true : "") }
-                    UiChoice { visible: ins.cl().csw === true; tip: H.tip("coloursweep"); label: "How it shows"
-                               options: [{ k: "along", n: "Painted along the scale" }, { k: "whole", n: "Whole fill changes" }]
-                               current: (ins.cl().cswmode || "") === "along" ? "along" : "whole"
-                               onPicked: (k) => ins.setCl("cswmode", k === "along" ? "along" : "") }
-                    Repeater {
-                        model: ins.cl().csw === true ? ["Start colour", "Middle colour", "End colour"] : []
-                        Column {
-                            id: swRow
-                            required property string modelData
-                            required property int index
-                            width: parent.width; spacing: S.sp1
-                            Row {
-                                width: parent.width; spacing: S.sp2
-                                Rectangle { width: S.ctrlH; height: S.ctrlH; radius: S.radius; color: swSec.cols[swRow.index]; border.color: S.line
-                                            MouseArea { id: swm; anchors.fill: parent; hoverEnabled: true; onClicked: swSec.openCol = swSec.openCol === swRow.index ? -1 : swRow.index }
-                                            UiKey { name: swRow.modelData; onPress: swm.clicked(null) }
-                                            UiTip { text: "Click to pick the " + swRow.modelData.toLowerCase(); hovered: swm.containsMouse } }
-                                UiSlider { from: swSec.lo; to: swSec.hi; stepBy: Math.max(swSec.info.st || 1, (swSec.hi - swSec.lo) / 100); std: swSec.lo + (swSec.hi - swSec.lo) * swRow.index / 2; width: parent.width - S.ctrlH - S.sp2; label: swRow.modelData + " full at"; tip: H.tip("coloursweep")
-                                           value: swSec.pts[swRow.index]; valueText: swSec.fmt(swSec.pts[swRow.index])
-                                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "cswp", swSec.ptsWith(swRow.index, x)) }
-                                           onReleased: (x) => { ins.tryProps = null; ins.setCl("cswp", swSec.ptsWith(swRow.index, x)) } }
-                            }
-                            ColourPicker {
-                                visible: swSec.openCol === swRow.index
-                                value: swSec.cols[swRow.index]
-                                onChanging: (c) => { var a = swSec.cols.slice(); a[swRow.index] = "" + c; ins.tryProps = { cluster: M.with1(ins.cl(), "cswc", a) } }
-                                onPicked: (c) => { ins.tryProps = null; var a = swSec.cols.slice(); a[swRow.index] = "" + c; ins.setCl("cswc", a) }
-                            }
-                        }
-                    }
-                    Text { visible: ins.cl().csw === true; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
-                           text: "Colour these:" }
-                    Repeater {
-                        model: ins.cl().csw === true ? [{ k: "fill", n: "Bar / arc fill" }, { k: "needle", n: "Needle" }, { k: "num", n: "Number readout" }, { k: "glow", n: "Glow" }] : []
-                        UiSwitch {
-                            required property var modelData
-                            tip: H.tip("coloursweep"); label: modelData.n
-                            checked: swSec.parts.indexOf(modelData.k) >= 0
-                            onToggled: (on) => { var a = swSec.parts.filter(function (x) { return x !== modelData.k }); if (on) a.push(modelData.k); ins.setCl("cswparts", a.length === 4 ? "" : a) }
-                        }
-                    }
-                    Text { visible: ins.cl().csw === true; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
-                           text: "Warnings still take over: the warning colour (and any fade into it, set in the Data tab) goes on top." }
-                }
 
 
             }
+            SweepPanel { insp: ins; shown: ins.isTab("colours") && ins.gauge }
             UiSection {
                 title: "Text and numbers"; tip: H.tip("tab_colours")
                 shown: ins.isTab("colours") && ins.rolesIn("text").length > 0

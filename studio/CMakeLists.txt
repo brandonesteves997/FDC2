@@ -7,6 +7,7 @@ qt_add_qml_module(fdc2-studio
     QML_FILES StudioMain.qml PartsPanel.qml Inspector.qml ColourPicker.qml
               UiSection.qml UiKey.qml UiSwitch.qml UiSlider.qml UiButton.qml UiChoice.qml UiField.qml UiDropdown.qml MadeFor.qml SpeedTag.qml LimitBar.qml
               UiTip.qml UiInfo.qml UiTabs.qml HelpPanel.qml ZonePicker.qml DemoPlayer.qml StudioMap.qml TestDrive.qml UiTiles.qml FullPreview.qml FadeTone.qml UiFold.qml UiFoldRow.qml UiSegment.qml UiScrollBar.qml PlaceSliders.qml SlotControls.qml ModelColours.qml GradientEditor.qml PicturePicker.qml LayerSteps.qml VisSlider.qml
+              PathLayer.qml ShapePanel.qml LinePanel.qml SweepPanel.qml LimitPanel.qml
               ItemModel.js TiltFit.js UiStyle.js HelpText.js HelpDemos.js CarList.js
 )
 target_link_libraries(fdc2-studio PRIVATE fdc2ui fdc2uiplugin)

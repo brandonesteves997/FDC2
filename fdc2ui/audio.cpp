@@ -10,6 +10,16 @@
 #include <QStandardPaths>
 #include <QFileInfo>
 #include <QtGlobal>
+#if defined(Q_OS_ANDROID)
+#include <QJniEnvironment>
+#include <QJniObject>
+#elif defined(Q_OS_WIN)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <mmsystem.h>
+#endif
 
 namespace {
 const QStringList kSources{"carplay", "bluetooth", "usb", "aux"};
@@ -161,14 +171,17 @@ void AudioState::resetTone()
 // A short synthesised tone written once to /tmp and played with aplay (ignored quietly if aplay is missing).
 void AudioState::chime(const QString &mode)
 {
-    const int hz = mode == "sport" ? 880 : (mode == "eco" ? 440 : 660);
-    const QString path = QDir::tempPath() + QStringLiteral("/fdc2_chime_%1.wav").arg(hz);
+    const bool limit = mode.startsWith(QLatin1String("limit"));          // near the red line: one beep, two, or a low one
+    const int hz = limit ? (mode == "limitlow" ? 520 : 1250) : mode == "sport" ? 880 : (mode == "eco" ? 440 : 660);
+    const bool twice = mode == "limit2";
+    const QString path = QDir::tempPath() + QStringLiteral("/fdc2_chime_%1.wav").arg(hz + (twice ? 1 : 0));
     if (!QFileInfo::exists(path)) {
-        const int rate = 22050, n = rate * 18 / 100;
+        const int rate = 22050, n = rate * (twice ? 24 : 18) / 100, half = n / 2;
         QByteArray pcm;
         pcm.resize(n * 2);
         for (int i = 0; i < n; ++i) {
-            const double env = qMin(1.0, i / 400.0) * qMin(1.0, (n - i) / 2000.0);
+            const int k = twice ? i % half : i, len = twice ? half : n;
+            const double env = qMin(1.0, k / 400.0) * qMin(1.0, (len - k) / (twice ? 900.0 : 2000.0));
             const qint16 v = qint16(9000.0 * env * std::sin(2.0 * M_PI * hz * i / rate));
             pcm[2 * i] = char(v & 0xff);
             pcm[2 * i + 1] = char((v >> 8) & 0xff);
@@ -180,5 +193,17 @@ void AudioState::chime(const QString &mode)
         QFile f(path);
         if (f.open(QIODevice::WriteOnly)) { f.write(w); f.close(); }
     }
+#if defined(Q_OS_ANDROID)
+    static QJniObject player;                      // kept while it plays; the next chime replaces it
+    if (player.isValid()) player.callMethod<void>("release");
+    player = QJniObject("android/media/MediaPlayer");
+    player.callMethod<void>("setDataSource", "(Ljava/lang/String;)V", QJniObject::fromString(path).object<jstring>());
+    player.callMethod<void>("prepare");
+    player.callMethod<void>("start");
+    QJniEnvironment().checkAndClearExceptions();
+#elif defined(Q_OS_WIN)
+    PlaySoundW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(path).utf16()), nullptr, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+#else
     QProcess::startDetached("aplay", { "-q", path });
+#endif
 }

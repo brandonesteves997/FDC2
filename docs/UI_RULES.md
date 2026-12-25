@@ -77,3 +77,8 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 52. A style is a starting point: it never locks a setting, and a theme made before a part had styles keeps looking the same ("Original").
 53. Figures side by side in one part come out the same size: the one that fits least sets it.
 54. A button that can change nothing on the chosen style is not shown. One that only matters in the car says so, or is acted out for two seconds.
+55. A shape is changed on the canvas, where it is seen: points to drag, the line to click, Delete, the arrow keys, Esc. A hint beside it
+    says what to do next, and every drag is one Undo.
+56. What depends on a limit is tied to the car's own red line, never to a fixed number, builds up gently and never flashes faster than
+    three times a second.
+57. Scale numbers never sit on each other, on their line or on the big number. The ones that do not fit are left out.

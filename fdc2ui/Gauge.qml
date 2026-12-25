@@ -2,6 +2,7 @@ import QtQuick
 import "FaceFx.js" as FX
 import "GaugeLayers.js" as GL
 import "GaugeStyles.js" as GS
+import "PathShape.js" as PS
 import "Speeds.js" as Speeds
 
 // Gauge widget. cfg.type picks the quantity, cfg.style the look:
@@ -210,6 +211,7 @@ WidgetBase {
         if (pDial === "arc") return "arc"
         if (pDial === "twin") return "twin"
         if (pDial === "step") return "step"
+        if (pDial === "path") return "path"
         return "circle"
     }
     // the face outline every face effect is cut to (pattern, scan lines, glass, sweep, glow, edge shading).
@@ -303,6 +305,24 @@ WidgetBase {
         var mg0 = Math.min(w, h) * 0.03
         if (fit === "box") {                                   // S3v: the whole item
             polyPath(c, w, h, [{ pts: [[mg0, mg0], [w - mg0, mg0], [w - mg0, h - mg0], [mg0, h - mg0]], sign: 1 }], outside); return
+        }
+        if (s === "path") {                                    // a drawn shape: its strip, or the area it goes round
+            if (outside) { c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, h); c.lineTo(0, h); c.closePath() }
+            [g.gp].concat(g.gp.pair && fit === "band" ? [PS.mirrored(g.gp, g.gp.pair)] : []).forEach(function (q) {
+                if (fit === "band") {
+                    var G = PS.build(q, w, h), lwP = Math.max(2, Math.min(w, h) * 0.075 * g.num(g.cl.gp_w, 1)), sg = PS.outside(G), gr = g.cl.gp_side === "out" ? 1 : g.cl.gp_side === "in" ? -1 : 0, n = 48, i, p
+                    var ha = lwP * (0.5 + 0.5 * gr * sg), hb = lwP * (0.5 - 0.5 * gr * sg)
+                    for (i = 0; i <= n; ++i) { p = G.at(i / n); var a = ha * G.w(i / n); if (i === 0) c.moveTo(p[0] + p[3] * a, p[1] - p[2] * a); else c.lineTo(p[0] + p[3] * a, p[1] - p[2] * a) }
+                    for (i = n; i >= 0; --i) { p = G.at(i / n); var b = hb * G.w(i / n); c.lineTo(p[0] - p[3] * b, p[1] + p[2] * b) }
+                    c.closePath()
+                } else if (q.pair) {                           // the pair and everything between them
+                    var P1 = PS.build(q, w, h), P2 = PS.build(PS.mirrored(q, q.pair), w, h), j
+                    for (j = 0; j < P1.xs.length; ++j) { if (j === 0) c.moveTo(P1.xs[0], P1.ys[0]); else c.lineTo(P1.xs[j], P1.ys[j]) }
+                    for (j = P2.xs.length - 1; j >= 0; --j) c.lineTo(P2.xs[j], P2.ys[j])
+                    c.closePath()
+                } else { PS.trace(c, q, w, h); c.closePath() }
+            })
+            return
         }
         var A = arcGeom(w, h)
         if (A) { curvedRegion(c, w, h, outside, fit, A); return }
@@ -515,10 +535,11 @@ WidgetBase {
     Behavior on held { NumberAnimation { duration: 200 } }
     Timer { interval: g.readSlow === "slow" ? 2000 : 333; repeat: true; triggeredOnStart: true; running: g.readSlow !== "" && g.visible; onTriggered: g.held = g.liveValue }
     readonly property real value: testing ? Number(cfg.testv) : readSlow !== "" ? held : liveValue
-    readonly property real liveValue: {
-        switch (cfg.type) {
+    readonly property real liveValue: readingOf(cfg.type)
+    function readingOf(t) {
+        switch (t) {
         case "rpm": return Vehicle.rpm
-        case "speed": return Vehicle.speedMph * (useKmh ? 1.609344 : 1)
+        case "speed": return Vehicle.speedMph * (Config.speedUnit === "kmh" ? 1.609344 : 1)
         case "coolant": return Vehicle.coolant
         case "oil": return Vehicle.oil
         case "fuel": return Vehicle.fuel
@@ -536,8 +557,16 @@ WidgetBase {
         case "o2": return Vehicle.o2
         case "fuelp": return Vehicle.fuelp
         }
-        var o = Vehicle.obd[cfg.type]              // S3n: the European-standard OBD readings, by name
+        var o = Vehicle.obd[t]                     // S3n: the European-standard OBD readings, by name
         return o !== undefined ? o : 0
+    }
+    // a reading as a share of its scale on this car (0..1), for a colour sweep that follows another reading
+    function shareOf(t) {
+        var b = specs[t] || specs["speed"], R = (typeof Vehicles !== "undefined" && Vehicles) ? Vehicles.ranges : null
+        var c = R ? R[t === "speed" ? (Config.speedUnit === "kmh" ? "speed_kmh" : "speed_mph") : t] : null
+        function n(v, d) { return v !== undefined && v !== null && v !== "" ? Number(v) : d }
+        var lo = n(c ? c.min : undefined, b.min), hi = n(c ? c.max : undefined, b.max)
+        return Vehicle.avail[t] === false ? 0 : Math.max(0, Math.min(1, (readingOf(t) - lo) / Math.max(0.001, hi - lo)))
     }
     readonly property real frac: stale ? 0 : Math.max(0, Math.min(1, (value - spec.min) / (maxV - spec.min)))
     // ---- cluster designer parts (theme block "cluster"; missing = the built-in look)
@@ -564,6 +593,7 @@ WidgetBase {
     readonly property string pTexture: cl.texture || "none"
     readonly property string pBezel: cl.bezel || "none"
     readonly property string pDial: cl.dialv || "round"
+    readonly property var gp: PS.has(cl.gp) ? cl.gp : PS.starts[0].gp            // a shape of your own (Gauge type: Drawn shape)
     readonly property string pBar: cl.barv || "flat"
     readonly property string pBarMarks: cl.barmarks || "none"
     readonly property string pBarTrack: cl.bartrack || "filled"
@@ -594,26 +624,79 @@ WidgetBase {
     // along the scale (the needle, number and glow always take the colour for the reading now).
     readonly property bool swOn: cl.csw === true
     readonly property string swMode: cl.cswmode === "along" ? "along" : "whole"
-    readonly property var swC: cl.cswc && cl.cswc.length === 3 ? cl.cswc : ["#3CD070", "#FFC400", "#FF3B30"]
-    readonly property var swP: {
-        var p = cl.cswp && cl.cswp.length === 3 ? cl.cswp.map(Number) : [0, 0.5, 1]
-        p[1] = Math.max(p[0], Math.min(p[2], p[1]))
-        return p
+    // the colour points: [{ u: place on the scale (0..1), c: colour }], in order. A point can be tied to the red line instead
+    // ([how far below it, colour, "r"]), so it moves with the car. Three points (cswc, cswp) is how it was saved before.
+    readonly property real redFrac: spec.red >= 0 && spec.red > spec.min ? Math.min(1, (spec.red - spec.min) / (maxV - spec.min)) : 1
+    readonly property var swPts: {
+        var a = []
+        if (cl.cswst && cl.cswst.length >= 2) {
+            for (var i = 0; i < cl.cswst.length; ++i) { var q = cl.cswst[i]; a.push({ u: Math.max(0, Math.min(1, q[2] === "r" ? redFrac - Number(q[0]) : Number(q[0]))), c: "" + q[1] }) }
+        } else {
+            var c = cl.cswc && cl.cswc.length === 3 ? cl.cswc : ["#3CD070", "#FFC400", "#FF3B30"], p = cl.cswp && cl.cswp.length === 3 ? cl.cswp.map(Number) : [0, 0.5, 1]
+            p[1] = Math.max(p[0], Math.min(p[2], p[1]))
+            for (var j = 0; j < 3; ++j) a.push({ u: p[j], c: "" + c[j] })
+        }
+        a.sort(function (x, y) { return x.u - y.u })
+        return a
     }
+    // the reading the colours follow: this gauge's own, or another one (cswsrc)
+    readonly property string swSrc: cl.cswsrc && cl.cswsrc !== cfg.type && specs[cl.cswsrc] ? cl.cswsrc : ""
+    property real swOther: swSrc !== "" && swOn && !testing ? shareOf(swSrc) : 0
+    Behavior on swOther { NumberAnimation { duration: 400 } }
     readonly property var swParts: cl.cswparts && cl.cswparts.length !== undefined ? cl.cswparts : ["fill", "needle", "num", "glow"]
-    readonly property string swKey: swOn ? JSON.stringify([swMode, swC, swP, swParts]) : ""
+    readonly property string swKey: swOn ? JSON.stringify([swMode, swPts, swSrc, swParts]) : ""
     function swHas(part) { return swOn && swParts.indexOf(part) >= 0 }
-    readonly property bool swAlong: swHas("fill") && swMode === "along"
+    readonly property bool swAlong: swHas("fill") && swMode === "along" && swSrc === ""
     function mixC(a, b, t) { a = Qt.lighter("" + a, 1.0); b = Qt.lighter("" + b, 1.0)
                              return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t) }
     function sweepAt(f) {
-        var c = swC, p = swP
-        if (f <= p[0]) return Qt.lighter("" + c[0], 1.0)
-        if (f >= p[2]) return Qt.lighter("" + c[2], 1.0)
-        if (f <= p[1]) return mixC(c[0], c[1], p[1] > p[0] ? (f - p[0]) / (p[1] - p[0]) : 1)
-        return mixC(c[1], c[2], p[2] > p[1] ? (f - p[1]) / (p[2] - p[1]) : 1)
+        var a = swPts, n = a.length
+        if (f <= a[0].u) return Qt.lighter(a[0].c, 1.0)
+        for (var i = 1; i < n; ++i) if (f <= a[i].u) return mixC(a[i - 1].c, a[i].c, a[i].u > a[i - 1].u ? (f - a[i - 1].u) / (a[i].u - a[i - 1].u) : 1)
+        return Qt.lighter(a[n - 1].c, 1.0)
     }
-    readonly property color sweepNow: swOn ? sweepAt(Math.round(dfrac * 64) / 64) : "transparent"
+    readonly property color sweepNow: swOn ? sweepAt(Math.round((swSrc !== "" && !testing ? swOther : dfrac) * 64) / 64) : "transparent"
+    // the card behind takes the colour too (WidgetHost): "" = its own
+    readonly property string cardLineInk: swHas("line") ? "" + finish(sweepNow) : ""
+    readonly property string cardFillInk: swHas("card") ? "" + finish(sweepNow) : ""
+    dimColor: swHas("track") ? Qt.rgba(sweepNow.r, sweepNow.g, sweepNow.b, 0.3) : pc("track", Theme.track)
+
+    // ---- near the limit (Style tab > Near the red line): what happens as the reading comes up to the red line. rlLevel goes
+    // from 0, where it starts, to 1 at the limit, and stays there for a while after (rl_hold)
+    readonly property bool rlOn: cl.rl_edge === true || cl.rl_tint === true || cl.rl_zone === true || cl.rl_pop === true || cl.rl_chime === true || cl.rl_trail === true
+    readonly property real rlTop: redFrac - Math.max(0, Math.min(0.5, num(cl.rl_early, 0)))              // where it is full on
+    readonly property real rlFrom: Math.max(0, rlTop - Math.max(0.01, Math.min(0.6, num(cl.rl_build, 0.15))))
+    readonly property real rlRaw: !rlOn || (stale && !demoing && !boosting) ? 0 : Math.round(Math.max(0, Math.min(1, (dfrac - rlFrom) / Math.max(0.001, rlTop - rlFrom))) * 20) / 20
+    property bool rlHeld: false
+    readonly property real rlLevel: rlHeld ? 1 : rlRaw
+    readonly property bool rlFull: rlRaw >= 1
+    onRlFullChanged: {
+        if (rlFull) { rlStay.stop(); rlHeld = num(cl.rl_hold, 0) > 0
+                      if (cl.rl_chime === true && !testing && !boosting && !demoing && !rlQuiet.running && visible && cfg.id !== "ink_probe") { Audio.chime(cl.rl_tone || "limit"); rlQuiet.restart() } }
+        else if (rlHeld) rlStay.restart()
+    }
+    Timer { id: rlStay; interval: Math.max(50, g.num(g.cl.rl_hold, 0) * 1000); onTriggered: g.rlHeld = false }
+    Timer { id: rlQuiet; interval: 1500 }          // hunting round the limit does not make it chatter
+    readonly property color redBase: pc("redZone", Theme.redZone)
+    redZone: cl.rl_zone === true ? (rlLevel < 0.5 ? Qt.darker(redBase, 1.9 - 1.8 * rlLevel) : Qt.lighter(redBase, 1 + (rlLevel - 0.5) * 0.4)) : redBase
+    readonly property real popK: cl.rl_pop === true ? 1 + rlLevel * Math.max(0.05, Math.min(0.8, num(cl.rl_popsz, 0.25))) : 1
+    // the glow round the screen's edge and the tint lie over the whole screen (limitLayer); in the Studio's preview, over the gauge
+    readonly property bool rlScreen: cl.rl_edge === true || cl.rl_tint === true
+    property Item rlHome: null
+    function rlFind() {
+        if (cfg.id === "inspector_preview") { rlHome = g; return }
+        for (var p = g.parent; p; p = p.parent) if (p.limitLayer) { rlHome = p.limitLayer; return }
+        rlHome = null
+    }
+    onRlScreenChanged: if (rlScreen) rlFind()
+    onParentChanged: if (rlScreen) rlFind()
+    Loader {
+        active: g.rlScreen && g.rlHome !== null
+        parent: g.rlHome || g; anchors.fill: parent
+        visible: g.visible && g.rlLevel > 0
+        sourceComponent: LimitGlow { level: g.rlLevel; edge: g.cl.rl_edge === true; tint: g.cl.rl_tint === true; pulse: g.cl.rl_pulse === true && g.rlLevel >= 1
+                                     col: g.pc("rlGlow", g.redBase); reach: Math.max(0.03, Math.min(0.4, g.num(g.cl.rl_wide, 0.12))) }
+    }
     // the fill's colour at a point on the scale, painted along it (with the warnings on top)
     function fillAt(f) { return finish(sweepAt(f)) }
     // ---- S3t: fading into a warning: from "start fading at" (lim redFade / highFade / lowFade) the colour blends
@@ -866,7 +949,7 @@ WidgetBase {
         // S3g: the angled path draws its glow along the bar itself (in stepC), not around the face
         // S3u: the open arc draws its glow along its own lit part (an inside glow under the ring only lit the empty track)
         readonly property bool ownArc: g.style === "arc" || (g.style === "dial" && g.pDial === "arc" && g.pArt === "" && g.dialSrc === "")
-        visible: g.glowOn && !g.stepShape && !ownArc      // S3u: every gauge type (digital, text and minimal showed no glow at all)
+        visible: g.glowOn && !g.stepShape && !ownArc && g.bgShape !== "path"      // S3u: every gauge type (digital, text and minimal showed no glow at all)
         transform: [ Scale { origin.x: g.width / 2; origin.y: g.height / 2; xScale: g.bodyS; yScale: g.bodyS }, Translate { x: g.bodyX; y: g.bodyY } ]
         faceW: g.width; faceH: g.height
         faceShape: g.bgShape
@@ -930,9 +1013,10 @@ WidgetBase {
     // dial infill = the lit ticks / the bar as the value rises; the needle and its hub have their own colours
     readonly property color tickColor: finish(swHas("fill") ? sweepNow : infill)
     readonly property color hubColor: finish(swHas("needle") ? sweepNow : needleHub)
-    readonly property color labelColor: Theme.night ? Qt.darker(gaugeLabels, 1.5) : gaugeLabels
+    readonly property color labelColor: swHas("label") ? finish(sweepNow) : Theme.night ? Qt.darker(gaugeLabels, 1.5) : gaugeLabels
     // The big numbers have their own colour (theme "dial_text"); warnings still override it
-    readonly property color valueColor: finish(swHas("num") ? sweepNow : dialText)
+    readonly property color valueBase: finish(swHas("num") ? sweepNow : dialText)
+    readonly property color valueColor: cl.rl_pop === true && rlLevel > 0 ? mixC(valueBase, redBase, rlLevel) : valueBase
     // S3u: during the start-up sweep (and the demo) the number runs with the sweep too, so digital and text gauges show it
     readonly property string valueText: stale ? "--" : ((boosting || demoing) ? (spec.min + tgt * (maxV - spec.min)).toFixed(spec.dec) : value.toFixed(spec.dec))
 
@@ -978,6 +1062,7 @@ WidgetBase {
                 if (g.pDial === "arc") return arcC
                 if (g.pDial === "twin") return twinC
                 if (g.pDial === "step") return stepC
+                if (g.pDial === "path") return pathC
                 return dialC
             // S3u: a bar can wear the vertical ladder artwork (it had no way to be picked since the Bar types merged)
             case "bar": return g.artShape === "vbar" && g.dialSrc === "" ? artShapeC : barAllC          // S3k: every bar shape, lying down or upright
@@ -1282,7 +1367,8 @@ WidgetBase {
         anchors.centerIn: parent
         width: Math.min(parent.width, parent.height); height: width
         z: g.lz("trail")
-        visible: g.pTrail !== "off" && g.roundShape
+        visible: g.pTrail !== "off" && g.roundShape && (g.cl.rl_trail !== true || g.rlLevel > 0)
+        opacity: g.cl.rl_trail === true ? g.rlLevel : 1
         Repeater {
             model: 3
             delegate: Item {
@@ -1325,6 +1411,7 @@ WidgetBase {
         if (isBar) return "bar"
         if (style === "dial") {
             if (pArt.indexOf("step_") === 0 || pDial === "step") return "step"
+            if (pDial === "path" && pArt === "") return "path"
             if (artShape === "wing" || pDial === "wing") return "wing"
             if (artShape === "prog" || artShape === "arcbar" || artShape === "dots") return "semi"
             if (artShape === "hex" || artShape === "vbar") return "line"
@@ -1392,6 +1479,9 @@ WidgetBase {
             else { ux = 1; uy = 0; bx = P[1][0] + (d - l1); by = P[1][1] }
             x = bx - uy * off; y = by + ux * off
             rot = Math.atan2(uy, ux) * 180 / Math.PI
+        } else if (k === "path") {
+            var pq = PS.build(gp, w, h), pa = pq.at(t), side = PS.outside(pq) * (shOuter ? 1 : -1), pd = Math.max(2, Math.min(w, h) * 0.075 * num(cl.gp_w, 1)) * pq.w(t) * (0.5 + (shOuter ? 0.5 : -0.5) * (cl.gp_side === "out" ? 1 : cl.gp_side === "in" ? -1 : 0)) + sz * 1.1 + out
+            x = pa[0] + pa[3] * side * pd; y = pa[1] - pa[2] * side * pd; rot = Math.atan2(pa[3], pa[2]) * 180 / Math.PI
         } else if (k === "line") {
             x = w * (0.1 + 0.8 * t); y = (shOuter ? h * 0.96 : h * 0.96 - sz * 3) - out; rot = 0
         } else {
@@ -1670,7 +1760,7 @@ WidgetBase {
                         var p0 = g.barPt(B, 0, 0.5), p1 = g.barPt(B, 1, 0.5)
                         var gr = c.createLinearGradient(p0[0], p0[1], p1[0], p1[1])
                         gr.addColorStop(0, "" + g.fillAt(0))
-                        for (var si = 0; si < 3; ++si) gr.addColorStop(Math.max(0, Math.min(1, g.swP[si])), "" + g.fillAt(g.swP[si]))
+                        for (var si = 0; si <= 12; ++si) gr.addColorStop(si / 12, "" + g.fillAt(si / 12))
                         gr.addColorStop(1, "" + g.fillAt(1))
                         return gr
                     }
@@ -2477,9 +2567,11 @@ WidgetBase {
                             id: swGrad
                             orientation: Gradient.Horizontal
                             GradientStop { position: 0; color: g.fillAt(0) }
-                            GradientStop { position: g.swP[0]; color: g.fillAt(g.swP[0]) }
-                            GradientStop { position: g.swP[1]; color: g.fillAt(g.swP[1]) }
-                            GradientStop { position: g.swP[2]; color: g.fillAt(g.swP[2]) }
+                            GradientStop { position: 0; color: g.fillAt(0) }
+                            GradientStop { position: 0.25; color: g.fillAt(0.25) }
+                            GradientStop { position: 0.5; color: g.fillAt(0.5) }
+                            GradientStop { position: 0.75; color: g.fillAt(0.75) }
+                            GradientStop { position: 1; color: g.fillAt(1) }
                             GradientStop { position: 1; color: g.fillAt(1) }
                         }
                     }
@@ -2675,6 +2767,9 @@ WidgetBase {
             }
         }
     }
+
+    Component { id: pathC; PathGauge { g: base_ } }
+    readonly property var base_: g
 
     // step: a straight angled path with a flat top (race / bike tachometer); fills along the path
     Component {

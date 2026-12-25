@@ -201,8 +201,12 @@ Item {
 
     // this item's own card colours (Edit > Look > This item's colours): only used while "Colours follow the theme" is off
     readonly property bool ownCard: (cfg.palette || "") !== "" && cfg.cols !== undefined && cfg.cols !== null
-    readonly property color cardFill: ownCard && cfg.cols.card !== undefined ? cfg.cols.card : Theme.card
-    readonly property color cardLine: ownCard && cfg.cols.cardBorder !== undefined ? cfg.cols.cardBorder : Theme.cardBorder
+    // a gauge's colour sweep can take in its card: the outline whole, the fill as a wash
+    readonly property string inkLine: isGauge && contentLoader.item && contentLoader.item.cardLineInk ? contentLoader.item.cardLineInk : ""
+    readonly property string inkFill: isGauge && contentLoader.item && contentLoader.item.cardFillInk ? contentLoader.item.cardFillInk : ""
+    readonly property color cardOwn: ownCard && cfg.cols.card !== undefined ? cfg.cols.card : Theme.card
+    readonly property color cardFill: { if (inkFill === "") return cardOwn; var a = Qt.lighter(inkFill, 1.0), b = cardOwn; return Qt.rgba(b.r * 0.6 + a.r * 0.4, b.g * 0.6 + a.g * 0.4, b.b * 0.6 + a.b * 0.4, Math.max(b.a, 0.5)) }
+    readonly property color cardLine: inkLine !== "" ? inkLine : ownCard && cfg.cols.cardBorder !== undefined ? cfg.cols.cardBorder : Theme.cardBorder
     // the card and the content live in one layer so the edge fade dissolves BOTH into whatever is behind the tile
     Item {
         id: faceLayer

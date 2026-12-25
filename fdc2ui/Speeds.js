@@ -38,6 +38,7 @@ function reads(o, codeReads) {
     if (t === "custom") return codeReads || []
     if (t === "controls") return c.group === "roof" ? ["roof"] : (c.group === "window" ? ["windows"] : [])
     if (["dtc", "shape", "picture", "line", "carplay", "volume", "music", "visual", "clock", "laptimer", "camera", "roof", "saved", ""].indexOf(t || "") >= 0) return []
+    if (c.csw === true && c.cswsrc && c.cswsrc !== t) return [t, c.cswsrc]          // a gauge whose colours follow another reading needs both
     return [t]                                                             // a gauge: its own reading
 }
 // its speed as it comes: "fast" | "medium" | "slow", or "" for an item that needs no reading. veh: the Vehicle object

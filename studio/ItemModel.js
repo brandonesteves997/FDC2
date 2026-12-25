@@ -434,6 +434,7 @@ var styleKeys = ["dial", "bar", "digital", "text", "arc", "segments", "vbar", "s
 var typeList = [
     { n: "Dial", s: "dial", dv: "" }, { n: "Wing", s: "dial", dv: "wing" }, { n: "Open arc", s: "dial", dv: "arc" },
     { n: "Twin arcs", s: "dial", dv: "twin" }, { n: "Angled path", s: "dial", dv: "step" },
+    { n: "Drawn shape", s: "dial", dv: "path" },          // a line of your own (cluster.gp, PathShape.js)
     { n: "Bar", s: "bar", dv: "" },          // S3k: one Bar (its shapes include LED blocks; Upright turns it on its end)
     { n: "Graph", s: "spark", dv: "" }, { n: "Minimal", s: "minimal", dv: "" },
     { n: "Digital", s: "digital", dv: "" }, { n: "Text", s: "text", dv: "" },
@@ -443,6 +444,9 @@ function isBarStyle(o) { return ["bar", "vbar", "segments"].indexOf((o && o.styl
 var barStyles = ["flat", "ramp", "blocks", "line", "slant", "hex", "tube", "tacho", "chev", "dots", "therm", "pointer", "centre", "fins", "pills", "fade", "rail"]
 function barShapeOf(o) { var st = (o && o.style) || "", b = ((o && o.cluster) || {}).barv || "flat"
                          return st === "segments" ? "blocks" : (barStyles.indexOf(b) >= 0 ? b : "flat") }
+// a gauge along a line of your own, and today's shapes that can become one
+function isPath(o) { return !!o && (o.style || "dial") === "dial" && (o.cluster || {}).dialv === "path" && !(o.cluster || {}).art }
+function canShape(o) { return !!o && isGauge(o.type) && !isPath(o) && ["dial", "arc", "bar", "vbar", "segments"].indexOf(o.style || "dial") >= 0 }
 function barUp(o) { return ((o && o.style) || "") === "vbar" || (isBarStyle(o) && ((o.cluster || {}).barup === true)) }
 // the settings for turning the bar upright or lying it down (an older upright bar / segments becomes the Bar)
 function withBarUp(o, up) { var cl = copy(o.cluster || {}), st = o.style || "bar"
@@ -468,12 +472,12 @@ function typeIndex(o) {
     var st = o.style || "dial", cl = o.cluster || {}, i
     if (st === "dial") {
         var ctx = cl.dialv || (cl.art ? artShapeOf(cl.art) : "round")
-        for (i = 0; i < 5; ++i) if (typeList[i].dv === (ctx === "round" ? "" : ctx)) return i
+        for (i = 0; i < typeList.length; ++i) if (typeList[i].s === "dial" && typeList[i].dv === (ctx === "round" ? "" : ctx)) return i
         return 0
     }
     if (st === "arc") return 2
     if (st === "vbar" || st === "segments") st = "bar"          // S3k: older themes' upright bar and segments are the Bar
-    for (i = 5; i < typeList.length; ++i) if (typeList[i].s === st) return i
+    for (i = 0; i < typeList.length; ++i) if (typeList[i].s === st) return i
     return 0
 }
 // settings after choosing gauge type i (artwork belongs to one type, so it is dropped)
@@ -500,7 +504,7 @@ function renderer(o) {
     if (st === "bar" || st === "vbar" || st === "segments") return barShapeOf(o) === "flat" ? "barflat" : "bar"
     return "s_" + st
 }
-function isDialRenderer(r) { return ["dial", "artDial", "artShape", "wing", "arc", "twin", "step"].indexOf(r) >= 0 }
+function isDialRenderer(r) { return ["dial", "artDial", "artShape", "wing", "arc", "twin", "step", "path"].indexOf(r) >= 0 }
 // only the design parts that visibly change the gauge being edited
 function relevant(o, cat) {
     var caps = {
@@ -512,6 +516,7 @@ function relevant(o, cat) {
         arc: ["dialv", "art", "arcv", "glow", "startup", "bg", "texture"],
         twin: ["dialv", "art", "twinv", "glow", "startup", "bg", "texture"],
         step: ["dialv", "art", "glow", "startup", "bg", "texture", "depth"],
+        path: ["dialv", "pathv", "glow", "startup", "bg", "texture", "depth"],
         barflat: ["barv", "barmarks", "bartrack", "depth"],
         bar: ["barv", "depth"],
         s_digital: ["digv"], s_text: ["textv"],
@@ -524,7 +529,7 @@ function relevant(o, cat) {
     // S3g: every other gauge type gets the same effects, each cut to the gauge's own shape (bar, upright bar ...)
     else if (r !== "gforce" && r !== "s_shift") list = list.concat(["glow", "startup", "bg", "texture", "glass", "vignette", "shimmer", "depth"]).filter(function (x, i, a) { return a.indexOf(x) === i })
     if (r === "dial") list.push("trail")
-    if (["dial", "wing", "arc", "twin", "step", "bar", "barflat", "s_arc"].indexOf(r) >= 0) list.push("peak")       // the highest value, held: on every gauge with a scale
+    if (["dial", "wing", "arc", "twin", "step", "path", "bar", "barflat", "s_arc"].indexOf(r) >= 0) list.push("peak")       // the highest value, held: on every gauge with a scale
     if ((isDialRenderer(r) || r === "barflat" || r === "bar" || r === "s_arc") && o.type === "rpm") list.push("shift")
     // only what changes something on this gauge: bare figures have no surface to finish or run scan lines over
     if (cat === "depth" && ["s_digital", "s_text", "s_minimal", "s_spark"].indexOf(r) >= 0) return false
@@ -537,7 +542,7 @@ function relevant(o, cat) {
 function inPieces(o) {
     var c = gaugeComp(o), cl = o.cluster || {}, P = ["blocks", "ticks", "dots", "chev", "hexes", "fins", "pills"]
     if (c === "seg" || c === "arc") return true
-    return P.indexOf(({ wing: cl.wingv, twin: cl.twinv })[c] || "") >= 0 || (c === "step" && ["ticks", "chev", "hexes", "fins", "pills"].indexOf(cl.stepbar || "") >= 0)
+    return P.indexOf(({ wing: cl.wingv, twin: cl.twinv, path: cl.pathv })[c] || "") >= 0 || (c === "step" && ["ticks", "chev", "hexes", "fins", "pills"].indexOf(cl.stepbar || "") >= 0)
 }
 // the standard choice of each part (what you get when nothing is picked)
 // S3e: the angled path's style: how its bar is built
@@ -546,7 +551,7 @@ var stepBars = [ { key: "solid", label: "Solid", family: "" }, { key: "blocks", 
                  { key: "line", label: "Line and marker", family: "" }, { key: "dots", label: "Dots", family: "" }, { key: "chev", label: "Chevrons", family: "" },
                  { key: "dbl", label: "Double line", family: "" }, { key: "outline", label: "Outlined", family: "" }, { key: "hexes", label: "Hexagons", family: "" },
                  { key: "fins", label: "Fins", family: "" }, { key: "pills", label: "Capsules", family: "" }, { key: "fade", label: "Fading band", family: "" }, { key: "rail", label: "Twin rails", family: "" } ]
-var partDefault = { stepbar: "solid", dialf: "full", wingv: "solid", arcv: "solid", twinv: "solid", graphv: "line", minv: "under", dialv: "round", barv: "flat", barmarks: "none", bartrack: "filled", digv: "plain", textv: "plain",
+var partDefault = { pathv: "round", stepbar: "solid", dialf: "full", wingv: "solid", arcv: "solid", twinv: "solid", graphv: "line", minv: "under", dialv: "round", barv: "flat", barmarks: "none", bartrack: "filled", digv: "plain", textv: "plain",
                     gdesign: "rings", needle: "line", scale: "ticks", glow: "off", startup: "off", bg: "plain",
                     texture: "none", depth: "flat", bezel: "none", bglayer: "std", glass: "off", vignette: "off", shimmer: "off",
                     tilt: "off", trail: "off", peak: "off", shift: "off", shiftside: "outer", shiftqty: "many" }
@@ -594,6 +599,7 @@ function bgFitText(o) {
     if (r === "step") n = ["Under the line", "Above the line"]
     else if (r === "wing") n = ["Under the wing", "Above the wing"]
     else if (r === "arc" || r === "twin") n = ["Inside the arc", "Outside the arc"]
+    else if (r === "path") n = ["Inside the shape", "Outside the shape"]
     else if (r === "dial" || r === "artDial") n = ["Inside the rim", "Outside the rim"]
     else n = ["Inside the edge", "Outside the edge"]
     return [{ k: "inside", n: n[0] }, { k: "outside", n: n[1] }, { k: "fill", n: "Whole item" }]
@@ -821,6 +827,7 @@ var gaugeRoles = {
     dial: ["needle", "needleHub", "infill", "dialText", "gaugeLabels", "track"],
     artDial: ["dialText", "gaugeLabels", "artNums"], artShape: ["dialText", "gaugeLabels", "artNums"],
     arc: ["needle", "dialText", "gaugeLabels", "track"], twin: ["needle", "dialText", "gaugeLabels", "track"], step: ["needle", "dialText", "gaugeLabels", "track"],
+    path: ["needle", "needleHub", "infill", "dialText", "gaugeLabels", "track"],
     wing: ["needle", "infill", "dialText", "gaugeLabels", "track"],
     bar: ["infill", "dialText", "gaugeLabels", "track"], barLine: ["needle", "infill", "dialText", "gaugeLabels", "track"],
     barSlant: ["infill", "dialText", "gaugeLabels", "track"], barRamp: ["infill", "dialText", "gaugeLabels", "track"],
@@ -836,7 +843,7 @@ function gaugeComp(o) {
         if (art.indexOf("step_") === 0) return "step"
         if (art.indexOf("_") > 0) return "artShape"
         if (art !== "" && d === "round") return "artDial"
-        return d === "wing" ? "wing" : (d === "arc" ? "arc" : (d === "twin" ? "twin" : (d === "step" ? "step" : "dial")))
+        return d === "wing" ? "wing" : (d === "arc" ? "arc" : (d === "twin" ? "twin" : (d === "step" ? "step" : (d === "path" ? "path" : "dial"))))
     case "vbar": case "segments":
     case "bar": { var b = barShapeOf(o); return b === "slant" ? "barSlant" : (b === "ramp" ? "barRamp" : (b === "line" ? "barLine" : (["blocks", "tacho", "chev", "dots", "fins", "pills"].indexOf(b) >= 0 ? "seg" : (b === "pointer" ? "barLine" : "bar")))) }
     case "text": { var t = cl.textv || "plain"; return t === "caps" ? "textCaps" : (t === "rule" || t === "stripe" || t === "box" ? "textRule" : "text") }
@@ -876,11 +883,12 @@ var otherTexts = {
             carHighbeam: "High beam", carTaillights: "Tail lights", carSignal: "Indicators", carReverse: "Reverse light" },
     lamps: { lampOff: "Unlit lamps" } }
 function gaugeRoleName(r, c) {
-    var arcy = c === "arc" || c === "wing" || c === "step" || c === "twin", bary = c === "bar" || c === "barLine" || c === "barSlant" || c === "barRamp"
+    var arcy = c === "arc" || c === "wing" || c === "step" || c === "twin" || c === "path", bary = c === "bar" || c === "barLine" || c === "barSlant" || c === "barRamp"
     var dig = c === "digital" || c === "digSplit" || c === "digBox" || c === "digGhost"
     switch (r) {
     case "needle": return c === "dial" ? "Needle" : (arcy ? "Arc fill" : (c === "barLine" || c === "minimal" ? "Marker" : (bary ? "Bar fill" : (c === "spark" ? "Graph line" : "Rule"))))
     case "glow": return "Glow"
+    case "rlGlow": return "Glow near the red line"
     case "shLow": return "Shift lights, first"
     case "shMid": return "Shift lights, middle"
     case "shHigh": return "Shift lights, last"
@@ -891,8 +899,8 @@ function gaugeRoleName(r, c) {
     case "pattern": return "Face pattern"
     case "patSky": return "Pattern sky"
     case "patSun": return "Sunset sun"
-    case "needleHub": return "Needle cap"
-    case "infill": return c === "seg" ? "Lit blocks" : (c === "textRule" ? "Rule" : (bary ? "Bar fill" : "Lit marks"))
+    case "needleHub": return c === "path" ? "Head at the value" : "Needle cap"
+    case "infill": return c === "path" ? "Lit scale marks" : c === "seg" ? "Lit blocks" : (c === "textRule" ? "Rule" : (bary ? "Bar fill" : "Lit marks"))
     case "dialText": return dig ? "Digits" : "Big number"
     case "text": return "Text"
     case "gaugeLabels": return isDialRenderer(c) ? "Dial names and numbers" : "Label"
@@ -938,12 +946,13 @@ function colourRoles(o, models) {
         var c = gaugeComp(o), have = gaugeRoles[c] || [], order = ["needle", "needleHub", "infill", "dialText", "text", "gaugeLabels", "artNums", "track"]
         var stepArt = cl.art && cl.art.indexOf("step_") === 0
         if (stepArt) keys.push("artFrom", "artTo")
-        for (var i = 0; i < order.length; ++i) if (have.indexOf(order[i]) >= 0 && !(stepArt && order[i] === "needle")) keys.push(order[i])
+        for (var i = 0; i < order.length; ++i) if (have.indexOf(order[i]) >= 0 && !(c === "path" && order[i] === "needleHub" && (cl.gp_head || "off") === "off") && !(c === "path" && order[i] === "infill" && cl.gp_tick === "off") && !(stepArt && order[i] === "needle")) keys.push(order[i])
         if (cl.glow && cl.glow !== "off" && relevant(o, "glow")) keys.push("glow")        // S3k: the glow's own colour
         if (t === "rpm" && ((cl.shift && cl.shift !== "off") || o.style === "shift")) keys.push("shLow", "shMid", "shHigh", "shFlash")   // S3k
         if (cl.bg && cl.bg !== "plain" && cl.bg !== "picture") keys.push("pattern")      // S3g: every gauge type has patterns
         if (cl.bg === "persp" || cl.bg === "sunset") keys.push("patSky")
         if (cl.bg === "sunset") keys.push("patSun")
+        if (cl.rl_edge === true || cl.rl_tint === true) keys.push("rlGlow")
         keys.push("warningZone", "redZone")
     } else {
         switch (t) {
@@ -987,7 +996,7 @@ function colourGroup(k, type) {
     case "needle": case "needleHub": return "needle"
     case "infill": case "track": case "artFrom": case "artTo": return "fill"
     case "dialText": case "text": case "gaugeLabels": case "artNums": case "dimText": return "text"
-    case "warningZone": case "redZone": return "warn"
+    case "warningZone": case "redZone": case "rlGlow": return "warn"
     case "glow": return "glow"
     case "shLow": case "shMid": case "shHigh": case "shFlash": return "shift"
     case "accent": return type === "volume" || type === "music" ? "fill" : "accent"
@@ -1005,7 +1014,7 @@ function flipLabel(o) {
     var inv = (o.lim || {}).inv === true, r = renderer(o), st = o.style || "dial"
     if (barUp(o)) return inv ? "Fills top to bottom" : "Fills bottom to top"
     if (r === "dial" || r === "artDial") return inv ? "Needle sweeps right to left" : "Needle sweeps left to right"
-    if (["wing", "arc", "twin", "step", "artShape", "s_arc"].indexOf(r) >= 0) return inv ? "Arc grows right to left" : "Arc grows left to right"
+    if (["wing", "arc", "twin", "step", "path", "artShape", "s_arc"].indexOf(r) >= 0) return inv ? "Arc grows right to left" : "Arc grows left to right"
     return inv ? "Fills right to left" : "Fills left to right"
 }
 // the zone an item fills most, as the zone object (for the zone picker), or null
