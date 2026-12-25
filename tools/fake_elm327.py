@@ -2,11 +2,12 @@
 """A pretend car with an ELM327 Wi-Fi OBD adapter, for testing FDC2's OBD reader on a computer.
 
     python3 tools/fake_elm327.py [port]          (default port 35000)
-    E85_OBD_TCP=127.0.0.1:35000 ./build/headunit/e85-headunit
+    FDC2_OBD_TCP=127.0.0.1:35000 ./build/headunit/fdc2-headunit
 
 It answers like a real ELM327 (echo off, no spaces, no headers once FDC2 has set it up) with a car driving
 around: rpm, speed and throttle rise and fall, the engine warms up, and it has two stored fault codes.
 Options: --slow (answers take 120 ms, like a K-line car), --kline (a K-line car: slow, one reading per request),
+--lag=200 (a CAN car that takes this many ms for each answer),
 --no-oil (no oil temperature, like most older cars), --diesel (diesel readings: DPF, rail, EGR, boost target),
 --stats (prints which readings FDC2 asks for, every 5 seconds).
 """
@@ -15,6 +16,7 @@ import math, socket, sys, threading, time
 
 PORT = int(next((a for a in sys.argv[1:] if a.isdigit()), 35000))
 SLOW = "--slow" in sys.argv
+LAG = next((int(a[6:]) for a in sys.argv if a.startswith("--lag=")), 0)
 NO_OIL = "--no-oil" in sys.argv
 KLINE = "--kline" in sys.argv
 DIESEL = "--diesel" in sys.argv
@@ -178,6 +180,8 @@ def serve(conn):
             cmd = line.decode(errors="ignore").strip()
             if not cmd:
                 continue
+            if LAG and not cmd.upper().startswith("AT"):
+                time.sleep(LAG / 1000)
             if SLOW:
                 time.sleep(0.12)
             if cmd.upper().startswith("0100") and time.time() - START < 3:

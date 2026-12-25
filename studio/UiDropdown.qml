@@ -1,7 +1,8 @@
 import QtQuick
 import "UiStyle.js" as S
 
-// A drop-down: shows the current choice; click it to open the list underneath, click a row to pick.
+// A pick list: the shared drop-down row (UiFoldRow) with its name and the current choice; click it to open the list
+// underneath, click a line to pick.
 // options = [{ k, n, c1?, c2? }]  (c1 / c2: optional colour swatches)
 Column {
     id: dd
@@ -14,36 +15,61 @@ Column {
     signal picked(string k)
     width: parent ? parent.width : 280
     spacing: S.sp1
+    // keyboard, as Radix's Select: Space, Enter or an arrow opens it on the current choice; the arrows, Home, End and typing
+    // the first letters move; Space or Enter picks; Esc closes and changes nothing
+    property int at: -1
+    property string typed: ""
+    Timer { id: typedEnd; interval: 700; onTriggered: dd.typed = "" }
+    function openKeys() { open = true; moveTo(options.findIndex(function (o) { return o.k === current })) }
+    function moveTo(i) { at = Math.max(0, Math.min(options.length - 1, i)); lv.positionViewAtIndex(at, ListView.Contain) }
+    // opened with the mouse: typing the first letters works too, and the keyboard goes back to the canvas when it closes
+    property bool byMouse: false
+    function press() {
+        if (open) { open = false; return }
+        byMouse = true; open = true
+        head.key.forceActiveFocus()
+        at = options.findIndex(function (o) { return o.k === current })
+    }
+    onOpenChanged: if (!open) { at = -1; if (byMouse) { byMouse = false; head.key.focus = false } }
     function nameOf(k) { for (var i = 0; i < options.length; ++i) if (options[i].k === k) return options[i]; return null }
 
-    Text { visible: dd.label !== ""; text: dd.label; color: S.text; font.pixelSize: S.fs }
-    Rectangle {
-        width: parent.width; height: S.ctrlH; radius: S.radius
-        color: bm.containsMouse ? S.hover : S.bg; border.color: dd.open ? S.accent : S.line
-        Row {
-            x: 10; anchors.verticalCenter: parent.verticalCenter; spacing: S.sp2
-            Rectangle { visible: dd.nameOf(dd.current) !== null && (dd.nameOf(dd.current).c1 || "") !== ""; width: 14; height: 14; radius: 3
-                        anchors.verticalCenter: parent.verticalCenter; color: dd.nameOf(dd.current) ? (dd.nameOf(dd.current).c1 || "transparent") : "transparent" }
-            Rectangle { visible: dd.nameOf(dd.current) !== null && (dd.nameOf(dd.current).c2 || "") !== ""; width: 14; height: 14; radius: 3
-                        anchors.verticalCenter: parent.verticalCenter; color: dd.nameOf(dd.current) ? (dd.nameOf(dd.current).c2 || "transparent") : "transparent" }
-            Text { text: dd.nameOf(dd.current) ? dd.nameOf(dd.current).n : "Choose…"; color: S.text; font.pixelSize: S.fs
-                   width: dd.width - 48; elide: Text.ElideRight }
+    UiFoldRow {
+        id: head
+        readonly property var now: dd.nameOf(dd.current)
+        label: dd.label !== "" ? dd.label : (now ? now.n : "Choose…"); value: dd.label !== "" ? (now ? now.n : "Choose…") : ""
+        lead: swatches.width > 0 ? swatches.width + S.sp2 : 0
+        role: Accessible.ComboBox; open: dd.open
+        onPressed: byKey ? enterKey() : dd.press()
+        function enterKey() {
+            if (!dd.open) { dd.openKeys(); return }
+            var o = dd.at >= 0 ? dd.options[dd.at] : null
+            dd.open = false
+            if (o && o.k !== dd.current) dd.picked(o.k)
         }
-        Text { anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
-               text: dd.open ? "▴" : "▾"; color: S.dim; font.pixelSize: S.fs }
-        MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; onClicked: dd.open = !dd.open }
-        UiKey {
-            name: dd.label + (dd.nameOf(dd.current) ? ", " + dd.nameOf(dd.current).n : ""); role: Accessible.ComboBox; steps: true
-            onPress: dd.open = !dd.open
-            onStep: (by) => { for (var i = 0; i < dd.options.length; ++i) if (dd.options[i].k === dd.current) break
-                              var j = i >= dd.options.length ? 0 : i - by; if (j >= 0 && j < dd.options.length) dd.picked(dd.options[j].k) }
+        Row { id: swatches; x: 12; anchors.verticalCenter: parent.verticalCenter; spacing: S.sp1
+              Repeater { model: head.now ? [head.now.c1 || "", head.now.c2 || ""].filter(function (c) { return c !== "" }) : []
+                         Rectangle { required property string modelData; width: 14; height: 14; radius: 3; color: modelData } } }
+        UiTip { text: dd.tip; hovered: head.hovered && !dd.open }
+    }
+    Binding { target: head.key; property: "steps"; value: true }
+    Binding { target: head.key; property: "quiet"; value: dd.byMouse }
+    Binding { target: head.key; property: "listOpen"; value: dd.open }
+    Connections {
+        target: head.key
+        function onStep(by, big) { if (!dd.open) dd.openKeys(); else dd.moveTo(dd.at - by * (big ? 8 : 1)) }
+        function onEdge(by) { if (dd.open) dd.moveTo(by < 0 ? 0 : dd.options.length - 1) }
+        function onEscKey() { dd.open = false }
+        function onTyped(t) {
+            dd.typed += t; typedEnd.restart()
+            var i = dd.options.findIndex(function (o) { return ("" + o.n).toLowerCase().indexOf(dd.typed) === 0 })
+            if (i >= 0) { dd.moveTo(i); lv.positionViewAtIndex(i, ListView.Beginning) }
         }
-        UiTip { text: dd.tip; hovered: bm.containsMouse && !dd.open }
+        function onActiveFocusChanged() { if (!head.key.activeFocus && dd.at >= 0) dd.open = false }
     }
     Rectangle {
         visible: dd.open
         width: parent.width; height: Math.min(dd.options.length, dd.maxRows) * 32 + 4; radius: S.radius
-        color: S.panel2; border.color: S.line
+        color: S.panel2; border.color: S.accent
         ListView {
             interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
             UiScrollBar { target: lv }
@@ -53,7 +79,9 @@ Column {
             model: dd.options
             delegate: Rectangle {
                 required property var modelData
-                width: lv.width; height: 32; radius: 4
+                required property int index
+                width: lv.width; height: 32; radius: S.radius
+                border.color: S.white; border.width: index === dd.at ? 2 : 0
                 color: modelData.k === dd.current ? S.accentDim : (rm.containsMouse ? S.hover : "transparent")
                 Row {
                     x: 8; anchors.verticalCenter: parent.verticalCenter; spacing: S.sp2
@@ -61,7 +89,11 @@ Column {
                                 color: parent.parent.modelData.c1 || "transparent" }
                     Rectangle { visible: (parent.parent.modelData.c2 || "") !== ""; width: 14; height: 14; radius: 3; anchors.verticalCenter: parent.verticalCenter
                                 color: parent.parent.modelData.c2 || "transparent" }
-                    Text { text: parent.parent.modelData.n; color: S.text; font.pixelSize: S.fs }
+                    Text { text: parent.parent.modelData.n; color: S.text; font.pixelSize: S.fs; width: lv.width - 48 - x; elide: Text.ElideRight }
+                }
+                Text {                       // not by its colour alone
+                    visible: parent.modelData.k === dd.current
+                    anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; text: "✓"; color: S.text; font.pixelSize: S.fs
                 }
                 MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; onClicked: { dd.open = false; dd.picked(parent.modelData.k) } }
             }

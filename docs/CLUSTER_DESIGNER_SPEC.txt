@@ -1,4 +1,4 @@
-E85 OS - CLUSTER DESIGNER SPEC (agreed with the user 2026-12-08)
+FDC2 OS - CLUSTER DESIGNER SPEC (agreed with the user 2026-12-08)
 ==================================================================
 Goal: build a cluster/gauge look from separate PARTS, browse each part on its own, and mix parts across style FAMILIES.
 Art direction: same feel as the reference photos, ORIGINAL artwork. No brand logos, no traced/copied artwork.

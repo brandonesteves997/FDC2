@@ -4,7 +4,7 @@
 STATE
   Rebuild the source: extract IN ORDER from the user's snapshots folder
   step12, step13, 14, 15, 16, 17, 18b, 18d, 18e, 18f, 18g, 18h, 18i, 18j,
-  18k, 18l, 18m, 18n  (all e85os_*.tar.gz; each holds changed files only).
+  18k, 18l, 18m, 18n  (all fdc2os_*.tar.gz; each holds changed files only).
   Sandbox has NO Qt: never claim anything was compiled. The user builds.
   Last user-confirmed build: 18l ("works perfect"). 18m (menu restyle) and
   18n (below) are NOT yet reported back. Ask for the last 20 lines first.
@@ -77,7 +77,7 @@ UPDATE 00:05: step 18p = info-tile text options (clock, trip info): item JSON "a
 
 == 18q: true transparent edge fade ==
 ShapeCard.alphaMask (white shape, alpha ramp) + shaders/shapemask.frag (qsb via qt_add_shaders, only if Qt6::ShaderTools found;
-defines E85_SHADERS -> Config.shaderMask). WidgetHost.trueMask uses ShaderEffect(content * mask alpha). Fallback = old opaque cover.
+defines FDC2_SHADERS -> Config.shaderMask). WidgetHost.trueMask uses ShaderEffect(content * mask alpha). Fallback = old opaque cover.
 Untested/uncompiled. Buildroot image must enable qt6shadertools (host) for the true mask.
 
 == 18r ==
@@ -91,7 +91,7 @@ Place page: "Fine tune" (page fine: X/Y sliders wDx/wDy, bypass snapping via Lay
 
 == 18v == Main.qml free-stage Repeater now uses count model (Layouts.freeWidgets.length) + index lookup so edits don't recreate every WidgetHost (fixes flashing/stutter). Grid-region repeaters (WidgetRegion.qml) still rebuild on change. Untested.
 
-== 18w == FULL headunit source tree (all of 18n-18v + shader mask now OPT-IN: E85_SHADER_MASK=1). User reports crashes after editing; cause not yet confirmed (need terminal output). Use CLEAN_REBUILD.sh.
+== 18w == FULL headunit source tree (all of 18n-18v + shader mask now OPT-IN: FDC2_SHADER_MASK=1). User reports crashes after editing; cause not yet confirmed (need terminal output). Use CLEAN_REBUILD.sh.
 
 == 18x == swap-side button (swapBtn) in SideMenu header while editing (editingMenu). Full tree tar = 18x.
 
@@ -109,7 +109,7 @@ Place page: "Fine tune" (page fine: X/Y sliders wDx/wDy, bypass snapping via Lay
 
 == 19e == REVERTED 19b-19d per-widget fields (layoutmanager.cpp/InfoText.qml back to 19a; Clock/Trip layout stays in colour editor). Z4 graphic settings now GLOBAL Config (zcar_style, zcar_speed_lines, zcar_lamp_posts, zcar_trees, zcar_kerbs), reached ONLY via Widgets -> Z4 3D car -> 'Z4 GRAPHIC >' (page zgfx in SideMenu). Theme-level car_style/fx_* removed. Untested.
 
-== 19f == ZCarModel.js (new, pragma library): E85 body lofted from 21 stations -> 1188 verts / 3364 segs triangulated mesh + ~74 detail polylines (built once). ZCar.qml uses it: wire = 2 batched strokes + details; cartoon = coarser quads (cel shading, ink halo), FIXED palette (only 'Cartoon car paint' editable, default silver; car_ink no longer editable), fixed cartoon road/scenery colours. Wheels scaled to r=.335. Preview renders were done offline (node + matplotlib), QML itself untested.
+== 19f == ZCarModel.js (new, pragma library): FDC2 body lofted from 21 stations -> 1188 verts / 3364 segs triangulated mesh + ~74 detail polylines (built once). ZCar.qml uses it: wire = 2 batched strokes + details; cartoon = coarser quads (cel shading, ink halo), FIXED palette (only 'Cartoon car paint' editable, default silver; car_ink no longer editable), fixed cartoon road/scenery colours. Wheels scaled to r=.335. Preview renders were done offline (node + matplotlib), QML itself untested.
 
 == 19g == Z4 model scaled to published E85 2.5i specs (auto-data.net): L 4091, W 1781, H 1299, wheelbase 2495, track F1473/R1523, tyre 225/50R16 (r=.316). ZCarModel.mapZ stretches model z to real axle/nose/tail positions (applied in ZCar.W). Only external dimensions are published; surface curves still approximated from photos.
 
@@ -158,15 +158,15 @@ Place page: "Fine tune" (page fine: X/Y sliders wDx/wDy, bypass snapping via Lay
 - SettingsPanel.qml (not instantiated anywhere) still mentions the old darken buttons; harmless.
 
 == 20a (Pi 5 Buildroot pack, step 1 of "build the Pi 5 defconfig") - configured-only, NOT built ==
-File: snapshots/e85os_pi5_pack_20a.tar.gz (extract with tar xzf ... --touch -C ~, then run ~/e85os/scripts/apply_pi5.sh).
+File: snapshots/fdc2os_pi5_pack_20a.tar.gz (extract with tar xzf ... --touch -C ~, then run ~/FDC2-data/scripts/apply_pi5.sh).
 - apply_pi5.sh patches mkconfig.sh (backup mkconfig.sh.before_pi5): for "rpi5" it drops the stock lines we replace,
-  filters softpipe + 1G rootfs out of common.defconfig.frag and appends board/e85os/rpi5.defconfig.frag. qemu path unchanged.
+  filters softpipe + 1G rootfs out of common.defconfig.frag and appends board/fdc2os/rpi5.defconfig.frag. qemu path unchanged.
   Tested only against the step12 mkconfig.sh with a mock Buildroot (generated defconfig looked right); real Buildroot not run.
 - rpi5.defconfig.frag: Mesa V3D (no software GL), DTB overlays installed (stock defconfig leaves them out), own config.txt/cmdline.txt,
   rootfs 768M, host-e2fsprogs, own post-image script.
 - rpi5/config.txt: vc4-kms-v3d, dtparam=spi=on, dtoverlay=mcp2515-can0,oscillator=16000000,interrupt=23 (Waveshare 2-CH CAN HAT, channel 0,
   CS GPIO8 / INT GPIO23), usb_max_current_enable=1. cmdline: root=/dev/mmcblk0p2 ro, console ttyAMA10.
-- SD image = 3 partitions (boot FAT 64M, rootfs ext4, data ext4 256M) so the existing fstab (/dev/mmcblk0p3 -> /data) and S10e85-data work.
+- SD image = 3 partitions (boot FAT 64M, rootfs ext4, data ext4 256M) so the existing fstab (/dev/mmcblk0p3 -> /data) and S10fdc2-data work.
 - Not yet done / to verify on the first real build: option names against Buildroot 2026.02.3 (mkconfig CHECK lines), DTB location in
   BINARIES_DIR (post-image.sh globs *.dtb), kernel/Qt EGLFS on V3D, X1200 UPS (GPIO6/16) handling, PipeWire/BlueZ/GStreamer/v4l (step 2-3).
 - Next steps queued: (2) CarPlay dongle pipeline (LIVI-style, avdec_h264, projection-source layer), (3) camera + audio/Bluetooth packages.
@@ -176,10 +176,10 @@ File: snapshots/e85os_pi5_pack_20a.tar.gz (extract with tar xzf ... --touch -C ~
   (carplay|bluetooth|usb|aux), speed-dependent volume (0-5, +vol per 20 mph), wheel keys on/off, edge strip off|left|right|bottom.
   Settings saved to config.json (audio_* keys, 1 s debounce, via new Config::putMany). Config::value() added.
 - Volume + mute really drive ALSA: `amixer -q sset <audio_control, default Master> N%` (only if amixer exists; none on a PC).
-  Bass/treble/balance/fade/source are stored and passed to optional script /usr/bin/e85-audio-apply (args: vol mute bass treble bal fade src).
+  Bass/treble/balance/fade/source are stored and passed to optional script /usr/bin/fdc2-audio-apply (args: vol mute bass treble bal fade src).
   USB DACs usually have no tone controls, so a real tone/fade chain (PipeWire filter-chain or similar) is still TO DO.
 - I-Bus steering-wheel volume: VehicleState::volumeButton(+1/-1) from MFL(0x50)->RAD(0x68) 0x32 0x11/0x10. The simulator already sends
-  exactly this ("Vol +"/"Vol -" in MFL STEERING WHEEL). NOT verified on a real E85 (E46/E39 telegram).
+  exactly this ("Vol +"/"Vol -" in MFL STEERING WHEEL). NOT verified on a real FDC2 (E46/E39 telegram).
 - QML: VolumeBar.qml (touch level bar), VolumeWidget.qml (widget type "volume": MUTE + bar + SOURCE, flat or upright),
   VolumeStrip.qml (edge strip, z 43, rail opens on touch / wheel key, folds after 3.5 s), side menu SOUND page (root menu):
   Louder / Quieter / Mute, Source, Bass, Treble, Balance, Fade, Speed volume, Wheel keys, Edge strip, Reset tone.

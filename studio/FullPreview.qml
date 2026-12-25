@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Window
-import E85
+import FDC2
 import "UiStyle.js" as S
 import "HelpText.js" as H
 
@@ -60,7 +60,7 @@ Window {
             id: bar
             width: parent.width; height: 40; radius: S.radius
             color: Qt.rgba(0.30, 0.60, 1.0, 0.30)
-            Text { x: 12; anchors.verticalCenter: parent.verticalCenter; text: "☰  Test menu (drag to move)"; color: S.white; font.pixelSize: S.fs; font.bold: true }
+            Text { x: 12; anchors.verticalCenter: parent.verticalCenter; text: "☰  Test menu"; color: S.white; font.pixelSize: S.fs; font.bold: true }
             MouseArea {
                 anchors.fill: parent
                 drag.target: menu; drag.axis: Drag.XAndYAxis
@@ -128,7 +128,7 @@ Window {
                                 { k: "hazard", n: "Hazard" }, { k: "high", n: "Main beam" }, { k: "handbrake", n: "Handbrake" }, { k: "mil", n: "Engine" }]
                         SmallBtn { required property var modelData; label: modelData.n; lit: fp.v[modelData.k] === true; tip: H.tipWith("td_flag", modelData.n); onClicked: Drive.set(modelData.k, !(fp.v[modelData.k] === true)) }
                     }
-                    SmallBtn { label: "CarPlay"; lit: Projection.state !== "idle"; tip: H.tip("td_carplay"); onClicked: Drive.mockCarPlay(Projection.state === "idle") }
+                    SmallBtn { label: "App open"; lit: Projection.state !== "idle"; tip: H.tip("td_carplay"); onClicked: Drive.mockCarPlay(Projection.state === "idle") }
                 }
                 Text { text: "Values"; color: S.dim; font.pixelSize: S.fsHead; font.bold: true }
                 Repeater {
@@ -136,33 +136,21 @@ Window {
                             { k: "coolant", n: "Coolant", lo: -20, hi: 140, d: 0, u: "°C" }, { k: "oil", n: "Oil", lo: -20, hi: 160, d: 0, u: "°C" },
                             { k: "fuel", n: "Fuel", lo: 0, hi: 100, d: 0, u: "%" }, { k: "volt", n: "Battery", lo: 9, hi: 16, d: 1, u: "V" },
                             { k: "boost", n: "Boost", lo: -1, hi: 2.5, d: 2, u: "bar" }, { k: "steer", n: "Steering", lo: -360, hi: 360, d: 0, u: "°" }]
-                    Item {
+                    UiSlider {
                         id: vrow
                         required property var modelData
-                        width: body.width; height: 34
                         readonly property real cur: fp.v[modelData.k] !== undefined ? Number(fp.v[modelData.k]) : modelData.lo
-                        Text { y: 0; text: vrow.modelData.n; color: S.white; font.pixelSize: S.fsSmall }
-                        Text { anchors.right: parent.right; y: 0; text: vrow.cur.toFixed(vrow.modelData.d) + " " + vrow.modelData.u; color: S.dim; font.pixelSize: S.fsSmall }
-                        Item {
-                            id: tr
-                            y: 18; width: parent.width; height: 14
-                            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6; radius: 3; color: Qt.rgba(1, 1, 1, 0.15) }
-                            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width * (vrow.cur - vrow.modelData.lo) / (vrow.modelData.hi - vrow.modelData.lo); height: 6; radius: 3; color: S.accent }
-                            Rectangle { anchors.verticalCenter: parent.verticalCenter; x: parent.width * (vrow.cur - vrow.modelData.lo) / (vrow.modelData.hi - vrow.modelData.lo) - 7
-                                        width: 14; height: 14; radius: 7; color: S.white }
-                            UiTip { text: H.tipWith("td_value", vrow.modelData.n); hovered: vma.containsMouse && !vma.pressed }
-                            MouseArea {
-                                id: vma
-                                hoverEnabled: true
-                                anchors.fill: parent; anchors.margins: -6; preventStealing: true
-                                function at(mx) { return vrow.modelData.lo + Math.max(0, Math.min(1, mx / tr.width)) * (vrow.modelData.hi - vrow.modelData.lo) }
-                                onPressed: (m) => Drive.set(vrow.modelData.k, at(m.x))
-                                // S3g: about 15 times a second while dragging (every mouse move made the preview lag)
-                                Timer { id: setT; interval: 66; property real want: 0; onTriggered: Drive.set(vrow.modelData.k, want) }
-                                onPositionChanged: (m) => { if (!pressed) return; setT.want = at(m.x); if (!setT.running) { Drive.set(vrow.modelData.k, setT.want); setT.start() } }
-                                onReleased: (m) => { setT.stop(); Drive.set(vrow.modelData.k, at(m.x)) }
-                            }
-                        }
+                        width: body.width
+                        from: modelData.lo; to: modelData.hi; stepBy: Math.pow(10, -modelData.d)
+                        label: modelData.n; tip: H.tipWith("td_value", modelData.n)
+                        value: (cur - modelData.lo) / (modelData.hi - modelData.lo)
+                        valueText: cur.toFixed(modelData.d) + (modelData.u !== "" ? " " + modelData.u : "")
+                        // about 15 times a second while dragging (every mouse move made the preview lag)
+                        property real want: 0
+                        Timer { id: setT; interval: 66; onTriggered: Drive.set(vrow.modelData.k, vrow.want) }
+                        function at(f) { return modelData.lo + f * (modelData.hi - modelData.lo) }
+                        onMoved: (f) => { want = at(f); if (!setT.running) { Drive.set(modelData.k, want); setT.start() } }
+                        onReleased: (f) => { setT.stop(); Drive.set(modelData.k, at(f)) }
                     }
                 }
                 SmallBtn { label: "Reset (engine running, parked)"; tip: H.tip("td_reset"); onClicked: { Drive.reset(); Drive.active = true } }
@@ -170,19 +158,5 @@ Window {
         }
     }
 
-    component SmallBtn: Rectangle {
-        id: sb
-        property string label: ""
-        property bool lit: false
-        property string tip: ""
-        signal clicked()
-        // see-through on purpose (it floats over the running screen), but sized and lettered like the kit's buttons
-        height: S.ctrlH; width: sbt.implicitWidth + S.sp4; radius: S.radius
-        color: lit ? S.accent : (sbm.containsMouse ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.10))
-        border.color: Qt.rgba(1, 1, 1, 0.2)
-        Text { id: sbt; anchors.centerIn: parent; text: sb.label; color: sb.lit ? S.bg : S.white; font.pixelSize: S.fs }
-        MouseArea { id: sbm; anchors.fill: parent; hoverEnabled: true; onClicked: sb.clicked() }
-        UiKey { name: sb.label || ""; onPress: sb.clicked() }
-        UiTip { text: sb.tip; hovered: sbm.containsMouse }
-    }
+    component SmallBtn: UiButton { property bool lit: false; active: lit }
 }

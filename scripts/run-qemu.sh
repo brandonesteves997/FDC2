@@ -1,10 +1,10 @@
 #!/bin/bash
 # usage: run-qemu.sh [WIDTHxHEIGHT]  e.g. 1920x720 | 1920x1080 | 2560x1080
 RES=${1:-1920x720}; W=${RES%x*}; H=${RES#*x}
-IMG=$HOME/e85os/out/qemu/images
-DATA=$HOME/e85os/data-qemu.img
-[ -f "$IMG/Image" ] || { echo "No image yet - build first: ~/e85os/scripts/build.sh qemu"; exit 1; }
-[ -f "$DATA" ] || { truncate -s 256M "$DATA" && mkfs.ext4 -q -F -L e85data "$DATA"; }
+IMG=$HOME/FDC2-data/out/qemu/images
+DATA=$HOME/FDC2-data/data-qemu.img
+[ -f "$IMG/Image" ] || { echo "No image yet - build first: ~/FDC2-data/scripts/build.sh qemu"; exit 1; }
+[ -f "$DATA" ] || { truncate -s 256M "$DATA" && mkfs.ext4 -q -F -L fdc2data "$DATA"; }
 CANARGS=(); SERARGS=()
 if ip link show vcan0 >/dev/null 2>&1; then
   CANARGS=(-object can-bus,id=canbus0 -object can-host-socketcan,id=canhost0,if=vcan0,canbus=canbus0 -device kvaser_pci,canbus=canbus0)

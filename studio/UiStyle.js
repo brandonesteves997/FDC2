@@ -27,6 +27,7 @@ var canvasTop = canvas
 var canvasBottom = canvas
 var guide = "#FF2FD0"           // alignment guides on the canvas
 var radius = 6
+var lastTip = 0                 // when a hover tip last closed: the next one then comes at once (UiTip.qml)
 
 // type: three sizes, one step apart you can see
 var fsSmall = 12     // hints, notes, values

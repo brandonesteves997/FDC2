@@ -1,4 +1,4 @@
-FDC2 Studio | NEEDLES | edition 3
+FDC2 Studio | NEEDLES | edition 4
 ======================================
 
 WHAT THIS FOLDER IS
@@ -17,7 +17,7 @@ HOW TO MAKE ONE, STEP BY STEP
 5. Save it in this folder.
 
 HOW TO USE IT
-Select a gauge > Style tab > Pictures > Needle, and pick it. The Studio turns the whole picture about its centre,
+Select a gauge > Style tab > Your own pictures > Needle, and pick it. The Studio turns the whole picture about its centre,
 from 135 degrees left (lowest value) to 135 degrees right (highest).
 
 FOR AN AGENT OR HELPER: EXACT RULES
@@ -28,5 +28,6 @@ FOR AN AGENT OR HELPER: EXACT RULES
   Check        [ ] square  [ ] pivot at the exact centre  [ ] points straight up  [ ] see-through background
 
 GOOD TO KNOW
+- The files already here are starters: use them, change them, or copy one as the start of your own.
 - The needle's colour is your picture's: the theme's needle colour does not change it.
 - The picture is copied into the theme when you use it.

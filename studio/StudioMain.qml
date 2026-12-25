@@ -1,7 +1,9 @@
 import QtQuick
 import QtQuick.Window
-import E85
+import FDC2
 import "ItemModel.js" as M
+import "TiltFit.js" as TiltFit
+import "qrc:/FDC2/Speeds.js" as Speeds
 import "CarList.js" as CL
 import "UiStyle.js" as S
 import "HelpText.js" as H
@@ -37,6 +39,12 @@ Window {
     // S3e: the car the open theme is made for gives the gauges their normal ranges (File > Car)
     // S3e: the car can be picked before a theme is started: with no theme open, it is the car new themes start with
     property string nextCar: "e85-25i"
+    // what a new theme is built for, then the open theme's own; and how near its limit it is (LimitBar)
+    property var nextFor: ({ src: "all", year: 0, speed: "" })
+    readonly property var carNow: { var l = Vehicles.list; return Vehicles.get(carId) }
+    readonly property var madeFor: Studio.madeFor
+    readonly property string obdKind: CL.obdFor(madeFor.speed ? Object.assign({}, carNow, { obd: madeFor.speed }) : carNow, madeFor.year).speed
+    readonly property var themeLoad: Speeds.load(shapes, Vehicle, madeFor.src, obdKind, function (o) { return CodeWidgets.info((o.cluster || {}).wid || "").reads || [] })
     readonly property string carId: Studio.hasDoc ? Studio.vehicleId : nextCar
     function useCar(id) { if (Studio.hasDoc) Studio.setVehicle(id); nextCar = id }
     Binding { target: Vehicles; property: "current"; value: win.carId }
@@ -130,9 +138,9 @@ Window {
         if (itemId !== "") selId = itemId
     }
     // S3: export only after the standards checks have run on the theme as it is now
-    function doExport(path) {
-        if (!Studio.hasDoc) return
-        checkRunner.run(function () { Studio.exportTo(path) })
+    function doExport(path, into) {
+        if (!Studio.hasDoc || path === "") return
+        checkRunner.run(function () { Studio.exportTo(path, into === true) })
     }
 
     // select an item (its settings open on the right)
@@ -143,6 +151,11 @@ Window {
     // add a part from the gallery; cx, cy = where its centre goes (stage fractions), or -1 for its usual place
     function addItem(p, cx, cy) {
         if (!Studio.hasDoc) return
+        if (p.type === "saved") {                           // a saved widget: its own items, all selected
+            var ids = Studio.insertWidget(p.file, cx, cy)
+            if (ids.length > 0) Qt.callLater(function () { win.selId = ids[ids.length - 1]; if (ids.length > 1) win.selIds = ids })
+            return
+        }
         var n = M.newItemProps(p), r = M.defaultRect(n.style === "shift" ? "line" : p.type, win.pxW / win.pxH)     // S3k: the shift light strip starts as a thin strip
         if (p.type === "picture" && p.file) {               // S3g: the picture goes into the theme first
             var pic = Studio.useAsset("picture", p.file, "")
@@ -179,7 +192,7 @@ Window {
     Shortcut { sequences: [StandardKey.Redo]; onActivated: Studio.redo() }
     Shortcut { sequence: "Ctrl+Y"; onActivated: Studio.redo() }
     // S3e: Esc first cancels an R rotation, otherwise closes the selected item
-    Shortcut { sequence: "Esc"; onActivated: { if (overlay.rotKeyOn()) overlay.cancelRotKey(); else if (inspector.ptsOnScreen) inspector.ptsOnScreen = false; else win.selId = "" } }
+    Shortcut { sequence: "Esc"; onActivated: { if (screenMenu.visible) screenMenu.visible = false; else if (overlay.rotKeyOn()) overlay.cancelRotKey(); else if (inspector.ptsOnScreen) inspector.ptsOnScreen = false; else if (inspector.tiltOnScreen) inspector.tiltOnScreen = false; else win.selId = "" } }
     // S3e: item keys (Help > Keyboard). They stay off while a text box has the cursor, so typing is never taken.
     readonly property bool typing: activeFocusItem !== null && activeFocusItem !== undefined && ("cursorPosition" in activeFocusItem)
     readonly property bool itemKeys: Studio.hasDoc && Studio.previewPath === "" && !win.testDrive && !win.typing
@@ -189,7 +202,7 @@ Window {
     Shortcut { sequences: ["Ctrl+D"]; enabled: win.itemKeys && win.selId !== ""; onActivated: { var nid = inspector.duplicateItem(); if (nid !== "") win.selId = nid } }
     Shortcut { sequence: "F"; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.flipItem(false) }
     Shortcut { sequence: "Shift+F"; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.flipItem(true) }
-    Shortcut { sequence: "R"; enabled: win.itemKeys && win.selId !== "" && overlay.drag === null && !inspector.ptsOnScreen; onActivated: overlay.startRotKey() }
+    Shortcut { sequence: "R"; enabled: win.itemKeys && win.selId !== "" && overlay.drag === null && !inspector.ptsOnScreen && !inspector.tiltOnScreen; onActivated: overlay.startRotKey() }
     Shortcut { sequences: [StandardKey.Save]; onActivated: win.doSave("") }
 
     // Save at once, then add a Library preview grabbed from the canvas (if the grab works on this PC).
@@ -310,6 +323,7 @@ Window {
         property string pickB: ""                 // S3e: the pick list: brand, model, engine ("" = not chosen yet)
         property string pickM: ""
         property string pickE: ""
+        property bool carForNew: false            // Add a car was opened from New theme
         property bool picked: false               // the boxes were filled from the list (shows the check note)
         readonly property var carRows: [
             { k: "rpm", n: "RPM", u: "rpm", f: ["min", "max", "danger"] },
@@ -320,12 +334,13 @@ Window {
             { k: "fuel", n: "Fuel", u: "%", f: ["min", "max", "low"] },
             { k: "volt", n: "Battery", u: "V", f: ["min", "max", "low"] },
             { k: "throttle", n: "Throttle", u: "%", f: ["min", "max"] } ]
-        readonly property var carFieldNames: ({ min: "Starts at", max: "Ends at", danger: "Danger from", low: "Warning below" })
+        readonly property var carFieldNames: ({ min: "Starts at", max: "Ends at", danger: "Danger", low: "Low" })
         function editCar(v, asNew) {             // v: a car from Vehicles.list; asNew: start a new car from it
             var d = JSON.parse(JSON.stringify(v))
             panel.carDraft = { id: asNew ? "" : d.id, base: d.id || "", name: asNew ? "" : d.name, engine: asNew ? "" : (d.engine || ""),
                                redline_rpm: d.redline_rpm || 6500, gauges: d.gauges || {} }
-            panel.pickB = ""; panel.pickM = ""; panel.pickE = ""; panel.picked = false
+            panel.pickB = ""; panel.pickM = ""; panel.pickE = ""; panel.picked = false; panel.carForNew = false
+            if (!asNew) { panel.carDraft.brand = d.brand || ""; panel.carDraft.model = d.model || ""; panel.carDraft.year = d.year || 0; panel.carDraft.obd = d.obd || ""; panel.carDraft.fuel = d.fuel || "" }
             Vehicles.reload()
             go("editcar")
         }
@@ -338,8 +353,8 @@ Window {
         }
         function setCar1(k, v) { var d = JSON.parse(JSON.stringify(panel.carDraft)); d[k] = v; panel.carDraft = d }
         readonly property var titles: ({ root: "Theme", library: "Library", old: "Old themes", screen: "Screen",
-                                         newprofile: "New screen profile", car: "Car", editcar: "Car details", details: "Theme details", folder: "Themes and parts folder",
-                                         saveas: "Save", usb: "Export to USB", libitem: "Theme file", newtheme: "New theme" })
+                                         newprofile: "New screen profile", car: "Car", madefor: "Built for", editcar: "Car details", details: "Theme details", folder: "Themes and parts folder",
+                                         saveas: "Save", usb: "Export", libitem: "Theme file", newtheme: "New theme" })
         // opening something else while there are unsaved changes needs a second tap
         function guarded(key, action) {
             if (!Studio.dirty || armed === key) { armed = ""; action(); return }
@@ -382,7 +397,7 @@ Window {
             Text {
                 anchors.left: parent.left; anchors.leftMargin: panel.stack.length > 1 ? 92 : 14
                 anchors.verticalCenter: parent.verticalCenter
-                text: panel.titles[panel.page] || ""; color: cText; font.pixelSize: S.fsLarge; font.bold: true
+                text: panel.titles[panel.page] || ""; color: cText; font.pixelSize: S.fsLarge; width: panel.width - 100; elide: Text.ElideRight; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.bold: true
             }
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: cLine }
         }
@@ -400,22 +415,24 @@ Window {
 
             Column {
                 id: pageCol
-                width: parent.width
+                width: parent.width; topPadding: S.sp2
                 spacing: 2
 
                 // ---------------- root
                 Column {
                     width: parent.width; spacing: 2
                     visible: panel.page === "root"
-                    MenuRow { tip: H.tip("newtheme"); label: "New theme"; hint: "Choose the screen and starting colours"; accent: true; arrow: true; onClicked: panel.go("newtheme") }
+                    MenuRow { tip: H.tip("newtheme"); label: "New theme"; hint: "Choose the screen, the car and the colours"; accent: true; arrow: true; onClicked: panel.go("newtheme") }
                     MenuRow { tip: H.tip("library"); label: "Library"; hint: Studio.library.length + " saved theme" + (Studio.library.length === 1 ? "" : "s"); arrow: true; onClicked: panel.go("library") }
                     MenuRow { tip: H.tip("screen"); label: "Screen"; hint: (prof.name || "-") + ", " + pxW + " x " + pxH; arrow: true; onClicked: panel.go("screen") }
                     MenuRow { tip: H.tip("car"); label: "Car"; hint: win.carName + (Studio.hasDoc ? "" : ", for new themes"); arrow: true; onClicked: panel.go("car") }
+                    MenuRow { tip: H.tip("madefor"); label: "Built for"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("madefor")
+                              hint: !Studio.hasDoc ? "No theme open" : win.madeFor.src === "obd" ? "OBD" : win.madeFor.src === "can" ? "CAN bus" : "All" }
                     MenuRow { tip: H.tip("partsfolder"); label: "Themes and parts folder"; hint: Studio.libraryRoot; arrow: true; onClicked: panel.go("folder") }
                     MenuRow { tip: H.tip("details"); label: "Theme details"; hint: Studio.hasDoc ? Studio.docName + (Studio.docAuthor !== "" ? ", " + Studio.docAuthor : "") : "No theme open"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("details") }
                     MenuRow { tip: H.tip("save"); label: "Save"; hint: !Studio.hasDoc ? "No theme open" : (Studio.dirty ? "Unsaved changes" : "Saved"); enabled: Studio.hasDoc; onClicked: win.doSave("") }
                     MenuRow { tip: H.tip("saveas"); label: "Save as"; hint: "Save a copy under a new name"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("saveas") }
-                    MenuRow { tip: H.tip("export"); label: "Export to USB"; hint: "Copy this theme to E85/themes on a stick"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("usb") }
+                    MenuRow { tip: H.tip("export"); label: "Export"; hint: "To your phone, a USB stick or any folder"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("usb") }
                     MenuRow { tip: H.tip("autosave"); visible: Studio.autosaveTime !== ""; label: "Restore unsaved work"; hint: "Autosaved " + Studio.autosaveTime; accent: true
                               onClicked: panel.guarded("restore", function() { Studio.restoreAutosave() }) }
                     MenuRow { tip: H.tip("autosave"); visible: Studio.autosaveTime !== ""; label: panel.armed === "discard" ? "Tap again to throw it away" : "Throw away unsaved work"; hint: "Deletes the autosave copy"
@@ -426,19 +443,23 @@ Window {
                 Column {
                     width: parent.width; spacing: 2
                     visible: panel.page === "library"
+                    MenuRow { visible: Studio.canBrowse; tip: H.tip("library"); label: "Add a theme file…"; hint: "Pick one from your PC: it joins the Library"; accent: true
+                              onClicked: { var f = Studio.browseTheme(); if (f !== "") Studio.previewFile(f) } }
                     Repeater {
                         model: panel.page === "library" ? Studio.library : []
                         MenuRow { tip: H.tip("library");
                             label: modelData.name
                             hint: modelData.problem !== "" ? modelData.problem
-                                  : "Made for " + modelData.designedFor + ", " + modelData.modified
+                                  : lit ? "Showing now. Click again to open it, copy it, rename it or delete it"
+                                  : modelData.designedFor + "\nSaved " + modelData.modified
                             marked: modelData.file === Studio.docPath
                             warn: modelData.problem !== ""
                             arrow: modelData.file !== Studio.docPath
                             lit: modelData.file !== Studio.docPath && modelData.file === Studio.previewPath
-                            // one click: preview it on the canvas only. Double click: its page (Open, Duplicate, Rename, Delete)
-                            onClicked: { panel.libSel = modelData; if (modelData.file !== Studio.docPath) Studio.previewFile(modelData.file); else Studio.endFilePreview() }
-                            onDoubleClicked: { panel.libSel = modelData; if (modelData.file !== Studio.docPath) Studio.previewFile(modelData.file); panel.go("libitem") }
+                            // the first click previews it on the canvas; a click on the one showing: its page (Open, Duplicate, Rename, Delete)
+                            onClicked: { if (lit || marked) { panel.libSel = modelData; if (panel.page === "library") panel.go("libitem"); return }
+                                         panel.libSel = modelData; if (modelData.file !== Studio.docPath) Studio.previewFile(modelData.file); else Studio.endFilePreview() }
+                            onDoubleClicked: { panel.libSel = modelData; if (modelData.file !== Studio.docPath) Studio.previewFile(modelData.file); if (panel.page === "library") panel.go("libitem") }
                         }
                     }
                     InfoText { visible: Studio.library.length === 0; text: "No saved themes yet. Start one with New theme (one step back)." }
@@ -510,9 +531,18 @@ Window {
                     // S3e: the car, chosen before starting (File > Car adds or changes cars)
                     UiDropdown { tip: H.tip("car");
                         label: "Car"
-                        options: panel.page === "newtheme" ? Vehicles.list.map(function (v) { return { k: v.id, n: v.name } }) : []
+                        options: panel.page === "newtheme" ? Vehicles.list.map(function (v) { return { k: v.id, n: v.name } }).concat([{ k: "+", n: "+ Add a car" }]) : []
                         current: win.nextCar
-                        onPicked: (k) => win.nextCar = k
+                        onPicked: (k) => {
+                            if (k !== "+") { win.nextCar = k; win.nextFor = { src: win.nextFor.src, year: 0, speed: "" }; return }
+                            var v = Vehicles.get(win.nextCar)
+                            panel.editCar(v.id ? v : Vehicles.list[0], true); panel.carForNew = true       // back here afterwards, with it picked
+                        }
+                    }
+                    MadeFor {
+                        car: { var l = Vehicles.list; return Vehicles.get(win.nextCar) }
+                        src: win.nextFor.src; year: win.nextFor.year; speed: win.nextFor.speed
+                        onPicked: (a, y, sp) => win.nextFor = { src: a, year: y, speed: sp }
                     }
                     UiDropdown { tip: H.tip("newtheme");
                         label: "Starting colours"
@@ -530,9 +560,9 @@ Window {
                         width: parent.width
                         label: panel.armed === "new" ? "Tap again to start anyway" : "Create"
                         hint: panel.armed === "new" ? "Your unsaved changes to " + Studio.docName + " are lost" : "You name it when you save it"
-                        warn: panel.armed === "new"; accent: true
+                        inset: 0; warn: panel.armed === "new"; accent: true
                         enabled: nt.w >= 320 && nt.h >= 200 && nt.diag >= 3
-                        onClicked: panel.guarded("new", function() { Studio.newTheme(nt.diag, nt.w, nt.h, nt.colours, win.nextCar); panel.home(); win.tab = "parts" })
+                        onClicked: panel.guarded("new", function() { Studio.newTheme(nt.diag, nt.w, nt.h, nt.colours, win.nextCar, win.nextFor.src, win.nextFor.year, win.nextFor.speed); panel.home(); win.tab = "parts" })
                     }
                 }
 
@@ -600,7 +630,7 @@ Window {
                             // the car in use can be changed (a built-in car is copied into a new one) or, if you made it, deleted
                             Flow {
                                 visible: modelData.id === win.carId
-                                x: 20; width: parent.width - 40; spacing: S.sp2; bottomPadding: S.sp2
+                                x: 12; width: parent.width - 24; spacing: S.sp2; bottomPadding: S.sp2
                                 UiButton { label: modelData.custom ? "Change" : "Change a copy"; tip: H.tip("caredit")
                                            onClicked: panel.editCar(modelData, !modelData.custom) }
                                 UiButton { visible: modelData.custom; danger: true; tip: H.tip("caredit")
@@ -626,6 +656,8 @@ Window {
                     Item { width: 1; height: 6 }
                     InfoText { text: "Themes and parts are read from this folder, nothing is built in. Put a file in the right folder and it can be used: themes, colour palettes, faces, needles, rings, patterns, pictures and shapes. Each folder has a README on making your own." }
                     Field { id: folderField; label: "Folder"; tip: H.tip("partsfolder"); text: Studio.libraryRoot; onDone: {} }
+                    MenuRow { visible: Studio.canBrowse; tip: H.tip("partsfolder"); label: "Browse…"; hint: "Pick the folder in your files"
+                              onClicked: { var f = Studio.browseFolder("Themes and parts folder", Studio.libraryRoot); if (f !== "") folderField.text = f } }
                     MenuRow { tip: H.tip("partsfolder"); label: "Use this folder"; hint: "Makes any folders that are missing, with their READMEs"; accent: true
                               onClicked: Studio.setLibraryRoot(folderField.text) }
                     MenuRow { tip: H.tip("partsfolder"); label: "Look again"; hint: "After adding or removing files in the folder"
@@ -633,7 +665,8 @@ Window {
                     Repeater {
                         model: panel.page === "folder" ? ["themes", "faces", "needles", "rings", "patterns", "pictures", "shapes"] : []
                         InfoText { required property string modelData
-                                   text: modelData + ":  " + (modelData === "themes" ? Studio.library.length : (modelData === "shapes" ? Studio.customShapes.length : (Studio.assets[modelData] || []).length)) + " file(s)" }
+                                   readonly property int n: modelData === "themes" ? Studio.library.length : (modelData === "shapes" ? Studio.customShapes.length : (Studio.assets[modelData] || []).length)
+                                   text: modelData.charAt(0).toUpperCase() + modelData.slice(1) + ": " + (n === 0 ? "none yet" : n + (n === 1 ? " file" : " files")) }
                     }
                 }
 
@@ -645,7 +678,7 @@ Window {
                     // S3e: fill the boxes from the pick list: brand, then model, then engine (or type it in)
                     InfoText { text: "Pick the car from the list to fill the boxes below, or type them in." }
                     Column {
-                        x: 20; width: parent.width - 40; spacing: S.sp2
+                        x: 12; width: parent.width - 24; spacing: S.sp2
                         UiDropdown { tip: H.tip("carlist"); label: "Brand"
                             options: panel.page === "editcar" ? CL.brandOptions() : []
                             current: panel.pickB
@@ -656,7 +689,7 @@ Window {
                             current: panel.pickM
                             onPicked: (k) => {
                                 panel.pickM = k; panel.pickE = ""
-                                if (k === CL.NOT) panel.setCar1("name", panel.pickB + " ")
+                                if (k === CL.NOT) { panel.setCar1("name", panel.pickB + " "); panel.setCar1("model", "") }
                             } }
                         UiDropdown { tip: H.tip("carlist"); label: "Engine"
                             visible: panel.pickM !== "" && panel.pickM !== CL.NOT
@@ -667,17 +700,31 @@ Window {
                                 var c = CL.carFor(panel.pickB, panel.pickM, k)
                                 if (c) {
                                     var d = JSON.parse(JSON.stringify(panel.carDraft))
-                                    d.name = c.name; d.engine = c.engine; d.redline_rpm = c.redline_rpm; d.gauges = c.gauges
+                                    d.name = c.name; d.brand = c.brand; d.model = c.model; d.engine = c.engine; d.redline_rpm = c.redline_rpm; d.gauges = c.gauges; d.fuel = c.fuel; d.obd = ""; d.checked = c.checked
                                     panel.carDraft = d; panel.picked = true
                                 } else panel.setCar1("name", panel.pickB + " " + panel.pickM + " ")
                             } }
                     }
                     InfoText { visible: panel.picked; color: win.cWarn
-                               text: "Filled from the list. The redline is the usual figure for that engine: check it against your own rev counter, and change any box that is different on your car." }
+                               text: "Filled from the list. " + (panel.carDraft && panel.carDraft.checked ? "The redline is a published figure for this engine." : "The redline is only typical for this kind of engine: check it against your own rev counter.") + " Change any box that is different on your car." }
                     Field { label: "Car name"; placeholder: "For example BMW Z4 E85 3.0i"; tip: H.tip("caradd")
                             text: panel.carDraft ? panel.carDraft.name : ""; onDone: panel.setCar1("name", text) }
                     Field { label: "Engine (optional)"; placeholder: "For example M54B30"; tip: H.tip("caradd")
                             text: panel.carDraft ? panel.carDraft.engine : ""; onDone: panel.setCar1("engine", text) }
+                    Column {                                    // the list and the year say how quick its OBD is; it can be changed
+                        id: cy
+                        x: 12; width: parent.width - 24; spacing: S.sp2
+                        readonly property var o: CL.obdFor(panel.carDraft, 0)
+                        UiDropdown { tip: H.tip("obdspeed"); label: "Year"
+                            options: panel.page === "editcar" && panel.carDraft ? CL.yearOptions(panel.carDraft.brand || "", panel.carDraft.model || "") : []
+                            current: cy.o.year > 0 ? "" + cy.o.year : ""
+                            onPicked: (k) => { panel.setCar1("obd", ""); panel.setCar1("year", Number(k)) } }
+                        UiChoice { visible: cy.o.year > 0; label: "OBD speed"; info: CL.SPEED_INFO
+                            options: CL.SPEED_OPTIONS
+                            current: cy.o.speed; onPicked: (k) => panel.setCar1("obd", k) }
+                        Text { visible: cy.o.year > 0; width: parent.width; wrapMode: Text.WordWrap; color: S.dim; font.pixelSize: S.fsSmall; text: CL.obdNote(cy.o) }
+                        Text { visible: cy.o.early; width: parent.width; wrapMode: Text.WordWrap; color: S.warn; font.pixelSize: S.fsSmall; text: CL.EARLY }
+                    }
                     Field { label: "Redline (rpm)"; numeric: true; tip: H.tip("caradd")
                             text: panel.carDraft ? "" + panel.carDraft.redline_rpm : ""; onDone: panel.setCar1("redline_rpm", parseInt(text) || 0) }
                     InfoText { text: "Gauge ranges: where each scale starts and ends, and where its danger or warning starts. Leave a box empty for none." }
@@ -711,10 +758,25 @@ Window {
                             if (win.activeFocusItem) win.activeFocusItem.focus = false        // keep a box still being typed in
                             Qt.callLater(function () {
                                 var id = Vehicles.saveCustom(panel.carDraft)
-                                if (id !== "") { win.useCar(id); panel.back() }
+                                if (id === "") return
+                                if (panel.carForNew) { win.nextCar = id; win.nextFor = { src: win.nextFor.src, year: 0, speed: "" } } else win.useCar(id)
+                                panel.back()
                             })
                         }
                     }
+                }
+
+                // ---------------- what the open theme is built for
+                Column {
+                    width: parent.width; spacing: S.sp3
+                    visible: panel.page === "madefor"
+                    Item { width: 1; height: 4 }
+                    MadeFor {
+                        x: 12; width: parent.width - 24
+                        car: win.carNow; src: win.madeFor.src; year: win.madeFor.year; speed: win.madeFor.speed
+                        onPicked: (a, y, sp) => Studio.setMadeFor(a, y, sp)
+                    }
+                    InfoText { visible: win.madeFor.src === "all"; text: "All works with any car data and gives no warnings. The bar at the bottom right still shows how full the theme is." }
                 }
 
                 // ---------------- details
@@ -736,6 +798,8 @@ Window {
                     MenuRow { tip: H.tip("saveas"); label: "Save"; accent: true; enabled: saName.text.trim() !== ""
                               onClicked: { win.doSave(saName.text.trim()); panel.home() } }
                     InfoText { text: Studio.docPath === "" ? "It goes into the Library under this name." : "The original file stays as it is." }
+                    MenuRow { visible: Studio.canBrowse; tip: H.tip("saveas"); label: "Save a copy somewhere else…"; hint: "Pick the folder and name; the Library is not changed"
+                              onClicked: { if (Studio.saveCopyTo()) panel.home() } }
                 }
 
                 // ---------------- export to USB
@@ -743,17 +807,21 @@ Window {
                     width: parent.width; spacing: 2
                     visible: panel.page === "usb"
                     InfoText { visible: Studio.dirty || Studio.docPath === ""; text: "Save the theme first."; color: win.cWarn }
+                    MenuRow { visible: Studio.canBrowse; tip: H.tip("export"); accent: true; enabled: !Studio.dirty && Studio.docPath !== "" && !checkRunner.busy
+                              label: checkRunner.busy ? "Checking the theme…" : "Choose a folder…"; hint: "Opens your files: a phone plugged in, Downloads, anywhere"
+                              onClicked: win.doExport(Studio.browseFolder("Export " + Studio.docName + " to"), true) }
+                    SectionHead { text: "USB sticks" }
                     Repeater {
                         model: panel.page === "usb" ? Studio.usbTargets : []
-                        MenuRow { tip: H.tip("export"); label: modelData.label; hint: "Checks the theme, then writes E85/themes/ here"; onClicked: win.doExport(modelData.path) }
+                        MenuRow { tip: H.tip("export"); label: modelData.label; hint: "Goes into FDC2/themes on it"; onClicked: win.doExport(modelData.path) }
                     }
-                    SectionHead { text: "Or another folder" }
-                    Field { id: usbPath; label: "Folder"; placeholder: "/mnt/e" }
-                    MenuRow { tip: H.tip("export"); label: checkRunner.busy ? "Checking the theme…" : "Export to this folder"; accent: true; onClicked: win.doExport(usbPath.text) }
+                    InfoText { visible: Studio.usbTargets.length === 0; text: "No stick plugged in. Plug one in, then press Back and open Export again." }
+                    Field { visible: !Studio.canBrowse; id: usbPath; label: "Folder"; placeholder: "/mnt/e" }
+                    MenuRow { tip: H.tip("export"); visible: !Studio.canBrowse; label: checkRunner.busy ? "Checking the theme…" : "Export to this folder"; accent: true; onClicked: win.doExport(usbPath.text, true) }
                     InfoText { text: Studio.themeMode === "cluster"
                                         ? "Before it is written, the theme goes through the standards checks (day and night). A Cluster mode theme with anything to fix is refused; the list is in Test Drive > Checks."
                                         : "The standards checks run first (day and night) as advice. Head unit themes export however you like; anything flagged is listed in Test Drive > Checks." }
-                    InfoText { text: "In the car: Themes > Library > Import from storage." }
+                    InfoText { text: "In the car: Menu > Themes > Import from storage." }
                 }
             }
         }
@@ -765,6 +833,8 @@ Window {
         visible: win.tab === "parts" && Studio.hasDoc && win.leftOpen
         x: 0; y: panel.y + tabRow.height
         width: panel.width - 1; height: panel.height - tabRow.height
+        screenAspect: win.pxW / Math.max(1, win.pxH)
+        madeFor: win.madeFor.src
         gaugeSelected: { var o = win.shapeById(win.selId); return o !== null && M.isGauge(o.type) }
         onAddPart: (p) => win.addItem(p, -1, -1)
         onApplyDesign: (k) => win.applyDesign(k)
@@ -797,9 +867,17 @@ Window {
         item: win.shapeById(win.selId)
         screenAspect: win.pxW / win.pxH
         // the item area in mm: the screen's width and height less the head unit's edge margins
+        stageRatio: canvasScreen.freeW / Math.max(1, canvasScreen.freeH)
         stageMmW: (prof.width_mm || 344) * canvasScreen.freeW / win.pxW
         stageMmH: (prof.height_mm || 98) * overlay.sh / Math.max(1, win.pxH * canvasArea.k)
         nightView: Studio.nightView
+        selCount: win.selIds.length
+        onSaveWidget: (name) => {
+            var ids = win.selIds.length > 0 ? win.selIds.slice() : [win.selId], tmp = Studio.previewTempFile() + ".widget.png", s = canvasScreen
+            var st = [s.freeX / win.pxW, s.freeY / win.pxH, s.freeW / win.pxW, s.freeH / win.pxH]
+            if (!s.grabToImage(function (r) { r.saveToFile(tmp); Studio.saveWidget(name, ids, tmp, st) }, Qt.size(1920, Math.max(1, Math.round(1920 * win.pxH / win.pxW)))))
+                Studio.saveWidget(name, ids, "", st)
+        }
         onRemoved: win.selId = ""
         onClosed: win.selId = ""
         Rectangle { width: 1; height: parent.height; color: cLine }
@@ -978,6 +1056,7 @@ Window {
                     layer.smooth: true
                     allowEditor: false
                     previewOnly: true
+                    fitToScreen: false         // the canvas has the theme's own shape
                     showMenu: false             // S2: the Edit panel on the left is the editor
                     enabled: false              // taps go to the editing overlay below, not to the car screen
                 }
@@ -1355,7 +1434,7 @@ Window {
                     // hover outline
                     Rectangle {
                         readonly property var b: overlay.hoverId !== "" && overlay.hoverId !== win.selId ? overlay.boxOf(overlay.hoverId) : null
-                        visible: b !== null
+                        visible: b !== null && !tiltLayer.on
                         x: b ? overlay.sx + b.x * overlay.sw : 0; y: b ? overlay.sy + b.y * overlay.sh : 0
                         width: b ? b.w * overlay.sw : 0; height: b ? b.h * overlay.sh : 0
                         rotation: overlay.hoverId !== "" ? overlay.rotOf(overlay.hoverId) : 0
@@ -1411,7 +1490,7 @@ Window {
                         id: selBox
                         readonly property var b: { var x = overlay.liveMulti; return overlay.selBoxNow() }
                         readonly property bool below: b !== null && overlay.rotBelow(b)
-                        visible: b !== null
+                        visible: b !== null && !tiltLayer.on
                         x: b ? overlay.sx + b.x * overlay.sw : 0; y: b ? overlay.sy + b.y * overlay.sh : 0
                         width: b ? b.w * overlay.sw : 0; height: b ? b.h * overlay.sh : 0
                         rotation: overlay.selRotNow()
@@ -1606,6 +1685,117 @@ Window {
                                    text: "Editing the shape on screen: drag a dot. Done editing on screen (Card tab) or Esc to finish." }
                         }
                     }
+                    // ---- 3D tilt > Match lines on screen: a pin with two lines, laid over what is drawn in the picture ----
+                    Item {
+                        id: tiltLayer
+                        anchors.fill: parent
+                        z: 50
+                        readonly property bool on: inspector.tiltOnScreen && inspector.tiltPins !== null && win.selId !== "" && inspector.item !== null
+                        visible: on
+                        onOnChanged: if (on) Qt.callLater(function () { var d = tiltDots.itemAt(3); if (d) d.forceActiveFocus() })     // the arrows move the pin straight away
+                        readonly property var q: on ? inspector.tiltPins : null
+                        readonly property var fit: inspector.tiltFit
+                        // the corner across: where it was put, or where the match says it is
+                        readonly property var across: !on || !q ? [0, 0] : q.d ? q.d : (fit ? fit.d : [q.a[0] + q.b[0] - q.p[0], q.a[1] + q.b[1] - q.p[1]])
+                        function px(c) { return !c ? { x: 0, y: 0 } : { x: overlay.sx + c[0] * overlay.sh, y: overlay.sy + c[1] * overlay.sh } }
+                        function where(k) { return !q ? null : k === "d" ? across : q[k] }
+                        function shift(k, dx, dy) {              // canvas pixels; k "all": the whole shape
+                            var n = { p: q.p.slice(), a: q.a.slice(), b: q.b.slice(), d: q.d ? q.d.slice() : null }, W = overlay.sw / overlay.sh
+                            if (k === "d" || (k === "p" && !q.d)) n.d = across.slice()        // the pin alone moves: the corner across stays where it is
+                            var ks = k === "all" ? ["p", "a", "b", "d"] : [k], mx = dx / overlay.sh, my = dy / overlay.sh
+                            // a dot can go a little past the screen, no further, so it can always be picked up again
+                            ks.forEach(function (i) { if (!n[i]) return
+                                                      mx = Math.max(-0.02 - n[i][0], Math.min(W + 0.02 - n[i][0], mx)); my = Math.max(-0.02 - n[i][1], Math.min(1.02 - n[i][1], my)) })
+                            ks.forEach(function (i) { if (n[i]) { n[i][0] += mx; n[i][1] += my } })
+                            inspector.tiltPins = n
+                        }
+                        MouseArea { id: tiltAll; anchors.fill: parent; acceptedButtons: Qt.AllButtons; hoverEnabled: true       // the canvas stays still
+                                    property real lx: 0
+                                    property real ly: 0
+                                    property bool held: false
+                                    property bool went: false
+                                    // inside the four corners (not on a dot): the whole shape moves
+                                    function inside(x, y) {
+                                        if (!tiltLayer.q) return false
+                                        var c = ["p", "a", "d", "b"].map(function (k) { return tiltLayer.px(tiltLayer.where(k)) }), odd = false
+                                        for (var i = 0, j = 3; i < 4; j = i++)
+                                            if ((c[i].y > y) !== (c[j].y > y) && x < (c[j].x - c[i].x) * (y - c[i].y) / (c[j].y - c[i].y) + c[i].x) odd = !odd
+                                        return odd
+                                    }
+                                    cursorShape: held || inside(mouseX, mouseY) ? Qt.SizeAllCursor : Qt.ArrowCursor
+                                    onPressed: (m) => { held = m.button === Qt.LeftButton && inside(m.x, m.y); went = false; lx = m.x; ly = m.y }
+                                    onPositionChanged: (m) => { if (!held) return
+                                                                tiltLayer.shift("all", m.x - lx, m.y - ly); lx = m.x; ly = m.y; went = true }
+                                    onReleased: { if (held && went) inspector.tiltApply(); held = false }
+                                    onWheel: (w) => { var p = mapToItem(canvasFlick, w.x, w.y); canvasArea.zoomAt(p.x, p.y, w.angleDelta.y > 0 ? 1.15 : 1 / 1.15) } }
+                        Canvas {
+                            anchors.fill: parent
+                            property var key: [tiltLayer.q, tiltLayer.fit, overlay.sw, overlay.sh, overlay.sx, overlay.sy, inspector.tiltPlace, tiltLayer.on]
+                            onKeyChanged: requestPaint()
+                            onPaint: {
+                                var g = getContext("2d"); g.reset()
+                                if (!tiltLayer.on || !tiltLayer.q) return
+                                var q = tiltLayer.q, f = tiltLayer.fit, i
+                                function line(a, b, col, w) {
+                                    var s = tiltLayer.px(a), e = tiltLayer.px(b)
+                                    g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(e.x, e.y)
+                                    if (w > 1.5) { g.strokeStyle = S.bg; g.lineWidth = w + 2; g.stroke() }
+                                    g.strokeStyle = col; g.lineWidth = w; g.stroke()
+                                }
+                                function dashes(a, b) {
+                                    var s = tiltLayer.px(a), e = tiltLayer.px(b), n = Math.max(1, Math.round(Math.hypot(e.x - s.x, e.y - s.y) / 10))
+                                    for (var j = 0; j < n; ++j) line([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n],
+                                                                     [a[0] + (b[0] - a[0]) * (j + 0.55) / n, a[1] + (b[1] - a[1]) * (j + 0.55) / n], S.accent, 2)
+                                }
+                                if (f) {                       // the flat grid the match sees, lying on the picture
+                                    var R = Math.PI / 180
+                                    var at = function (x, y) { return TiltFit.at(f.cx, f.cy, f.w, f.h, f.rot * R, f.lr * R, f.ud * R, x, y) }
+                                    for (i = -1; i < 1.01; i += 0.5) { line(at(i, -1), at(i, 1), S.accentHi, 1); line(at(-1, i), at(1, i), S.accentHi, 1) }
+                                }
+                                dashes(q.a, tiltLayer.across); dashes(q.b, tiltLayer.across)
+                                line(q.p, q.a, S.accent, 3); line(q.p, q.b, S.accent, 3)
+                            }
+                        }
+                        Repeater {
+                            id: tiltDots
+                            model: tiltLayer.on ? [{ k: "a", n: "End of the first line" }, { k: "b", n: "End of the second line" }, { k: "d", n: "Last corner" }, { k: "p", n: "First corner" }] : []
+                            Rectangle {                     // a ring, so the corner under it can be seen
+                                id: tdot
+                                required property var modelData
+                                readonly property bool pin: modelData.k === "p"
+                                readonly property var c: tiltLayer.px(tiltLayer.where(modelData.k))
+                                width: pin ? 26 : 20; height: width; radius: width / 2
+                                x: c.x - width / 2; y: c.y - height / 2
+                                color: "transparent"; border.color: tdm.pressed || activeFocus ? S.white : S.accent; border.width: pin ? 4 : 3
+                                opacity: modelData.k === "d" && tiltLayer.q && !tiltLayer.q.d ? 0.6 : 1
+                                Rectangle { anchors.centerIn: parent; width: 4; height: 4; radius: 2; color: S.white }
+                                activeFocusOnTab: true
+                                Accessible.role: Accessible.Slider; Accessible.name: modelData.n
+                                Keys.onPressed: (e) => {              // Tab to a dot, arrows move it by a pixel (Shift: ten)
+                                    var s = (e.modifiers & Qt.ShiftModifier) ? 10 : 1
+                                    var d = e.key === Qt.Key_Left ? [-s, 0] : e.key === Qt.Key_Right ? [s, 0] : e.key === Qt.Key_Up ? [0, -s] : e.key === Qt.Key_Down ? [0, s] : null
+                                    if (!d) return
+                                    e.accepted = true; tiltLayer.shift(modelData.k, d[0], d[1]); tiltKeys.restart()
+                                }
+                                MouseArea {
+                                    id: tdm
+                                    anchors.fill: parent; anchors.margins: -5
+                                    preventStealing: true; hoverEnabled: true
+                                    cursorShape: pressed ? Qt.BlankCursor : Qt.PointingHandCursor
+                                    property real lx: 0
+                                    property real ly: 0
+                                    property bool went: false
+                                    onPressed: (m) => { var p = mapToItem(tiltLayer, m.x, m.y); lx = p.x; ly = p.y; went = false; tdot.forceActiveFocus() }
+                                    onPositionChanged: (m) => { if (!pressed) return
+                                                                var p = mapToItem(tiltLayer, m.x, m.y); if (p.x === lx && p.y === ly) return
+                                                                tiltLayer.shift(tdot.modelData.k, p.x - lx, p.y - ly); lx = p.x; ly = p.y; went = true }
+                                    onReleased: if (went) inspector.tiltApply()
+                                }
+                                UiTip { text: tdot.modelData.n; hovered: tdm.containsMouse && !tdm.pressed }
+                            }
+                        }
+                        Timer { id: tiltKeys; interval: 400; onTriggered: inspector.tiltApply() }
+                    }
                     // arrow keys nudge the selected item by one screen pixel (Shift: ten)
                     Keys.onPressed: (event) => {
                         if (win.selId === "" || overlay.drag !== null) return
@@ -1630,15 +1820,21 @@ Window {
         Rectangle {                             // S3: a Library theme is only being shown
             visible: Studio.previewPath !== ""
             x: canvasFlick.x; y: 2; height: 20; width: pvText.implicitWidth + 20; radius: 10; color: S.warn
-            Text { id: pvText; anchors.centerIn: parent; text: "Preview only: press Open in the Library to work on it"; color: S.bg; font.pixelSize: S.fsSmall; font.bold: true }
+            Text { id: pvText; anchors.centerIn: parent; text: "Preview only: click it again in the Library to open it"; color: S.bg; font.pixelSize: S.fsSmall; font.bold: true }
         }
-        Text {
+        Column {
             visible: !Studio.hasDoc && Studio.previewPath === ""
             anchors.centerIn: canvasFlick
-            width: canvasFlick.width * 0.6
-            horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-            text: "Open a theme from the Library, or start one with New theme (File tab)"
-            color: cDim; font.pixelSize: S.fsLarge
+            width: canvasFlick.width * 0.6; spacing: S.sp3
+            Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                   text: "No theme open"; color: S.text; font.pixelSize: S.fsLarge; font.bold: true }
+            Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                   text: "Start a new one, or open one you have saved."; color: S.dim; font.pixelSize: S.fs }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter; spacing: S.sp2
+                UiButton { label: "New theme"; primary: true; tip: H.tip("newtheme"); onClicked: { win.leftOpen = true; panel.home(); panel.go("newtheme") } }
+                UiButton { label: "Open the Library"; tip: H.tip("library"); onClicked: { win.leftOpen = true; panel.home(); panel.go("library") } }
+            }
         }
 
         // ---- S2: layers (front first). Click selects; Back / Front move it behind or in front ----
@@ -1826,10 +2022,17 @@ Window {
             x = Math.max(4, Math.min(p.x, win.width - width - 8))
             y = p.y + 4
             visible = true
+            Qt.callLater(function () { screenMenu.goTo(Math.max(0, Profiles.list.findIndex(function (o) { return o.id === Studio.profileId }))) })
+        }
+        // the keys go into the open list (arrows, Home, End, Enter) and Esc closes it
+        function goTo(i) {
+            i = (i + smList.count) % smList.count
+            smList.positionViewAtIndex(i, ListView.Contain)
+            var it = smList.itemAtIndex(i); if (it) it.keyItem.forceActiveFocus()
         }
         x: 4; y: topBar.height - 2
         width: 340; height: Math.min(9, smList.count) * 40 + 8
-        radius: S.radius; color: S.panel2; border.color: S.line
+        radius: S.radius; color: S.panel2; border.color: S.accent
         onVisibleChanged: if (!visible) customOpen = false
         ListView {
             interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
@@ -1839,10 +2042,13 @@ Window {
             model: screenMenu.visible ? Profiles.list.concat([{ id: "__custom", name: "Custom resolution…", custom_row: true }]) : []
             delegate: Rectangle {
                 required property var modelData
-                width: ListView.view.width; height: 40; radius: 4
+                required property int index
+                property alias keyItem: smk
+                width: ListView.view.width; height: 40; radius: S.radius
                 readonly property bool cur: modelData.id === Studio.profileId
                 color: cur ? S.accentDim : (smm.containsMouse ? S.hover : "transparent")
-                Text { x: 10; y: 4; width: parent.width - 20; elide: Text.ElideRight; text: parent.modelData.name; color: parent.modelData.custom_row ? S.accentHi : S.text; font.pixelSize: S.fs; font.bold: parent.cur }
+                Text { x: 10; y: 4; width: parent.width - 20; elide: Text.ElideRight; text: parent.modelData.name; color: parent.modelData.custom_row ? S.accentHi : S.text; font.pixelSize: S.fs }
+                Text { visible: parent.cur; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; text: "✓"; color: S.text; font.pixelSize: S.fs }
                 Text { x: 10; y: 22; visible: !parent.modelData.custom_row; width: parent.width - 20; elide: Text.ElideRight; color: S.faint; font.pixelSize: S.fsSmall
                        text: parent.modelData.custom_row ? "" : parent.modelData.width_px + " x " + parent.modelData.height_px + ", " + parent.modelData.diagonal_in + " in" + (parent.modelData.custom ? ", yours" : "") }
                 MouseArea {
@@ -1853,6 +2059,8 @@ Window {
                         screenMenu.visible = false
                     }
                 }
+                UiKey { id: smk; roving: true; stop: parent.cur; name: parent.modelData.name; role: Accessible.MenuItem; onPress: smm.clicked(null)
+                        onGo: (by) => screenMenu.goTo(parent.index + by); onEdge: (by) => screenMenu.goTo(by < 0 ? 0 : -1) }
             }
         }
         // the custom screen pops out sideways
@@ -1895,9 +2103,12 @@ Window {
         x: 0; y: parent.height - height; width: parent.width; height: 36
         color: cPanel
         Rectangle { width: parent.width; height: 1; color: cLine }
+        LimitBar { id: limitBar; visible: Studio.hasDoc && !(win.tab === "file" && panel.page === "newtheme")      // there it would still be the open theme's
+                   load: win.themeLoad; src: win.madeFor.src
+                   anchors.right: parent.right; anchors.rightMargin: S.sp4; anchors.verticalCenter: parent.verticalCenter }
         Text {
             x: 20; anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - 40; elide: Text.ElideRight
+            width: parent.width - 60 - (limitBar.visible ? limitBar.width : 0); elide: Text.ElideRight
             text: checkRunner.busy ? "Checking the theme on the real screen, by day and at night…" : Studio.status
             color: cDim; font.pixelSize: S.fs
             // S3v: a message ("Changed", "Undone" ...) fades 3 s after it shows; a running check stays
@@ -1911,24 +2122,7 @@ Window {
     // ================================================================= parts
     // plugin trial: these pieces now take every colour, size and corner from UiStyle.js, the same as the shared
     // Ui* kit (they used to write the S2 colours out by hand), so the File panel and top bar match the settings panel
-    component BarButton: Rectangle {
-        id: bb
-        property string label: ""
-        property bool active: false
-        property bool warn: false
-        property real maxW: 1000
-        property string tip: ""
-        signal clicked()
-        height: S.ctrlH; width: Math.min(maxW, Math.max(48, bbText.implicitWidth + S.sp4 + S.sp1)); radius: S.radius
-        // S3e: the same look as UiButton (no outline, soft fill; accent when on, amber when it warns)
-        color: !enabled ? S.btn : (warn ? S.warn : (active ? (bbMa.pressed ? S.accentDim : (bbMa.containsMouse ? S.accentHi : S.accent)) : (bbMa.pressed ? S.btnPress : (bbMa.containsMouse ? S.btnHover : S.btn))))
-        opacity: enabled ? 1 : 0.4
-        Text { id: bbText; anchors.centerIn: parent; width: Math.min(implicitWidth, bb.maxW - S.sp4); elide: Text.ElideRight
-               text: bb.label; color: bb.warn || bb.active ? S.bg : S.text; font.pixelSize: S.fs; font.bold: bb.active }
-        MouseArea { id: bbMa; anchors.fill: parent; hoverEnabled: true; onClicked: bb.clicked() }
-        UiKey { name: bb.label.replace("  ▾", "").replace("▶ ", "").replace("?", "Help"); on: bb.active ? "yes" : ""; onPress: bb.clicked() }
-        UiTip { text: bb.tip; hovered: bbMa.containsMouse }
-    }
+    component BarButton: UiButton { tight: true }
 
     // a folded side panel: a thin strip with an arrow that opens it again
     component SideStrip: Rectangle {
@@ -1962,51 +2156,67 @@ Window {
 
     component Sep: Rectangle { visible: win.width >= 1400; width: 1; height: S.sp6; color: S.line; anchors.verticalCenter: parent ? parent.verticalCenter : undefined }
 
-    component MenuRow: Rectangle {
+    // one line of the File pages: a card like every drop-down row and part, or (accent, no arrow) the page's main button
+    component MenuRow: Item {
         id: mr
         property string label: ""
         property string hint: ""
         property bool arrow: false
         property bool marked: false              // the one in use now
-        property bool accent: false              // a "do it" row
+        property bool accent: false              // with an arrow: a page to go to first; without: the page's main action, a button
+        readonly property bool act: accent && !arrow
+        property real inset: 12
         property bool warn: false
         property bool lit: false                 // being previewed (Library)
         property string tip: ""
         signal clicked()
         signal doubleClicked()
         width: parent ? parent.width : 400
-        height: hint !== "" ? 52 : 40
-        color: mrMa.pressed ? S.row : (mrMa.containsMouse ? S.hover : (lit ? S.row : S.panel))
+        height: act ? S.ctrlH + S.sp2 + (hint !== "" ? mrHint.height + S.sp1 : 0) + S.sp1 : cardBox.height + 2
         opacity: enabled ? 1 : 0.4
-        Rectangle { visible: mr.marked || mr.accent || mr.lit; width: 4; height: parent.height; color: mr.lit ? S.warn : S.accent }
-        Column {
-            anchors.left: parent.left; anchors.leftMargin: 20
-            anchors.right: parent.right; anchors.rightMargin: 44
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: S.sp1
-            Text { width: parent.width; elide: Text.ElideRight; text: mr.label; color: mr.accent ? S.accentHi : S.text; font.pixelSize: S.fs; font.bold: mr.accent }
-            Text { visible: mr.hint !== ""; width: parent.width; elide: Text.ElideRight; text: mr.hint
-                   color: mr.warn ? S.warn : S.dim; font.pixelSize: S.fsSmall }
+        UiButton {
+            id: mrBtn
+            visible: mr.act
+            x: mr.inset; y: S.sp2; label: mr.label; primary: true; warn: mr.warn; enabled: mr.enabled; tip: mr.tip
+            maxW: mr.width - 2 * mr.inset
+            onClicked: mr.clicked()
         }
-        Text { visible: mr.arrow; anchors.right: parent.right; anchors.rightMargin: S.sp4; anchors.verticalCenter: parent.verticalCenter
-               text: "›"; color: S.dim; font.pixelSize: S.fsLarge }
-        Text { visible: mr.marked; anchors.right: parent.right; anchors.rightMargin: S.sp4; anchors.verticalCenter: parent.verticalCenter
-               text: "✓"; color: S.accent; font.pixelSize: S.fs; font.bold: true }
-        MouseArea { id: mrMa; anchors.fill: parent; hoverEnabled: true; onClicked: mr.clicked(); onDoubleClicked: mr.doubleClicked() }
-        UiKey { name: mr.label + (mr.hint !== "" ? ", " + mr.hint : ""); radius: 0; onPress: mr.clicked(); onOpen: mr.doubleClicked() }
-        UiTip { text: mr.tip; hovered: mrMa.containsMouse }
+        Text { id: mrHint; visible: mr.act && mr.hint !== ""; x: mr.inset; y: S.sp2 + S.ctrlH + S.sp1; width: mr.width - 2 * mr.inset; wrapMode: Text.WordWrap
+               text: mr.hint; color: mr.warn ? S.warn : S.dim; font.pixelSize: S.fsSmall }
+        Rectangle {
+            id: cardBox
+            visible: !mr.act
+            x: mr.inset; width: mr.width - 2 * mr.inset; height: Math.max(S.rowH, words.height + 14); radius: S.radius
+            color: mrMa.pressed ? S.btnPress : (mrMa.containsMouse ? S.hover : S.row)
+            border.color: mr.marked ? S.accent : (mr.lit ? S.warn : S.line); border.width: mr.marked || mr.lit ? 2 : 1
+            Column {
+                id: words
+                x: 12; width: parent.width - 48; anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+                Text { width: parent.width; elide: Text.ElideRight; text: mr.label; color: mr.accent ? S.accentHi : S.text; font.pixelSize: S.fs; font.bold: true }
+                Text { visible: mr.hint !== ""; width: parent.width; wrapMode: Text.WordWrap; text: mr.hint
+                       color: mr.warn ? S.warn : S.dim; font.pixelSize: S.fsSmall }
+            }
+            Text { visible: mr.arrow; anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
+                   text: "›"; color: S.text; font.pixelSize: S.fsLarge }
+            Text { visible: mr.marked; anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
+                   text: "✓"; color: S.accent; font.pixelSize: S.fs; font.bold: true }
+            MouseArea { id: mrMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: mr.clicked(); onDoubleClicked: mr.doubleClicked() }
+            UiKey { name: mr.label + (mr.hint !== "" ? ", " + mr.hint : ""); onPress: mr.clicked(); onOpen: mr.doubleClicked() }
+            UiTip { text: mr.tip; hovered: mrMa.containsMouse }
+        }
     }
 
     // a heading inside the File panel: the kit's section-heading type (sentence case, bold)
     component SectionHead: Text {
         width: parent ? parent.width : 400
-        leftPadding: 20; topPadding: S.sp4; bottomPadding: S.sp1
+        leftPadding: 12; topPadding: S.sp4; bottomPadding: S.sp1
         color: S.dim; font.pixelSize: S.fsHead; font.bold: true
     }
 
     component InfoText: Text {
         width: parent ? parent.width : 400
-        leftPadding: 20; rightPadding: 20; topPadding: S.sp2; bottomPadding: S.sp2
+        leftPadding: 12; rightPadding: 12; topPadding: S.sp2; bottomPadding: S.sp2
         wrapMode: Text.WordWrap
         color: S.dim; font.pixelSize: S.fs
     }
@@ -2022,7 +2232,7 @@ Window {
         signal done()
         width: parent ? parent.width : 400
         height: uf.height + S.sp3
-        UiField { id: uf; x: 20; y: S.sp1; width: parent.width - 40
+        UiField { id: uf; x: 12; y: S.sp1; width: parent.width - 24
                   label: fd.label; placeholder: fd.placeholder; tip: fd.tip
                   validator: fd.numeric ? posNum : null              // sizes: no minus sign
                   RegularExpressionValidator { id: posNum; regularExpression: /^[0-9]*\.?[0-9]*$/ }

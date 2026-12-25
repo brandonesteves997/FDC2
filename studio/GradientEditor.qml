@@ -32,12 +32,12 @@ Column {
         current: ge.on && ge.grad.radial === true ? "radial" : "line"
         onPicked: (k) => { var g = ge.copy(); g.radial = k === "radial"; ge.edited(g) }
     }
-    UiSlider {
+    UiSlider { id: dirSl; from: 0; to: 360; stepBy: 1; std: 0;
         visible: ge.on && !(ge.grad.radial === true)
         width: ge.width; label: "Direction"; tip: H.tip("gradient")
         value: ge.on ? ((Number(ge.grad.angle) || 0) % 360) / 360 : 0
         valueText: ge.on ? Math.round((Number(ge.grad.angle) || 0) % 360) + "°" : ""
-        onReleased: (x) => { var g = ge.copy(); g.angle = Math.round(x * 360 / 15) * 15; ge.edited(g) }
+        onReleased: (x) => { var g = ge.copy(); g.angle = (dirSl.exact ? Math.round(x * 360) : Math.round(x * 360 / 15) * 15) % 360; ge.edited(g) }
     }
     Repeater {
         model: ge.on ? ge.grad.stops : []
@@ -51,9 +51,10 @@ Column {
                 Rectangle {
                     width: S.ctrlH; height: S.ctrlH; radius: S.radius; color: st.modelData[1]; border.color: S.line
                     MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; onClicked: ge.openStop = ge.openStop === st.index ? -1 : st.index }
+                    UiKey { name: "Colour " + (st.index + 1); onPress: sm.clicked(null) }
                     UiTip { text: H.tip("gradient"); hovered: sm.containsMouse }
                 }
-                UiSlider {
+                UiSlider { from: 0; to: 100; stepBy: 1;
                     width: parent.width - S.ctrlH * 2 - S.sp2 * 2
                     label: "Colour " + (st.index + 1) + " at"; tip: H.tip("gradient")
                     value: Number(st.modelData[0]); valueText: Math.round(Number(st.modelData[0]) * 100) + " %"

@@ -43,31 +43,27 @@ Rectangle {
             readonly property bool open: hp.openId === modelData.id
             readonly property bool firstOfGroup: index === 0 || hp.items[index - 1].g !== modelData.g
             width: list.width
-            Rectangle {                             // group heading: click to open or close the group
+            Item {                                  // group: click to open or close it
                 visible: entry.firstOfGroup
-                width: parent.width; height: 36
-                color: gm.containsMouse ? S.hover : S.panel
-                Text { x: 12; anchors.verticalCenter: parent.verticalCenter
-                       text: (hp.groupOpen(entry.modelData.g) ? "▾  " : "▸  ") + (function () { for (var i = 0; i < H.groups.length; ++i) if (H.groups[i].k === entry.modelData.g) return H.groups[i].n; return "" })()
-                       color: S.dim; font.pixelSize: S.fsHead; font.bold: true }
-                Text { anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
-                       text: H.items.filter(function (i) { return i.g === entry.modelData.g }).length; color: S.faint; font.pixelSize: S.fsSmall }
-                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: S.line }
-                MouseArea { id: gm; anchors.fill: parent; hoverEnabled: true; onClicked: hp.toggleGroup(entry.modelData.g) }
-                UiKey { name: H.groups.filter(function (g) { return g.k === entry.modelData.g }).map(function (g) { return g.n }).join(""); on: hp.groupOpen(entry.modelData.g) ? "yes" : "no"; onPress: hp.toggleGroup(entry.modelData.g) }
+                width: parent.width; height: S.rowH + S.sp1
+                UiFoldRow { x: 12; width: parent.width - 24; open: hp.groupOpen(entry.modelData.g)
+                            label: (function () { for (var i = 0; i < H.groups.length; ++i) if (H.groups[i].k === entry.modelData.g) return H.groups[i].n; return "" })()
+                            value: "" + H.items.filter(function (i) { return i.g === entry.modelData.g }).length
+                            onPressed: hp.toggleGroup(entry.modelData.g) }
             }
             Rectangle {
                 visible: hp.groupOpen(entry.modelData.g)
-                width: parent.width; height: 34
+                x: 20; width: parent.width - 32; height: 34; radius: S.radius
                 color: entry.open ? S.panel2 : (em.containsMouse ? S.hover : "transparent")
-                Text { x: 24; anchors.verticalCenter: parent.verticalCenter; text: (entry.open ? "▾  " : "▸  ") + entry.modelData.n
+                Text { x: 12; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 44; elide: Text.ElideRight; text: entry.modelData.n
                        color: S.text; font.pixelSize: S.fs; font.bold: entry.open }
-                MouseArea { id: em; anchors.fill: parent; hoverEnabled: true; onClicked: hp.openId = entry.open ? "" : entry.modelData.id }
+                Text { anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter; text: entry.open ? "▴" : "▾"; color: S.dim; font.pixelSize: S.fs }
+                MouseArea { id: em; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: hp.openId = entry.open ? "" : entry.modelData.id }
                 UiKey { name: entry.modelData.n; on: entry.open ? "yes" : "no"; onPress: hp.openId = entry.open ? "" : entry.modelData.id }
             }
             Rectangle {
                 visible: entry.open && hp.groupOpen(entry.modelData.g)
-                width: parent.width; height: body.height + 16; color: S.panel2
+                x: 20; width: parent.width - 32; height: body.height + 16; radius: S.radius; color: S.panel2
                 Column {
                     id: body
                     x: 16; y: 4; width: parent.width - 28; spacing: S.sp2
@@ -101,7 +97,6 @@ Rectangle {
                     }
                 }
             }
-            Rectangle { visible: hp.groupOpen(entry.modelData.g); width: parent.width; height: 1; color: S.line; opacity: 0.5 }
         }
     }
 }

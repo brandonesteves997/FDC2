@@ -1,0 +1,39 @@
+FDC2 Studio | WIDGETS/MY WIDGETS: YOUR OWN | edition 1
+========================================================
+
+WHAT THIS FOLDER IS
+Widgets you made or were given. They show in the Studio under Parts > Widgets. There are two kinds:
+  <name>.fdc2widget   saved from the Studio: any items you put together, with their pictures and models
+  <name> (a folder)   a code widget: a small program that draws anything you like
+
+MAKING ONE WITHOUT CODE
+1. Put the items on the canvas: a card, some gauges, a picture, anything.
+2. Shift+click each one, or click just one.
+3. In the settings on the right press Save as widget, type a name and press Save.
+4. It is now in Parts > Widgets. Click it to add it to any theme. Its parts can still be changed there.
+To share it, send the .fdc2widget file. To add one, use Parts > Widgets > Add a widget, or copy it into this folder.
+
+MAKING ONE WITH CODE
+Copy the "speed ring" folder and give the copy a new name (letters, numbers, spaces, - and _). It holds:
+  widget.json   its name, what it is about, and its settings
+  Widget.qml    what it draws (QML, the same language the Studio is made of)
+You can put pictures (png, jpg, svg) and .js files beside them. Press Look again in File > Themes and parts folder.
+
+Widget.qml starts with "import QtQuick" and one Item, which is stretched to the size it has on the screen. It can use:
+  car        rpm, speed, speedUnit, coolant, oil, fuel, volt, throttle, boost, load, iat, maf, timing, steer, ignition,
+             extTemp, gLat, gLong, sport, brake, handbrake, reverse, lowBeam, highBeam, fogLight, leftInd, rightInd,
+             doorDriver, doorPass, locked, mil, overheat, cruise, and live (false when the car sends nothing)
+  look       accent, needle, numbers, text, dimText, track, danger, warning (colours), night, still (no movement wanted)
+  settings   your own settings, by the "k" you gave them in widget.json
+
+Each setting in widget.json has "k" (its short name), "n" (what people read), "std" (the standard value) and "kind":
+  number   also from, to, step and unit         switch   true or false
+  colour   "#RRGGBB"                            choice   also options: a list of { "k", "n" }
+The Studio shows them in the Style tab by itself.
+
+WHAT CODE WIDGETS CANNOT DO
+They have no network and cannot open files outside their folder. Anything that tries is refused with the reason. Only
+"import QtQuick" and your own .js files work. Each one has to be allowed once on every device, and again when it is changed.
+No wall is perfect, so only allow ones you trust. A badly written one can also slow the screen down or freeze it.
+
+A theme carries the widgets it uses, so they come along when you send it to the car.

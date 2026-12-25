@@ -1,5 +1,5 @@
 import QtQuick
-import E85
+import FDC2
 import "UiStyle.js" as S
 
 // Help animation player (S2). Plays a short looping demo from HelpDemos.js on a 300 x 170 stage.
@@ -88,7 +88,7 @@ Rectangle {
                     }
                 }
                 Canvas {                             // gauge
-                    id: gc
+                    id: gauge2d
                     visible: el.kind === "gauge"
                     anchors.fill: parent
                     property real v: el.d.value !== undefined ? el.d.value : 0.4
@@ -140,7 +140,7 @@ Rectangle {
                 MenuIcon {                           // an icon
                     visible: el.kind === "icon"
                     anchors.fill: parent
-                    name: el.d.name || "menu"; pack: el.d.pack || "oem"; color: S.text
+                    name: el.d.name || "menu"; pack: el.d.pack || "line"; color: S.text
                 }
                 Rectangle {                          // guide lines
                     visible: el.kind === "vline" || el.kind === "hline"

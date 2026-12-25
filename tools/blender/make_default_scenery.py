@@ -86,7 +86,7 @@ def write_glb(path, objects, empties=()):
     for nm, at in empties:
         nodes.append({'name': nm, 'translation': [float(x) for x in at]})
     while len(blob) % 4: blob += b'\0'
-    gl = {'asset': {'version': '2.0', 'generator': 'E85 make_default_scenery.py'}, 'scene': 0,
+    gl = {'asset': {'version': '2.0', 'generator': 'FDC2 make_default_scenery.py'}, 'scene': 0,
           'scenes': [{'nodes': list(range(len(nodes)))}], 'nodes': nodes, 'meshes': meshes,
           'materials': [{'name': 'MAT_' + m[0].upper() + m[1:]} for m in mats],
           'accessors': accs, 'bufferViews': views, 'buffers': [{'byteLength': len(blob)}]}

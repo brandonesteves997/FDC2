@@ -1,7 +1,7 @@
 # PROJECT BRIEF & TECHNICAL SPECIFICATION: BMW E85 Z4 CUSTOM AUTOMOTIVE LINUX OS (BUILDROOT)
 
 ## 1. PROJECT OVERVIEW & OBJECTIVE
-I am building a custom, bare-metal automotive infotainment operating system for a **Raspberry Pi 5** using **Buildroot**, tailored specifically for a **2003 BMW Z4 (E85) 2.5i (M54B25 engine)**.
+I am building a custom, bare-metal automotive infotainment operating system for a **Raspberry Pi 5** using **Buildroot**, tailored specifically for a **2003 BMW Z4 (FDC2) 2.5i (M54B25 engine)**.
 
 There is **no desktop environment, no web browser, and no separate windowed apps**—the OS must boot directly (within 2–4 seconds) into a single fullscreen hardware-accelerated graphical shell.
 
@@ -15,7 +15,7 @@ You must start by walking me step-by-step through setting up a **virtualization 
 
 ### A. PT-CAN Bus (Powertrain CAN — 500 kbps)
 * **Interface:** Linux SocketCAN (`vcan0` during Windows/WSL2 VM simulation -> `can0` via SPI MCP2515/MCP2518FD CAN HAT on Pi 5 at `500000` bitrate).
-* **Key E85 / MS45.0 DME & DSC Arbitration IDs to Parse & Simulate:**
+* **Key FDC2 / MS45.0 DME & DSC Arbitration IDs to Parse & Simulate:**
   * `0x316` (DME1): Engine RPM (`((Byte3 * 256) + Byte2) / 6.4`), Throttle Position / Torque.
   * `0x329` (DME2): Coolant Temperature (`(Byte1 * 0.75) - 48` °C), Atmospheric Pressure, Cruise Control status, Throttle Pedal position.
   * `0x545` (DME4): Check Engine Light (MIL), Cruise Indicator, Overheat warning, Fuel Consumption rate, Oil Temp, **Sport Mode active state (read-only status)**.
@@ -27,7 +27,7 @@ You must start by walking me step-by-step through setting up a **virtualization 
 ### B. K-Bus / I-Bus (Body & Infotainment Bus — 9600 baud, 8E1 Even Parity)
 * **Interface:** Linux TTY Serial (`socat` virtual PTY pair `/dev/pts/X` during VM simulation -> `/dev/ttyUSB0` via FTDI/Resler USB dongle on Pi 5 configured at **9600 baud, 8 data bits, Even parity, 1 stop bit**).
 * **Packet Format:** `[Source ID] [Length] [Destination ID] [Data...] [XOR Checksum]`
-* **Key E85 Modules & Bidirectional Commands to Parse, Transmit & Simulate:**
+* **Key FDC2 Modules & Bidirectional Commands to Parse, Transmit & Simulate:**
   * **MFL (`0x50` -> `0x68` / `0xC8`):** Steering wheel buttons (Volume Up/Down, Track Next/Prev, R/T, Voice/Phone).
   * **GM5 (`0x00` <-> `0xBF`):** Door ajar status (Driver/Passenger), Central locking, **Bidirectional Window controls** (Driver/Passenger Up/Down), and **Bidirectional Convertible Soft-Top controls** (Open/Close/Status).
   * **LSZ (`0xD0` -> `0xBF`):** Left/Right turn indicators, High beams, Fog lights, Dimmer/Illumination level (triggers automatic Night/Day illumination).
@@ -47,8 +47,8 @@ You must start by walking me step-by-step through setting up a **virtualization 
   * Configure ALSA / PipeWire to route all CarPlay audio, navigation voice prompts, and PDC/warning chimes exclusively through an external **USB DAC** feeding an aftermarket amplifier.
 * **Optional Reverse Camera + PDC Overlay (User Toggleable):**
   * Persistent setting (`"reverse_camera_enabled": true/false` in `/data/config.json`).
-  * **When enabled:** Engaging Reverse gear immediately replaces the center CarPlay viewport with a GStreamer V4L2 backup camera feed + E85 4-sensor PDC distance bars, automatically restoring CarPlay when shifted out of reverse.
-  * **When disabled:** Engaging Reverse only pops up the E85 PDC parking sensor widget without switching away from CarPlay.
+  * **When enabled:** Engaging Reverse gear immediately replaces the center CarPlay viewport with a GStreamer V4L2 backup camera feed + FDC2 4-sensor PDC distance bars, automatically restoring CarPlay when shifted out of reverse.
+  * **When disabled:** Engaging Reverse only pops up the FDC2 PDC parking sensor widget without switching away from CarPlay.
 
 ---
 
@@ -60,7 +60,7 @@ You must start by walking me step-by-step through setting up a **virtualization 
 2. **Dual-Display Ready Architecture (Disabled by Default):**
    * Architect the QML window manager and DRM/KMS JSON setup (`/etc/kms.json`) to support a secondary display output (e.g., HDMI-A-2 for a dedicated instrument cluster screen behind the wheel while HDMI-A-1 runs full-width CarPlay), kept **disabled by default** (`"dual_display_enabled": false`).
 3. **Interactive Widget Engine & Layout Presets:**
-   * All gauges, bars, info readouts, and E85 roof/window/OBC buttons are self-contained QML widgets loaded dynamically from `/data/layouts/<preset_name>.json`.
+   * All gauges, bars, info readouts, and FDC2 roof/window/OBC buttons are self-contained QML widgets loaded dynamically from `/data/layouts/<preset_name>.json`.
    * **Edit Layout Mode:** Drag-and-drop repositioning, swapping widgets between Left/Right wings, picking different gauge styles per widget from a rich library, and saving multiple named **Layout Presets** (e.g., *Daily Cruise*, *Track Telemetry*, *Minimalist*) switchable on the fly.
 4. **Dynamic Color Themes & Automatic Sport Mode Theme Shift:**
    * Full runtime color customization (primary accent, needle color, dial backlight, text color) saved per theme, plus classic BMW Amber (`#FF6B00`) night illumination.
@@ -69,7 +69,7 @@ You must start by walking me step-by-step through setting up a **virtualization 
 ---
 
 ## 5. SYSTEM STACK
-* **Build System:** Buildroot (`BR2_EXTERNAL` custom tree `br2-external-e85os`) targeting `qemu_aarch64_virt_defconfig` for Windows PC VM testing now and `raspberrypi5_defconfig` for production.
+* **Build System:** Buildroot (`BR2_EXTERNAL` custom tree `br2-external-fdc2os`) targeting `qemu_aarch64_virt_defconfig` for Windows PC VM testing now and `raspberrypi5_defconfig` for production.
 * **Graphics Stack:** Native **Qt6 (QML + C++ or PySide6)** running directly on **EGLFS / DRM/KMS** (no X11/Wayland overhead).
 * **CarPlay / Android Auto:** Native C++/GStreamer (`avdec_h264`) video sink rendered inside the center QML viewport with touch-coordinate forwarding to a Carlinkit CPC200-CCPA USB dongle.
 
@@ -85,7 +85,7 @@ Please execute this project in clear phases and wait for my confirmation at each
 * Build a GUI control panel (Python Tkinter/PyQt tool running on Windows/WSLg) outputting authentic **BMW E85 PT-CAN frames** to `vcan0` and valid **9600 8E1 I-Bus hex telegrams (with XOR checksums)** to the virtual serial port.
 * Include sliders for Speed, RPM, Coolant Temp, Oil Temp, Fuel Level, Voltage, Exterior Temp, Dimmer, and 4x Rear PDC distances, plus buttons/toggles for Ignition (`OFF`/`ACC`/`RUN`), Indicators, High Beams, Sport Mode (`0x545` state toggle), DSC, Handbrake, Reverse Gear, Doors, Windows, Soft-Top, IKE Time Sync, and MFL Steering Wheel buttons.
 
-### Phase 3: Buildroot External Tree (`br2-external-e85os`)
+### Phase 3: Buildroot External Tree (`br2-external-fdc2os`)
 * Generate the `BR2_EXTERNAL` structure, kernel config fragments (`CONFIG_CAN`, `CONFIG_CAN_VCAN`, `CONFIG_CAN_MCP251X`, `CONFIG_USB_SERIAL_FTDI_SIO`, USB Audio DAC, V4L2 camera), read-only rootfs + `/data` partition layout, and boot scripts launching directly into Qt6 EGLFS.
 
 
@@ -100,10 +100,10 @@ Backed by sources unless marked UNVERIFIED. Replaces earlier assumptions where t
 =====================================================================
 PT-CAN
  - [PARTLY] The OBD socket does NOT carry CAN on pins 6/14 on the E85/E86 (Z4-forum thread "Z4 obd2 pinout"; AiM's OBD CAN
-   adapters list E87/E9x/E89, not E85; the MS45 pinout shows the DME's OBD link as a TXD line, not CAN).
+   adapters list E87/E9x/E89, not FDC2; the MS45 pinout shows the DME's OBD link as a TXD line, not CAN).
  - [CONFIRMED] MS45 DME connector pins (ms4x.net "MS45.X Pinout v1.0"): X60004 pin 36 CAN-H (yellow/red), pin 37 CAN-L
    (yellow/brown); X60002 pin 4 and pin 3 (yellow/black and yellow/brown; the document labels these two pins inconsistently).
-   AiM's E85 sheet lists the same wire colours (yellow/red = CAN+, yellow/brown = CAN-, or yellow/black = CAN+).
+   AiM's FDC2 sheet lists the same wire colours (yellow/red = CAN+, yellow/brown = CAN-, or yellow/black = CAN+).
  - [UNVERIFIED] Which of those is the PT-CAN used by the cluster and DSC on YOUR car, and bitrate 500 kbit/s (500 kbit/s is
    confirmed for the E46/MS43). Confirm with a wiring diagram and a listen-only capture.
  - [CONFIRMED] BMW Z4 training manual: the instrument cluster talks to the car over "the K bus (single-core) or the PT-CAN bus
@@ -118,7 +118,7 @@ PT-CAN frames (decode formulas)
  - [UNVERIFIED] 0x153 speed, 0x1F5 steering, 0x1F8 brake, 0x1F0 wheel speeds: no formula found. 0x1F0 and 0x1F8 are present on
    the bus but not used by the ECU (ms4x). Treat as to-be-confirmed by capture.
  - [UNVERIFIED] The Sport-mode bit in 0x545: the head-unit code comments call this a SIMULATOR choice. Nothing found proves it
-   for the E85. Capture while pressing the Sport button and identify the real signal.
+   for the FDC2. Capture while pressing the Sport button and identify the real signal.
  - Never transmit on the CAN HAT while connected to the car until the frames are understood. Start can0 with:
      ip link set can0 type can bitrate 500000 listen-only on
    [CONFIRMED] the "listen-only" option exists in iproute2/SocketCAN; [UNVERIFIED] that the MCP2515 driver honours it. Check
@@ -128,9 +128,9 @@ K-BUS / I-BUS
  - [CONFIRMED] K-bus and I-bus are technically identical; they differ mainly by which models use them (wilhelm-docs glossary).
    Z4 radios use the K-bus (BMW E85 training manual).
  - [CONFIRMED, E46-era docs] IKE 0x18: speed = byte0 * 2 km/h, RPM = byte1 * 100. IKE 0x19: ambient and coolant temperature in
-   signed degrees C. [UNVERIFIED] that the E85 cluster sends these the same way: capture and check.
+   signed degrees C. [UNVERIFIED] that the FDC2 cluster sends these the same way: capture and check.
    NOTE: these are coarse (2 km/h, 100 rpm steps). PT-CAN gives finer data.
- - [PARTLY] The CD changer in the E85 is in the BOOT. Its connector has a 3-pin plug (forum): one poster says pins 1 and 2 are
+ - [PARTLY] The CD changer in the FDC2 is in the BOOT. Its connector has a 3-pin plug (forum): one poster says pins 1 and 2 are
    V+ and GND and pin 1 is the K-bus, which contradicts itself; meter it before connecting. A 6-pin plug is for the changer audio
    (BlueMusic-type adapters use 3+6 pins). Top-HiFi cars have a coax digital input for the changer.
  - [UNVERIFIED] Whether the changer's 12 V is switched or constant, and its fuse rating. Use it only for bus + ignition sensing;
@@ -148,12 +148,12 @@ K-BUS / I-BUS
    separate amplifier next to the battery.
      * No separate amp (standard system): replace with a compact amp wired into the speaker harness.
      * HiFi (non-DSP) amp present: keep it and feed it line-level from the DAC. [UNVERIFIED] how it wakes without a BMW radio
-       (turn-on signal/inputs): the forum thread "E85 Aftermarket Headunit w/ Hifi non DSP Success" covers it but I could not open it.
+       (turn-on signal/inputs): the forum thread "FDC2 Aftermarket Headunit w/ Hifi non DSP Success" covers it but I could not open it.
      * Top-HiFi DSP: out of scope (needs a radio-protocol interface).
  - [CONFIRMED] Alpine KTP-445A: 45 W x4 (2-4 ohm), class D, 7-7/8 x 1-1/2 x 2-9/16 in, 15 A fuse, speaker-level inputs, NO
    preamp outputs, no RCA input mentioned => not a direct fit for a DAC without a line-to-speaker-level converter.
    JL JX400/4D 70 W x4 at 4 ohm and Kenwood KAC-M3004 50 W x4 are listed in a buyers' guide; their inputs were not verified.
- - [UNVERIFIED] Speaker impedance of a standard E85 system.
+ - [UNVERIFIED] Speaker impedance of a standard FDC2 system.
  - A 2-channel USB DAC cannot do front/rear fader: use a 4-channel (5.1/7.1) USB sound card for per-zone control.
 
 =====================================================================

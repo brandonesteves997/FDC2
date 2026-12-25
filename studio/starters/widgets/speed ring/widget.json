@@ -1,0 +1,12 @@
+{
+  "name": "Speed ring",
+  "author": "FDC2",
+  "about": "An example to copy: your speed in a ring that fills up",
+  "settings": [
+    { "k": "top", "n": "Full at", "kind": "number", "std": 120, "from": 30, "to": 200, "step": 5, "unit": "" },
+    { "k": "width", "n": "Ring width", "kind": "number", "std": 10, "from": 3, "to": 25, "step": 1, "unit": "%" },
+    { "k": "look", "n": "Ends", "kind": "choice", "std": "round", "options": [ { "k": "round", "n": "Round" }, { "k": "butt", "n": "Square" } ] },
+    { "k": "unit", "n": "Show the unit", "kind": "switch", "std": true },
+    { "k": "warn", "n": "Colour near the top", "kind": "colour", "std": "#FF3B30" }
+  ]
+}

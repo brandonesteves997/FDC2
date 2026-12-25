@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Window
-import E85
+import FDC2
 import "UiStyle.js" as S
 import "HelpText.js" as H
 
@@ -72,51 +72,18 @@ Item {
                 onPicked: (k) => { Drive.active = true; Drive.set("lowbeam", k === "night"); Drive.set("dimmer", k === "night" ? 160 : 0) }
             }
             UiButton { label: "Sport"; active: td.v.sport === true; tip: H.tip("td_quick"); onClicked: { Drive.active = true; Drive.set("sport", !td.v.sport) } }
-            UiButton { label: "CarPlay"; active: Projection.state !== "idle"; tip: H.tip("td_quick"); onClicked: Drive.mockCarPlay(Projection.state === "idle") }
+            UiButton { label: "App open"; active: Projection.state !== "idle"; tip: H.tip("td_quick"); onClicked: Drive.mockCarPlay(Projection.state === "idle") }
             // another screen: preview only
-            Item {
-                id: pvBox
-                width: 260; height: S.ctrlH
-                Rectangle {
-                    anchors.fill: parent; radius: S.radius
-                    color: pvm.containsMouse ? S.hover : S.bg; border.color: td.previewId !== "" ? S.warn : S.line
-                    Text { x: 10; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 30; elide: Text.ElideRight
-                           text: "Screen: " + (td.vprof.name || "-") + (td.previewId !== "" ? "  (preview)" : "")
-                           color: td.previewId !== "" ? S.warn : S.text; font.pixelSize: S.fs }
-                    Text { anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
-                           text: pvList.visible ? "▴" : "▾"; color: S.dim; font.pixelSize: S.fs }
-                    MouseArea { id: pvm; anchors.fill: parent; hoverEnabled: true; onClicked: pvList.visible = !pvList.visible }
-                    UiKey { name: "Screen, " + (td.vprof.name || ""); onPress: pvList.visible = !pvList.visible }
-                    UiTip { text: H.tip("td_preview"); hovered: pvm.containsMouse && !pvList.visible }
-                }
-            }
+            Item { id: pvBox; width: 300; height: S.ctrlH }
         }
     }
-    // the screen list opens over the view
-    Rectangle {
-        id: pvList
-        visible: false
+    UiDropdown {                                  // it opens over the view
         z: 50
-        x: tools.x + pvBox.x; y: tools.y + pvBox.y + pvBox.height + 4
-        width: 260; height: Math.min(8, pvRep.count + 1) * S.ctrlH + 6; radius: S.radius
-        color: S.panel2; border.color: S.line
-        ListView {
-            interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
-            UiScrollBar { target: pvRep }
-            anchors.fill: parent; anchors.margins: S.sp1; clip: true
-            model: [{ id: "", name: "This theme's screen: " + (td.prof.name || "") }].concat(Profiles.list.filter(function (p) { return p.id !== Studio.profileId }))
-            id: pvRep
-            delegate: Rectangle {
-                required property var modelData
-                width: ListView.view.width; height: S.ctrlH; radius: S.radius
-                color: pm.containsMouse ? S.hover : "transparent"
-                Text { x: 8; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 16; elide: Text.ElideRight
-                       text: parent.modelData.name + (parent.modelData.width_px ? ", " + parent.modelData.width_px + " x " + parent.modelData.height_px : "")
-                       color: (parent.modelData.id || "") === td.previewId ? S.accent : S.text; font.pixelSize: S.fs }
-                MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; onClicked: { td.previewId = parent.modelData.id || ""; pvList.visible = false } }
-                UiKey { name: parent.modelData.name || ""; onPress: { td.previewId = parent.modelData.id || ""; pvList.visible = false } }
-            }
-        }
+        x: tools.x + pvBox.x; y: tools.y + pvBox.y - 2; width: pvBox.width; maxRows: 8
+        label: "Screen"; tip: H.tip("td_preview")
+        options: [{ k: "", n: td.prof.name || "This theme's" }].concat(Profiles.list.filter(function (p) { return p.id !== Studio.profileId }).map(function (p) { return { k: p.id, n: p.name } }))
+        current: td.previewId
+        onPicked: (k) => td.previewId = k
     }
 
     // ================================================================= the head-unit view
@@ -246,7 +213,7 @@ Item {
             x: 16; y: drives.height + 56; width: parent.width - 32; elide: Text.ElideRight
             color: S.dim; font.pixelSize: S.fs
             text: (Drive.scenario !== "" ? "Now: " + (Drive.step || "-") + "    " : "Pick a drive above, or set the values by hand (Controls)    ")
-                  + (Drive.active ? "" : "Simulator off: the Studio is listening to e85_sim.py    ")
+                  + (Drive.active ? "" : "Simulator off: the Studio is listening to the separate car simulator    ")
                   + (Checks.hasRun ? "Checks: " + Checks.blocks + " to fix, " + Checks.warns + " warning" + (Checks.warns === 1 ? "" : "s")
                                      + (Checks.fresh ? " (" + Checks.checkedAt + ")" : " (theme changed since, run again)")
                                    : "Checks not run yet")
@@ -281,7 +248,7 @@ Item {
                 width: parent.width
                 UiSection {
                     title: "Simulator"; tip: H.tip("td_controls")
-                    UiSwitch { label: "Built-in simulator"; hint: Drive.active ? "The Studio drives the car data" : "Off: listening to e85_sim.py instead"
+                    UiSwitch { label: "Built-in simulator"; hint: Drive.active ? "The Studio drives the car data" : "Off: listening to the separate car simulator"
                                tip: H.tip("td_sim"); checked: Drive.active; onToggled: (on) => Drive.active = on }
                     UiButton { label: "Reset (engine running, parked)"; tip: H.tip("td_reset"); onClicked: { Drive.reset(); Drive.active = true } }
                 }
@@ -298,7 +265,7 @@ Item {
                                : (Vehicle.source === "can" ? "Greyed items are OBD-II readings: the Z4's CAN bus does not give them." : "Every item shows, whichever car data it needs.") }
                 }
                 UiSection {
-                    title: "Engine and road"
+                    title: "Engine and road"; tip: "Speed, revs, throttle, steering and gear, as the car would send them."
                     Val { label: "Engine speed"; key: "rpm"; lo: 0; hi: 7500; unit: "rpm"; dec: 0 }
                     Val { label: "Road speed"; key: "speed"; lo: 0; hi: 160; unit: "mph"; dec: 0 }
                     Val { label: "Throttle"; key: "throttle"; lo: 0; hi: 100; unit: "%"; dec: 0 }
@@ -312,7 +279,7 @@ Item {
                     }
                 }
                 UiSection {
-                    title: "Temperatures, fuel, battery, boost"
+                    title: "Temperatures, fuel, boost"; tip: "Set these past their limits to see the warnings."
                     Val { label: "Coolant"; key: "coolant"; lo: -20; hi: 140; unit: "°C"; dec: 0 }
                     Val { label: "Oil temperature"; key: "oil"; lo: -20; hi: 160; unit: "°C"; dec: 0 }
                     Val { label: "Fuel"; key: "fuel"; lo: 0; hi: 100; unit: "%"; dec: 0 }
@@ -324,12 +291,12 @@ Item {
                     title: "Time of day"; tip: H.tip("td_hour")
                     UiSwitch { label: "Follow this computer's clock"; hint: "The Model widget's sun and moon"; checked: Drive.hour < 0; tip: H.tip("td_hour")
                                onToggled: (on) => Drive.hour = on ? -1 : 13 }
-                    UiSlider { visible: Drive.hour >= 0; value: Math.max(0, Drive.hour) / 24; tip: H.tip("td_hour")
+                    UiSlider { from: 0; to: 24; stepBy: 0.25; place: (h) => h / 24; visible: Drive.hour >= 0; value: Math.max(0, Drive.hour) / 24; tip: H.tip("td_hour")
                                label: "Time"; valueText: Math.floor(Drive.hour) + ":" + ("0" + Math.round((Drive.hour % 1) * 60)).slice(-2)
                                onMoved: (v) => Drive.hour = Math.min(23.75, Math.round(v * 96) / 4) }
                 }
                 UiSection {
-                    title: "OBD-II readings"
+                    title: "OBD-II readings"; tip: "The extra readings an OBD-II adapter gives."
                     Val { label: "Intake air"; key: "iat"; lo: -20; hi: 80; unit: "°C"; dec: 0 }
                     Val { label: "Airflow"; key: "maf"; lo: 0; hi: 250; unit: "g/s"; dec: 1 }
                     Val { label: "Engine load"; key: "load"; lo: 0; hi: 100; unit: "%"; dec: 0 }
@@ -355,7 +322,7 @@ Item {
                     Val { label: "Distance, light on"; key: "milkm"; lo: 0; hi: 1000; unit: "km"; dec: 0 }
                 }
                 UiSection {
-                    title: "Ignition and car"
+                    title: "Ignition and car"; tip: "Ignition, doors, roof, lights and parking brake."
                     UiSegment {
                         options: [{ k: "0", n: "Off" }, { k: "1", n: "Accessory" }, { k: "2", n: "Running" }, { k: "3", n: "Starting" }]
                         current: "" + (td.v.ign !== undefined ? td.v.ign : 2); tip: H.tip("td_ign")
@@ -380,7 +347,7 @@ Item {
                     Val { label: "Screen dimmer (night above 0)"; key: "dimmer"; lo: 0; hi: 255; unit: ""; dec: 0 }
                 }
                 UiSection {
-                    title: "Warning lamps and signals"
+                    title: "Warning lamps and signals"; tip: "Light any warning lamp or indicator."
                     Flag { label: "Left indicator"; key: "left" }
                     Flag { label: "Right indicator"; key: "right" }
                     Flag { label: "Hazard lights"; key: "hazard" }
@@ -390,7 +357,7 @@ Item {
                     Flag { label: "DSC off"; key: "dscOff" }
                 }
                 UiSection {
-                    title: "Parking sensors"
+                    title: "Parking sensors"; tip: "How close each sensor is. They show in reverse."
                     note: "in reverse"
                     Val { label: "Rear left"; key: "pdc1"; lo: 0; hi: 255; unit: "cm"; dec: 0 }
                     Val { label: "Rear centre left"; key: "pdc2"; lo: 0; hi: 255; unit: "cm"; dec: 0 }
@@ -398,7 +365,7 @@ Item {
                     Val { label: "Rear right"; key: "pdc4"; lo: 0; hi: 255; unit: "cm"; dec: 0 }
                 }
                 UiSection {
-                    title: "Steering wheel"
+                    title: "Steering wheel"; tip: "The buttons on the wheel."
                     Flow {
                         width: parent.width; spacing: S.sp2
                         Repeater {
@@ -408,8 +375,8 @@ Item {
                     }
                 }
                 UiSection {
-                    title: "Phone"
-                    UiSwitch { label: "Mock CarPlay picture"; hint: "The CarPlay item shows a connected phone"; tip: H.tip("td_carplay")
+                    title: "App window"; tip: "Shows the app window with an app open in it."
+                    UiSwitch { label: "App open"; hint: "A pretend map fills the app window"; tip: H.tip("td_carplay")
                                checked: Projection.state !== "idle"; onToggled: (on) => Drive.mockCarPlay(on) }
                 }
             }
@@ -451,6 +418,7 @@ Item {
                     Text { id: ct; x: 14; y: 24; width: parent.width - 28; wrapMode: Text.WordWrap; text: parent.modelData.text; color: S.text; font.pixelSize: S.fs }
                     MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; enabled: parent.modelData.item !== ""
                                 onClicked: td.backToEdit(parent.modelData.item) }
+                    UiKey { name: "Show " + parent.modelData.check; onPress: cm.clicked(null) }
                     UiTip { text: H.tip("td_result"); hovered: cm.containsMouse }
                 }
             }
@@ -461,7 +429,7 @@ Item {
 
     // ================================================================= parts
     // a value with a slider (lo .. hi)
-    component Val: UiSlider {
+    component Val: UiSlider { from: lo; to: hi; stepBy: Math.pow(10, -dec);
         property string key: ""
         tip: H.tipWith("td_value", label)
         property real lo: 0

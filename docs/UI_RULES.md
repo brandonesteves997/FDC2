@@ -2,11 +2,12 @@
 
 For every menu, setup page and Studio panel. A theme's own look is its maker's: these rules never change a theme.
 From: Anthropic Frontend Design, Impeccable (native Android, first run, audit), Taste, Vercel Web Interface Guidelines,
-Android's own design rules. The road-safety and ISO rules in the project spec come first where they differ.
+Android's own design rules, Radix and shadcn/ui (how controls answer the keyboard, empty pages, key caps in tips), Emil
+Kowalski's interface rules (press feedback, tips). Magic UI is left out: its effects are for web pages (rule 11). The road-safety and ISO rules in the project spec come first where they differ.
 
 ## Both apps
 1. Colours, sizes and spacing come from the shared place: `Theme.*` in the car, `UiStyle.js` in the Studio. Never a typed-in colour.
-2. Use the shared control before making one: car `ActionButton`, `MenuRow`, `Toaster`, `ShapeCard`; Studio `Ui*.qml`.
+2. Use the shared control before making one: car `ActionButton`, `MenuRow`, `StepBar`, `Toaster`, `ShapeCard`; Studio `Ui*.qml`.
 3. Words: sentence case, plain, and what happens ("Import theme", not "OK"). The same thing keeps the same name everywhere;
    two buttons never share a name. "…" for something still going on. A list of facts is joined with commas, not dots.
 4. An error says what happened and what to do. An empty page says how to fill it.
@@ -34,3 +35,39 @@ Android's own design rules. The road-safety and ISO rules in the project spec co
 21. Controls 32 high. A toolbar that runs out of room wraps or drops what is also elsewhere, never slides off the edge.
 22. Every tool has its hover tip and its Help entry, and every Help group has a name.
 23. Test at 1920x1040, 1440x900 and 1100x700.
+24. One slider everywhere (`UiSlider`): name, value with its unit, - and + (hold for more), click the value to type it, and an
+    arrow back to standard. Right and + always mean the higher number. Off is at the end where the limit can't be reached.
+25. One action is one Undo step: a drag, a held button or a typed number, however slowly it is done. What shows in the box is
+    what is stored, saved and undone.
+26. Keys as Radix: Tab stops once at a row of tabs or tiles and the arrows move along it; a drop-down opens with Space or Enter,
+    the arrows, Home, End and first letters move, Enter picks, Esc closes only the list.
+27. One place per setting, every colour in the Colours tab. A tab's main group starts open, the rest closed.
+    An effect's settings show once it is on. A group with a single switch is just the switch.
+28. An empty page has the button that fills it.
+29. A tip waits half a second, the next one comes at once, and a click sends it away. Its key shows as a key cap.
+30. Try the longest real name in every tile, tab and title.
+31. One drop-down everywhere: `UiFoldRow` (name left, what is chosen and the arrow right) opens a group, a list or a set of
+    tiles. Sections, folds, lists and Parts groups all use it. Never a heading that only looks like one.
+32. Pages and panels keep 12 px at the sides; rows and cards share one line colour, corner and pressed look.
+33. The Style tab goes in the order a gauge is built: Gauge type, its own style (Bar style, Graph style...), scale, needle, pattern, own pictures, layout,
+    finish, effects, layers.
+34. Every gauge type has its own style list, straight under Gauge type, always as tiles that show the real gauge. A new
+    style follows how race dashes and control rooms draw it, and nothing scrolls by itself while driving. No ready-made artwork.
+35. Icons are drawn, in five styles (`MenuIcon.qml`), and are chosen under Buttons > Icon style. No icon packs.
+36. A thumbnail shows the real part as it will be placed. Where a file or folder is asked for, there is a button that browses.
+37. A theme opens at its own screen size. On a screen of another shape its gauges stay where they are on its picture, and
+    whatever would fall off the edge is pulled back on.
+38. Things people make go in the Widgets group: saved from the Studio, or written as code. A code widget says so and runs
+    only after "Allow it", on each device.
+39. The App window is one card with no frame of its own: shape and edge in Card, colours in Colours, the rest in Style.
+40. A data badge (OBD, CAN BUS, OBD/CAN) shows only on items that need the car.
+41. A tool that works on the canvas has one button that turns into Done, short steps under it, and shows its result each time
+    you let go. Esc finishes, the arrows nudge, and everything it sets can also be set by hand.
+42. Car speeds are only ever called Fast, Medium and Slow, shown as three bars and the word. The real figures are only behind the (i) beside OBD speed, and in its Help page.
+43. A theme built for OBD or the CAN bus warns when it is over the limit, and never stops anyone. One built for All only shows
+    the bar. The bar and its % are in the Studio only; the app says it in words.
+44. Nothing is read from the car that the theme on screen does not show, not even rpm and speed.
+45. A filter is one button at the top right of its list. It says how many are on, and nothing on shows everything.
+46. A note that does not fit gets its own line. Names wrap, they are not cut short.
+47. A figure that is not confirmed says so ("about 6500 rpm"). What the app measures on the real car beats what a list says.
+48. Every drop-down jumps to a name when its first letters are typed, however it was opened.

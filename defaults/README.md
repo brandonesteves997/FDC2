@@ -1,6 +1,6 @@
 # Scene items that come with the build
 
-Copied once into the head unit's data folder and the Studio's themes and parts folder (`E85Core::seedSceneFolders`).
+Copied once into the head unit's data folder and the Studio's themes and parts folder (`FDC2Core::seedSceneFolders`).
 
 - `models/z4_e85_solid`: the solid Z4, from the Blender model (tools/blender/glb_to_car_mesh.py).
 - `ground/road`, `edging/kerbs`, `prop/lamp_post`, `prop/tree`, `fx/scan_line`, `fx/speed_lines`: made by `tools/blender/make_default_scenery.py defaults`,

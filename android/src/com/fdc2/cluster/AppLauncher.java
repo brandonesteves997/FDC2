@@ -1,7 +1,7 @@
 package com.fdc2.cluster;
 
 // FDC2 for Android: lists the apps on the device, opens settings screens, volume, storage. Apps inside the app
-// window are AppWindow.java's job (FDC2 does not use floating windows). Called from C++ (e85ui/applauncher.cpp) through JNI. Every method catches its own errors,
+// window are AppWindow.java's job (FDC2 does not use floating windows). Called from C++ (fdc2ui/applauncher.cpp) through JNI. Every method catches its own errors,
 // so a device that refuses something never crashes the cluster.
 
 import android.Manifest;

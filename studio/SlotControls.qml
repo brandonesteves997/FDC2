@@ -2,7 +2,7 @@ import QtQuick
 import "UiStyle.js" as S
 import "ItemModel.js" as M
 import "HelpText.js" as H
-import "qrc:/E85/ZcSlots.js" as Z
+import "qrc:/FDC2/ZcSlots.js" as Z
 
 // The settings of one item in the model widget's scene: key is model, ground, edging, prop1, prop2, fx1 or fx2, or a
 // stacked copy of one of them (ground-2 ... ground-5). The last switch adds the next copy, up to 5 in all.
@@ -32,10 +32,10 @@ Column {
         text: sc.slot.n + ": " + sc.ordinals[sc.depth - 1] + " one"
         color: S.accent; font.pixelSize: S.fsHead; font.bold: true
     }
-    UiSwitch { visible: sc.depth === 1; label: Z.slotName(sc.slot)
-               hint: sc.isModel ? (checked ? "On" : "Off: only the props and effects show") : (checked ? "On: pick it below" : "Off"); tip: H.tip("zc" + sc.slot.kind)
+    UiSwitch { visible: sc.depth === 1; label: "Show"
+               hint: sc.isModel ? (checked ? "On" : "Off: only the props and effects show") : (checked ? "On" : "Off"); tip: H.tip("zc" + sc.slot.kind)
                checked: sc.isOn; onToggled: (on) => sc.insp.zcSet1(sc.key + "_on", on) }
-    UiDropdown { visible: sc.isOn; tip: H.tip("zc" + sc.slot.kind); label: sc.slot.n; width: sc.width
+    UiDropdown { visible: sc.isOn; tip: H.tip("zc" + sc.slot.kind); label: "Which " + (sc.slot.kind === "fx" ? "effect" : sc.slot.n.toLowerCase()); width: sc.width
                  options: sc.isOn ? sc.insp.zcOptions(sc.key) : []
                  current: sc.insp.zcGet(sc.key); onPicked: (k) => sc.insp.zcPick(sc.key, k) }
     UiChoice { visible: sc.isOn; tip: H.tip("zclook"); label: "Look"; options: Z.looks
@@ -45,7 +45,7 @@ Column {
     UiSwitch { visible: sc.isOn && sc.isProp; label: "Repeat along the road"; tip: H.tip("zcrepeat")
                hint: checked ? "Copies that move with your speed" : "One, standing still"
                checked: sc.repeatOn; onToggled: (on) => sc.insp.zcSet1(sc.key + "_repeat", on) }
-    UiSlider {
+    UiSlider { from: 1; to: 30; stepBy: 0.5;
         visible: sc.isOn && sc.slot.spacing === true && sc.repeating && sc.repeatOn
         label: sc.slot.kind === "fx" ? "Repeat every" : "Gap between copies"; tip: H.tip("zcspacing")
         readonly property var it: sc.picked
@@ -62,11 +62,7 @@ Column {
                checked: sc.insp.zcGet(sc.key + "_right") === true; onToggled: (on) => sc.insp.zcSet1(sc.key + "_right", on) }
     Text {                                       // S3v: where it sits is in the Move and size tab
         visible: sc.isOn; width: sc.width; wrapMode: Text.WordWrap
-        text: "Its position and size: Move and size tab > Model scene."; color: S.faint; font.pixelSize: S.fsSmall
-    }
-    Text {                                       // the model's own colours are picked in the Colours tab
-        visible: sc.isModel && sc.picked !== null; width: sc.width; wrapMode: Text.WordWrap
-        text: "Its colours are in the Colours tab."; color: S.faint; font.pixelSize: S.fsSmall
+        text: "Position and size: Move and size tab > Model scene." + (sc.isModel && sc.picked !== null ? " Colours: Colours tab." : ""); color: S.faint; font.pixelSize: S.fsSmall
     }
     UiSwitch {                                   // adds the next copy; it shows up as its own set of settings just below
         visible: sc.isOn && sc.depth < Z.maxStack

@@ -1,7 +1,7 @@
 import QtQuick
 import "UiStyle.js" as S
 import "ItemModel.js" as M
-import "qrc:/E85/VisDefaults.js" as VD
+import "qrc:/FDC2/VisDefaults.js" as VD
 
 // S3v: one of the music visualiser's number settings (cfg.cluster vz_<key>) as a slider with - and + buttons.
 // The canvas follows the slider while it is dragged; letting go saves it. At its standard value the key is removed,
@@ -27,14 +27,12 @@ Row {
         panel.put({ cluster: c })
     }
     function at(x) { return Math.round((lo + x * (hi - lo)) / st) * st }
-    UiSlider {
-        width: parent.width - 2 * (S.ctrlH + S.sp1)
+    UiSlider { readonly property real mul: M.shownMul(vs.fmt); from: vs.lo * mul; to: vs.hi * mul; stepBy: vs.st * mul; std: Number(VD.standard(vs.panel.cl(), vs.key)) * mul;
+        width: parent.width
         label: vs.label; tip: vs.tip
         value: (vs.now - vs.lo) / (vs.hi - vs.lo)
         valueText: vs.fmt(vs.now)
         onMoved: (x) => vs.panel.tryProps = { cluster: M.with1(vs.panel.cl(), "vz_" + vs.key, vs.at(x)) }
         onReleased: (x) => { vs.panel.tryProps = null; vs.save(vs.at(x)) }
     }
-    UiButton { anchors.bottom: parent.bottom; width: S.ctrlH; icon: "\u2212"; tip: "One step less"; onClicked: vs.save(vs.now - vs.st) }
-    UiButton { anchors.bottom: parent.bottom; width: S.ctrlH; icon: "+"; tip: "One step more"; onClicked: vs.save(vs.now + vs.st) }
 }

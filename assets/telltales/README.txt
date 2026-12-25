@@ -1,9 +1,9 @@
-E85 TELL-TALE SET (version 1)
+FDC2 TELL-TALE SET (version 1)
 =============================
 
 What this is
 ------------
-31 warning and indicator symbols for the E85 head unit, drawn as original artwork that
+31 warning and indicator symbols for the FDC2 head unit, drawn as original artwork that
 follows the conventional ISO 2575 shapes. They are the fixed warning-lamp set from the
 spec: themes may change their size and position only, never their colour or shape.
 

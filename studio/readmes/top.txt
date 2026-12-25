@@ -1,4 +1,4 @@
-FDC2 Studio | THE THEMES AND PARTS FOLDER | edition 5
+FDC2 Studio | THE THEMES AND PARTS FOLDER | edition 6
 ==========================================================
 
 This folder holds everything the FDC2 Studio uses to build a theme: the themes themselves, their colours,
@@ -9,7 +9,7 @@ stays deleted). Each folder has its own README.txt on what it is and how to make
 Starting FDC2 Studio: from the Start menu or the desktop icon. START_UP.txt in this folder has the install, update and uninstall steps.
 New to this? Start with BUILD_SPEC.txt in this folder: a step-by-step guide to building your own theme and parts.
 
-  themes           your themes (.e85theme files): the Studio's Library
+  themes           your themes (.fdc2theme files): the Studio's Library
   colour palettes  colour sets a theme can start from
   faces            dial face pictures for round gauges
   needles          needle pictures for round gauges
@@ -17,7 +17,6 @@ New to this? Start with BUILD_SPEC.txt in this folder: a step-by-step guide to b
   patterns         pictures that fill a gauge's face
   pictures         pictures you can put anywhere on the screen (Picture items)
   shapes           custom shapes for cards and items
-  artwork          the pictures behind the built-in Artwork designs (change them to restyle a design)
   widgets          one folder for each widget that has things of its own:
                      models      the 3D scene of the Model widget:
                                    model   what drives along (the solid Z4 comes with it)
@@ -29,5 +28,5 @@ New to this? Start with BUILD_SPEC.txt in this folder: a step-by-step guide to b
                      visualiser  the music visualiser widget (looks you save)
 
 To use another folder: in the Studio, File > Themes and parts folder.
-The car (head unit) keeps its own copy of widgets/models and artwork in its data folder; themes reach it by USB
+The car (head unit) keeps its own copy of widgets/models in its data folder; themes reach it by USB
 (File > Export to USB).

@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 what="${1:-studio}"
 mode="${2:-}"
 [ "$what" = "gpu" ] && { what="studio"; mode="gpu"; }
-if [ "$what" = "os" ] || [ "$what" = "headunit" ]; then app=build/headunit/e85-headunit; else app=build/studio/e85-studio; fi
+if [ "$what" = "os" ] || [ "$what" = "headunit" ]; then app=build/headunit/fdc2-headunit; else app=build/studio/fdc2-studio; fi
 if [ ! -x "$app" ]; then
     echo "--- not built yet: building first (a few minutes the first time) ---"
     ./build.sh || exit 1

@@ -1,4 +1,4 @@
-FDC2 Studio | BUILD SPEC: MAKING YOUR OWN THEMES AND PARTS | edition 5
+FDC2 Studio | BUILD SPEC: MAKING YOUR OWN THEMES AND PARTS | edition 6
 =========================================================================
 
 This guide is for anyone, with no experience needed. It takes you from nothing to your own theme in the car,
@@ -15,7 +15,6 @@ and points you to the guide for each kind of part. Take it one step at a time.
   A face pattern a picture that fills a gauge's face.            -> patterns/README.txt
   A picture      anything you place on the screen.               -> pictures/README.txt
   A card shape   the outline of a card or panel.                 -> shapes/README.txt
-  Artwork        the pictures of a built-in Artwork design.      -> artwork/README.txt
   A 3D model     what drives along in the Model widget.          -> widgets/models/model/README.txt
   A ground       the road it drives on.                          -> widgets/models/ground/README.txt
   An edging      kerbs or a verge down the road's sides.         -> widgets/models/edging/README.txt
@@ -52,7 +51,7 @@ and points you to the guide for each kind of part. Take it one step at a time.
   3. Parts (left): click a part to add it in its usual place, or drag it onto the screen.
   4. Click a part to select it. On the right:
        Layout   where it sits and how big it is
-       Style    its design (gauge type, artwork, glow, pictures ...)
+       Style    its design (gauge type, its style, glow, pictures ...)
        Card     the panel behind it and its shape
        Colours  its own colours (or leave it on the theme's)
        Data     its ranges and limits (rev counter red line, speed range ...)
@@ -102,7 +101,6 @@ and points you to the guide for each kind of part. Take it one step at a time.
 6. SIZES AND RULES AT A GLANCE
 ------------------------------
   Faces, needles, rings     square; SVG, or PNG 1024 x 1024 or more; centred; see-through outside the dial
-  Built-in artwork          round 560 x 560, bars 640 x 400, upright bars 240 x 400 (keep the size you replace)
   Full-width picture        3840 pixels wide on the 14 inch screen
   Gauge sweep               270 degrees, lower left to lower right
   3D units                  metres; road 4.8 m wide, kerbs from its edge outwards
@@ -111,7 +109,7 @@ and points you to the guide for each kind of part. Take it one step at a time.
 
 7. SHARING
 ----------
-  - A theme is one file (.e85theme) with everything inside: share the file.
+  - A theme is one file (.fdc2theme) with everything inside: share the file.
   - A colour set, shape or picture is the file (or folder) in here: share it, and the other person drops it
     into the same folder.
   - A 3D model or scenery item is its folder: share the whole folder.
@@ -120,7 +118,7 @@ and points you to the guide for each kind of part. Take it one step at a time.
 
 8. WHEN SOMETHING GOES WRONG
 ---------------------------
-  - Not in the list: is it in the right folder, with the right ending (.svg .png .jpg .e85theme .json)?
+  - Not in the list: is it in the right folder, with the right ending (.svg .png .jpg .fdc2theme .json)?
     Restart the Studio.
   - A picture looks off-centre or turns oddly: it is not square, or not centred.
   - A gauge's numbers do not match the needle: set the gauge's range in its Data tab to match your face.

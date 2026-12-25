@@ -22,7 +22,7 @@ old FDC2 uninstalled once.
 
 ## First-boot setup
 
-`e85ui/FirstRun.qml` opens the first time FDC2 starts, until it is finished or skipped once. The step is kept in
+`fdc2ui/FirstRun.qml` opens the first time FDC2 starts, until it is finished or skipped once. The step is kept in
 `android.json` (`setup_step`), so a restart part-way carries on there. Menu > Settings > Setup and permissions runs it again.
 
 1. **Permissions** (`Permissions.java`): Nearby devices (location before Android 12), notifications (13+), microphone,
@@ -42,7 +42,7 @@ the Android window turns too, so Android's own permission questions are upright,
 stays where it was. On for phones; off for head units and tablets, whose sensor can be mounted sideways: Menu > Settings >
 **Menus turn with the phone**. The pairing number pad (`PairPad.java`) lays itself out again when the screen turns.
 
-Desktop test: add `FDC2_FAKE_TURN=90` (or 270); with a tall `E85_SCREEN=360x800` it shows the turned window.
+Desktop test: add `FDC2_FAKE_TURN=90` (or 270); with a tall `FDC2_SCREEN=360x800` it shows the turned window.
 
 ## Back
 
@@ -50,7 +50,7 @@ From Qt 6.12 Android's Back no longer closes the window: it is a key, and FDC2 g
 `Main.qml` takes it and `HeadUnitScreen.goBack()` closes or steps back in whatever is on top, else goes to the app window.
 
 ## The menu
-`e85ui/SideMenu.qml` says what is on each page, `MenuRow.qml` how each kind of row works (switch, choices, slider, list),
+`fdc2ui/SideMenu.qml` says what is on each page, `MenuRow.qml` how each kind of row works (switch, choices, slider, list),
 `Toaster.qml` shows the short messages. The theme editor that used to be in here is gone: themes are made in FDC2 Studio.
 
 - **Menu:** Themes, Widgets (only when the theme has a Model widget), Apps, Volume, Settings, Demo drive, Exit to head unit.
@@ -108,7 +108,10 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
   - It also reads the European-standard (EOBD) extras when the car has them: fuel rate, lambda and its target,
     accelerator pedal, engine torque, distance with the engine light on, catalyst and exhaust temperatures, and for
     diesels DPF pressure and temperature, rail pressure, EGR and boost target.
-  - It asks the car only for the readings the items on screen need (plus rpm and speed), on a built-in poll
+  - When a car connects it is timed for a second or so, and the bottom of the menu then says **Your car: Slow, Medium or
+    Fast**. Pick the same as the OBD speed in FDC2 Studio. Two CAN cars can be very different, so the year alone does
+    not tell. The result is kept for the next start. rpm and speed are never part of the test.
+  - It asks the car only for the readings the items on screen need, and nothing else, on a built-in poll
     profile: rpm, speed, throttle, pedal and boost most often, temperatures every couple of seconds, fuel level and
     the like every 10 seconds. It times the car's answers and shares out what the car manages (older K-line cars
     about 5 to 10 readings a second, CAN cars 20 to 30, with up to six readings per request). The status line shows
@@ -132,14 +135,14 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
   Only what the car data source gives moves. It goes back to the car by itself; tap again to stop early.
 - **Full screen:** FDC2 fills the whole screen, behind a camera cut-out too, with Android's own bars hidden (a swipe
   in from the edge shows them for a moment).
-- **Import from storage:** Menu > Themes > **Import from storage** finds FDC2 theme files (`.e85theme`) on
-  the device's own storage, an SD card or a USB stick, in `E85/themes`, `Download` or `Documents`. The first time,
+- **Import from storage:** Menu > Themes > **Import from storage** finds FDC2 theme files (`.fdc2theme`) on
+  the device's own storage, an SD card or a USB stick, in `FDC2/themes`, `Download` or `Documents`. The first time,
   tap **Allow access to storage**: Android opens FDC2's "All files access" switch; turn it on and come back.
   Theme files are read and unpacked in the background: the gauges keep moving and a message says when the theme is in.
 - **A theme that stops FDC2:** if FDC2 stops twice in a row while showing a theme (within 5 seconds of it appearing),
   the next start shows the built-in Standard theme and says so. The theme stays in the Library and can be picked again.
 - **Browse:** under Import from storage, **Browse** lists the device's storage places (internal storage, SD card,
-  USB). Open folders and tap any `.e85theme` file to import it.
+  USB). Open folders and tap any `.fdc2theme` file to import it.
 - **Volume:** in the Android app the menu has a **Volume** slider instead of Sound and Phone (all the way
   down is off). Android's own sound settings are in Menu > Settings. It sets Android's own media volume, which Maps, Spotify and
   the other apps play at.
@@ -210,4 +213,4 @@ picture, and nothing listens while no visualiser is on the screen.
 
 ## What is not there yet
 USB OBD adapters (Bluetooth and Wi-Fi ELM327 adapters work). Testing on a computer: `python3 tools/fake_elm327.py`
-is a pretend car; start the head unit with `E85_OBD_TCP=127.0.0.1:35000`.
+is a pretend car; start the head unit with `FDC2_OBD_TCP=127.0.0.1:35000`.

@@ -1,8 +1,8 @@
-FDC2 Studio | FACES | edition 3
+FDC2 Studio | FACES | edition 4
 ====================================
 
 WHAT THIS FOLDER IS
-Dial face pictures: the dial plate behind a round gauge's needle, with its own scale, numbers and artwork.
+Dial face pictures: the dial plate behind a round gauge's needle, with its own scale, numbers and marks.
 Any SVG, PNG or JPG in here can be put on a gauge.
 
 WHAT YOU NEED
@@ -18,7 +18,7 @@ HOW TO MAKE ONE, STEP BY STEP
 6. Save it in this folder (SVG, or PNG with transparency).
 
 HOW TO USE IT
-Select a gauge > Style tab > Pictures > Face, and pick it (or Add from your computer there).
+Select a gauge > Style tab > Your own pictures > Face, and pick it (or Add from your computer there).
 Size, Left / right, Up / down and Rotation adjust it.
 
 FOR AN AGENT OR HELPER: EXACT RULES
@@ -31,6 +31,7 @@ FOR AN AGENT OR HELPER: EXACT RULES
   Check        [ ] square  [ ] centred  [ ] sweep 7:30 to 4:30  [ ] see-through corners
 
 GOOD TO KNOW
+- The files already here are starters: use them, change them, or copy one as the start of your own.
 - The gauge's range (Data tab) decides where the needle points, so match your numbers to it (for example 0 to 8
   for a rev counter set to 0 to 8000 rpm).
 - The picture is copied into the theme when you use it, so the theme works without this folder.

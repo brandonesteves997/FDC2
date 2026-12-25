@@ -2,7 +2,7 @@ import QtQuick
 import "UiStyle.js" as S
 import "HelpText.js" as H
 import "ItemModel.js" as M
-import "qrc:/E85/ZcSlots.js" as Z
+import "qrc:/FDC2/ZcSlots.js" as Z
 
 // The Colours tab of the model widget: one model's own colours, a colour for each material it is made of
 // (ZcSlots.js "materials"). key is model or a stacked copy of it (model-2 ... model-5); insp is the Inspector.
@@ -45,6 +45,7 @@ UiFold {
                        color: S.faint; font.pixelSize: S.fsSmall; font.family: "monospace" }
                 MouseArea { id: mm; anchors.fill: parent; hoverEnabled: true
                             onClicked: mcol.openMat = mcol.openMat === mc.modelData.k ? "" : mc.modelData.k }
+                UiKey { name: mc.modelData.n; onPress: mm.clicked(null) }
             }
             ColourPicker {
                 visible: mcol.openMat === mc.modelData.k

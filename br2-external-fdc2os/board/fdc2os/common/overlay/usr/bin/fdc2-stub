@@ -1,0 +1,13 @@
+#!/bin/sh
+echo
+echo "=============================================="
+echo "  FDC2 OS booted - head unit placeholder"
+echo "  config: $(cat /data/config.json 2>/dev/null | tr -d '\n ' | cut -c1-70)"
+echo "  root mounted: $(grep ' / ' /proc/mounts | head -1 | cut -d' ' -f4 | cut -d, -f1)  (ro = read-only, correct)"
+echo "  Live CAN frames follow (move a simulator slider):"
+echo "=============================================="
+if ip link show can0 >/dev/null 2>&1 && [ "$(cat /sys/class/net/can0/operstate)" != "down" ]; then
+  exec candump -ta can0
+else
+  exec candump -ta vcan0
+fi

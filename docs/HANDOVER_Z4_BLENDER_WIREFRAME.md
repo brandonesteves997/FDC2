@@ -1,8 +1,8 @@
-# HANDOVER: build a real BMW Z4 (E85) wireframe in Blender for the E85 head unit
+# HANDOVER: build a real BMW Z4 (FDC2) wireframe in Blender for the FDC2 head unit
 
-For: the next agent.  From: the E85 OS head unit project.
+For: the next agent.  From: the FDC2 OS head unit project.
 Goal: replace the hand-typed "simple wire car" in `ZCar.qml` with an accurate, good-looking
-2003 BMW Z4 (E85) wireframe made in Blender, exported as line data the head unit can draw.
+2003 BMW Z4 (FDC2) wireframe made in Blender, exported as line data the head unit can draw.
 
 You cannot assume the person knows Blender or Linux. They are a novice on Windows with WSL2.
 Give them one small copy-paste step at a time, and never ask them to model anything by hand.
@@ -49,7 +49,7 @@ Reference renders of the current car (what the person has now):
   car's LEFT side. The code builds one half (positive x) and mirrors it with `[-x, y, z]`.
 - Wheel centres: front `(+-0.90, 0.36, +1.35)`, rear `(+-0.94, 0.36, -1.25)`. Tyre radius 0.37
   (so the model should be about 0.74 m tyre diameter incl. sidewall; scale accordingly).
-- The real E85 numbers to check your model against (verify them, do not trust memory):
+- The real FDC2 numbers to check your model against (verify them, do not trust memory):
   length about 4091 mm, width about 1781 mm, height about 1290 mm, wheelbase about 2495 mm.
   If the real car is slightly different from the 4.1 / 1.8 above, scale the Blender model so the
   wheelbase lines up with the current front/rear axle z positions (2.60 apart) and keep the
@@ -66,7 +66,7 @@ so QML can colour each group with its role colour. No materials, no colours in t
 
 ## 2. What the person wants
 
-A REAL Z4 wireframe: recognisable E85 proportions and surfacing (long bonnet, short rear deck,
+A REAL Z4 wireframe: recognisable FDC2 proportions and surfacing (long bonnet, short rear deck,
 the flame-surfaced flanks and creases, the kidney grille, the twin-pod headlights, side gill,
 the roll hoops behind the seats, the soft-top), drawn as clean glowing technical lines in the
 same hologram style as the current one. It must look good at the size it is shown (a widget
@@ -112,7 +112,7 @@ Static body (never moves relative to the body):
   QML mirrors it (cuts size in half). Store non-symmetrical items (none expected) in full.
 
 Moving parts (each its own group with a pivot, because QML moves them):
-- `wheel_{FL,FR,RL,RR}`: tyre outer ring, inner ring, a believable 5 or 10 spoke alloy (E85
+- `wheel_{FL,FR,RL,RR}`: tyre outer ring, inner ring, a believable 5 or 10 spoke alloy (FDC2
   uses multi-spoke wheels; pick a plausible design), a drilled disc, hub. Modelled flat in
   their own space, centred on the axle so QML can rotate them (spin about the axle, steer
   about the vertical). Provide the axle centre and a local axis. Keep spokes as separate
@@ -122,7 +122,7 @@ Moving parts (each its own group with a pivot, because QML moves them):
   with an ease curve and a lift arc. Export 7 poses from fully up (fold 0) to fully stowed
   (fold 1), each a set of polylines with the SAME topology, so QML can lerp point by point
   between neighbours. Also export the tonneau cover or boot lid state if the real mechanism
-  moves it (the E85 top stows under a rear flap). Roof lines use role `carRoof`.
+  moves it (the FDC2 top stows under a rear flap). Roof lines use role `carRoof`.
 - `door_L`, `door_R`: outline of each door, plus the hinge point and axis. QML swings it
   open (currently 0.85 rad) when a door is open.
 - `lamps`: points with a type and radius: `headlight`, `indicator_front`, `tail`,
@@ -236,7 +236,7 @@ What to change in the Canvas `onPaint`:
    (The sandbox has Chromium + Playwright, so an HTML canvas page screenshot is a good proof.)
 5. `ZCar2.qml` + the CMake / Config edits, clearly labelled UNTESTED, plus a one line
    revert instruction.
-6. A tarball of the whole `e85os` tree in the project's usual naming (see section 9) and
+6. A tarball of the whole `fdc2os` tree in the project's usual naming (see section 9) and
    a handover note appended to `HANDOVER_STEP18_UPDATE.txt`.
 
 Check your own work before reporting: segment counts, bounding box vs the real car, left/right
@@ -247,15 +247,15 @@ wheel positions vs the arches, roof poses having identical point counts, JSON si
 
 ## 9. Project conventions you must follow
 
-- The head unit source lives in the `e85os/headunit` folder. Builds are delivered as
-  `e85os_headunit_FULL_<build>.tar.gz` (latest at time of writing is 22bp). Bump the build
+- The head unit source lives in the `fdc2os/headunit` folder. Builds are delivered as
+  `fdc2os_headunit_FULL_<build>.tar.gz` (latest at time of writing is 22bp). Bump the build
   letters, move the older tarball to `outputs/archive/`, and commit the new one to the person's
   PC with `device_commit_files` to `C:\Users\p0tow\Downloads\z4 headunit\`.
 - Tell the person to install and run with:
   ```
-  cd ~ && tar xzf "/mnt/c/Users/p0tow/Downloads/z4 headunit/e85os_headunit_FULL_<build>.tar.gz"
-  touch ~/e85os/headunit/CMakeLists.txt && cmake --build ~/e85os/headunit/build
-  E85_SCREEN=3840x1100 ~/e85os/headunit/build/e85-headunit
+  cd ~ && tar xzf "/mnt/c/Users/p0tow/Downloads/z4 headunit/fdc2os_headunit_FULL_<build>.tar.gz"
+  touch ~/FDC2-data/headunit/CMakeLists.txt && cmake --build ~/FDC2-data/headunit/build
+  FDC2_SCREEN=3840x1100 ~/FDC2-data/headunit/build/fdc2-headunit
   ```
   Terminal paste sometimes adds stray characters for this person, so keep each command short.
 - Standing preferences: no "phase 2" talk, OEM looks are "inspired" (no logos), touch friendly,

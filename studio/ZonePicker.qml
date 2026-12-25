@@ -78,7 +78,7 @@ Column {
                    text: zp.hover ? zp.zname(zp.hover) : (zp.now ? "Now in: " + zp.zname(zp.now) : "Not in a zone (placed by hand)") }
             Text { width: parent.width; elide: Text.ElideRight; font.pixelSize: S.fsSmall; color: S.faint
                    text: zp.hover ? Math.round(Math.max(0.06, zp.hover.w) * zp.mmW) + " x " + Math.round(Math.max(0.06, zp.hover.h) * zp.mmH) + " mm, click to move and fit the item here"
-                                  : "Hover a zone on the screen above, click to put the item there" }
+                                  : "Click a zone to put the item there" }
         }
     }
     Flow {
@@ -95,6 +95,7 @@ Column {
                 MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true
                             onContainsMouseChanged: { if (containsMouse) zp.hover = bz.modelData; else if (zp.same(zp.hover, bz.modelData)) zp.hover = null }
                             onClicked: zp.picked(bz.modelData) }
+                UiKey { name: bz.modelData.n || "Zone"; onPress: bm.clicked(null) }
                 UiTip { text: H.tipWith("zonebig", zp.zname(bz.modelData)); hovered: bm.containsMouse }
             }
         }

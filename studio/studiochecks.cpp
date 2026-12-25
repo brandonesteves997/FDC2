@@ -19,7 +19,7 @@ namespace {
 constexpr double kRecommendedArcMin = 20;   // speed, rpm, warnings, menu labels
 constexpr double kAcceptableArcMin = 16;    // secondary labels
 constexpr double kMinimumArcMin = 12;       // nothing below this
-constexpr double kDefaultViewingMm = 750;   // the E85 centre screen until measured
+constexpr double kDefaultViewingMm = 750;   // the FDC2 centre screen until measured
 constexpr double kContrastDay = 4.5;        // text, day palette (ISO minimum 3:1; Android for Cars 4.5:1)
 constexpr double kContrastNight = 5.0;      // text, night palette
 constexpr double kTouchMm = 12;             // touch target (76 dp, Android for Cars)

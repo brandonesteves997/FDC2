@@ -46,6 +46,7 @@ Column {
                 Text { id: rn; x: 32; anchors.verticalCenter: parent.verticalCenter; text: parent.modelData.n; color: S.text; font.pixelSize: S.fs }
                 MouseArea { id: rma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: { ft.wheelOpen = false; ft.chosen("colour", parent.modelData.k) } }
+                UiKey { name: parent.modelData.n; on: parent.on ? "yes" : "no"; onPress: rma.clicked(null) }
                 UiTip { text: H.tipWith("fadecolour", parent.modelData.n); hovered: rma.containsMouse }
             }
         }
@@ -62,6 +63,7 @@ Column {
                         visible: ft.custom; color: ft.custom ? ft.col : "transparent" }
             Text { id: an; x: 32; anchors.verticalCenter: parent.verticalCenter; text: "Any colour"; color: S.text; font.pixelSize: S.fs }
             MouseArea { id: ama; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ft.wheelOpen = !ft.wheelOpen }
+            UiKey { name: "Any colour"; onPress: ama.clicked(null) }
             UiTip { text: H.tip("fadeany"); hovered: ama.containsMouse }
         }
     }

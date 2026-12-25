@@ -12,7 +12,7 @@ Studio
   no editor boxes). Fit / Real size / Full screen (= the Preview window below). Another screen profile can be
   previewed (preview only). Touch sizes overlay (red under 12 mm). Day/Night, Sport, CarPlay quick switches.
 - Built-in simulator (studio/drivesim.*, QML "Drive"). Feeds VehicleState with real PT-CAN frames and I-Bus
-  telegrams (same encoding as sim/e85_sim.py) through VehicleState::injectFrame/injectTelegram; the real buses
+  telegrams (same encoding as sim/fdc2_sim.py) through VehicleState::injectFrame/injectTelegram; the real buses
   are muted while it is on. Every value has a control; gear N/1-6/R makes rpm follow speed; steering-wheel keys
   send the real MFL telegrams. Ten drives: Start-up, Idle, Town, Motorway, Redline sweep, Test sweep (30 s, the
   Test button by Save), Redline pulls, Sport on and off, Reverse park, Night drive. Play/pause (Space), 0.5-4x,
@@ -57,7 +57,7 @@ Parts
   gradient, glass, glow, neon, carbon, scan, bevel, inner, stripes (ShapeCard.paintFx).
 - Boost gauge (type "boost"): add-on sensor only (the 2.5i has none). VehicleState.boost / boostFitted from the
   project-defined CAN message 0x6A0 (B0-B1 signed millibar above outside air); shows -- until seen. lim.unit
-  "psi" switches units (1 bar = 14.5038 psi). Drive has a "boost" value; e85_sim.py does not send it yet.
+  "psi" switches units (1 bar = 14.5038 psi). Drive has a "boost" value; fdc2_sim.py does not send it yet.
 - Reverse camera widget (type "camera", Media) and a Camera button (Controls group "camera") that toggles
   Config.cameraManual (not saved) so the camera shows without reverse.
 - Lamp previews in the gallery are lit (cfg.testlit).
@@ -80,7 +80,7 @@ Open points
 - Thresholds are from public summaries of ISO 15008: confirm against the owner's copy.
 
 S3g - Head unit "Import from USB" (Themes > Library):
-- Now opens a list of the themes on the stick (E85/themes/*.e85theme). Tap one to import it; it is then
+- Now opens a list of the themes on the stick (FDC2/themes/*.fdc2theme). Tap one to import it; it is then
   selected and shown at once with a "<name> imported, showing now" message. Rows say "Tap to import",
   "Already in the car: tap to update it" or "Can't be used: <reason>". "Look again" rescans the stick.
 - Importing brings the theme back if it had been removed from the Library before (hidden list).

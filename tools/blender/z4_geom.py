@@ -1,5 +1,5 @@
 """
-z4_geom.py - procedural BMW Z4 (E85, 2003) roadster wireframe, real dimensions.
+z4_geom.py - procedural BMW Z4 (FDC2, 2003) roadster wireframe, real dimensions.
 
 Pure Python (no numpy, no bpy) so it runs both inside Blender and in plain Python.
 Coordinates match ZCar.qml: metres, x across (+x = car's LEFT), y up, z forward (nose +).
@@ -112,7 +112,7 @@ def arch_bulge(z):
     return f + r
 
 
-# The E85 side: the clamshell bonnet's rear edge sweeps down in an S from the screen base to the
+# The FDC2 side: the clamshell bonnet's rear edge sweeps down in an S from the screen base to the
 # sill behind the front wheel; a lower crease runs back along the bottom of the door; the panel
 # between them is hollow. A softer line rises over the rear haunch.
 SHUT_S = [(0.42, 0.835), (0.45, 0.76), (0.50, 0.66), (0.57, 0.56), (0.65, 0.47), (0.74, 0.405), (0.84, 0.37), (0.88, 0.36)]

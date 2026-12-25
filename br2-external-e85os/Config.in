@@ -1,1 +1,0 @@
-source "$BR2_EXTERNAL_E85OS_PATH/package/e85-headunit/Config.in"

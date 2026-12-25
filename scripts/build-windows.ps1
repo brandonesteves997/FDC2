@@ -30,7 +30,7 @@ Run "Install into stage" { cmake --install $build --prefix $stage }
 
 # 2. Qt's DLLs, plugins and QML modules next to the program
 $deploy = Join-Path $QtDir "bin\windeployqt.exe"
-Run "windeployqt" { & $deploy --release --no-translations --no-system-d3d-compiler --qmldir (Join-Path $root "e85ui") --qmldir (Join-Path $root "studio") (Join-Path $stage "e85-studio.exe") }
+Run "windeployqt" { & $deploy --release --no-translations --no-system-d3d-compiler --qmldir (Join-Path $root "fdc2ui") --qmldir (Join-Path $root "studio") (Join-Path $stage "fdc2-studio.exe") }
 
 # 3. the Visual C++ runtime (the Qt DLLs need it; the installer must not depend on it being there)
 $crt = Get-ChildItem "$env:VCToolsRedistDir\x64\Microsoft.VC*.CRT" -Filter *.dll -ErrorAction SilentlyContinue
@@ -50,13 +50,13 @@ Get-ChildItem (Join-Path $py "site-packages") -Recurse -Directory -Filter tests 
 function RunStudio([string]$name, [string[]]$argv, [int[]]$okCodes = @(0)) {
     $out = Join-Path $work "$name.log"
     $env:QT_QPA_PLATFORM = "offscreen"
-    $p = Start-Process (Join-Path $stage "e85-studio.exe") -ArgumentList $argv -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError "$out.err"
+    $p = Start-Process (Join-Path $stage "fdc2-studio.exe") -ArgumentList $argv -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError "$out.err"
     Remove-Item Env:QT_QPA_PLATFORM
     Write-Host "--- $name (exit $($p.ExitCode))"; Get-Content $out -TotalCount 20; Get-Content "$out.err" -TotalCount 20
     if ($okCodes -notcontains $p.ExitCode) { throw "check '$name' failed (exit code $($p.ExitCode)); see $out" }
 }
 if (-not $SkipTests) {
-    $theme = Join-Path $work "new.e85theme"; $data = Join-Path $work "studio-data"
+    $theme = Join-Path $work "new.fdc2theme"; $data = Join-Path $work "studio-data"
     RunStudio "new-theme"   @("--data", $data, "--new-theme", $theme)
     # an empty new theme is reported as "has no items" (exit 1): that is right, so this only proves the program ran and read the file
     RunStudio "check-theme" @("--data", $data, "--check-theme", $theme) @(0, 1)

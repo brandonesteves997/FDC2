@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase S1: checks .e85theme packages (theme package v2) with Python's own zip reader.
+"""Phase S1: checks .fdc2theme packages (theme package v2) with Python's own zip reader.
 
   check_packages.py OUT_DIR [HU_LAYOUTS_DIR]   every package in OUT_DIR; with HU_LAYOUTS_DIR also checks
                                                each package still holds every item of the old layout file
@@ -99,7 +99,7 @@ if __name__ == "__main__":
     if a and a[0] == "--installed":
         check_installed(a[1], a[2])
     else:
-        pkgs = sorted(pathlib.Path(a[0]).glob("*.e85theme"))
+        pkgs = sorted(pathlib.Path(a[0]).glob("*.fdc2theme"))
         if not pkgs: bad("no packages found")
         for p in pkgs:
             try:

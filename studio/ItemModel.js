@@ -1,5 +1,5 @@
 .pragma library
-.import "qrc:/E85/ZcSlots.js" as Z
+.import "qrc:/FDC2/ZcSlots.js" as Z
 // FDC2 Studio item model (S2): what can be placed, which settings each item has, and the rules that keep
 // every option relevant to the item being edited. Pure functions over an item's settings
 // ({ type, style, cluster, lim, txt, shape, ... } as LayoutManager.currentShapes() returns them), so the
@@ -8,7 +8,7 @@
 
 // ------------------------------------------------------------------ what can be placed
 var names = { rpm: "RPM", speed: "Speed", coolant: "Coolant", oil: "Oil", fuel: "Fuel", volt: "Battery", throttle: "Throttle",
-              clock: "Clock", obc: "Trip info", lamps: "Lamps", roof: "Roof and windows", zcar: "Model", carplay: "CarPlay",
+              clock: "Clock", obc: "Trip info", lamps: "Lamps", roof: "Roof and windows", zcar: "Model", custom: "Widget", carplay: "App window",
               volume: "Volume", gforce: "G-force", visual: "Visualiser", laptimer: "Lap timer", gear: "Gear", controls: "Controls",
               boost: "Boost", shape: "Shape", camera: "Camera",
               iat: "Intake air", maf: "Airflow", baro: "Outside pressure", load: "Engine load", timing: "Ignition timing",
@@ -26,10 +26,37 @@ var gaugeTypes = ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", 
 function isGauge(t) { return gaugeTypes.indexOf(t) >= 0 }
 var singleTypes = ["carplay"]           // S3v: every other item can be on the screen more than once, each with its own settings
 
-// S3: Designs left the gallery (Layout and Style do that job); Shapes are their own group
-var categories = [ { k: "all", n: "All" }, { k: "can", n: "CAN bus" }, { k: "obd", n: "OBD" }, { k: "gauges", n: "Gauges" }, { k: "lamps", n: "Lamps" }, { k: "car", n: "Widgets" },
-                   { k: "info", n: "Info" }, { k: "media", n: "Media" }, { k: "controls", n: "Controls" }, { k: "shapes", n: "Shapes" },
-                   { k: "pictures", n: "Pictures" } ]       // S3g: Pictures come from the pictures folder
+// The Parts page: one drop-down for each kind of thing a part shows, and one switch for where the car data comes from
+var partGroupList = [
+    { k: "engine", n: "Engine",            h: "Revs, throttle, load, airflow, battery" },
+    { k: "trip",   n: "Speed and trip",    h: "Speed, gear, clock, trip, lap times" },
+    { k: "fuel",   n: "Fuel",              h: "Level, use, trims, lambda" },
+    { k: "temp",   n: "Temperatures",      h: "Coolant, oil, intake, exhaust" },
+    { k: "press",  n: "Pressures",         h: "Boost, fuel, rail, outside air" },
+    { k: "lamps",  n: "Lamps and faults",  h: "Warning lamps, indicators, fault codes" },
+    { k: "widgets", n: "Widgets",          h: "3D model, G-force, music visualiser and your own" },
+    { k: "media",  n: "Media and phone",   h: "App window, volume, reverse camera" },
+    { k: "buttons", n: "Buttons and apps", h: "Any buttons, the apps tray" },
+    { k: "shapes", n: "Shapes and lines",  h: "Cards, panels, frames" },
+    { k: "pictures", n: "Pictures",        h: "From your pictures folder" } ]
+var groupOfType = {
+    rpm: "engine", throttle: "engine", pedal: "engine", load: "engine", torque: "engine", timing: "engine", maf: "engine", volt: "engine", runtime: "engine", egr: "engine",
+    speed: "trip", gear: "trip", obc: "trip", clock: "trip", laptimer: "trip", milkm: "trip",
+    fuel: "fuel", fuelrate: "fuel", stft: "fuel", ltft: "fuel", o2: "fuel", lambda: "fuel", lambdacmd: "fuel",
+    coolant: "temp", oil: "temp", iat: "temp", cat: "temp", egt: "temp", dpft: "temp",
+    boost: "press", boostcmd: "press", fuelp: "press", rail: "press", baro: "press", dpfp: "press",
+    lamps: "lamps", dtc: "lamps", zcar: "widgets", gforce: "widgets", visual: "widgets", custom: "widgets", camera: "media",
+    carplay: "media", volume: "media", controls: "buttons", shape: "shapes", line: "shapes", picture: "pictures" }
+// how a gauge looks when it is first added (and in its thumbnail): each reading starts with a face that suits it, so no
+// two in a group look the same. Everything can be changed in the Style tab.
+var stockLook = {
+    speed: ["dial", { dialv: "arc" }], coolant: ["bar", {}], oil: ["dial", { dialv: "twin" }], fuel: ["bar", { barv: "blocks" }],
+    volt: ["digital", {}], throttle: ["bar", { barv: "slant" }], pedal: ["bar", { barv: "ramp" }], load: ["dial", { dialv: "arc" }],
+    torque: ["dial", { dialv: "wing" }], timing: ["dial", { dialv: "step" }], maf: ["spark", {}], egr: ["minimal", {}],
+    fuelrate: ["dial", { dialv: "arc" }], stft: ["bar", { barv: "line" }], ltft: ["minimal", {}], o2: ["spark", {}],
+    lambda: ["dial", {}], lambdacmd: ["digital", {}], iat: ["minimal", {}], cat: ["bar", { barv: "ramp" }], egt: ["dial", {}],
+    dpft: ["digital", {}], boost: ["dial", { dialv: "wing" }], boostcmd: ["dial", { dialv: "arc" }], fuelp: ["bar", { barv: "blocks" }],
+    rail: ["dial", {}], baro: ["digital", {}], dpfp: ["bar", { barv: "line" }] }
 
 // every card in the parts gallery: what it adds (type + starting settings) and the words search matches
 var parts = [
@@ -75,14 +102,14 @@ var parts = [
     { id: "lmp_warn", type: "lamps", cat: "lamps", n: "Warning lamps", h: "Handbrake, brake, engine, DSC", kw: "warning engine brake dsc", cluster: { group: "warn", look: "oem", show: "always" } },
     { id: "lmp_status", type: "lamps", cat: "lamps", n: "Status lamps", h: "Sport, cruise, doors, lock, reverse", kw: "sport cruise door lock reverse", cluster: { group: "status", look: "oem", show: "always" } },
     { id: "lmp_one", type: "lamps", cat: "lamps", n: "Single lamp", h: "One lamp of your choice", kw: "one lamp", cluster: { group: "one", lamp: "left", look: "oem", show: "always" } },
-    { id: "zcar", type: "zcar", cat: "car", n: "Model", h: "A 3D model (the Z4 as standard) driving along a road, reacting to the car", kw: "car z4 3d model scene road wireframe hologram e85" },
-    { id: "gforce", type: "gforce", cat: "car", n: "G-force", h: "G-force circle (estimated)", kw: "g meter g-meter cornering" },
-    { id: "visual", type: "visual", cat: "car", n: "Music visualiser", h: "Moves with the music: bars, lines, a terrain or a sphere, flat or in 3D", kw: "music audio sound visualiser visualizer spectrum equaliser equalizer bars wave terrain sphere" },
+    { id: "zcar", type: "zcar", cat: "car", n: "Model", h: "A 3D model (the Z4 as standard) driving along a road, reacting to the car", kw: "widget car z4 3d model scene road wireframe hologram fdc2" },
+    { id: "gforce", type: "gforce", cat: "car", n: "G-force", h: "G-force circle (estimated)", kw: "widget g meter g-meter cornering" },
+    { id: "visual", type: "visual", cat: "car", n: "Music visualiser", h: "Moves with the music: bars, lines, a terrain or a sphere, flat or in 3D", kw: "widget music audio sound visualiser visualizer spectrum equaliser equalizer bars wave terrain sphere" },
     { id: "clock", type: "clock", cat: "info", n: "Clock", h: "Time and date", kw: "time date" },
     { id: "obc", type: "obc", cat: "info", n: "Trip info", h: "Range, average, consumption", kw: "trip computer obc range mpg" },
     { id: "laptimer", type: "laptimer", cat: "info", n: "Lap timer", h: "Tap start and stop, double tap resets", kw: "lap timer stopwatch track" },
     { id: "gear", type: "gear", cat: "info", n: "Gear", h: "Gear number (estimated)", kw: "gear indicator" },
-    { id: "carplay", type: "carplay", cat: "media", n: "CarPlay", h: "Phone screen", kw: "carplay android auto phone media" },
+    { id: "carplay", type: "carplay", cat: "media", n: "App window", h: "Where the device's apps show: Maps, music, anything", kw: "app window apps screen phone maps carplay android auto media" },
     { id: "volume", type: "volume", cat: "media", n: "Volume", h: "Volume bar with mute and source", kw: "sound audio volume" },
     { id: "camera", type: "camera", cat: "media", n: "Reverse camera", h: "The rear camera picture, always on", kw: "camera reverse rear parking video" },
     // S3o: one Buttons part: any buttons (roof, windows, volume, brightness, climate, camera, Android, apps), any mix
@@ -106,13 +133,22 @@ var lineParts = [
       cluster: { x0: 0, y0: 0.5, x1: 1, y1: 0.5, lw: 4, col: "accent", glow: "off" } },
     { id: "line_glow", type: "line", cat: "shapes", n: "Glowing line", h: "A line with a soft glow", kw: "line neon glow horizon laser",
       cluster: { x0: 0, y0: 0.5, x1: 1, y1: 0.5, lw: 4, col: "accent", glow: "soft" } } ]
+// widgets people made: saved ones (Studio.savedWidgets) and code ones (CodeWidgets.list)
+function madeParts(saved, code, q) {
+    var out = []
+    ;(saved || []).forEach(function (w) { out.push({ id: "saved_" + w.file, type: "saved", cat: "widgets", n: w.name, h: w.count === 1 ? "Saved widget" : "Saved widget, " + w.count + " parts",
+                                                      kw: "widget saved own mine " + w.name, file: w.file, url: w.url, aspect: w.aspect }) })
+    ;(code || []).forEach(function (w) { out.push({ id: "code_" + w.id, type: "custom", cat: "widgets", n: w.name, h: w.problem !== "" ? w.problem : (w.about || "Code widget"),
+                                                     kw: "widget code own mine custom " + w.name, dir: w.dir, bad: w.problem !== "", cluster: { wid: w.id } }) })
+    return out.filter(function (p) { return partMatches(p, "all", q) })
+}
 // S3g: one card for each picture in the pictures folder (pics: Studio.assets.pictures)
 function pictureParts(pics, q) {
     var out = []
     for (var i = 0; i < (pics || []).length; ++i) {
         var p = { id: "pic_" + pics[i].name, type: "picture", cat: "pictures", n: pics[i].name, h: "From your pictures folder",
                   kw: "picture image logo " + pics[i].name, file: pics[i].file, url: pics[i].url }
-        if (partMatches(p, "pictures", q)) out.push(p)
+        if (partMatches(p, "all", q)) out.push(p)
     }
     return out
 }
@@ -123,24 +159,14 @@ function buildShapeParts() {
         shapeParts.push({ id: "shp_" + k, type: "shape", cat: "shapes", n: shapeList[i].n, h: "A plain shape", kw: "shape card panel block background " + shapeList[i].n, shape: k })
     }
 }
-// the gallery: in All, the shapes are one card that opens the Shapes group
-var shapesGroupCard = { id: "shapes_group", type: "shape", cat: "all", group: true, n: "Shapes", h: "Plain shapes and cards", kw: "shape card panel", shape: "pod" }
-function galleryParts(cat, q, pics) {
-    var out = [], i
-    if (cat === "pictures") return pictureParts(pics, q)
-    if (cat === "shapes") {
-        for (i = 0; i < lineParts.length; ++i) if (partMatches(lineParts[i], "shapes", q)) out.push(lineParts[i])
-        for (i = 0; i < shapeParts.length; ++i) if (partMatches(shapeParts[i], "shapes", q)) out.push(shapeParts[i]); return out }
-    for (i = 0; i < parts.length; ++i) if (partMatches(parts[i], cat, q)) out.push(parts[i])
-    if (cat === "all") {
-        if (q === "") out.push(shapesGroupCard)
-        else {
-            for (i = 0; i < lineParts.length; ++i) if (partMatches(lineParts[i], "shapes", q)) out.push(lineParts[i])
-            for (i = 0; i < shapeParts.length; ++i) if (partMatches(shapeParts[i], "shapes", q)) out.push(shapeParts[i])
-            out = out.concat(pictureParts(pics, q))
-        }
-    }
-    return out
+// the parts of one group that match the search and the filter; group "" = every group (a search)
+function galleryParts(group, flt, q, pics, saved, code, speedOf) {
+    var out = [], i, all = parts.concat(lineParts, shapeParts)
+    for (i = 0; i < all.length; ++i)
+        if ((group === "" || groupOfType[all[i].type] === group) && partMatches(all[i], flt, q)) out.push(all[i])
+    if (group === "widgets" || (group === "" && q !== "")) out = out.concat(madeParts(saved, code, q))
+    if (group === "pictures" || (group === "" && q !== "")) out = out.concat(pictureParts(pics, q))
+    return out.filter(function (p) { return partSpeedOk(speedOf(p), flt) })
 }
 // S3m: which car data source can drive a part: CAN bus (the Z4's own buses) and OBD-II ("yes", "maybe" = only if
 // the car gives that reading, "" = no). The CAN bus and OBD groups show what works on each.
@@ -158,7 +184,8 @@ function onObd(p) {
 }
 // S3n: the tag by an item's name in the Inspector: which car data can drive it ("" = needs no car data)
 function sourceTag(o) {
-    if (!o || ["shape", "picture", "line"].indexOf(o.type) >= 0) return ""
+    if (!o || ["shape", "picture", "line", "carplay", "volume", "visual", "clock", "laptimer", "camera"].indexOf(o.type) >= 0) return ""
+    if (o.type === "controls" && ["android", "apps", "camera", "media"].indexOf((o.cluster || {}).group) >= 0) return ""
     var c = onCan(o), d = onObd(o)
     return c && d !== "" ? "OBD/CAN" : (c ? "CAN BUS" : (d !== "" ? "OBD" : ""))
 }
@@ -172,14 +199,15 @@ function sourceTip(o) {
     return ""
 }
 function sourceNote(p, cat) {
-    if (cat === "obd" && dieselTypes.indexOf(p.type) >= 0) return "Diesel cars, if the car gives it"
-    if (cat === "obd" && onObd(p) === "maybe") return p.type === "lamps" ? "Only the engine lamp works on OBD" : "If your car gives this reading"
+    if (cat === "obd" && dieselTypes.indexOf(p.type) >= 0) return "Some diesels only"
+    if (cat === "obd" && onObd(p) === "maybe") return p.type === "lamps" ? "Engine lamp only" : "If your car has it"
     return ""
 }
-function partMatches(p, cat, q) {
-    if (cat === "can") { if (!onCan(p) || p.cat === "shapes" || p.cat === "pictures") return false }
-    else if (cat === "obd") { if (onObd(p) === "" || p.cat === "shapes" || p.cat === "pictures") return false }
-    else if (cat !== "all" && cat !== p.cat) return false
+// flt: what the Parts filter has on: { obd, can, fast, medium, slow } (nothing on = everything); sp: the part's read speed
+function partSpeedOk(sp, flt) { return !(flt.fast || flt.medium || flt.slow) || flt[sp] === true }
+function partMatches(p, flt, q) {
+    var plain = p.cat === "widgets" || p.cat === "shapes" || p.cat === "pictures"                 // needs no car data: always there
+    if ((flt.can || flt.obd) && !plain && !((flt.can && onCan(p)) || (flt.obd && onObd(p) !== ""))) return false
     if (q === "") return true
     var s = (p.n + " " + p.h + " " + p.kw + " " + p.cat).toLowerCase()
     var words = q.toLowerCase().split(/\s+/)
@@ -193,8 +221,12 @@ function newItemProps(p) {
     if (t === "shape") return { type: t, style: "", bare: false, shape: p.shape || "rect", clip: false, fade: 0, cluster: ({}), fx: { card: "gradient" } }
     if (t === "picture" || t === "line") return { type: t, style: "", bare: true, shape: "", clip: false, fade: 0, cluster: p.cluster ? copy(p.cluster) : ({}) }   // S3g
     var bare = ["carplay", "obc", "roof", "volume", "controls", "camera"].indexOf(t) < 0
-    var o = { type: t, style: p.style ? p.style : ((t === "rpm" || t === "speed") ? "dial" : "bar"), bare: bare, shape: bare ? "" : (t === "camera" ? "" : "slant"),
-              clip: t === "carplay" || t === "camera", fade: t === "carplay" ? 0.15 : 0, cluster: p.cluster ? copy(p.cluster) : ({}) }
+    var o = { type: t, style: p.style ? p.style : ((t === "rpm" || t === "speed") ? "dial" : "bar"), bare: bare, shape: bare || t === "camera" ? "" : (t === "carplay" ? "rect" : "slant"),
+              clip: t === "carplay" || t === "camera", fade: 0, cluster: p.cluster ? copy(p.cluster) : ({}) }
+    if (!p.style && stockLook[t]) {
+        o.style = stockLook[t][0]
+        for (var k in stockLook[t][1]) o.cluster[k] = stockLook[t][1][k]
+    }
     if (p.txt) o.txt = copy(p.txt)                     // S3k: e.g. the shift light strip starts without its numbers
     return o
 }
@@ -202,7 +234,7 @@ function newItemProps(p) {
 function defaultRect(t, aspect) {
     var z = zones(aspect), pick
     function zi(g, n) { for (var i = 0; i < z.length; ++i) if (z[i].g === g && z[i].n === n) return z[i]; return z[0] }
-    if (t === "zcar" || t === "carplay") pick = zi("Centre", "Centre stage")
+    if (t === "zcar" || t === "carplay" || t === "custom") pick = zi("Centre", "Centre stage")
     else if (t === "shape" || t === "picture") pick = zi("Inner top", "Middle")
     else if (t === "line") { var lz = zi("Inner top", "Middle"); return { x: lz.x, y: lz.y + lz.h * 0.4, w: lz.w, h: Math.max(0.02, lz.h * 0.2) } }   // S3g
     else if (t === "camera") pick = zi("Right side", "Top")
@@ -284,7 +316,7 @@ var ctlButtons = {
     camera: [ { k: "cam", n: "Rear camera" } ],
     // Android app: the first is the Single button's default
     android: [ { k: "aback", n: "Back" }, { k: "ahome", n: "Home (app list)" }, { k: "arecent", n: "Recent (the app before)" }, { k: "aexit", n: "Exit to head unit" },
-               { k: "afull", n: "Full screen (the app in the window)" }, { k: "alist", n: "All apps (a menu of every app)" } ],
+               { k: "afull", n: "Full screen app" }, { k: "alist", n: "All apps (a menu of every app)" } ],
     apps: [ { k: "app1", n: "The first app" } ] }
 // S3k: every button there is, by set, for the Button setup list (a set's own buttons are its full set)
 var ctlFull = { roof: ["ropen", "rclose"], window: ["wdu", "wdd", "wpu", "wpd"], volume: ["vmute", "vvol", "vsrc"], bright: ["bday", "bri", "bnight"],
@@ -302,6 +334,10 @@ function ctlButtonsNow(cl) {
     if ((cl.group || "roof") === "apps") { var a = []; for (var i = 1; i <= Math.max(1, Math.min(8, Number(cl.appCount || 4))); ++i) a.push("app" + i); return a }
     return (ctlFull[cl.group || "roof"] || []).slice()
 }
+// how a button set's icons are drawn (fdc2ui/MenuIcon.qml): five weights of the same shapes
+var iconStyles = [ { k: "", n: "Line", h: "Even, rounded lines (standard)" }, { k: "fine", n: "Fine", h: "Thin lines, for big buttons" },
+                   { k: "bold", n: "Bold", h: "Thick lines, easiest to see at a glance" }, { k: "sharp", n: "Sharp", h: "Square ends and corners" },
+                   { k: "duo", n: "Two-tone", h: "Lines with a soft fill" } ]
 var ctlLooks = [ { k: "oem", n: "OEM iDrive", h: "Notched buttons, slider beside" }, { k: "glass", n: "Round glass", h: "Round buttons grow into a slider" },
                  { k: "pill", n: "Flat pill", h: "Flat pills, slider beside" }, { k: "retro", n: "Retro hardware", h: "Chunky buttons grow into a fader" },
                  { k: "neon", n: "Neon outline", h: "A glowing outline in the accent colour" }, { k: "minimal", n: "Minimal", h: "Icon and text only, lit when pressed" },
@@ -343,6 +379,7 @@ function lookFits(l, o) { return !!l && !!o && (l.type === o.type || (isGauge(l.
 function lookPut(l, o, withSize) {
     var p = { cluster: copy(l.cluster), txt: copy(l.txt), palette: l.palette, cols: copy(l.cols), bare: l.bare, shape: l.shape,
               shapeadj: copy(l.shapeadj), clip: l.clip, fade: l.fade }
+    delete p.cluster.read; if (o.cluster && o.cluster.read) p.cluster.read = o.cluster.read        // how often it reads is not a look
     var fx = copy(l.fx); if (o.fx && o.fx.rot) fx.rot = o.fx.rot; p.fx = fx
     if (l.style !== "" && (l.style !== "shift" || o.type === "rpm")) p.style = l.style
     if (l.inv !== undefined) p.lim = with1(o.lim || {}, "inv", l.inv === true ? true : "")
@@ -365,9 +402,10 @@ function itemName(o) {
     if (o.type === "shape") return nameIn(shapeList, o.shape || "", "Shape") + " shape"
     if (o.type === "picture") return "Picture" + (cl.pic ? ": " + cl.pic : "")       // S3g
     if (o.type === "line") return "Line"
+    if (o.type === "custom" && cl.wid) return ("" + cl.wid).charAt(0).toUpperCase() + ("" + cl.wid).slice(1)
     if (o.type === "lamps") {
         var g = cl.group || "all"
-        if (g === "one") return nameIn(lmpLamps, cl.lamp || "left", "Lamp") + " lamp"
+        if (g === "one") return nameIn(lmpLamps, cl.lamp || "left", "Lamp")
         return g === "all" ? "All lamps" : nameIn(lmpGroups, g, "") + " lamps"
     }
     return names[o.type] || o.type
@@ -385,8 +423,9 @@ var typeList = [
     { n: "Shift lights", s: "shift", dv: "", rpm: true } ]          // S3k: RPM only: a strip of shift lights
 // S3k: the Bar's shape and whether it stands upright (older themes' upright bar and segments are the Bar too)
 function isBarStyle(o) { return ["bar", "vbar", "segments"].indexOf((o && o.style) || "") >= 0 }
+var barStyles = ["flat", "ramp", "blocks", "line", "slant", "hex", "tube", "tacho", "chev", "dots", "therm", "pointer", "centre"]
 function barShapeOf(o) { var st = (o && o.style) || "", b = ((o && o.cluster) || {}).barv || "flat"
-                         return st === "segments" ? "blocks" : (["flat", "ramp", "blocks", "line", "slant"].indexOf(b) >= 0 ? b : "flat") }
+                         return st === "segments" ? "blocks" : (barStyles.indexOf(b) >= 0 ? b : "flat") }
 function barUp(o) { return ((o && o.style) || "") === "vbar" || (isBarStyle(o) && ((o.cluster || {}).barup === true)) }
 // the settings for turning the bar upright or lying it down (an older upright bar / segments becomes the Bar)
 function withBarUp(o, up) { var cl = copy(o.cluster || {}), st = o.style || "bar"
@@ -427,6 +466,7 @@ function withType(o, i) {
     if (t.s !== "bar") delete cl.barup
     if (t.s === "shift" && (!cl.shift || cl.shift === "off")) cl.shift = "leds"
     if (t.dv === "") delete cl.dialv; else cl.dialv = t.dv
+    if (t.dv === "wing" && typeIndex(o) !== i) cl.wingdir = "ltr"        // the rpm wing used to run right to left; ones made before keep it
     return { style: t.s, cluster: cl }
 }
 // which renderer Gauge.qml draws for these settings
@@ -448,17 +488,17 @@ function isDialRenderer(r) { return ["dial", "artDial", "artShape", "wing", "arc
 function relevant(o, cat) {
     var caps = {
         gforce: ["gdesign"],
-        dial: ["dialv", "art", "needle", "scale", "glow", "startup", "bg", "texture", "depth", "bezel"],
+        dial: ["dialv", "art", "dialf", "needle", "scale", "glow", "startup", "bg", "texture", "depth", "bezel"],
         artDial: ["dialv", "art", "glow", "startup", "bg", "texture"],
         artShape: ["dialv", "art", "glow", "startup", "bg", "texture"],
-        wing: ["dialv", "art", "glow", "startup", "bg", "texture"],
-        arc: ["dialv", "art", "glow", "startup", "bg", "texture"],
-        twin: ["dialv", "art", "glow", "startup", "bg", "texture"],
+        wing: ["dialv", "art", "wingv", "glow", "startup", "bg", "texture"],
+        arc: ["dialv", "art", "arcv", "glow", "startup", "bg", "texture"],
+        twin: ["dialv", "art", "twinv", "glow", "startup", "bg", "texture"],
         step: ["dialv", "art", "glow", "startup", "bg", "texture", "depth"],
         barflat: ["barv", "barmarks", "bartrack", "depth"],
         bar: ["barv", "depth"],
         s_digital: ["digv"], s_text: ["textv"],
-        s_arc: ["depth"], s_minimal: ["depth"], s_spark: ["depth"], s_shift: ["shift"] }
+        s_arc: ["arcv", "depth"], s_minimal: ["minv", "depth"], s_spark: ["graphv", "depth"], s_shift: ["shift"] }
     var cl = o.cluster || {}
     if (cat === "shiftside" || cat === "shiftqty") return relevant(o, "shift") && !!cl.shift && cl.shift !== "off"
     if (cat === "bglayer") return relevant(o, "bg") && !!cl.bg && cl.bg !== "plain"
@@ -466,16 +506,24 @@ function relevant(o, cat) {
     if (isDialRenderer(r)) list = list.concat(["glass", "vignette", "shimmer"])     // S3v: 3D tilt is the item's own (Card tab)
     // S3g: every other gauge type gets the same effects, each cut to the gauge's own shape (bar, upright bar ...)
     else if (r !== "gforce" && r !== "s_shift") list = list.concat(["glow", "startup", "bg", "texture", "glass", "vignette", "shimmer", "depth"]).filter(function (x, i, a) { return a.indexOf(x) === i })
-    if (r === "dial") list = list.concat(["trail", "peak"])
+    if (r === "dial") list.push("trail")
+    if (["dial", "wing", "arc", "twin", "step", "bar", "barflat", "s_arc"].indexOf(r) >= 0) list.push("peak")       // the highest value, held: on every gauge with a scale
     if ((isDialRenderer(r) || r === "barflat" || r === "bar" || r === "s_arc") && o.type === "rpm") list.push("shift")
     return list.indexOf(cat) >= 0
 }
+// the gauge is drawn in pieces (blocks, dots ...): their number and gap can be set. The open arc always can be.
+function inPieces(o) {
+    var c = gaugeComp(o), cl = o.cluster || {}, P = ["blocks", "ticks", "dots", "chev", "hexes"]
+    if (c === "seg" || c === "arc") return true
+    return P.indexOf(({ wing: cl.wingv, twin: cl.twinv })[c] || "") >= 0 || (c === "step" && ["ticks", "chev", "hexes"].indexOf(cl.stepbar || "") >= 0)
+}
 // the standard choice of each part (what you get when nothing is picked)
-// S3e: the angled path's Artwork: how its bar is built
-var stepBars = [ { key: "solid", label: "Solid", family: "" }, { key: "slits", label: "Slits", family: "" },
-                 { key: "slant", label: "Slanted slits", family: "" }, { key: "blocks", label: "Blocks", family: "" },
-                 { key: "dots", label: "Dots", family: "" }, { key: "taper", label: "Tapered", family: "" } ]
-var partDefault = { stepbar: "solid", dialv: "round", barv: "flat", barmarks: "none", bartrack: "filled", digv: "plain", textv: "plain",
+// S3e: the angled path's style: how its bar is built
+var stepBars = [ { key: "solid", label: "Solid", family: "" }, { key: "blocks", label: "Blocks", family: "" }, { key: "slits", label: "Slits", family: "" },
+                 { key: "slant", label: "Slanted slits", family: "" }, { key: "ticks", label: "Fine ticks", family: "" }, { key: "taper", label: "Tapered", family: "" },
+                 { key: "line", label: "Line and marker", family: "" }, { key: "dots", label: "Dots", family: "" }, { key: "chev", label: "Chevrons", family: "" },
+                 { key: "dbl", label: "Double line", family: "" }, { key: "outline", label: "Outlined", family: "" }, { key: "hexes", label: "Hexagons", family: "" } ]
+var partDefault = { stepbar: "solid", dialf: "full", wingv: "solid", arcv: "solid", twinv: "solid", graphv: "line", minv: "under", dialv: "round", barv: "flat", barmarks: "none", bartrack: "filled", digv: "plain", textv: "plain",
                     gdesign: "rings", needle: "line", scale: "ticks", glow: "off", startup: "off", bg: "plain",
                     texture: "none", depth: "flat", bezel: "none", bglayer: "std", glass: "off", vignette: "off", shimmer: "off",
                     tilt: "off", trail: "off", peak: "off", shift: "off", shiftside: "outer", shiftqty: "many" }
@@ -610,24 +658,27 @@ function limText(o, k, unit) {
     if (v < 0 && !(o.type === "boost" && (k === "min" || k === "max"))) return "Off"
     return (b.st < 1 ? Math.round(v * 10) / 10 : Math.round(v)) + " " + b.unit
 }
-// slider position 0..1 (danger and warning-above count down from the top of the scale; 0 = off)
+// how a slider's own text shows its number: 100 for a percentage, 1 for the number itself (f: number to text)
+function shownMul(f) { var m = ("" + f(1)).match(/-?\d+(\.\d+)?/); return m && Number(m[0]) !== 0 ? Number(m[0]) : 1 }
+// slider position 0..1 (right is always the higher number; off is the end where it can never be reached:
+// the far right for danger and warning-above, the far left for the rest)
 function limTop(k) { return k === "red" || k === "high" }
 function limPos(o, k, unit) {
     var v = limVal(o, k, unit), b = limInfo(o.type, unit, o)
-    if (k === "divs") return v > 0 ? Math.max(0.05, (v - 2) / 10) : 0
+    if (k === "divs") return v > 0 ? Math.max(0.04, (v - 2) / 10) : 0
     if (k === "min" || k === "max") return Math.max(0, Math.min(1, (v - b.lo) / (b.hi - b.lo)))
-    if (v < 0) return 0
+    if (v < 0) return limTop(k) ? 1 : 0
     var a = limVal(o, "min", unit), z = limVal(o, "max", unit), f = Math.max(0, Math.min(1, (v - a) / (z - a)))
-    return limTop(k) ? 1 - f : f
+    return f
 }
-function limFromPos(o, k, p, unit) {
+function limFromPos(o, k, p, unit, exact) {          // exact: a typed number or one step, so only the very end is "off"
     var b = limInfo(o.type, unit, o), v
-    if (k === "divs") v = p < 0.03 ? 0 : Math.round(2 + p * 10)
+    if (k === "divs") v = (exact ? p <= 0 : p < 0.03) ? 0 : Math.round(2 + p * 10)
     else if (k === "min" || k === "max") v = Math.round((b.lo + p * (b.hi - b.lo)) / b.st) * b.st
-    else if (p < 0.03) v = -1
+    else if (limTop(k) ? p >= (exact ? 1 : 0.99) : exact ? p <= 0 : p < 0.03) v = -1
     else {
         var a = limVal(o, "min", unit), z = limVal(o, "max", unit)
-        v = Math.round((a + (limTop(k) ? 1 - p : p) * (z - a)) / b.st) * b.st
+        v = Math.round((a + p * (z - a)) / b.st) * b.st
     }
     if (k === "min" && v >= limVal(o, "max", unit)) v = limVal(o, "max", unit) - b.st
     if (k === "max" && v <= limVal(o, "min", unit)) v = limVal(o, "min", unit) + b.st
@@ -645,7 +696,7 @@ var shapeList = [ { k: "", n: "Standard" }, { k: "rect", n: "Square" }, { k: "sl
                   { k: "chevr", n: "Arrow right" }, { k: "chevl", n: "Arrow left" },
                   { k: "cap", n: "Dome top" }, { k: "cup", n: "Dome bottom" },
                   { k: "diamond", n: "Diamond" }, { k: "oval", n: "Oval" },
-                  { k: "halfl", n: "Half round left" }, { k: "halfr", n: "Half round right" },
+                  { k: "halfl", n: "Round left" }, { k: "halfr", n: "Round right" },
                   { k: "vcutr", n: "V-cut right" }, { k: "vcutl", n: "V-cut left" },
                   { k: "octagon", n: "Octagon" }, { k: "chamfer", n: "Cut corners" }, { k: "trapup", n: "Wide base" },
                   { k: "trapdown", n: "Wide top" }, { k: "triangle", n: "Triangle" }, { k: "shield", n: "Shield" },
@@ -762,7 +813,7 @@ function gaugeComp(o) {
         if (art !== "" && d === "round") return "artDial"
         return d === "wing" ? "wing" : (d === "arc" ? "arc" : (d === "twin" ? "twin" : (d === "step" ? "step" : "dial")))
     case "vbar": case "segments":
-    case "bar": { var b = barShapeOf(o); return b === "slant" ? "barSlant" : (b === "ramp" ? "barRamp" : (b === "line" ? "barLine" : (b === "blocks" ? "seg" : "bar"))) }
+    case "bar": { var b = barShapeOf(o); return b === "slant" ? "barSlant" : (b === "ramp" ? "barRamp" : (b === "line" ? "barLine" : (["blocks", "tacho", "chev", "dots"].indexOf(b) >= 0 ? "seg" : (b === "pointer" ? "barLine" : "bar")))) }
     case "text": { var t = cl.textv || "plain"; return t === "caps" ? "textCaps" : (t === "rule" ? "textRule" : "text") }
     case "arc": return "arc"
     case "spark": return "spark"
@@ -782,8 +833,9 @@ var otherTexts = {
     obc: { text: "Trip numbers", dimText: "Trip headings" },
     roof: { accent: "Pressed button", text: "Button names", dimText: "Status line" },
     volume: { accent: "Volume bar", dialText: "Volume number", track: "Empty bar" },
-    controls: { accent: "Active button", text: "Button names", track: "Slider track", dimText: "Fader ticks (apps tray: search hint)", trayBg: "Apps tray background" },
-    carplay: { accent: "Icon and frame" },
+    controls: { accent: "Active button", text: "Button names", track: "Slider track", dimText: "Fader ticks, search hint", trayBg: "Apps tray background" },
+    custom: { accent: "Main colour", needle: "Needle or marker", dialText: "Numbers", text: "Text", dimText: "Small text", track: "Empty part", redZone: "Danger", warningZone: "Warning" },
+    carplay: { accent: "Icons", text: "App names and heading", dimText: "Small text" },
     zcar: { solidPaint: "Paint", solidRoof: "Soft top", solidWheels: "Wheels", solidTyres: "Tyres", solidBrakes: "Brakes", solidGlass: "Glass", solidInterior: "Interior", solidSeats: "Seats", solidTrim: "Trim and grille", solidChrome: "Chrome", solidExhaust: "Exhaust", solidMirrors: "Mirror strip", carLines: "Model lines", carRoof: "Roof lines", carWheels: "Wheel lines", carGlass: "Glass lines", carPaint: "Edging stripe",
             roadMarks: "Road lines", carHighlight: "Scan line", carFault: "Brake glow", carHeadlights: "Headlights",
             carHighbeam: "High beam", carTaillights: "Tail lights", carSignal: "Indicators", carReverse: "Reverse light" },
@@ -844,7 +896,7 @@ function zcarColourKeys(cl, models) {
     ;["roadMarks", "carPaint"].forEach(add)
     return out
 }
-// (warning lamps are the fixed e85-telltales set: their colours are locked, only the unlit look can change)
+// (warning lamps are the fixed fdc2-telltales set: their colours are locked, only the unlit look can change)
 function colourRoles(o, models) {
     var t = o.type, keys = [], cl = o.cluster || {}
     if (isGauge(t)) {
@@ -870,7 +922,8 @@ function colourRoles(o, models) {
         case "dtc": keys = ["accent", "dialText", "dimText", "redZone"]; break
         case "controls": keys = cl.look === "retro" ? ["accent", "text", "track", "dimText"] : ["accent", "text", "track"]
                          if (cl.tray === true) keys = keys.concat(["dimText", "trayBg"]).filter(function (x, i, a) { return a.indexOf(x) === i }); break
-        case "carplay": keys = ["accent"]; break
+        case "carplay": keys = ["accent", "text", "dimText"]; break
+        case "custom": keys = ["accent", "needle", "dialText", "text", "dimText", "track", "redZone", "warningZone"]; break
         case "zcar": keys = zcarColourKeys(cl, models); break
         case "lamps": keys = cl.show === "lit" ? [] : ["lampOff"]; break
         case "shape": case "camera": case "picture": case "line": keys = []; break

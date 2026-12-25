@@ -4,13 +4,13 @@
 // USB folder, undo / redo and autosave.
 //
 // Folders:
-//   Studio data (--data, default ~/e85os/studio-data): its own config.json, library/, autosave/, layouts/
-//   Head Unit data (--hu-data, default /data or ~/e85os/dev-data): where the old themes are read from
+//   Studio data (--data, default ~/FDC2-data/studio-data): its own config.json, library/, autosave/, layouts/
+//   Head Unit data (--hu-data, default /data or ~/FDC2-data/dev-data): where the old themes are read from
 //   Themes folder (colour presets and graphics): the same one the Head Unit uses, unless --themes is given
 //
 // Command-line tools (no window; run with QT_QPA_PLATFORM=offscreen if there is no display):
 //   --convert-to DIR             convert every old theme from the Head Unit data folder into DIR
-//   --check-theme FILE           print what a .e85theme holds; exit code 1 if the Head Unit cannot use it
+//   --check-theme FILE           print what a .fdc2theme holds; exit code 1 if the Head Unit cannot use it
 //   --install-theme FILE --install-data DIR   unpack FILE exactly as the Head Unit's USB import does
 //   --canvas-test FILE           S2: show FILE on the canvas and read it back (day and night); exit 1 if anything drifts
 //   --new-theme FILE             S2: write an empty new theme to FILE (what Library > New theme makes)
@@ -23,7 +23,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
-#ifdef E85_HAVE_WIDGETS
+#ifdef FDC2_HAVE_WIDGETS
 #include <QApplication>
 #endif
 #include "appfont.h"
@@ -42,7 +42,7 @@
 #endif
 
 #include "config.h"
-#include "e85core.h"
+#include "fdc2core.h"
 #include "layoutmanager.h"
 #include "screenprofiles.h"
 #include "thememanager.h"
@@ -53,7 +53,7 @@
 #include <QTimer>
 #include "themepackage.h"
 
-Q_IMPORT_QML_PLUGIN(E85Plugin)
+Q_IMPORT_QML_PLUGIN(FDC2Plugin)
 
 namespace {
 QString headUnitThemesDir(const QString &huData)
@@ -129,6 +129,8 @@ int installTheme(const QString &path, const QString &dataDir)
         out << "FAIL: " << err << Qt::endl;
         return 1;
     }
+    ThemePackage::installModels(d, FDC2Core::modelsDir(dataDir));
+    ThemePackage::installCode(d, FDC2Core::codeDir(dataDir), true);
     out << "Installed as " << dataDir << "/layouts/" << key << ".json" << Qt::endl;
     return 0;
 }
@@ -169,19 +171,19 @@ int main(int argc, char *argv[])
     attachParentConsole();
 #endif
     applyGraphicsArgument(argc, argv);
-#ifdef E85_HAVE_WIDGETS
+#ifdef FDC2_HAVE_WIDGETS
     QApplication app(argc, argv);                 // S3g: lets the Studio open a file picker
 #else
     QGuiApplication app(argc, argv);
 #endif
-    app.setApplicationName("e85-studio");
-    e85InstallAppFont(app);                       // plugin trial: same typeface as the car
+    app.setApplicationName("fdc2-studio");
+    fdc2InstallAppFont(app);                       // plugin trial: same typeface as the car
 
     QCommandLineParser parser;
-    QCommandLineOption huOpt("hu-data", "Head Unit data folder to read old themes from (default /data or ~/e85os/dev-data).", "dir");
+    QCommandLineOption huOpt("hu-data", "Head Unit data folder to read old themes from (default /data or ~/FDC2-data/dev-data).", "dir");
     QCommandLineOption convOpt("convert-to", "Convert every old theme into this folder, then exit.", "dir");
-    QCommandLineOption checkOpt("check-theme", "Check a .e85theme file, then exit.", "file");
-    QCommandLineOption instOpt("install-theme", "Unpack a .e85theme like the Head Unit's USB import, then exit.", "file");
+    QCommandLineOption checkOpt("check-theme", "Check a .fdc2theme file, then exit.", "file");
+    QCommandLineOption instOpt("install-theme", "Unpack a .fdc2theme like the Head Unit's USB import, then exit.", "file");
     QCommandLineOption instDataOpt("install-data", "Data folder for --install-theme.", "dir");
     QCommandLineOption graphicsOpt("graphics", "How the window is drawn: opengl, d3d11, d3d12, vulkan or software (no 3D).", "name");
     parser.addOption(graphicsOpt);
@@ -190,7 +192,7 @@ int main(int argc, char *argv[])
     parser.addOption(checkOpt);
     parser.addOption(instOpt);
     parser.addOption(instDataOpt);
-    QCommandLineOption canvasOpt("canvas-test", "Show a .e85theme on the canvas, read it back and check nothing drifts, then exit.", "file");
+    QCommandLineOption canvasOpt("canvas-test", "Show a .fdc2theme on the canvas, read it back and check nothing drifts, then exit.", "file");
     QCommandLineOption newOpt("new-theme", "Write an empty new theme to this file, then exit.", "file");
     parser.addOption(canvasOpt);
     parser.addOption(newOpt);
@@ -198,7 +200,7 @@ int main(int argc, char *argv[])
     QCommandLineOption driveOpt("drive-test", "Play the Redline sweep through the car-data decoder, then exit.");
     parser.addOption(stdOpt);
     parser.addOption(driveOpt);
-    E85Options opt = e85ParseOptions(app, &parser);
+    FDC2Options opt = fdc2ParseOptions(app, &parser);
 
     if (parser.isSet(checkOpt))
         return checkTheme(parser.value(checkOpt));
@@ -214,7 +216,7 @@ int main(int argc, char *argv[])
 
     QString huData = parser.value(huOpt);
     if (huData.isEmpty())
-        huData = QFileInfo::exists("/data/config.json") ? QStringLiteral("/data") : QString(QDir::homePath() + "/e85os/dev-data");
+        huData = QFileInfo::exists("/data/config.json") ? QStringLiteral("/data") : FDC2Core::homeData(QStringLiteral("dev-data"));
     if (!opt.dataGiven) {
 #ifdef Q_OS_WIN
         // the Windows app keeps its settings and autosave in %LOCALAPPDATA%\\FDC2 Studio (the uninstaller offers to remove
@@ -222,7 +224,7 @@ int main(int argc, char *argv[])
         const QString local = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
         opt.dataDir = (local.isEmpty() ? QDir::homePath() + "/AppData/Local" : local) + "/FDC2 Studio";
 #else
-        opt.dataDir = QDir::homePath() + "/e85os/studio-data";      // the Studio never changes the Head Unit's own settings
+        opt.dataDir = FDC2Core::homeData(QStringLiteral("studio-data"));      // the Studio never changes the Head Unit's own settings
 #endif
     }
     if (opt.themesDir.isEmpty())
@@ -232,7 +234,7 @@ int main(int argc, char *argv[])
     if (!parser.isSet("themes"))
         opt.themesDir = StudioBackend::libraryRootFor(opt.dataDir) + QStringLiteral("/colour palettes");
 
-    E85Core core(opt);
+    FDC2Core core(opt);
 
     if (parser.isSet(canvasOpt))
         return StudioBackend::canvasRoundTrip(core, parser.value(canvasOpt));
@@ -281,17 +283,17 @@ int main(int argc, char *argv[])
     StudioChecks checks(studio);                                // S3: standards checks
     studio.setChecks(&checks);
     QQmlApplicationEngine engine;
-    // the shared module "E85" lives at qrc:/E85 (its qmldir lists HeadUnitScreen etc.); Qt 6.4 does not search qrc:/ by itself
+    // the shared module "FDC2" lives at qrc:/FDC2 (its qmldir lists HeadUnitScreen etc.); Qt 6.4 does not search qrc:/ by itself
     engine.addImportPath(QStringLiteral("qrc:/"));
-    core.publish(engine.rootContext(), true, E85Core::modelsDir(StudioBackend::libraryRootFor(opt.dataDir)));
+    core.publish(engine.rootContext(), true, FDC2Core::modelsDir(StudioBackend::libraryRootFor(opt.dataDir)));
     QObject::connect(&studio, &StudioBackend::modelsChanged, &engine, [&] {
-        core.publishModels(engine.rootContext(), E85Core::modelsDir(StudioBackend::libraryRootFor(opt.dataDir)));
+        core.publishModels(engine.rootContext(), FDC2Core::modelsDir(StudioBackend::libraryRootFor(opt.dataDir)));
     });
     engine.rootContext()->setContextProperty("Studio", &studio);
     engine.rootContext()->setContextProperty("Drive", &drive);
     engine.rootContext()->setContextProperty("Checks", &checks);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
                      &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    engine.load(QUrl(QStringLiteral("qrc:/E85Studio/StudioMain.qml")));
+    engine.load(QUrl(QStringLiteral("qrc:/FDC2Studio/StudioMain.qml")));
     return app.exec();
 }

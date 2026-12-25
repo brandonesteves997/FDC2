@@ -9,7 +9,7 @@ Unicode true
   !define VERSION "1.0.0"
 !endif
 !ifndef STAGE
-  !error "give -DSTAGE=<the folder holding e85-studio.exe and its libraries>"
+  !error "give -DSTAGE=<the folder holding fdc2-studio.exe and its libraries>"
 !endif
 !ifndef OUTFILE
   !define OUTFILE "FDC2-Studio-Setup-${VERSION}.exe"
@@ -42,7 +42,7 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE DirLeave      ; keeps the folder name "FDC2 Studio" at the end of the path
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\e85-studio.exe"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\fdc2-studio.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Start ${APPNAME}"
 !insertmacro MUI_PAGE_FINISH
 
@@ -86,8 +86,8 @@ Section "${APPNAME} (required)" SecMain
     Delete "$INSTDIR\vc_redist.x64.exe"
 
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
-  CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\e85-studio.exe" "" "$INSTDIR\e85-studio.exe" 0
-  CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME} (safe graphics).lnk" "$INSTDIR\e85-studio.exe" "--graphics=software" "$INSTDIR\e85-studio.exe" 0
+  CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\fdc2-studio.exe" "" "$INSTDIR\fdc2-studio.exe" 0
+  CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME} (safe graphics).lnk" "$INSTDIR\fdc2-studio.exe" "--graphics=software" "$INSTDIR\fdc2-studio.exe" 0
   CreateShortcut "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\Uninstall.exe"
 
   WriteRegStr HKLM "Software\FDC2Studio" "InstallDir" "$INSTDIR"
@@ -95,7 +95,7 @@ Section "${APPNAME} (required)" SecMain
   WriteRegStr HKLM "${UNKEY}" "DisplayName" "${APPNAME}"
   WriteRegStr HKLM "${UNKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKLM "${UNKEY}" "Publisher" "FDC2"
-  WriteRegStr HKLM "${UNKEY}" "DisplayIcon" "$INSTDIR\e85-studio.exe"
+  WriteRegStr HKLM "${UNKEY}" "DisplayIcon" "$INSTDIR\fdc2-studio.exe"
   WriteRegStr HKLM "${UNKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKLM "${UNKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKLM "${UNKEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
@@ -108,7 +108,7 @@ SectionEnd
 
 Section "Desktop icon" SecDesktop
   SetShellVarContext all
-  CreateShortcut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\e85-studio.exe" "" "$INSTDIR\e85-studio.exe" 0
+  CreateShortcut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\fdc2-studio.exe" "" "$INSTDIR\fdc2-studio.exe" 0
 SectionEnd
 
 Section "3D model upload (built-in Python)" SecPython
@@ -153,7 +153,7 @@ ok:
   RMDir /r "$INSTDIR\plugins"
   Delete "$INSTDIR\*.dll"
   Delete "$INSTDIR\*.exe.*"
-  Delete "$INSTDIR\e85-studio.exe"
+  Delete "$INSTDIR\fdc2-studio.exe"
   Delete "$INSTDIR\qt.conf"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir /r "$INSTDIR"

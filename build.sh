@@ -8,5 +8,5 @@ if [ "$1" = "clean" ]; then rm -rf build; fi
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j4
 echo "--- built OK ---"
-echo "Head unit:    $(pwd)/build/headunit/e85-headunit"
-echo "FDC2 Studio: $(pwd)/build/studio/e85-studio"
+echo "Head unit:    $(pwd)/build/headunit/fdc2-headunit"
+echo "FDC2 Studio: $(pwd)/build/studio/fdc2-studio"

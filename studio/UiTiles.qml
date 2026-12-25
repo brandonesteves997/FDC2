@@ -1,5 +1,5 @@
 import QtQuick
-import E85
+import FDC2
 import "UiStyle.js" as S
 
 // S3: a choice shown as pictures. Each option is a small live preview (the real drawing code) with its name under it,
@@ -16,30 +16,41 @@ Item {
     property int columns: 3
     property real tileAspect: 0.62            // picture height / width
     signal picked(string k)
+    // room for a second line under every tile as soon as one name needs it
+    FontMetrics { id: cm; font.pixelSize: S.fsSmall; font.bold: true }
+    readonly property bool twoLines: { var w = (width - (columns - 1) * S.sp2) / columns - 6
+                                       return options.some(function (o) { return cm.advanceWidth("" + o.n) > w }) }
+    readonly property real capH: twoLines ? 36 : 22
     width: parent ? parent.width : 280
     height: (label !== "" ? 22 : 0) + grid.height
     Text { id: tll; visible: tl.label !== ""; text: tl.label; color: S.text; font.pixelSize: S.fs
            MouseArea { id: tlh; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton } }
     UiTip { target: tll; text: tl.tip; hovered: tlh.containsMouse }
+    // the arrow keys move along the choices; Space or Enter picks one
+    function goTo(j) { if (options.length === 0) return; var it = rep.itemAt((j + options.length) % options.length); if (it) it.keyItem.forceActiveFocus() }
+    readonly property bool any: options.some(function (o) { return o.k === current })
     Grid {
         id: grid
         y: tl.label !== "" ? 22 : 0
         width: parent.width
         columns: tl.columns; spacing: S.sp2
         Repeater {
+            id: rep
             model: tl.options
             Rectangle {
                 id: tile
                 required property var modelData
+                required property int index
+                property alias keyItem: ckey
                 readonly property bool now: modelData.k === tl.current
-                readonly property bool tryNow: modelData.k === tl.trying
+                readonly property bool tryNow: tl.trying !== "" && modelData.k === tl.trying
                 width: (grid.width - (tl.columns - 1) * S.sp2) / tl.columns
-                height: width * tl.tileAspect + 22
+                height: width * tl.tileAspect + tl.capH
                 radius: S.radius
                 color: now ? S.accentDim : (tm.containsMouse ? S.hover : S.row)
                 border.color: tryNow ? S.warn : (now ? S.accent : S.line); border.width: now || tryNow ? 2 : 1
                 Rectangle {
-                    x: 4; y: 4; width: parent.width - 8; height: parent.height - 26; radius: 3
+                    x: 4; y: 4; width: parent.width - 8; height: parent.height - tl.capH - 4; radius: 3
                     color: Theme.bg; clip: true
                     Loader {
                         anchors.fill: parent; anchors.margins: S.sp1
@@ -88,14 +99,14 @@ Item {
                     }
                 }
                 Text {
-                    anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 19
+                    anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - tl.capH + 3
                     // S3u: a long name shrinks to fit before it is cut short (four "Vertical ladder..." tiles looked the same)
-                    width: parent.width - 6; height: 16; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 8
+                    width: parent.width - 6; height: tl.capH - 6; elide: Text.ElideRight; wrapMode: Text.WordWrap; maximumLineCount: 2; lineHeight: 0.9; horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter; fontSizeMode: Text.Fit; minimumPixelSize: 10
                     text: tile.modelData.n; color: S.text; font.pixelSize: S.fsSmall; font.bold: tile.now
                 }
                 MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: tl.picked(tile.modelData.k) }
-                UiKey { name: tile.modelData.n; on: tile.now ? "yes" : "no"; role: Accessible.RadioButton; onPress: tl.picked(tile.modelData.k) }
+                UiKey { id: ckey; roving: true; stop: tile.now || (!tl.any && tile.index === 0); onGo: (by) => tl.goTo(tile.index + by); onEdge: (by) => tl.goTo(by < 0 ? 0 : -1); name: tile.modelData.n; on: tile.now ? "yes" : "no"; role: Accessible.RadioButton; onPress: tl.picked(tile.modelData.k) }
                 UiTip { text: tile.modelData.h ? (tile.modelData.h === "Standard" ? tile.modelData.n : tile.modelData.h) : tile.modelData.n; hovered: tm.containsMouse }
             }
         }

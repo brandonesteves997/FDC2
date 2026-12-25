@@ -2,6 +2,10 @@
   "id": "e85-25i",
   "name": "BMW Z4 E85 2.5i",
   "engine": "M54B25",
+  "brand": "BMW",
+  "model": "Z4 (E85/E86)",
+  "year": 2003,
+  "fuel": "p",
   "note": "Values match what the head unit uses today (THEME_SPEC v1). Corrected after car capture C0.",
   "redline_rpm": 6500,
   "gauges": {

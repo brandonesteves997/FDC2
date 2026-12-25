@@ -1,0 +1,16 @@
+#!/bin/sh
+case "$1" in
+  start)
+    if [ -d /sys/class/net/can0 ] && ip link set can0 up type can bitrate 500000 restart-ms 100 2>/dev/null; then
+      echo "fdc2os: can0 up at 500000 bps"
+    else
+      ip link add dev vcan0 type vcan 2>/dev/null
+      ip link set up vcan0 && echo "fdc2os: vcan0 up (simulation)"
+    fi
+    ;;
+  stop)
+    ip link set can0 down 2>/dev/null
+    ip link set vcan0 down 2>/dev/null
+    ;;
+esac
+exit 0

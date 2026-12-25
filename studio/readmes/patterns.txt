@@ -1,4 +1,4 @@
-FDC2 Studio | PATTERNS | edition 3
+FDC2 Studio | PATTERNS | edition 4
 =======================================
 
 WHAT THIS FOLDER IS
@@ -16,7 +16,7 @@ HOW TO MAKE ONE, STEP BY STEP
 4. Save it in this folder (PNG if it has see-through parts, JPG for photos).
 
 HOW TO USE IT
-Select a gauge > Style tab > Pictures > Face pattern picture (or Add from your computer there).
+Select a gauge > Style tab > Your own pictures > Face pattern picture (or Add from your computer there).
 Size, Left / right, Up / down and Rotation move it; Put it back as it was resets them.
 Face pattern > Strength makes it fainter; Face pattern > Layer puts it above or below the needle.
 
@@ -27,5 +27,6 @@ FOR AN AGENT OR HELPER: EXACT RULES
   Check        [ ] big enough  [ ] calm middle
 
 GOOD TO KNOW
+- The files already here are starters: use them, change them, or copy one as the start of your own.
 - The picture is copied into the theme when you use it.
 - The file name is the name shown in the list.

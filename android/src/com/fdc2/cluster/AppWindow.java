@@ -4,7 +4,7 @@ package com.fdc2.cluster;
 // FDC2 lays a picture area (TextureView) over the app window. FDC2's helper (HelperServer, started by HelperStarter,
 // no Shizuku and no root) creates an invisible screen of the same size that draws into that picture, starts the
 // chosen app there, and receives the touches made on the picture and the theme's Back button.
-// Needs Android 10 or newer. Called from C++ (e85ui/applauncher.cpp). Every call is safe to make when the helper is
+// Needs Android 10 or newer. Called from C++ (fdc2ui/applauncher.cpp). Every call is safe to make when the helper is
 // not running: it just reports why.
 
 import android.app.Activity;

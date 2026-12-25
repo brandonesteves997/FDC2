@@ -1,27 +1,40 @@
 import QtQuick
-import E85
+import FDC2
 import "UiStyle.js" as S
 import "ItemModel.js" as M
 import "HelpText.js" as H
+import "qrc:/FDC2/Speeds.js" as Speeds
 
-// Parts gallery (S2): everything that can go on a theme, as live previews. Search and categories.
-// Click a card to add it; drag a card onto the canvas to put it exactly there.
-// S3: no Designs group (Layout and Style do that); Shapes are one card in All that opens the Shapes group;
-// lamp previews show every lamp lit so the set can be seen.
+// Parts gallery: everything that can go on a theme, as live previews in one drop-down for each kind of thing.
+// Click a card to add it; drag a card onto the canvas to put it exactly there. A search looks through every group.
 Rectangle {
     id: pp
     color: S.panel
     gradient: Gradient { GradientStop { position: 0; color: S.panelTop } GradientStop { position: 1; color: S.panelBottom } }
-    property string cat: "all"
+    property string madeFor: "all"                  // what the theme is built for: its filter is set for you, and can be turned off
+    onMadeForChanged: { var f = Object.assign({}, flt, { obd: madeFor === "obd", can: madeFor === "can" }); flt = f }
+    property var flt: ({})                          // the filter: obd, can, fast, medium, slow (nothing on = every part)
+    property bool filterOpen: false
+    readonly property int fltOn: ["obd", "can", "fast", "medium", "slow"].filter(function (k) { return flt[k] === true }).length
+    function flip(k) { var f = Object.assign({}, flt); f[k] = !f[k]; flt = f }
+    function speedOf(p) { return p.type === "saved" ? "" : Speeds.standard(p, Vehicle, p.type === "custom" ? (CodeWidgets.info((p.cluster || {}).wid || "").reads || []) : []) }
+    readonly property string noteFor: flt.obd && !flt.can ? "obd" : ""
     property string query: ""
+    property var openGroups: ({ engine: true })     // which drop-downs are open
     property bool gaugeSelected: false              // a gauge is selected: designs go onto it
+    property real screenAspect: 16 / 9              // the theme's screen: a card shows a part in the shape it is added in
+    function toggle(k) { var o = {}; for (var i in openGroups) o[i] = openGroups[i]; o[k] = !o[k]; openGroups = o }
     signal addPart(var part)                        // click
     signal applyDesign(string key)                  // click on a design
     signal dragMove(var part, real sx, real sy)     // scene position while dragging a card
     signal dragEnd(var part, real sx, real sy)
     signal dragCancel()
 
-    readonly property var shownParts: M.galleryParts(cat, query, Studio.assets.pictures || [])
+    readonly property var pics: Studio.assets.pictures || []
+    function shapeOf(p) {                           // width / height of the box a click adds it in
+        var n = M.newItemProps(p), r = M.defaultRect(n.style === "shift" ? "line" : p.type, screenAspect)
+        return Math.max(0.9, Math.min(3.2, r.w * screenAspect / r.h))
+    }
     function previewCfg(p) {
         var n = M.newItemProps(p)
         var c = { id: "pv_" + p.id, type: n.type, style: n.style, region: "free", bare: n.bare, shape: n.shape, clip: n.clip, fade: n.fade,
@@ -38,10 +51,32 @@ Rectangle {
         id: head
         x: 12; y: 12; width: parent.width - 24
         spacing: S.sp3
-        Row {
-            spacing: S.sp2
-            Text { text: "Parts"; color: S.dim; font.pixelSize: S.fsHead; font.bold: true }
-            UiInfo { tip: H.tip("parts") }
+        Item {
+            width: parent.width; height: S.ctrlH
+            Row {
+                anchors.verticalCenter: parent.verticalCenter; spacing: S.sp2
+                Text { text: "Parts"; color: S.dim; font.pixelSize: S.fsHead; font.bold: true }
+                UiInfo { tip: H.tip("parts") }
+            }
+            UiButton { anchors.right: parent.right; label: pp.fltOn > 0 ? "Filter (" + pp.fltOn + ")" : "Filter"; active: pp.fltOn > 0; tip: H.tip("categories")
+                       onClicked: pp.filterOpen = !pp.filterOpen }
+        }
+        Rectangle {                          // what the filter lets through: nothing on shows everything
+            visible: pp.filterOpen
+            width: parent.width; height: fcol.height + S.sp4; radius: S.radius; color: S.panel2; border.color: S.line
+            Column {
+                id: fcol
+                x: S.sp3; y: S.sp2; width: parent.width - 2 * S.sp3; spacing: S.sp2
+                Text { text: "Works with"; color: S.dim; font.pixelSize: S.fsSmall }
+                Flow { width: parent.width; spacing: S.sp1
+                       UiButton { label: "OBD"; active: pp.flt.obd === true; onClicked: pp.flip("obd") }
+                       UiButton { label: "CAN bus"; active: pp.flt.can === true; onClicked: pp.flip("can") } }
+                Text { text: "Read speed"; color: S.dim; font.pixelSize: S.fsSmall }
+                Flow { width: parent.width; spacing: S.sp1
+                       Repeater { model: Speeds.SPEEDS
+                                  UiButton { required property string modelData; label: Speeds.NAMES[modelData]; active: pp.flt[modelData] === true; onClicked: pp.flip(modelData) } } }
+                UiButton { visible: pp.fltOn > 0; label: "Clear the filter"; onClicked: pp.flt = {} }
+            }
         }
         // plugin trial: the kit's UiField (same box, height and tip as every other text box), with a clear button
         UiField {
@@ -55,81 +90,99 @@ Rectangle {
                    text: "✕"; color: S.dim; font.pixelSize: S.fs
                    MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: { qf.text = ""; pp.query = "" } } }
         }
-        Flow {
-            width: parent.width; spacing: S.sp1
+    }
+
+    Flickable {
+        id: flick
+        interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
+        UiScrollBar { target: flick }
+        anchors.top: head.bottom; anchors.topMargin: S.sp3; anchors.bottom: parent.bottom
+        x: 0; width: parent.width
+        clip: true; boundsBehavior: Flickable.StopAtBounds
+        contentWidth: width; contentHeight: groupsCol.height + S.sp4
+        Column {
+            id: groupsCol
+            x: 12; width: flick.width - 24; topPadding: 2
+            spacing: S.sp1
             Repeater {
-                model: M.categories
-                Rectangle {
+                model: pp.query !== "" ? [{ k: "", n: "Found" }] : M.partGroupList
+                Column {
+                    id: grp
                     required property var modelData
-                    readonly property bool on: pp.cat === modelData.k
-                    height: S.ctrlH; width: ct.implicitWidth + S.sp4; radius: S.radius
-                    color: on ? S.accent : (cm.pressed ? S.btnPress : (cm.containsMouse ? S.btnHover : S.btn))   // S3e: the button look
-                    Text { id: ct; anchors.centerIn: parent; text: parent.modelData.n; color: parent.on ? S.bg : S.text; font.pixelSize: S.fsSmall; font.bold: parent.on }
-                    MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; onClicked: pp.cat = parent.modelData.k }
-                    UiKey { name: parent.modelData.n || parent.modelData.k; onPress: pp.cat = parent.modelData.k }
-                    UiTip { text: parent.modelData.k === "shapes" ? H.tip("shapes") : H.tip("categories"); hovered: cm.containsMouse }
+                    readonly property bool searching: pp.query !== ""
+                    readonly property var list: M.galleryParts(modelData.k, pp.flt, pp.query, pp.pics, Studio.savedWidgets, CodeWidgets.list, pp.speedOf)
+                    readonly property bool isOpen: searching || pp.openGroups[modelData.k] === true
+                    width: groupsCol.width; spacing: S.sp1
+                    visible: searching || list.length > 0 || (modelData.k === "pictures" && pp.fltOn === 0)
+                    UiFoldRow { visible: !grp.searching; label: grp.modelData.n; sub: grp.modelData.h || ""; value: "" + grp.list.length
+                                open: grp.isOpen; onPressed: pp.toggle(grp.modelData.k) }
+                    UiButton {                                   // S3g: copy a picture from the computer into the pictures folder
+                        visible: grp.isOpen && grp.modelData.k === "pictures"
+                        icon: "+"; label: "Add from your computer"; tip: H.tip("addfile")
+                        onClicked: Studio.addFromComputer("pictures")
+                    }
+                    Flow {
+                        visible: grp.isOpen && grp.modelData.k === "widgets"; width: parent.width; spacing: S.sp1
+                        UiButton { visible: Studio.canBrowse; icon: "+"; label: "Add a widget"; tip: H.tip("mywidgets"); onClicked: Studio.addWidgetFile() }
+                        UiButton { icon: "\uD83D\uDCC2"; label: "Open the folder"; tip: H.tip("mywidgets"); onClicked: Studio.openFolder("widgets/my widgets") }
+                    }
+                    Text { visible: grp.isOpen && grp.list.length === 0; width: parent.width; wrapMode: Text.WordWrap; color: S.dim; font.pixelSize: S.fs
+                           text: grp.searching ? "Nothing matches \"" + pp.query + "\"" + (pp.fltOn === 0 ? "." : ". Try clearing the filter.")
+                                 : "No pictures yet. Add one here, or put PNG, JPG or SVG files in the pictures folder." }
+                    Grid {
+                        id: grid
+                        visible: grp.isOpen
+                        columns: Math.max(2, Math.floor(parent.width / 200)); columnSpacing: S.sp2; rowSpacing: S.sp2
+                        readonly property real cw: Math.floor((parent.width - (columns - 1) * columnSpacing) / columns)
+                        Repeater { model: grp.isOpen ? grp.list : []; delegate: cardC }
+                    }
                 }
             }
         }
-        Text {
-            visible: pp.cat === "shapes"
-            width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
-            text: "Plain shapes: a card on its own, for panels and backgrounds. Its colour and effect are in its Card tab."
-        }
-        UiButton {                                   // S3g: copy a picture from the computer into the pictures folder
-            visible: pp.cat === "pictures"
-            icon: "+"; label: "Add from your computer"; tip: H.tip("addfile")
-            onClicked: Studio.addFromComputer("pictures")
-        }
     }
 
-    GridView {
-        interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
-        UiScrollBar { target: grid }
-        id: grid
-        x: 8; anchors.top: head.bottom; anchors.topMargin: S.sp3; anchors.bottom: parent.bottom
-        width: parent.width - 16
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        cellWidth: Math.floor(width / 2); cellHeight: Math.round(cellWidth * 0.78) + 34
-        cacheBuffer: 200
-        model: pp.shownParts
-        delegate: Item {
+    Component {
+        id: cardC
+        Item {
             id: card
             required property var modelData
-            width: grid.cellWidth; height: grid.cellHeight
+            readonly property string note: M.sourceNote(modelData, pp.noteFor)
+            readonly property string speed: pp.speedOf(modelData)
+            readonly property int under: 24 + (note !== "" ? 16 : 0) + (speed !== "" ? 16 : 0)      // the name, then a line each for the note and the speed
+            width: parent ? parent.cw : 100; height: Math.round(width * 0.62) + under
             Rectangle {
-                anchors.fill: parent; anchors.margins: S.sp1; radius: S.radius
+                anchors.fill: parent; radius: S.radius
                 color: cma.containsMouse ? S.hover : S.row
                 border.color: cma.containsMouse ? S.accent : S.line
                 Rectangle {
                     id: pvBox
-                    x: 6; y: 6; width: parent.width - 12; height: parent.height - 40; radius: 4
+                    x: 6; y: 6; width: parent.width - 12; height: parent.height - card.under - 6; radius: 4
                     color: Theme.bg; clip: true
                     Image {                          // S3g: a picture card shows the picture itself
                         anchors.fill: parent; anchors.margins: 4
-                        visible: card.modelData.type === "picture"
+                        visible: card.modelData.type === "picture" || card.modelData.type === "saved"
                         source: card.modelData.url || ""
                         sourceSize.width: width; sourceSize.height: height
                         fillMode: Image.PreserveAspectFit; asynchronous: true
                     }
                     WidgetHost {                     // the real widget drawing, with this card's settings
-                        visible: card.modelData.type !== "picture"
+                        visible: card.modelData.type !== "picture" && card.modelData.type !== "saved"
                         anchors.centerIn: parent
-                        width: Math.min(parent.width, parent.height * 1.35) - 8
-                        height: Math.min(parent.height, parent.width / 1.35) - 8
-                        cfg: pp.previewCfg(card.modelData)
+                        readonly property real asp: pp.shapeOf(card.modelData)      // the shape it is added in
+                        width: Math.min(parent.width - 8, (parent.height - 8) * asp)
+                        height: width / asp
+                        cfg: card.modelData.type === "saved" ? ({ type: "shape", bare: true }) : pp.previewCfg(card.modelData)
                         enabled: false
                     }
                 }
-                Text { x: 8; y: parent.height - 32; width: parent.width - 16; elide: Text.ElideRight
+                Text { x: 8; y: parent.height - card.under + 3; width: parent.width - 16; elide: Text.ElideRight
                        text: card.modelData.n; color: S.text; font.pixelSize: S.fs }
-                Text { x: 8; y: parent.height - 16; width: parent.width - 16; elide: Text.ElideRight
-                       text: M.sourceNote(card.modelData, pp.cat) !== "" ? M.sourceNote(card.modelData, pp.cat) : card.modelData.h
-                       color: M.sourceNote(card.modelData, pp.cat) !== "" ? S.warn : S.faint; font.pixelSize: S.fsSmall }
+                Text { x: 8; y: parent.height - card.under + 20; width: parent.width - 16; elide: Text.ElideRight
+                       visible: card.note !== ""; text: card.note; color: S.warn; font.pixelSize: S.fsSmall }
             }
-            UiKey { anchors.margins: S.sp1; name: card.modelData.n + (card.modelData.h ? ", " + card.modelData.h : ""); onPress: card.modelData.group === true ? pp.cat = "shapes" : pp.addPart(card.modelData) }
-            UiTip { text: card.modelData.group === true ? "Click to see every shape" : "Click to add, or drag onto the canvas"; hovered: cma.containsMouse && !cma.pressed }
+            SpeedTag { id: spTag; speed: card.speed; anchors.right: parent.right; anchors.rightMargin: 8; y: card.height - 20 }
+            UiKey { name: card.modelData.n + (card.modelData.h ? ", " + card.modelData.h : "") + (card.speed !== "" ? ", read " + card.speed : ""); onPress: pp.addPart(card.modelData) }
+            UiTip { text: (card.modelData.h ? card.modelData.h + ". " : "") + "Click to add, or drag onto the canvas"; hovered: cma.containsMouse && !cma.pressed }
             MouseArea {
                 id: cma
                 anchors.fill: parent; hoverEnabled: true
@@ -140,7 +193,7 @@ Rectangle {
                 property real py: 0
                 onPressed: (m) => { px = m.x; py = m.y; dragging = false; wasDrag = false }
                 onPositionChanged: (m) => {
-                    if (!pressed || card.modelData.group === true) return            // the Shapes card opens the group
+                    if (!pressed) return
                     if (!dragging && Math.abs(m.x - px) + Math.abs(m.y - py) > 8) dragging = true
                     if (dragging) { var p = mapToItem(null, m.x, m.y); pp.dragMove(card.modelData, p.x, p.y) }
                 }
@@ -149,15 +202,22 @@ Rectangle {
                 }
                 onCanceled: { if (dragging) { dragging = false; pp.dragCancel() } }
                 onClicked: {
-                    if (wasDrag) return
-                    if (card.modelData.group === true) pp.cat = "shapes"
-                    else pp.addPart(card.modelData)
+                    if (!wasDrag) pp.addPart(card.modelData)
                 }
             }
+            Rectangle {                              // your own widgets can be deleted; it asks first
+                id: del
+                property bool sure: false
+                readonly property string file: card.modelData.type === "saved" ? card.modelData.file : (card.modelData.type === "custom" ? card.modelData.dir : "")
+                anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 4
+                visible: file !== "" && (cma.containsMouse || delMa.containsMouse || sure || delKey.activeFocus)
+                width: sure ? 64 : 22; height: 22; radius: 4; color: sure ? S.danger : S.panel2; border.color: S.line
+                Text { anchors.centerIn: parent; text: del.sure ? "Delete?" : "✕"; color: del.sure ? S.bg : S.text; font.pixelSize: S.fsSmall; font.bold: del.sure }
+                function go() { if (sure) Studio.deleteWidget(file); else { sure = true; unsure.restart() } }
+                Timer { id: unsure; interval: 4000; onTriggered: del.sure = false }
+                MouseArea { id: delMa; anchors.fill: parent; hoverEnabled: true; onClicked: del.go() }
+                UiKey { id: delKey; radius: 4; name: (del.sure ? "Really delete " : "Delete ") + card.modelData.n; onPress: del.go() }
+            }
         }
-        Text { visible: grid.count === 0; anchors.centerIn: parent; width: parent.width - 24; wrapMode: Text.WordWrap
-               horizontalAlignment: Text.AlignHCenter
-               text: pp.cat === "pictures" && pp.query === "" ? "No pictures yet. Put SVG or PNG files in\n" + Studio.libraryRoot + "/pictures\nthen File > Themes and parts folder > Look again." : "Nothing matches"
-               color: S.faint; font.pixelSize: S.fs }
     }
 }

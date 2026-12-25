@@ -1,5 +1,5 @@
 ==========================================================================
- E85 HEAD UNIT - THEME SPECIFICATION  (how to make your own themes)
+ FDC2 HEAD UNIT - THEME SPECIFICATION  (how to make your own themes)
 ==========================================================================
 A THEME is one folder. It holds a small text file with the colours
 (theme.json) and, optionally, your own SVG pictures for dials and needles.

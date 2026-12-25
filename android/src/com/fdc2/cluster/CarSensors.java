@@ -7,7 +7,7 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 
 // The phone's motion sensors for cars read over OBD-II: the gyro (how fast the car turns), gravity (which way is
-// up) and the acceleration without gravity. FDC2's C++ side (e85ui/phonemotion.cpp) works out the steering and the
+// up) and the acceleration without gravity. FDC2's C++ side (fdc2ui/phonemotion.cpp) works out the steering and the
 // g-force; values() gives the latest readings:
 //   [gyro there, acceleration there, gyro x y z (rad/s), gravity x y z, acceleration x y z (m/s²)]
 public class CarSensors implements SensorEventListener {

@@ -210,12 +210,12 @@ var demos = {
         items: scr({ a: { kind: "card", x: 50, y: 40, w: 80, h: 50, r: 0 }, b: { kind: "card", x: 170, y: 40, w: 80, h: 50, r: 0 },
                      l: { kind: "label", x: 100, y: 132, text: "Corner rounding", o: 1 } }),
         steps: [ [900, { a: { r: 16 }, b: { r: 16 } }], [900, { a: { r: 0 }, b: { r: 0 } }] ] } },
-    theme_icons: { where: "right", demo: {
-        items: { i1: { kind: "icon", x: 40, y: 50, w: 44, h: 44, name: "menu", pack: "oem" }, i2: { kind: "icon", x: 128, y: 50, w: 44, h: 44, name: "speaker", pack: "oem" },
-                 i3: { kind: "icon", x: 216, y: 50, w: 44, h: 44, name: "settings", pack: "oem" }, l: { kind: "label", x: 110, y: 130, text: "FDC2 OEM", o: 1 } },
-        steps: [ [1000, { i1: { pack: "neon" }, i2: { pack: "neon" }, i3: { pack: "neon" }, l: { text: "Neon" } }],
-                 [1000, { i1: { pack: "retro" }, i2: { pack: "retro" }, i3: { pack: "retro" }, l: { text: "Retro pixel" } }],
-                 [1000, { i1: { pack: "oem" }, i2: { pack: "oem" }, i3: { pack: "oem" }, l: { text: "FDC2 OEM" } }] ] } },
+    iconstyle: { where: "right", demo: {
+        items: { i1: { kind: "icon", x: 40, y: 50, w: 44, h: 44, name: "menu", pack: "line" }, i2: { kind: "icon", x: 128, y: 50, w: 44, h: 44, name: "speaker", pack: "line" },
+                 i3: { kind: "icon", x: 216, y: 50, w: 44, h: 44, name: "settings", pack: "line" }, l: { kind: "label", x: 110, y: 130, text: "Line", o: 1 } },
+        steps: [ [1000, { i1: { pack: "bold" }, i2: { pack: "bold" }, i3: { pack: "bold" }, l: { text: "Bold" } }],
+                 [1000, { i1: { pack: "duo" }, i2: { pack: "duo" }, i3: { pack: "duo" }, l: { text: "Two-tone" } }],
+                 [1000, { i1: { pack: "line" }, i2: { pack: "line" }, i3: { pack: "line" }, l: { text: "Line" } }] ] } },
     // ---- S3: layout, look and preview tools
     tester: { where: "right.tester", demo: {
         items: scr({ g: { kind: "gauge", x: 100, y: 28, w: 64, h: 64, value: 0.2 }, b: { kind: "chip", x: 20, y: 132, w: 90, h: 22, text: "Test it here" },
@@ -244,7 +244,7 @@ var demos = {
         items: scr({ a: { kind: "shape", x: 90, y: 34, w: 120, h: 52, shape: "pod" }, l: { kind: "label", x: 100, y: 132, text: "Plain", o: 1 } }),
         steps: [ [800, { l: { text: "Gradient" } }], [800, { l: { text: "Glass" } }], [800, { l: { text: "Neon edge" } }], [800, { l: { text: "Plain" } }] ] } },
     edge: { where: "right.tabs", demo: {
-        items: scr({ a: { kind: "card", x: 70, y: 30, w: 160, h: 60, text: "CarPlay", col: "#2E343C" }, l: { kind: "label", x: 70, y: 132, text: "Hard", o: 1 } }),
+        items: scr({ a: { kind: "card", x: 70, y: 30, w: 160, h: 60, text: "Maps", col: "#2E343C" }, l: { kind: "label", x: 70, y: 132, text: "Hard", o: 1 } }),
         steps: [ [900, { a: { col: "#262A30" }, l: { text: "Soft" } }], [900, { a: { x: 90, w: 120 }, l: { text: "left and right further in" } }],
                  [900, { a: { x: 70, w: 160, col: "#2E343C" }, l: { text: "Hard" } }] ] } },
     edgefade: { where: "right.tabs", demo: {
@@ -355,8 +355,8 @@ var demos = {
         items: scr({ g: { kind: "gauge", x: 110, y: 30, w: 80, h: 80, value: 0.1 }, l: { kind: "label", x: 90, y: 132, text: "Z4 E85: redline 6500", o: 1 } }),
         steps: [ [1200, { g: { value: 0.9, col: "#FF3B30" } }], [800, { g: { value: 0.1, col: "#3D8BFD" } }] ] } },
     export: { where: "left.file", demo: {
-        items: { f: { kind: "card", x: 30, y: 60, w: 60, h: 40, text: ".e85theme" }, u: { kind: "card", x: 210, y: 55, w: 50, h: 50, text: "USB", col: "#2E343C" },
-                 l: { kind: "label", x: 100, y: 130, text: "E85/themes on the stick", o: 1 } },
+        items: { f: { kind: "card", x: 30, y: 60, w: 60, h: 40, text: ".fdc2theme" }, u: { kind: "card", x: 210, y: 55, w: 50, h: 50, text: "USB", col: "#2E343C" },
+                 l: { kind: "label", x: 100, y: 130, text: "FDC2/themes on the stick", o: 1 } },
         steps: [ [1000, { f: { x: 205, y: 65, w: 60, h: 30, o: 0.8 } }], [600, { f: { o: 0 } }], [300, { f: { x: 30, y: 60, w: 60, h: 40, o: 1 } }] ] } }
 }
 // the zone picker shares the Layout tab demo
@@ -450,6 +450,7 @@ demos["cardglass"] = { where: "right.tabs" }
 demos["cardshade"] = { where: "right.tabs" }
 demos["cardsweep"] = { where: "right.tabs" }
 demos["cardtilt"] = { where: "right.tabs" }
+demos["tiltmatch"] = { where: "right.tabs" }
 
 // S3g: the car pages (File > Car)
 demos["caradd"] = { where: "left.file" }
@@ -503,10 +504,6 @@ demos["barup"] = { where: "right", demo: {
     items: scr({ a: { kind: "gauge", style: "bar", x: 70, y: 40, w: 160, h: 60, value: 0.6 }, l: { kind: "label", x: 100, y: 132, text: "lying down", o: 1 } }),
     steps: [ [900, { a: { value: 0.85 } }], [500, { a: { x: 120, y: 26, w: 60, h: 90, value: 0.3 }, l: { text: "Upright" } }], [900, { a: { value: 0.85 } }],
              [500, { a: { x: 70, y: 40, w: 160, h: 60, value: 0.6 }, l: { text: "lying down" } }] ] } }
-demos["artparts"] = { where: "right", demo: {
-    items: scr({ a: { kind: "gauge", x: 110, y: 28, w: 80, h: 80, value: 0.5, col: "#2FD9C4" }, l: { kind: "label", x: 96, y: 132, text: "its own needle", o: 1 } }),
-    steps: [ [900, { a: { col: "#FFD400" }, l: { text: "yellow needle" } }], [900, { a: { col: "#FF2A1A" }, l: { text: "red arc" } }], [900, { a: { col: "#2FD9C4" }, l: { text: "its own needle" } }] ] } }
-demos["artnums"] = { where: "right" }
 demos["partlayer"] = { where: "right", demo: {
     items: scr({ p: { kind: "card", x: 90, y: 40, w: 90, h: 50, col: "#3A2466", text: "pattern" },
                  t: { kind: "card", x: 120, y: 56, w: 90, h: 50, col: "#FF7A1A", text: "text" },
@@ -524,3 +521,4 @@ demos["spacing"] = { where: "canvas", demo: {
     items: scr({ a: { kind: "card", x: 40, y: 50, w: 40, h: 36, text: "1" }, b: { kind: "card", x: 100, y: 50, w: 40, h: 36, text: "2" },
                  c: { kind: "card", x: 200, y: 50, w: 40, h: 36, text: "3" }, l: { kind: "label", x: 100, y: 132, text: "drag 3", o: 1 } }),
     steps: [ [900, { c: { x: 160 }, l: { text: "20 px  =  20 px (pink): snaps" } }], [900, {}], [600, { c: { x: 200 }, l: { text: "drag 3" } }] ] } }
+demos["readspeed"] = { where: "right.tabs" }

@@ -34,7 +34,7 @@ WHEN SOMETHING GOES WRONG
 - "Upload from your computer" for a 3D model says the converter is missing: run the installer again and tick
   "3D model upload".
 - Nothing happens at all: start it from a PowerShell window with
-      & "C:\Program Files\FDC2 Studio\e85-studio.exe"
+      & "C:\Program Files\FDC2 Studio\fdc2-studio.exe"
   to see its messages in that window, and send them with the question.
 
 FDC2 OS (the head unit, as it runs in the car) and the Android app are separate; they are built on Linux and in GitHub.

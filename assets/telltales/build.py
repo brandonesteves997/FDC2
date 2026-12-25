@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the E85 tell-tale icon set: one SVG per symbol, a manifest, and a preview sheet.
+"""Build the FDC2 tell-tale icon set: one SVG per symbol, a manifest, and a preview sheet.
 
 Original artwork following the conventional ISO 2575 shapes. Every icon is drawn on a
 48 x 48 grid in currentColor, so the Head Unit colours it at run time from the state
@@ -7,7 +7,7 @@ colours in manifest.json (theme palettes never recolour these).
 """
 import json, os
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "e85-telltales")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fdc2-telltales")
 os.makedirs(os.path.join(OUT, "svg"), exist_ok=True)
 
 S = 'fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"'
@@ -133,7 +133,7 @@ def svg(body, colour="currentColor", size=48):
             f'color="{colour}">{body}</svg>')
 
 
-manifest = {"name": "E85 tell-tales", "version": 1, "grid": 48,
+manifest = {"name": "FDC2 tell-tales", "version": 1, "grid": 48,
             "note": "Original artwork after ISO 2575 conventional shapes. Colours are fixed by state; "
                     "themes may change size and position only.",
             "colours": COL, "icons": []}
@@ -152,7 +152,7 @@ W, H = cols * cw + 40, rows * ch + 110
 parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
          f'<rect width="{W}" height="{H}" fill="#0B0E13"/>',
          '<text x="20" y="44" font-family="DejaVu Sans, Arial" font-size="26" font-weight="700" fill="#E6EDF3">'
-         'E85 tell-tale set: original artwork after ISO 2575 shapes</text>',
+         'FDC2 tell-tale set: original artwork after ISO 2575 shapes</text>',
          '<text x="20" y="74" font-family="DejaVu Sans, Arial" font-size="16" fill="#8B98A8">'
          f'{len(ICONS)} symbols, 48 x 48 grid, fixed state colours (red, amber, green, blue, white)</text>']
 for i, (iid, title, group, default, states, body) in enumerate(ICONS):

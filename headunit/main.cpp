@@ -1,4 +1,4 @@
-// E85 head unit: the in-car app. Theme editing is switched off here (EditorEnabled = false);
+// FDC2 head unit: the in-car app. Theme editing is switched off here (EditorEnabled = false);
 // themes are designed in the FDC2 Studio and copied in by USB.
 #include <QGuiApplication>
 #include <memory>
@@ -15,10 +15,11 @@
 #include <QQmlPropertyMap>
 #include <QtQml/qqmlextensionplugin.h>
 
-#include "e85core.h"
+#include "fdc2core.h"
+#include "loadmeter.h"
 #include "startguard.h"
 
-Q_IMPORT_QML_PLUGIN(E85Plugin)
+Q_IMPORT_QML_PLUGIN(FDC2Plugin)
 
 // How long this process has been running (ms), from Linux's own count: covers the time before main() too (Android
 // starting the app, loading its libraries), which a timer started in main() would miss. -1 = can't tell.
@@ -42,12 +43,12 @@ int main(int argc, char *argv[])
     startClock.start();
     QGuiApplication app(argc, argv);
     const qint64 beforeMain = qMax<qint64>(0, processAgeMs());
-    app.setApplicationName("e85-headunit");
-    e85InstallAppFont(app);                       // plugin trial: same typeface as the car
+    app.setApplicationName("fdc2-headunit");
+    fdc2InstallAppFont(app);                       // plugin trial: same typeface as the car
 
-    E85Options opt = e85ParseOptions(app);
+    FDC2Options opt = fdc2ParseOptions(app);
     opt.startGuard = true;
-    E85Core core(opt);
+    FDC2Core core(opt);
 
     QQmlApplicationEngine engine;
     core.publish(engine.rootContext(), false);
@@ -58,9 +59,10 @@ int main(int argc, char *argv[])
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
                      &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     const qint64 setupMs = startClock.elapsed();
-    engine.load(QUrl(QStringLiteral("qrc:/E85/Main.qml")));
+    engine.load(QUrl(QStringLiteral("qrc:/FDC2/Main.qml")));
     const qint64 loadMs = startClock.elapsed() - setupMs;
     if (auto *w = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0))) {
+        core.load().watch(w);
         // S3r: coming back to FDC2 is quick: its pictures and drawing stay ready while another app is in front
         w->setPersistentGraphics(true);
         w->setPersistentSceneGraph(true);

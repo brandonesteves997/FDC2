@@ -35,7 +35,7 @@ WHAT EACH COLOUR IS
   text, dim_text  main and quieter text
   track         the unlit part of bars and arcs
   needle, red_zone, warning_zone, good   needles, danger, caution and OK colours
-  backlight, button, viewport   button lighting, buttons, the area behind CarPlay
+  backlight, button, viewport   button lighting, buttons, the area behind the app window
   radius        how round corners are: 0 square to 3 very round
 
 FOR AN AGENT OR HELPER: EXACT RULES

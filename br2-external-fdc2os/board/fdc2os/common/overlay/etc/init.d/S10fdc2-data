@@ -1,0 +1,19 @@
+#!/bin/sh
+case "$1" in
+  start)
+    mkdir -p /data
+    mountpoint -q /data || mount /data 2>/dev/null
+    if ! mountpoint -q /data; then
+      echo "fdc2os: /data NOT available - using temporary RAM storage (settings will not persist)"
+      mount -t tmpfs -o size=16m tmpfs /data
+    fi
+    mkdir -p /data/layouts /data/themes /data/logs
+    D=/usr/share/fdc2os/defaults
+    [ -f /data/config.json ] || cp $D/config.json /data/config.json
+    cp -n $D/layouts/*.json /data/layouts/ 2>/dev/null
+    cp -n $D/themes/*.json /data/themes/ 2>/dev/null
+    echo "fdc2os: /data ready"
+    ;;
+  stop) sync ;;
+esac
+exit 0

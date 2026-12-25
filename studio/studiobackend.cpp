@@ -1,24 +1,36 @@
+#include <QGuiApplication>
 #include <QCoreApplication>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QTemporaryDir>
 #include "studiobackend.h"
+#include "codewidget.h"
+#include "screenfit.h"
 
 #include "config.h"
-#include "e85core.h"
+#include "fdc2core.h"
 #include "layoutmanager.h"
 #include "screenprofiles.h"
 #include "studiochecks.h"
 #include "thememanager.h"
 
+#include <QBuffer>
 #include <QDateTime>
+#include <QDesktopServices>
+#include <QDirIterator>
+#include <QImageReader>
 #include <QMap>
 #include <QImage>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QColor>
+#include <QCryptographicHash>
 #include <QDir>
+#include <QHash>
+#include <QSet>
+#include <algorithm>
+#include <functional>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -26,7 +38,7 @@
 #include <QPair>
 #include <QSaveFile>
 #include <QTextStream>
-#ifdef E85_HAVE_WIDGETS
+#ifdef FDC2_HAVE_WIDGETS
 #include <QFileDialog>
 #endif
 #include <QJsonObject>
@@ -35,6 +47,8 @@
 
 namespace {
 const int kMaxUndo = 50;
+const QString kThemeExt = QStringLiteral(".fdc2theme");
+const QString kThemeFilter = QStringLiteral("FDC2 theme (*.fdc2theme *.e85theme)");
 
 QJsonObject readJson(const QString &path, bool *ok)
 {
@@ -46,8 +60,7 @@ QJsonObject readJson(const QString &path, bool *ok)
     *ok = d.isObject();
     return d.object();
 }
-const QStringList kPartFolders{ "themes", "colour palettes", "faces", "needles", "rings", "patterns", "pictures", "shapes", "widgets",
-                                "artwork" };
+const QStringList kPartFolders{ "themes", "colour palettes", "faces", "needles", "rings", "patterns", "pictures", "shapes", "widgets" };
 const QStringList kSceneFolders{ "model", "ground", "edging", "prop", "fx" };   // inside widgets/models
 const QStringList kWidgetFolders{ "models", "gsensor", "visualiser" };          // S3v: inside widgets, one per widget
 QJsonObject readSettings(const QString &dir)
@@ -64,7 +77,7 @@ void writeSettings(const QString &dir, const QJsonObject &o)
 }
 } // namespace
 
-StudioBackend::StudioBackend(E85Core &core, const QString &studioDataDir, const QString &headUnitDataDir, QObject *parent)
+StudioBackend::StudioBackend(FDC2Core &core, const QString &studioDataDir, const QString &headUnitDataDir, QObject *parent)
     : QObject(parent), m_core(core), m_studioDir(studioDataDir), m_huDir(headUnitDataDir)
 {
     // S3g: the themes and parts folder (chosen in File, remembered); themes are read from there, none are built in
@@ -72,10 +85,16 @@ StudioBackend::StudioBackend(E85Core &core, const QString &studioDataDir, const 
     m_libRoot = libraryRootFor(m_studioDir);
     QDir().mkpath(m_libRoot);
     ensureLibraryFolders();
+    // .e85theme files get the project's name: the same file, called .fdc2theme
+    for (const QFileInfo &fi : QDir(libraryDir()).entryInfoList({ QStringLiteral("*.e85theme") }, QDir::Files)) {
+        const QString to = fi.absolutePath() + "/" + fi.completeBaseName() + kThemeExt;
+        if (!QFileInfo::exists(to) && QFile::rename(fi.absoluteFilePath(), to))
+            qInfo("Studio: %s is now %s", qPrintable(fi.fileName()), qPrintable(QFileInfo(to).fileName()));
+    }
     {   // themes saved in the Studio's old private Library come along once
         QJsonObject st = readSettings(m_studioDir);
         if (!st.value("old_library_moved").toBool()) {
-            for (const QFileInfo &fi : QDir(m_studioDir + "/library").entryInfoList(QStringList() << "*.e85theme", QDir::Files))
+            for (const QFileInfo &fi : QDir(m_studioDir + "/library").entryInfoList(ThemePackage::fileFilters(), QDir::Files))
                 if (!QFileInfo::exists(libraryDir() + "/" + fi.fileName()))
                     QFile::copy(fi.absoluteFilePath(), libraryDir() + "/" + fi.fileName());
             st["old_library_moved"] = true;
@@ -84,7 +103,7 @@ StudioBackend::StudioBackend(E85Core &core, const QString &studioDataDir, const 
     }
     // S3g: the one theme that comes with the build: put back in the themes folder whenever it is missing
     {
-        const QString std = libraryDir() + QStringLiteral("/standard.e85theme");
+        const QString std = libraryDir() + QStringLiteral("/standard.fdc2theme");
         if (!QFileInfo::exists(std)) {
             const QJsonObject o = LayoutManager::builtinLayout(QStringLiteral("bmw_cluster"));
             if (!o.isEmpty()) {
@@ -108,12 +127,38 @@ StudioBackend::StudioBackend(E85Core &core, const QString &studioDataDir, const 
     });
     m_autosaveTimer.start(20000);                   // autosave every 20 s while there are changes
     // S2: the shared editor changes the canvas theme; read it back shortly after it stops changing
+    if (qApp)
+        qApp->installEventFilter(this);
     m_syncTimer.setSingleShot(true);
     m_syncTimer.setInterval(350);
-    connect(&m_syncTimer, &QTimer::timeout, this, &StudioBackend::syncFromCanvas);
+    connect(&m_syncTimer, &QTimer::timeout, this, [this] {
+        // a slow or paused drag, or a held - / + or arrow key, stays one undo step: wait until it is let go
+        if (m_held || QGuiApplication::mouseButtons() != Qt::NoButton)
+            m_syncTimer.start();
+        else
+            syncFromCanvas();
+    });
     LayoutManager *lm = &m_core.layouts();
     connect(lm, &LayoutManager::changed, this, [this] { if (!m_applying) m_syncTimer.start(); });
     connect(lm, &LayoutManager::themeDataChanged, this, [this] { if (!m_applying) m_syncTimer.start(); });
+    {   // themes saved between 20 and 24 December 2026 left without their 3D models (they were looked for in the old folder):
+        // put in once, so they show on a phone or head unit without being saved again
+        QJsonObject st = readSettings(m_studioDir);
+        if (!st.value("models_put_in").toBool()) {
+            for (const QFileInfo &fi : QDir(libraryDir()).entryInfoList(ThemePackage::fileFilters(), QDir::Files)) {
+                ThemeDoc d;
+                QString err;
+                if (!ThemePackage::read(fi.absoluteFilePath(), &d, &err))
+                    continue;
+                const int before = d.files.size();
+                ThemePackage::addModels(&d, FDC2Core::modelsDir(m_libRoot));
+                if (d.files.size() > before && ThemePackage::write(fi.absoluteFilePath(), d, &err))
+                    qInfo("Studio: put the 3D models into %s", qPrintable(fi.fileName()));
+            }
+            st["models_put_in"] = true;
+            writeSettings(m_studioDir, st);
+        }
+    }
     refresh();
     // S3g: built-in themes are no longer brought into the Library: themes come only from the themes folder
     if (!m_autosaveTime.isEmpty())
@@ -147,7 +192,7 @@ int StudioBackend::importOldThemes()
             continue;
         done << key;
         changed = true;
-        const QString out = libraryDir() + "/" + ThemePackage::slug(key) + ".e85theme";
+        const QString out = libraryDir() + "/" + ThemePackage::slug(key) + ".fdc2theme";
         if (QFileInfo::exists(out))
             continue;                               // already converted by hand in S1
         bool ok = false;
@@ -185,33 +230,36 @@ QString StudioBackend::libraryDir() const { return m_libRoot + "/themes"; }     
 
 // ------------------------------------------------------------------ S3g: themes and parts folder
 
-// Where the folder is when none was chosen: E85_LIBRARY, else the owner's "Downloads/FDC2" folder on the Windows
-// side of WSL, else "FDC2" in the home folder. A "Downloads/z4 headunit" folder (its name before FDC2) is renamed.
+// Where the folder is when none was chosen: FDC2_LIBRARY, else "Documents/FDC2 Studio" (Windows), "Downloads/FDC2"
+// on the Windows side of WSL, else "FDC2" in the home folder.
 QString StudioBackend::defaultLibraryRoot()
 {
-    const QString env = qEnvironmentVariable("E85_LIBRARY");
+    const QString env = qEnvironmentVariable("FDC2_LIBRARY");
     if (!env.isEmpty())
         return env;
 #ifdef Q_OS_WIN
-    // The Windows app: Downloads\FDC2 when it is there (the folder the Studio has always used), else Documents\FDC2.
-    const QString dl = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
-    if (!dl.isEmpty()) {
-        if (QFileInfo(dl + "/FDC2").isDir())
-            return dl + "/FDC2";
-        if (QFileInfo(dl + "/z4 headunit").isDir())
-            return QDir().rename(dl + "/z4 headunit", dl + "/FDC2") ? dl + "/FDC2" : dl + "/z4 headunit";
+    // The Windows app: Documents\FDC2 Studio, with a folder for every kind of part. The first time, whatever is in
+    // Downloads\FDC2 (where the Studio kept it before there was an app) is copied across; the old folder is left alone.
+    QString docs = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    if (docs.isEmpty())
+        docs = QDir::homePath();
+    const QString root = docs + "/FDC2 Studio";
+    const QString old = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) + "/FDC2";
+    if (!QFileInfo::exists(root) && QFileInfo(old + "/themes").isDir()) {
+        QDirIterator it(old, QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            const QString f = it.next(), rel = QDir(old).relativeFilePath(f);
+            QDir().mkpath(QFileInfo(root + "/" + rel).absolutePath());
+            QFile::copy(f, root + "/" + rel);
+        }
     }
-    const QString docs = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-    return (docs.isEmpty() ? QDir::homePath() : docs) + "/FDC2";
+    return root;
 #endif
-    for (const QFileInfo &u : QDir("/mnt/c/Users").entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
-        const QString p = u.absoluteFilePath() + "/Downloads/FDC2";
-        if (QFileInfo(p).isDir())
-            return p;
-        const QString old = u.absoluteFilePath() + "/Downloads/z4 headunit";
-        if (QFileInfo(old).isDir())
-            return QDir().rename(old, p) ? p : old;
-    }
+    // Ubuntu on Windows: the same folder as the Windows app when there is one, else Downloads/FDC2
+    for (const QFileInfo &u : QDir("/mnt/c/Users").entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name))
+        for (const QString &p : { u.absoluteFilePath() + "/Documents/FDC2 Studio", u.absoluteFilePath() + "/Downloads/FDC2" })
+            if (QFileInfo(p + "/themes").isDir())
+                return p;
     return QDir::homePath() + "/FDC2";
 }
 
@@ -243,12 +291,70 @@ void StudioBackend::ensureLibraryFolders()
         QDir().mkpath(m_libRoot + "/" + k);
         writeGuide(QString(k).replace(' ', '_'), m_libRoot + "/" + k + "/README.txt");
     }
-    E85Core::seedSceneFolders(m_libRoot);          // the road, kerbs, lamp post, tree and the solid Z4, given once
-    E85Core::seedArtwork(m_libRoot);               // the built-in dial artwork sets, given once
+    FDC2Core::seedSceneFolders(m_libRoot);          // the road, kerbs, lamp post, tree and the solid Z4, given once
+    // starter parts, each given once (one you delete stays deleted); your own files go in beside them
+    for (const QString &k : { QStringLiteral("needles"), QStringLiteral("faces"), QStringLiteral("rings"), QStringLiteral("patterns"), QStringLiteral("pictures") }) {
+        QFile mark(m_libRoot + "/" + k + "/.defaults_given");
+        QStringList given;
+        if (mark.open(QIODevice::ReadOnly)) {
+            given = QString::fromUtf8(mark.readAll()).split('\n', Qt::SkipEmptyParts);
+            mark.close();
+        }
+        const int had = int(given.size());
+        const QDir res(":/starters/" + k);
+        for (const QString &f : res.entryList(QDir::Files, QDir::Name)) {
+            if (given.contains(f))
+                continue;
+            given << f;
+            const QString to = m_libRoot + "/" + k + "/" + f;
+            if (!QFileInfo::exists(to) && QFile::copy(res.filePath(f), to))
+                QFile::setPermissions(to, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
+        }
+        if (given.size() > had && mark.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            mark.write(given.join('\n').toUtf8() + '\n');
+    }
+    // the ten artwork pictures given for a short while in December 2026: taken out again if they were never changed (a theme
+    // that uses one carries its own copy)
+    {
+        static const QHash<QString, QByteArray> old{ { "alloy", "8aab1fa94fa5dbce2cf84b1f2a2d1187" }, { "carbon", "3299d44b5c21bf2c3bc92833e600a154" },
+            { "enamel", "7120ef17be9e221ce3a487f4f43aa097" }, { "hud", "fca48cb4be76b57595aa442e0fc5cc7a" }, { "lcd", "995ea8fabfb56c41ed86d0dc7894ca16" },
+            { "leather", "546bbb152ff5e2d72dd3c606c529d166" }, { "neon_grid", "6571ae95c50c296163b533ce80d41ef9" }, { "space", "8cefcf89b70d997413ec7ac21cc1a2f5" },
+            { "steel", "124f57adbe02de221ff79fcb1c18563e" }, { "walnut", "347d6cc09196c84353272fd6abbb1690" } };
+        const QString dir = m_libRoot + "/pictures/";
+        for (auto it = old.begin(); it != old.end(); ++it) {
+            QFile f(dir + "fdc2_" + it.key() + ".jpg");
+            if (f.open(QIODevice::ReadOnly)) {
+                const bool same = QCryptographicHash::hash(f.readAll(), QCryptographicHash::Md5).toHex() == it.value();
+                f.close();
+                if (same) f.remove();
+            }
+        }
+        QFile c(dir + "CREDITS.txt");
+        if (c.open(QIODevice::ReadOnly)) {
+            const bool same = QCryptographicHash::hash(c.readAll(), QCryptographicHash::Md5).toHex() == "4cde4c66ec6122f29c4d48dcb553b4af";
+            c.close();
+            if (same) c.remove();
+        }
+    }
+    QDir().mkpath(FDC2Core::codeDir(m_libRoot));
+    writeGuide("widget_my", FDC2Core::codeDir(m_libRoot) + "/README.txt");
+    {   // the example code widget, given once
+        const QString ex = FDC2Core::codeDir(m_libRoot) + "/speed ring", mark = FDC2Core::codeDir(m_libRoot) + "/.defaults_given";
+        if (!QFileInfo::exists(mark)) {
+            QDir().mkpath(ex);
+            for (const QString &f : QDir(":/starters/widgets/speed ring").entryList(QDir::Files))
+                if (QFile::copy(":/starters/widgets/speed ring/" + f, ex + "/" + f))
+                    QFile::setPermissions(ex + "/" + f, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
+            QFile m(mark);
+            if (m.open(QIODevice::WriteOnly)) m.write("speed ring\n");
+            m_allowExample = true;
+            QTimer::singleShot(0, this, [this] { scanWidgets(); emit filesChanged(); });      // once the app is up
+        }
+    }
     for (const QString &k : kWidgetFolders)          // S3v: widgets/models, gsensor, visualiser: each with its README
-        writeGuide("widget_" + k, E85Core::widgetsDir(m_libRoot) + "/" + k + "/README.txt");
+        writeGuide("widget_" + k, FDC2Core::widgetsDir(m_libRoot) + "/" + k + "/README.txt");
     for (const QString &k : kSceneFolders)          // widgets/models/model, ground, edging, prop: each with its own README
-        writeGuide("scene_" + k, E85Core::modelsDir(m_libRoot) + "/" + k + "/README.txt");
+        writeGuide("scene_" + k, FDC2Core::modelsDir(m_libRoot) + "/" + k + "/README.txt");
     writeGuide("top", m_libRoot + "/README.txt");
     writeGuide("build_spec", m_libRoot + "/BUILD_SPEC.txt");
     writeGuide("start_up", m_libRoot + "/START_UP.txt");   // how to start FDC2 on Ubuntu, until there is an app
@@ -300,6 +406,7 @@ void StudioBackend::rescanAssets()
                                   { "url", QString::fromUtf8(QUrl::fromLocalFile(fi.absoluteFilePath()).toEncoded()) } };
         m_assets.insert(k, l);
     }
+    scanWidgets();
     emit filesChanged();
 }
 
@@ -311,6 +418,8 @@ QString StudioBackend::useAsset(const QString &kind, const QString &file, const 
     QString f = file;
     if (f.startsWith("file://"))
         f = QUrl(f).toLocalFile();
+    else if (f.startsWith("qrc:/"))
+        f = f.mid(3);                               // a picture that comes with the Studio (an artwork's)
     const QString ext = QFileInfo(f).suffix().toLower();
     if (!QStringList{ "svg", "png", "jpg", "jpeg" }.contains(ext)) {
         setStatus(QStringLiteral("Use an SVG, PNG or JPG picture"));
@@ -343,10 +452,84 @@ QString StudioBackend::useAsset(const QString &kind, const QString &file, const 
 
 bool StudioBackend::canBrowse() const
 {
-#ifdef E85_HAVE_WIDGETS
+#ifdef FDC2_HAVE_WIDGETS
     return true;
 #else
     return false;
+#endif
+}
+
+// ---- the PC's own file window (Windows Explorer's on Windows) ----
+void StudioBackend::openFolder(const QString &name) const
+{
+    QDesktopServices::openUrl(QUrl::fromLocalFile(m_libRoot + "/" + name));
+}
+
+QString StudioBackend::browseFolder(const QString &title, const QString &from) const
+{
+#ifdef FDC2_HAVE_WIDGETS
+    return QFileDialog::getExistingDirectory(nullptr, title, from.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) : from);
+#else
+    Q_UNUSED(title) Q_UNUSED(from)
+    return QString();
+#endif
+}
+
+// Save a copy anywhere on this PC, under any name. The theme that is open stays the one in the Library.
+bool StudioBackend::saveCopyTo()
+{
+#ifdef FDC2_HAVE_WIDGETS
+    if (!hasDoc())
+        return false;
+    syncFromCanvas();
+    const QString start = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) + "/" + ThemePackage::slug(docName()) + kThemeExt;
+    QString f = QFileDialog::getSaveFileName(nullptr, QStringLiteral("Save a copy of this theme"), start, kThemeFilter);
+    if (f.isEmpty())
+        return false;
+    if (!f.endsWith(kThemeExt, Qt::CaseInsensitive))
+        f += kThemeExt;
+    QString err;
+    if (!ThemePackage::write(f, withCar(m_doc), &err)) {
+        setStatus(QStringLiteral("Not saved: ") + err);
+        return false;
+    }
+    setStatus(QStringLiteral("Saved a copy: ") + QDir::toNativeSeparators(f));
+    return true;
+#else
+    return false;
+#endif
+}
+
+// A theme file from anywhere on this PC joins the Library. Returns its path there, or "" when nothing was added.
+QString StudioBackend::browseTheme()
+{
+#ifdef FDC2_HAVE_WIDGETS
+    const QString f = QFileDialog::getOpenFileName(nullptr, QStringLiteral("Add a theme to the Library"),
+        QStandardPaths::writableLocation(QStandardPaths::DownloadLocation), kThemeFilter);
+    if (f.isEmpty())
+        return QString();
+    if (QFileInfo(f).absolutePath() == QFileInfo(libraryDir()).absoluteFilePath())
+        return f;                                                       // it is already in the Library
+    ThemeDoc d;
+    QString err;
+    if (!ThemePackage::read(f, &d, &err)) {
+        setStatus(QStringLiteral("Cannot add it: ") + err);
+        return QString();
+    }
+    const QString to = uniquePath(d.name(), QString());
+    if (!QFile::copy(f, to)) {
+        setStatus(QStringLiteral("Cannot copy it into the Library"));
+        return QString();
+    }
+    ThemePackage::installModels(d, FDC2Core::modelsDir(m_libRoot));     // its 3D models join yours, so they can be used and edited
+    ThemePackage::installCode(d, FDC2Core::codeDir(m_libRoot), false);  // so do its code widgets (each asks before it runs)
+    if (CodeWidgets::instance()) CodeWidgets::instance()->rescan();
+    emit modelsChanged();
+    refresh();
+    setStatus(QStringLiteral("Added ") + d.name() + QStringLiteral(" to the Library"));
+    return to;
+#else
+    return QString();
 #endif
 }
 
@@ -389,7 +572,7 @@ static QString numpyMissingText()
 // Returns the new item's id ("folder:<name>"), or "" when nothing was added.
 QString StudioBackend::addSceneModel(const QString &kind)
 {
-#ifdef E85_HAVE_WIDGETS
+#ifdef FDC2_HAVE_WIDGETS
     static const QMap<QString, QString> folders{ { "model", "widgets/models/model" }, { "ground", "widgets/models/ground" }, { "edging", "widgets/models/edging" }, { "prop", "widgets/models/prop" }, { "fx", "widgets/models/fx" } };
     static const QMap<QString, QString> words{ { "model", "model" }, { "ground", "ground" }, { "edging", "edging" }, { "prop", "prop" }, { "fx", "effect" } };
     if (!folders.contains(kind))
@@ -432,11 +615,245 @@ QString StudioBackend::addSceneModel(const QString &kind)
 #endif
 }
 
+// ---------------------------------------------------------------- widgets people make
+const QString kWidgetExt = QStringLiteral(".fdc2widget");
+
+void StudioBackend::scanWidgets()
+{
+    m_savedWidgets.clear();
+    const QString dir = FDC2Core::codeDir(m_libRoot), pics = m_studioDir + "/autosave/widgets";
+    QDir().mkpath(pics);
+    for (const QFileInfo &fi : QDir(dir).entryInfoList({ "*" + kWidgetExt }, QDir::Files, QDir::Name | QDir::IgnoreCase)) {
+        ThemeDoc d;
+        QString err;
+        if (!ThemePackage::read(fi.absoluteFilePath(), &d, &err) || d.manifest.value("kind").toString() != QLatin1String("widget"))
+            continue;
+        QString url;
+        const QByteArray png = d.files.value("preview.png");
+        if (!png.isEmpty()) {                       // its picture, unpacked beside the autosave for the Parts page
+            const QString p = pics + "/" + fi.completeBaseName() + "_" + QString::number(fi.lastModified().toSecsSinceEpoch()) + ".png";
+            QFile f(p);
+            if (!f.exists() && f.open(QIODevice::WriteOnly)) { f.write(png); f.close(); }
+            url = QUrl::fromLocalFile(p).toString();
+        }
+        m_savedWidgets << QVariantMap{ { "name", d.name() }, { "file", fi.absoluteFilePath() }, { "url", url },
+                                       { "aspect", d.manifest.value("aspect").toDouble(1.6) }, { "count", int(d.layout.value("items").toArray().size()) } };
+    }
+    if (CodeWidgets *c = CodeWidgets::instance()) {
+        c->rescan();
+        if (m_allowExample) { m_allowExample = false; c->allow(QStringLiteral("speed ring")); }      // it came with the Studio itself
+    }
+}
+
+static double aspectOf(const ThemeDoc &d, const QVariantMap &profile)       // the theme's screen, width / height
+{
+    const double w = profile.value("width_px").toDouble(), h = profile.value("height_px").toDouble();
+    if (w > 0 && h > 0) return w / h;
+    const QJsonArray mm = d.layout.value("canvas_mm").toArray();
+    return mm.size() == 2 && mm.at(1).toDouble() > 0 ? mm.at(0).toDouble() / mm.at(1).toDouble() : 16.0 / 9.0;
+}
+
+bool StudioBackend::saveWidget(const QString &name, const QStringList &ids, const QString &canvasPng, const QVariantList &stage)
+{
+    const QString key = ThemePackage::slug(name);
+    if (!hasDoc() || ids.isEmpty() || key.isEmpty()) {
+        setStatus(QStringLiteral("Give the widget a name first"));
+        return false;
+    }
+    if (m_syncTimer.isActive()) m_syncTimer.stop();
+    syncFromCanvas();
+    ThemeDoc w;
+    double x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+    QList<QJsonObject> its;
+    for (const QJsonValue &v : m_doc.layout.value("items").toArray()) {
+        const QJsonObject o = v.toObject();
+        if (!ids.contains(o.value("id").toString()))
+            continue;
+        its << o;
+        x0 = qMin(x0, o.value("x").toDouble()); y0 = qMin(y0, o.value("y").toDouble());
+        x1 = qMax(x1, o.value("x").toDouble() + o.value("w").toDouble()); y1 = qMax(y1, o.value("y").toDouble() + o.value("h").toDouble());
+    }
+    if (its.isEmpty() || x1 <= x0 || y1 <= y0)
+        return false;
+    const double bw = x1 - x0, bh = y1 - y0, A = aspectOf(m_doc, profile());
+    QJsonArray items;
+    QByteArray looks;
+    for (QJsonObject o : its) {
+        const QString id = o.value("id").toString();
+        o["x"] = (o.value("x").toDouble() - x0) / bw; o["y"] = (o.value("y").toDouble() - y0) / bh;
+        o["w"] = o.value("w").toDouble() / bw; o["h"] = o.value("h").toDouble() / bh;
+        for (const char *k : { "size_mm", "min_mm", "max_mm", "zone" }) o.remove(QLatin1String(k));
+        items << o;
+        w.widgets.insert(id, m_doc.widgets.value(id));
+        looks += QJsonDocument(m_doc.widgets.value(id)).toJson(QJsonDocument::Compact);
+        const QString own = "item_" + ThemePackage::slug(id);                    // its own face, needle, ring and pattern
+        for (auto it = m_doc.files.cbegin(); it != m_doc.files.cend(); ++it) {
+            const QString base = it.key().section('/', -1).section('.', 0, 0);
+            if ((it.key().startsWith("art/dials/") || it.key().startsWith("art/needles/")) && (base == own || base == own + "_ring" || base == own + "_pattern"))
+                w.files.insert(it.key(), it.value());
+        }
+    }
+    for (auto it = m_doc.files.cbegin(); it != m_doc.files.cend(); ++it)         // the pictures its items name
+        if (it.key().startsWith("art/pictures/") && looks.contains("\"" + QFileInfo(it.key()).completeBaseName().toUtf8() + "\""))
+            w.files.insert(it.key(), it.value());
+    w.layout = QJsonObject{ { "items", items } };
+    w.palettes = m_doc.palettes;
+    w.manifest = QJsonObject{ { "format_version", 2 }, { "kind", "widget" }, { "id", key }, { "name", name.trimmed() }, { "author", m_doc.manifest.value("author") },
+                              { "created", QDateTime::currentDateTime().toString(Qt::ISODate) }, { "aspect", bw * A / bh }, { "share", QJsonArray{ bw, bh } } };
+    ThemePackage::addModels(&w, FDC2Core::modelsDir(m_libRoot));
+    ThemePackage::addCode(&w, FDC2Core::codeDir(m_libRoot));
+    QImage pic(canvasPng);
+    if (!pic.isNull()) {
+        const QRectF st = stage.size() == 4 ? QRectF(stage[0].toDouble() * pic.width(), stage[1].toDouble() * pic.height(), stage[2].toDouble() * pic.width(), stage[3].toDouble() * pic.height()) : QRectF(pic.rect());
+        const QRect r = QRectF(st.x() + x0 * st.width(), st.y() + y0 * st.height(), bw * st.width(), bh * st.height()).toAlignedRect().intersected(pic.rect());
+        QBuffer b;
+        b.open(QIODevice::WriteOnly);
+        pic.copy(r).scaled(480, 480, Qt::KeepAspectRatio, Qt::SmoothTransformation).save(&b, "PNG");
+        w.files.insert("preview.png", b.data());
+        QFile::remove(canvasPng);
+    }
+    const QString dir = FDC2Core::codeDir(m_libRoot);
+    QDir().mkpath(dir);
+    QString to = dir + "/" + key + kWidgetExt;
+    for (int n = 2; QFileInfo::exists(to); ++n)
+        to = dir + "/" + key + "_" + QString::number(n) + kWidgetExt;
+    QString err;
+    if (!ThemePackage::write(to, w, &err)) {
+        setStatus(QStringLiteral("Cannot save the widget: ") + err);
+        return false;
+    }
+    scanWidgets();
+    emit filesChanged();
+    setStatus(QStringLiteral("Saved ") + name.trimmed() + QStringLiteral(": it is in Parts > Widgets"));
+    return true;
+}
+
+QStringList StudioBackend::insertWidget(const QString &file, double cx, double cy)
+{
+    ThemeDoc w;
+    QString err;
+    if (!hasDoc() || !ThemePackage::read(file, &w, &err) || w.manifest.value("kind").toString() != QLatin1String("widget")) {
+        setStatus(QStringLiteral("Cannot add this widget: ") + (err.isEmpty() ? QStringLiteral("it is not a widget file") : err));
+        return {};
+    }
+    if (m_syncTimer.isActive()) m_syncTimer.stop();
+    syncFromCanvas();
+    ThemePackage::installModels(w, FDC2Core::modelsDir(m_libRoot));
+    if (ThemePackage::installCode(w, FDC2Core::codeDir(m_libRoot), false) && CodeWidgets::instance())
+        CodeWidgets::instance()->rescan();
+    ThemeDoc next = m_doc;
+    const double A = aspectOf(m_doc, profile()), wa = qMax(0.05, w.manifest.value("aspect").toDouble(1.6));
+    // as tall as it was on its own screen, in its own proportions, and never bigger than this one
+    double h = qBound(0.06, w.manifest.value("share").toArray().at(1).toDouble(0.3), 1.0), bw = h * wa / A;
+    if (bw > 1.0) { h /= bw; bw = 1.0; }
+    const double x0 = qBound(0.0, (cx < 0 ? 0.5 : cx) - bw / 2, 1.0 - bw), y0 = qBound(0.0, (cy < 0 ? 0.5 : cy) - h / 2, 1.0 - h);
+    QJsonArray items = next.layout.value("items").toArray();
+    QSet<QString> have;
+    int top = 0;
+    bool window = false;
+    for (const QJsonValue &v : items) { have << v.toObject().value("id").toString(); top = qMax(top, v.toObject().value("z").toInt()); window |= v.toObject().value("type").toString() == QLatin1String("carplay"); }
+    QHash<QString, QString> picName;                       // a picture's name here, when that name was taken by another
+    for (auto it = w.files.cbegin(); it != w.files.cend(); ++it) {
+        if (!it.key().startsWith("art/pictures/"))
+            continue;
+        const QString base = QFileInfo(it.key()).completeBaseName(), ext = QFileInfo(it.key()).suffix();
+        QString b = base;
+        auto taken = [&](const QString &n) { for (auto f = next.files.cbegin(); f != next.files.cend(); ++f) if (f.key().startsWith("art/pictures/" + n + ".")) return f.value() != it.value(); return false; };
+        for (int n = 2; taken(b); ++n) b = base + "_" + QString::number(n);
+        picName.insert(base, b);
+        next.files.insert("art/pictures/" + b + "." + ext, it.value());
+    }
+    std::function<QJsonValue(const QJsonValue &)> swap = [&](const QJsonValue &v) -> QJsonValue {
+        if (v.isString()) return picName.contains(v.toString()) ? QJsonValue(picName.value(v.toString())) : v;
+        if (v.isObject()) { QJsonObject o = v.toObject(); for (auto it = o.begin(); it != o.end(); ++it) it.value() = swap(it.value()); return o; }
+        return v;
+    };
+    QStringList out;
+    QJsonArray src = w.layout.value("items").toArray();
+    QList<QJsonObject> order;
+    for (const QJsonValue &v : src) order << v.toObject();
+    std::stable_sort(order.begin(), order.end(), [](const QJsonObject &a, const QJsonObject &b) { return a.value("z").toInt() < b.value("z").toInt(); });
+    for (QJsonObject o : order) {
+        const QString type = o.value("type").toString(), was = o.value("id").toString();
+        if (type == QLatin1String("carplay") && window)
+            continue;                                      // one app window on a screen: yours stays
+        QString id;
+        for (int n = 1; id.isEmpty() || have.contains(id); ++n) id = type + "_" + QString::number(n);
+        have << id;
+        o["id"] = id; o["region"] = "free"; o["z"] = ++top;
+        o["x"] = x0 + o.value("x").toDouble() * bw; o["y"] = y0 + o.value("y").toDouble() * h;
+        o["w"] = o.value("w").toDouble() * bw; o["h"] = o.value("h").toDouble() * h;
+        items << o;
+        next.widgets.insert(id, picName.isEmpty() ? w.widgets.value(was) : swap(w.widgets.value(was)).toObject());
+        const QString a = "item_" + ThemePackage::slug(was), b = "item_" + ThemePackage::slug(id);
+        for (auto it = w.files.cbegin(); it != w.files.cend(); ++it) {
+            const QString base = it.key().section('/', -1).section('.', 0, 0);
+            if (base == a || base == a + "_ring" || base == a + "_pattern")
+                next.files.insert(it.key().section('/', 0, 1) + "/" + b + base.mid(a.size()) + "." + QFileInfo(it.key()).suffix(), it.value());
+        }
+        out << id;
+    }
+    next.layout["items"] = items;
+    ThemePackage::updateSizes(&next, profile());
+    edit(next);
+    emit modelsChanged();
+    setStatus(QStringLiteral("Added ") + w.name());
+    return out;
+}
+
+bool StudioBackend::deleteWidget(const QString &file)
+{
+    const QString dir = QDir(FDC2Core::codeDir(m_libRoot)).canonicalPath();
+    const QFileInfo fi(file);
+    if (dir.isEmpty() || fi.canonicalPath() != dir || !(fi.isDir() || fi.fileName().endsWith(kWidgetExt)))
+        return false;                                      // only something in the widgets folder
+    const bool ok = fi.isDir() ? QDir(fi.absoluteFilePath()).removeRecursively() : QFile::remove(fi.absoluteFilePath());
+    scanWidgets();
+    emit filesChanged();
+    setStatus(ok ? QStringLiteral("Deleted from your widgets. Themes that use it keep their own copy.") : QStringLiteral("Cannot delete it"));
+    return ok;
+}
+
+QString StudioBackend::addWidgetFile()
+{
+#ifdef FDC2_HAVE_WIDGETS
+    const QString f = QFileDialog::getOpenFileName(nullptr, QStringLiteral("Add a widget"), QStandardPaths::writableLocation(QStandardPaths::DownloadLocation),
+                                                   QStringLiteral("FDC2 widget (*.fdc2widget Widget.qml)"));
+    if (f.isEmpty())
+        return QString();
+    const QString dir = FDC2Core::codeDir(m_libRoot);
+    if (QFileInfo(f).fileName() == QLatin1String("Widget.qml")) {        // a code widget: its folder comes across
+        const QDir from = QFileInfo(f).dir();
+        const QString to = dir + "/" + from.dirName(), why = CodeWidgets::goodId(from.dirName()) ? CodeWidgets::check(from.absolutePath()) : QStringLiteral("use letters, numbers, spaces, - and _ in its folder's name");
+        if (!why.isEmpty()) { setStatus(QStringLiteral("Not added: ") + why); return QString(); }
+        if (QFileInfo::exists(to)) { setStatus(QStringLiteral("There is already a widget folder called ") + from.dirName()); return QString(); }
+        QDir().mkpath(to);
+        for (const QFileInfo &x : from.entryInfoList(QDir::Files)) QFile::copy(x.absoluteFilePath(), to + "/" + x.fileName());
+        scanWidgets(); emit filesChanged(); setStatus(QStringLiteral("Added ") + from.dirName());
+        return to;
+    }
+    ThemeDoc d;
+    QString err;
+    if (!ThemePackage::read(f, &d, &err) || d.manifest.value("kind").toString() != QLatin1String("widget")) {
+        setStatus(QStringLiteral("Not added: it is not a widget file"));
+        return QString();
+    }
+    QString to = dir + "/" + QFileInfo(f).fileName();
+    for (int n = 2; QFileInfo::exists(to); ++n)
+        to = dir + "/" + QFileInfo(f).completeBaseName() + "_" + QString::number(n) + kWidgetExt;
+    QFile::copy(f, to);
+    scanWidgets(); emit filesChanged(); setStatus(QStringLiteral("Added ") + d.name());
+    return to;
+#else
+    return QString();
+#endif
+}
+
 QString StudioBackend::addFromComputer(const QString &folder)
 {
     if (!QStringList{ "faces", "needles", "rings", "patterns", "pictures" }.contains(folder))
         return QString();
-#ifdef E85_HAVE_WIDGETS
+#ifdef FDC2_HAVE_WIDGETS
     // start in the Windows user's Downloads when running in WSL, else the home folder
     QString start = QDir::homePath();
 #ifdef Q_OS_WIN
@@ -486,7 +903,7 @@ void StudioBackend::clearAsset(const QString &kind, const QString &itemId)
     if (any)
         edit(next);
 }
-QString StudioBackend::autosaveFile() const { return m_studioDir + "/autosave/current.e85theme"; }
+QString StudioBackend::autosaveFile() const { return m_studioDir + "/autosave/current.fdc2theme"; }
 
 void StudioBackend::setStatus(const QString &s)
 {
@@ -515,7 +932,14 @@ QString StudioBackend::vehicleId() const
 ThemeDoc StudioBackend::withCar(const ThemeDoc &d) const
 {
     ThemeDoc out = d;
-    ThemePackage::addModels(&out, m_libRoot + QStringLiteral("/models"));    // the 3D models its Model widgets use go with it
+    ThemePackage::addModels(&out, FDC2Core::modelsDir(m_libRoot));    // the 3D models its Model widgets use go with it
+    ThemePackage::addCode(&out, FDC2Core::codeDir(m_libRoot));        // and the code widgets
+    {   // the screen it is made for, so any other PC or device can show it at its own size
+        const QVariantMap p = m_core.profiles().get(out.manifest.value("designed_for").toString());
+        if (!p.isEmpty())
+            out.manifest.insert("screen", QJsonObject{ { "name", p.value("name").toString() }, { "diagonal_in", p.value("diagonal_in").toDouble() },
+                                                       { "width_px", p.value("width_px").toInt() }, { "height_px", p.value("height_px").toInt() } });
+    }
     QString id = out.manifest.value("vehicle").toString();
     if (id.isEmpty())
         id = VehicleProfiles::defaultId();
@@ -536,19 +960,27 @@ QString StudioBackend::vehicleName() const
 QString StudioBackend::uniquePath(const QString &name, const QString &keepPath) const
 {
     const QString base = libraryDir() + "/" + ThemePackage::slug(name);
-    QString p = base + ".e85theme";
+    QString p = base + ".fdc2theme";
     for (int n = 2; QFileInfo::exists(p) && QFileInfo(p).absoluteFilePath() != QFileInfo(keepPath).absoluteFilePath(); ++n)
-        p = base + "_" + QString::number(n) + ".e85theme";
+        p = base + "_" + QString::number(n) + ".fdc2theme";
     return p;
 }
 
 // ------------------------------------------------------------------ lists
 
+// the screen a theme was made for joins this PC's screens, so it opens at its own size and resolution
+void StudioBackend::adoptScreen(const ThemeDoc &d)
+{
+    const QJsonArray mm = d.layout.value("canvas_mm").toArray();
+    m_core.profiles().adopt(d.manifest.value("designed_for").toString(), d.manifest.value("screen").toObject().toVariantMap(),
+                            mm.at(0).toDouble(), mm.at(1).toDouble());
+}
+
 void StudioBackend::refresh()
 {
     m_library.clear();
     const QDir lib(libraryDir());
-    for (const QFileInfo &fi : lib.entryInfoList(QStringList() << "*.e85theme", QDir::Files, QDir::Name)) {
+    for (const QFileInfo &fi : lib.entryInfoList(ThemePackage::fileFilters(), QDir::Files, QDir::Name)) {
         ThemeDoc d;
         QString err;
         QVariantMap m;
@@ -556,6 +988,7 @@ void StudioBackend::refresh()
         m["modified"] = fi.lastModified().toString("d MMM yyyy HH:mm");
         if (ThemePackage::read(fi.absoluteFilePath(), &d, &err)) {
             m["name"] = d.name();
+            adoptScreen(d);
             const QVariantMap p = m_core.profiles().get(d.manifest.value("designed_for").toString());
             m["designedFor"] = p.isEmpty() ? d.manifest.value("designed_for").toString() : p.value("name").toString();
             m["problem"] = QString();
@@ -585,9 +1018,11 @@ void StudioBackend::refresh()
         m_legacy << QVariantMap{ { "key", k }, { "name", o.value("name").toString(k) } };
     }
 
-    // USB sticks: the PC test folder, Windows drives other than C:, and Linux mount points
+    // USB sticks: a pretend one, Windows drives other than C:, and Linux mount points
     m_usb.clear();
-    m_usb << QVariantMap{ { "path", QString(QDir::homePath() + "/e85os/usb") }, { "label", QStringLiteral("PC test folder (~/e85os/usb)") } };
+    const QString testStick = QDir::homePath() + "/FDC2-data/usb";       // a pretend stick, only for who made one
+    if (QFileInfo(testStick).isDir())
+        m_usb << QVariantMap{ { "path", testStick }, { "label", QStringLiteral("Test stick on this PC") } };
 #ifdef Q_OS_WIN
     // every drive that is not C: (a USB stick shows as D:, E: ...), with its name when it has one
     for (const QFileInfo &fi : QDir::drives()) {
@@ -619,6 +1054,7 @@ void StudioBackend::refresh()
 
 void StudioBackend::openDoc(const ThemeDoc &doc, const QString &path, const ThemeDoc &saved, const QString &msg)
 {
+    adoptScreen(doc);
     m_doc = doc;
     m_saved = saved;
     m_autosaved = ThemeDoc();
@@ -651,6 +1087,9 @@ bool StudioBackend::previewFile(const QString &path)
         setStatus(QStringLiteral("Cannot show: ") + err);
         return false;
     }
+    adoptScreen(d);
+    if (ThemePackage::installCode(d, FDC2Core::codeDir(m_libRoot), false) && CodeWidgets::instance())
+        CodeWidgets::instance()->rescan();          // code widgets it brings (each asks before it runs)
     syncFromCanvas();                               // the open theme keeps every change made so far
     LayoutManager &lm = m_core.layouts();
     m_applying = true;
@@ -670,7 +1109,7 @@ bool StudioBackend::previewFile(const QString &path)
     m_previewPath = path;
     m_shownId = shownProfile().value("id").toString();
     emit previewChanged();
-    setStatus(QStringLiteral("Showing ") + d.name() + QStringLiteral(" (press Open to work on it)"));
+    setStatus(QStringLiteral("Showing ") + d.name() + QStringLiteral(" (click it again to open it)"));
     return true;
 }
 
@@ -734,7 +1173,7 @@ bool StudioBackend::openFile(const QString &path)
     return true;
 }
 
-ThemePackage::LegacySources StudioBackend::sources(E85Core &core)
+ThemePackage::LegacySources StudioBackend::sources(FDC2Core &core)
 {
     ThemeManager *tm = &core.theme();
     ThemePackage::LegacySources src;
@@ -745,7 +1184,7 @@ ThemePackage::LegacySources StudioBackend::sources(E85Core &core)
     return src;
 }
 
-ThemeDoc StudioBackend::convertLegacy(E85Core &core, const QJsonObject &layoutFile, const QString &key,
+ThemeDoc StudioBackend::convertLegacy(FDC2Core &core, const QJsonObject &layoutFile, const QString &key,
                                       const QString &profileId, const QString &author)
 {
     QVariantMap prof = core.profiles().get(profileId);
@@ -792,7 +1231,7 @@ bool StudioBackend::openLegacy(const QString &key)
     return true;
 }
 
-QString StudioBackend::convertFolder(E85Core &core, const QString &headUnitDataDir, const QString &outDir,
+QString StudioBackend::convertFolder(FDC2Core &core, const QString &headUnitDataDir, const QString &outDir,
                                      bool overwrite, int *converted)
 {
     int done = 0, skipped = 0, failed = 0;
@@ -816,7 +1255,7 @@ QString StudioBackend::convertFolder(E85Core &core, const QString &headUnitDataD
             qWarning("Convert: %s cannot be read", qPrintable(k));
             continue;
         }
-        const QString out = outDir + "/" + ThemePackage::slug(k) + ".e85theme";
+        const QString out = outDir + "/" + ThemePackage::slug(k) + ".fdc2theme";
         if (!overwrite && QFileInfo::exists(out)) {
             ++skipped;
             continue;
@@ -927,7 +1366,8 @@ bool StudioBackend::saveAs(const QString &name, const QString &previewFile)
     return save(previewFile);
 }
 
-QString StudioBackend::exportTo(const QString &stickRoot)
+// intoFolder: straight into the folder that was picked; else into FDC2/themes on a stick, where the car looks first
+QString StudioBackend::exportTo(const QString &folder, bool intoFolder)
 {
     if (!hasDoc()) {
         setStatus(QStringLiteral("Export: open a theme first"));
@@ -950,12 +1390,12 @@ QString StudioBackend::exportTo(const QString &stickRoot)
         setStatus(QStringLiteral("Export: save the theme first (Save, top right)"));
         return status();
     }
-    const QString root = stickRoot.trimmed();
-    if (root.isEmpty() || (!QDir(root).exists() && !root.startsWith(QDir::homePath() + "/e85os/usb"))) {
+    const QString root = folder.trimmed();
+    if (root.isEmpty() || (!QDir(root).exists() && !root.startsWith(QDir::homePath() + "/FDC2-data/usb"))) {
         setStatus(QStringLiteral("Export: that folder does not exist: ") + root);
         return status();
     }
-    const QString dir = root + "/E85/themes";
+    const QString dir = intoFolder ? root : root + "/FDC2/themes";
     QDir().mkpath(dir);
     const QString out = dir + "/" + QFileInfo(m_path).fileName();
     QFile::remove(out);
@@ -1062,6 +1502,15 @@ void StudioBackend::record(const ThemeDoc &next)
     emit docChanged();
 }
 
+bool StudioBackend::eventFilter(QObject *o, QEvent *e)
+{
+    if (e->type() == QEvent::MouseButtonPress && o->isWindowType()) {
+        m_lastPress = double(QDateTime::currentMSecsSinceEpoch());
+        emit pointerDown();
+    }
+    return QObject::eventFilter(o, e);
+}
+
 void StudioBackend::syncFromCanvas()
 {
     if (!hasDoc() || m_applying)
@@ -1078,6 +1527,20 @@ void StudioBackend::syncFromCanvas()
         return;
     record(next);
     setStatus(m_nightView ? QStringLiteral("Changed (night colours)") : QStringLiteral("Changed"));
+}
+
+int StudioBackend::undoMark()
+{
+    syncFromCanvas();
+    return int(m_undo.size());
+}
+
+void StudioBackend::undoJoin(int mark)
+{
+    syncFromCanvas();
+    while (m_undo.size() > mark + 1)
+        m_undo.removeLast();                        // the step at the mark holds how everything was before
+    emit docChanged();
 }
 
 void StudioBackend::undo()
@@ -1106,14 +1569,82 @@ void StudioBackend::redo()
     setStatus(QStringLiteral("Redone"));
 }
 
+// the design moves to a screen of another shape exactly as the car or phone would show it there (screenfit.h)
+void StudioBackend::fitTo(ThemeDoc *doc, const QVariantMap &from, const QVariantMap &to) const
+{
+    const double da = ScreenFit::aspectOf(from.value("width_mm").toDouble(), from.value("height_mm").toDouble(), from.value("id").toString());
+    const double sa = ScreenFit::aspectOf(to.value("width_mm").toDouble(), to.value("height_mm").toDouble(), to.value("id").toString());
+    QJsonObject L = doc->layout;
+    QJsonArray items = L.value("items").toArray();
+    if (L.value("stage").toString() != QLatin1String("free") || da <= 0 || sa <= 0)
+        return;
+    QJsonObject pal = doc->palettes, day = pal.value("day").toObject(), look = day.value("look").toObject();
+    const QString bg = look.value("bg_picture").toString();
+    const QVariantList at = items.toVariantList();
+    const QVariantList r = ScreenFit::rects(at, da, sa, ScreenFit::hasPicture(at, !bg.isEmpty()));
+    for (int i = 0; i < items.size(); ++i) {
+        QJsonObject it = items.at(i).toObject();
+        const QVariantMap m = r.at(i).toMap();
+        for (const char *k : { "x", "y", "w", "h" })
+            it.insert(QLatin1String(k), qRound(m.value(k).toDouble() * 100000) / 100000.0);
+        items.replace(i, it);
+    }
+    L.insert("items", items);
+    doc->layout = L;
+    if (bg.isEmpty())
+        return;
+    for (auto f = doc->files.cbegin(); f != doc->files.cend(); ++f) {
+        if (!f.key().startsWith(QLatin1String("art/pictures/")) || QFileInfo(f.key()).completeBaseName() != bg)
+            continue;
+        QByteArray bytes = f.value();
+        QBuffer b(&bytes);
+        QImageReader rd(&b);
+        const QSize s = rd.size();
+        if (s.isValid() && s.height() > 0) {
+            look.insert("bg_pic_place", QJsonObject::fromVariantMap(ScreenFit::picturePlace(
+                look.value("bg_pic_place").toObject().toVariantMap(), double(s.width()) / s.height(), da, sa)));
+            day.insert("look", look);
+            pal.insert("day", day);
+            doc->palettes = pal;
+        }
+        break;
+    }
+}
+
 void StudioBackend::setProfile(const QString &id)
 {
     if (!hasDoc() || !m_core.profiles().has(id) || id == profileId())
         return;
     ThemeDoc next = m_doc;
+    fitTo(&next, profile(), m_core.profiles().get(id));
     ThemePackage::updateSizes(&next, m_core.profiles().get(id));
     edit(next);
     setStatus(QStringLiteral("Canvas: ") + m_core.profiles().get(id).value("name").toString());
+}
+
+QVariantMap StudioBackend::madeFor() const
+{
+    const QJsonObject o = m_doc.manifest.value("made_for").toObject();
+    const QString s = o.value("src").toString();
+    return { { "src", s == QLatin1String("obd") || s == QLatin1String("can") ? s : QStringLiteral("all") }, { "year", o.value("year").toInt() }, { "speed", o.value("speed").toString() } };
+}
+
+static void putMadeFor(ThemeDoc *d, const QString &src, int year, const QString &speed)
+{
+    if (src != QLatin1String("obd") && src != QLatin1String("can")) { d->manifest.remove("made_for"); return; }
+    QJsonObject o{ { "src", src } };
+    if (src == QLatin1String("obd") && year > 0) o.insert("year", year);
+    if (src == QLatin1String("obd") && !speed.isEmpty()) o.insert("speed", speed);
+    d->manifest.insert("made_for", o);
+}
+
+void StudioBackend::setMadeFor(const QString &src, int year, const QString &speed)
+{
+    ThemeDoc next = m_doc;
+    putMadeFor(&next, src, year, speed);
+    if (!hasDoc() || next.manifest == m_doc.manifest)
+        return;
+    edit(next);
 }
 
 void StudioBackend::setVehicle(const QString &id)
@@ -1122,6 +1653,8 @@ void StudioBackend::setVehicle(const QString &id)
         return;
     ThemeDoc next = m_doc;
     next.manifest.insert("vehicle", id);
+    if (madeFor().value("src") != QLatin1String("all"))                  // the new car has its own year
+        putMadeFor(&next, madeFor().value("src").toString(), 0, QString());
     edit(next);
 }
 
@@ -1198,7 +1731,7 @@ void StudioBackend::showOnCanvas()
 
 // ------------------------------------------------------------------ S2 library
 
-void StudioBackend::newTheme(double diagonalIn, int widthPx, int heightPx, const QString &colourSet, const QString &vehicleId)
+void StudioBackend::newTheme(double diagonalIn, int widthPx, int heightPx, const QString &colourSet, const QString &vehicleId, const QString &src, int year, const QString &speed)
 {
     if (diagonalIn < 3 || diagonalIn > 60 || widthPx < 320 || heightPx < 200) {
         setStatus(QStringLiteral("New theme: choose a screen size and a resolution"));
@@ -1225,7 +1758,8 @@ void StudioBackend::newTheme(double diagonalIn, int widthPx, int heightPx, const
     }
     const QJsonObject day = m_core.theme().presetTheme(colourSet.isEmpty() ? QStringLiteral("ember") : colourSet);
     const QString car = m_core.vehicles().has(vehicleId) ? vehicleId : VehicleProfiles::defaultId();
-    const ThemeDoc d = ThemePackage::newBlank(QStringLiteral("Untitled theme"), sp.get(pid), car, day);
+    ThemeDoc d = ThemePackage::newBlank(QStringLiteral("Untitled theme"), sp.get(pid), car, day);
+    putMadeFor(&d, src, year, speed);
     openDoc(d, QString(), ThemeDoc(), QStringLiteral("New theme on ") + sp.get(pid).value("name").toString()
                                           + QStringLiteral(" - add parts, then Save (you name it then)"));
 }
@@ -1297,7 +1831,7 @@ bool StudioBackend::deleteFile(const QString &path)
 
 // ------------------------------------------------------------------ S2 test
 
-int StudioBackend::canvasRoundTrip(E85Core &core, const QString &file)
+int StudioBackend::canvasRoundTrip(FDC2Core &core, const QString &file)
 {
     QTextStream out(stdout);
     ThemeDoc d;

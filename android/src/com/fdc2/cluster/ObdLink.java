@@ -40,7 +40,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-// The Bluetooth link to an ELM327 OBD-II adapter. FDC2's C++ side (e85ui/obdreader.cpp) does all the talking; this
+// The Bluetooth link to an ELM327 OBD-II adapter. FDC2's C++ side (fdc2ui/obdreader.cpp) does all the talking; this
 // only keeps the link: open() connects in the background, state() says how it went, write() sends, read() hands over
 // what has arrived since the last call. Two kinds of adapter:
 //   classic Bluetooth (the serial port profile): most cheap ELM327s, Vgate iCar Pro, OBDLink LX/MX. Paired in

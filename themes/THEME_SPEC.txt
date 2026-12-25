@@ -1,12 +1,12 @@
 ==========================================================================
- E85 THEME PACKAGES - FORMAT VERSION 2  (the FDC2 Studio <-> Head Unit contract)
+ FDC2 THEME PACKAGES - FORMAT VERSION 2  (the FDC2 Studio <-> Head Unit contract)
 ==========================================================================
 Added in phase S1 (11 Dec 2026). Themes are now made in the FDC2 Studio and
-travel to the car as ONE file:  <name>.e85theme
+travel to the car as ONE file:  <name>.fdc2theme
 The colour-preset folders described further down (version 1) still exist:
 they supply colour sets and dial / needle / info pictures to the Studio.
 
-A .e85theme file is a zip with no compression ("stored"). The Head Unit
+A .fdc2theme file is a zip with no compression ("stored"). The Head Unit
 refuses a zip that another program re-packed with compression; open and
 save it in the FDC2 Studio again.
 
@@ -61,16 +61,16 @@ Rules
   - Removing a themable part needs a format_version bump.
 
 USB stick layout
-  E85/themes/*.e85theme     themes (Studio: Export to USB; car: Themes >
+  FDC2/themes/*.fdc2theme     themes (Studio: Export to USB; car: Themes >
                             Library > Import from USB)
-  E85/profiles/  E85/update/  E85/logs/   reserved for later phases
+  FDC2/profiles/  FDC2/update/  FDC2/logs/   reserved for later phases
 
-In the car an imported theme is kept as <data>/themes/pkg_<id>.e85theme and
+In the car an imported theme is kept as <data>/themes/pkg_<id>.fdc2theme and
 unpacked to <data>/layouts/pkg_<id>.json, with its pictures in
 <themes folder>/packages/pkg_<id>/. S2: the unpacked file's "theme" block also
 holds "night_colours" (the package's night palette).
 
-Warning lamps (S2): always drawn from the fixed e85-telltales set
+Warning lamps (S2): always drawn from the fixed fdc2-telltales set
 (assets/telltales) in its fixed ISO 2575 colours. Icon packs and theme
 colours never change them; a theme picks which lamps, size, position and the
 look around them (glow, tile, LED bar). After changing the set, run
@@ -84,7 +84,7 @@ Screen profiles: profiles/*.json (shipped) and <data>/profiles/*.json (yours).
 Car profiles:    vehicles/*.json (only e85-25i for now).
 
 ==========================================================================
- E85 HEAD UNIT - THEME SPECIFICATION  (how to make your own themes)
+ FDC2 HEAD UNIT - THEME SPECIFICATION  (how to make your own themes)
 ==========================================================================
 A THEME is one folder. It holds a small text file with the colours
 (theme.json) and, optionally, your own SVG pictures for dials and needles.

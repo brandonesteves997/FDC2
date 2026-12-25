@@ -5,9 +5,9 @@
 //   (50 steps) and autosave cover everything; later phases add their edits the same way.
 // - The canvas shows the real head-unit screen: the open theme is unpacked into the Studio's own data
 //   folder as the layout "studio_canvas" and shown by the shared library.
-// - Library: <studio data>/library/*.e85theme. Old step 18/19 themes come from the Head Unit's data
+// - Library: <studio data>/library/*.fdc2theme. Old step 18/19 themes come from the Head Unit's data
 //   folder (<hu data>/layouts) and are converted to v2.
-// - Export to USB writes <stick>/E85/themes/<name>.e85theme.
+// - Export to USB writes <stick>/FDC2/themes/<name>.fdc2theme.
 // - S2: the canvas is edited with the shared library's own editor (LayoutManager / ThemeManager, the same code
 //   the in-car editor used). Every change it makes is read back here (LayoutManager::liveJson), merged into the
 //   package (ThemePackage::mergeLegacy) and recorded as one undo step, so undo / redo / autosave / Save cover it.
@@ -24,7 +24,7 @@
 
 #include "themepackage.h"
 
-class E85Core;
+class FDC2Core;
 class StudioChecks;
 
 class StudioBackend : public QObject
@@ -46,6 +46,7 @@ class StudioBackend : public QObject
     // S3: clicking a Library theme shows it on the canvas before it is opened (Open then opens it)
     Q_PROPERTY(QString previewPath READ previewPath NOTIFY previewChanged)
     Q_PROPERTY(QVariantMap shownProfile READ shownProfile NOTIFY previewChanged)   // the screen the canvas shows now
+    Q_PROPERTY(QVariantMap madeFor READ madeFor NOTIFY docChanged)
     Q_PROPERTY(QString vehicleId READ vehicleId NOTIFY docChanged)
     Q_PROPERTY(QString vehicleName READ vehicleName NOTIFY docChanged)
     Q_PROPERTY(bool dirty READ dirty NOTIFY docChanged)
@@ -53,6 +54,7 @@ class StudioBackend : public QObject
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY docChanged)
     Q_PROPERTY(QVariantList library READ library NOTIFY filesChanged)
     Q_PROPERTY(QVariantList legacyThemes READ legacyThemes NOTIFY filesChanged)
+    Q_PROPERTY(QVariantList savedWidgets READ savedWidgets NOTIFY filesChanged)      // { name, file, url (picture), aspect, count }
     Q_PROPERTY(QVariantList usbTargets READ usbTargets NOTIFY filesChanged)
     Q_PROPERTY(QString autosaveTime READ autosaveTime NOTIFY filesChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
@@ -72,7 +74,7 @@ class StudioBackend : public QObject
     Q_PROPERTY(QVariantMap assets READ assets NOTIFY filesChanged)
 
 public:
-    StudioBackend(E85Core &core, const QString &studioDataDir, const QString &headUnitDataDir, QObject *parent = nullptr);
+    StudioBackend(FDC2Core &core, const QString &studioDataDir, const QString &headUnitDataDir, QObject *parent = nullptr);
 
     bool hasDoc() const { return !m_doc.isEmpty(); }
     QString docName() const { return m_doc.name(); }
@@ -81,12 +83,14 @@ public:
     QString profileId() const;
     QVariantMap profile() const;
     QString vehicleId() const;
+    QVariantMap madeFor() const;                                // what the theme is made for: { src: all | obd | can, year, speed }
     QString vehicleName() const;
     bool dirty() const { return hasDoc() && m_doc != m_saved; }
     bool canUndo() const { return !m_undo.isEmpty(); }
     bool canRedo() const { return !m_redo.isEmpty(); }
     QVariantList library() const { return m_library; }
     QVariantList legacyThemes() const { return m_legacy; }
+    QVariantList savedWidgets() const { return m_savedWidgets; }
     QVariantList usbTargets() const { return m_usb; }
     QString autosaveTime() const { return m_autosaveTime; }
     QString status() const { return m_status; }
@@ -107,14 +111,15 @@ public:
     Q_INVOKABLE bool save(const QString &previewFile);          // previewFile: PNG grabbed from the canvas ("" = keep)
     Q_INVOKABLE bool saveAs(const QString &name, const QString &previewFile);
     Q_INVOKABLE void attachPreview(const QString &previewFile);  // canvas picture, stored after the save
-    Q_INVOKABLE QString exportTo(const QString &stickRoot);      // writes <stickRoot>/E85/themes/<name>.e85theme
+    Q_INVOKABLE QString exportTo(const QString &folder, bool intoFolder = false);      // writes <stickRoot>/FDC2/themes/<name>.fdc2theme
     Q_INVOKABLE QString previewTempFile() const { return m_studioDir + QStringLiteral("/autosave/preview.png"); }
     Q_INVOKABLE void restoreAutosave();
     Q_INVOKABLE void discardAutosave();
     // S2 library
     // empty theme (unsaved, named when it is first saved) for a screen of this size and resolution, starting
     // from a colour set; a matching screen profile is used, or one is added
-    Q_INVOKABLE void newTheme(double diagonalIn, int widthPx, int heightPx, const QString &colourSet, const QString &vehicleId = QString());   // S3e: the car chosen before starting
+    Q_INVOKABLE void newTheme(double diagonalIn, int widthPx, int heightPx, const QString &colourSet, const QString &vehicleId = QString(), const QString &src = QString(), int year = 0, const QString &speed = QString());   // S3e: the car chosen before starting
+    Q_INVOKABLE void setMadeFor(const QString &src, int year, const QString &speed = QString());   // all | obd | can; the car's year (0 = the car's own)
     Q_INVOKABLE bool duplicateFile(const QString &path);
     Q_INVOKABLE bool renameFile(const QString &path, const QString &name);
     Q_INVOKABLE bool deleteFile(const QString &path);
@@ -126,17 +131,26 @@ public:
     Q_INVOKABLE void setAuthor(const QString &author);
     Q_INVOKABLE void setThemeMode(const QString &mode);          // S2: head_unit | cluster
     Q_INVOKABLE void setNightView(bool on);                       // S2: not an edit (no undo step)
+    Q_INVOKABLE double lastPress() const { return m_lastPress; }  // when a mouse button last went down: hover tips give way to a click
+    Q_INVOKABLE void hold(bool on) { m_held = on; }  // one undo step until it is let go
+    Q_INVOKABLE QString browseFolder(const QString &title, const QString &from = QString()) const;   // "" = nothing chosen
+    Q_INVOKABLE void openFolder(const QString &name) const;       // a folder of the themes and parts folder, in the PC's own files
+    Q_INVOKABLE bool saveCopyTo();
+    Q_INVOKABLE QString browseTheme();
+    // several edits as one Undo step: take the mark before the first, join after the last
+    Q_INVOKABLE int undoMark();
+    Q_INVOKABLE void undoJoin(int mark);
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
 
     // shared by the window and the command-line tools
-    static ThemeDoc convertLegacy(E85Core &core, const QJsonObject &layoutFile, const QString &key,
+    static ThemeDoc convertLegacy(FDC2Core &core, const QJsonObject &layoutFile, const QString &key,
                                   const QString &profileId, const QString &author);
-    static QString convertFolder(E85Core &core, const QString &headUnitDataDir, const QString &outDir,
+    static QString convertFolder(FDC2Core &core, const QString &headUnitDataDir, const QString &outDir,
                                  bool overwrite, int *converted = nullptr);
-    static ThemePackage::LegacySources sources(E85Core &core);
+    static ThemePackage::LegacySources sources(FDC2Core &core);
     // S2 test (command line): open FILE on the canvas, read it back twice and check nothing drifts
-    static int canvasRoundTrip(E85Core &core, const QString &file);
+    static int canvasRoundTrip(FDC2Core &core, const QString &file);
 
     QString previewPath() const { return m_previewPath; }
     QVariantMap shownProfile() const;
@@ -154,6 +168,12 @@ public:
     QVariantMap assets() const { return m_assets; }   // folder name -> [{ name, file, url }]
     Q_INVOKABLE bool setLibraryRoot(const QString &path);
     Q_INVOKABLE void rescanAssets();
+    // ---- widgets people make (library: widgets/my widgets/): a saved one is <name>.fdc2widget, a zip like a theme with only
+    // its items in it (places as shares of their own box) and what they use; a code one is a folder (fdc2ui/codewidget.h)
+    Q_INVOKABLE bool saveWidget(const QString &name, const QStringList &ids, const QString &canvasPng, const QVariantList &stage);   // stage: x, y, w, h of the item area in the picture (shares)
+    Q_INVOKABLE QStringList insertWidget(const QString &file, double cx, double cy);   // the new items' ids
+    Q_INVOKABLE bool deleteWidget(const QString &file);
+    Q_INVOKABLE QString addWidgetFile();                                               // from this PC
     // S3g: put a picture from a parts folder (or anywhere) into the open theme. kind: "face" / "needle" (one gauge,
     // itemId) or "picture" (a Picture item). Returns the name the theme knows it by, or "" (status says why).
     Q_INVOKABLE QString useAsset(const QString &kind, const QString &file, const QString &itemId);
@@ -174,6 +194,7 @@ public:
     bool pipetteOn() const { return m_pipetteOn; }
 
 signals:
+    void pointerDown();
     void pipetteChanged();
     void showMenuChanged();
     void pipetted(const QString &colour);
@@ -205,6 +226,9 @@ private:
     void edit(const ThemeDoc &next);                // records an undo step, then shows the change
     void showOnCanvas();
     void record(const ThemeDoc &next);              // S2: an edit already on the canvas (undo step, no re-install)
+    bool eventFilter(QObject *o, QEvent *e) override;
+    void adoptScreen(const ThemeDoc &d);
+    void fitTo(ThemeDoc *doc, const QVariantMap &from, const QVariantMap &to) const;
     void syncFromCanvas();                          // S2: read the editor's changes back into the package
     void autosave();
     void clearAutosave();
@@ -213,15 +237,19 @@ private:
     QString uniquePath(const QString &name, const QString &keepPath) const;
     void openDoc(const ThemeDoc &doc, const QString &path, const ThemeDoc &saved, const QString &msg);
 
-    E85Core &m_core;
+    FDC2Core &m_core;
     QString m_studioDir, m_huDir;
     ThemeDoc m_doc, m_saved, m_autosaved;
     QString m_path;
     QList<ThemeDoc> m_undo, m_redo;
-    QVariantList m_library, m_legacy, m_usb;
+    QVariantList m_library, m_legacy, m_usb, m_savedWidgets;
+    void scanWidgets();
+    bool m_allowExample = false;
     QString m_autosaveTime;
     QString m_status;
     QTimer m_autosaveTimer;
+    double m_lastPress = 0;
+    bool m_held = false;                            // a slider is being held (see hold())
     QTimer m_syncTimer;                             // S2: a burst of editor changes becomes one undo step
     QJsonObject m_lastCanvas;                       // S2: the canvas theme as last installed or read back
     bool m_applying = false;                        // S2: true while the Studio itself writes the canvas

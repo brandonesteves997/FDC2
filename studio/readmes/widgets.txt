@@ -1,4 +1,4 @@
-FDC2 Studio | WIDGETS | edition 1
+FDC2 Studio | WIDGETS | edition 2
 ===================================
 
 WHAT THIS FOLDER IS
@@ -7,7 +7,7 @@ One folder for each widget that has files of its own, so everything for a widget
               (each kind has its own folder and README inside)
   gsensor     the G-force widget
   visualiser  the music visualiser widget
-New widgets get their own folder here as they are added.
+  my widgets  the ones you make or are given: start with the README in there
 
 GOOD TO KNOW
 - A theme keeps each widget's settings (look, colours, sizes) itself. These folders hold the things a widget

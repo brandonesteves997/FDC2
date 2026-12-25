@@ -1,0 +1,1 @@
+source "$BR2_EXTERNAL_FDC2OS_PATH/package/fdc2-headunit/Config.in"

@@ -7,10 +7,10 @@ Written 8 Dec 2026 after a verification pass. Each line says how well it is back
 =====================================================================
 PT-CAN
  - [PARTLY] The OBD socket does NOT carry CAN on pins 6/14 on the E85/E86 (Z4-forum thread "Z4 obd2 pinout"; AiM's OBD CAN
-   adapters list E87/E9x/E89, not E85; the MS45 pinout shows the DME's OBD link as a TXD line, not CAN).
+   adapters list E87/E9x/E89, not FDC2; the MS45 pinout shows the DME's OBD link as a TXD line, not CAN).
  - [CONFIRMED] MS45 DME connector pins (ms4x.net "MS45.X Pinout v1.0"): X60004 pin 36 CAN-H (yellow/red), pin 37 CAN-L
    (yellow/brown); X60002 pin 4 and pin 3 (yellow/black and yellow/brown; the document labels these two pins inconsistently).
-   AiM's E85 sheet lists the same wire colours (yellow/red = CAN+, yellow/brown = CAN-, or yellow/black = CAN+).
+   AiM's FDC2 sheet lists the same wire colours (yellow/red = CAN+, yellow/brown = CAN-, or yellow/black = CAN+).
  - [UNVERIFIED] Which of those is the PT-CAN used by the cluster and DSC on YOUR car, and bitrate 500 kbit/s (500 kbit/s is
    confirmed for the E46/MS43). Confirm with a wiring diagram and a listen-only capture.
  - [CONFIRMED] BMW Z4 training manual: the instrument cluster talks to the car over "the K bus (single-core) or the PT-CAN bus
@@ -25,7 +25,7 @@ PT-CAN frames (decode formulas)
  - [UNVERIFIED] 0x153 speed, 0x1F5 steering, 0x1F8 brake, 0x1F0 wheel speeds: no formula found. 0x1F0 and 0x1F8 are present on
    the bus but not used by the ECU (ms4x). Treat as to-be-confirmed by capture.
  - [UNVERIFIED] The Sport-mode bit in 0x545: the head-unit code comments call this a SIMULATOR choice. Nothing found proves it
-   for the E85. Capture while pressing the Sport button and identify the real signal.
+   for the FDC2. Capture while pressing the Sport button and identify the real signal.
  - Never transmit on the CAN HAT while connected to the car until the frames are understood. Start can0 with:
      ip link set can0 type can bitrate 500000 listen-only on
    [CONFIRMED] the "listen-only" option exists in iproute2/SocketCAN; [UNVERIFIED] that the MCP2515 driver honours it. Check
@@ -35,9 +35,9 @@ K-BUS / I-BUS
  - [CONFIRMED] K-bus and I-bus are technically identical; they differ mainly by which models use them (wilhelm-docs glossary).
    Z4 radios use the K-bus (BMW E85 training manual).
  - [CONFIRMED, E46-era docs] IKE 0x18: speed = byte0 * 2 km/h, RPM = byte1 * 100. IKE 0x19: ambient and coolant temperature in
-   signed degrees C. [UNVERIFIED] that the E85 cluster sends these the same way: capture and check.
+   signed degrees C. [UNVERIFIED] that the FDC2 cluster sends these the same way: capture and check.
    NOTE: these are coarse (2 km/h, 100 rpm steps). PT-CAN gives finer data.
- - [PARTLY] The CD changer in the E85 is in the BOOT. Its connector has a 3-pin plug (forum): one poster says pins 1 and 2 are
+ - [PARTLY] The CD changer in the FDC2 is in the BOOT. Its connector has a 3-pin plug (forum): one poster says pins 1 and 2 are
    V+ and GND and pin 1 is the K-bus, which contradicts itself; meter it before connecting. A 6-pin plug is for the changer audio
    (BlueMusic-type adapters use 3+6 pins). Top-HiFi cars have a coax digital input for the changer.
  - [UNVERIFIED] Whether the changer's 12 V is switched or constant, and its fuse rating. Use it only for bus + ignition sensing;
@@ -55,12 +55,12 @@ K-BUS / I-BUS
    separate amplifier next to the battery.
      * No separate amp (standard system): replace with a compact amp wired into the speaker harness.
      * HiFi (non-DSP) amp present: keep it and feed it line-level from the DAC. [UNVERIFIED] how it wakes without a BMW radio
-       (turn-on signal/inputs): the forum thread "E85 Aftermarket Headunit w/ Hifi non DSP Success" covers it but I could not open it.
+       (turn-on signal/inputs): the forum thread "FDC2 Aftermarket Headunit w/ Hifi non DSP Success" covers it but I could not open it.
      * Top-HiFi DSP: out of scope (needs a radio-protocol interface).
  - [CONFIRMED] Alpine KTP-445A: 45 W x4 (2-4 ohm), class D, 7-7/8 x 1-1/2 x 2-9/16 in, 15 A fuse, speaker-level inputs, NO
    preamp outputs, no RCA input mentioned => not a direct fit for a DAC without a line-to-speaker-level converter.
    JL JX400/4D 70 W x4 at 4 ohm and Kenwood KAC-M3004 50 W x4 are listed in a buyers' guide; their inputs were not verified.
- - [UNVERIFIED] Speaker impedance of a standard E85 system.
+ - [UNVERIFIED] Speaker impedance of a standard FDC2 system.
  - A 2-channel USB DAC cannot do front/rear fader: use a 4-channel (5.1/7.1) USB sound card for per-zone control.
 
 =====================================================================

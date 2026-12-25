@@ -60,7 +60,7 @@ cd ~/FDC2 && git pull && ./build.sh
 To drive FDC2 OS from a simulated car instead of a real one, in a second Ubuntu window:
 
 ```
-cd ~/FDC2 && scripts/sim-up.sh && python3 sim/e85_sim.py
+cd ~/FDC2 && scripts/sim-up.sh && python3 sim/fdc2_sim.py
 ```
 
 FDC2 Studio has its own simulator built in (Test Drive), so it does not need this.

@@ -1,0 +1,7 @@
+config BR2_PACKAGE_FDC2_HEADUNIT
+	bool "fdc2-headunit"
+	depends on BR2_PACKAGE_QT6BASE_GUI
+	depends on BR2_PACKAGE_QT6DECLARATIVE_QUICK
+	depends on BR2_PACKAGE_QT6SVG
+	help
+	  The BMW E85 Z4 head unit (Qt6 / QML), built from ~/FDC2-data/headunit.

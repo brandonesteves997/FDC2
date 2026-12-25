@@ -1,0 +1,131 @@
+.pragma library
+// The ways a gauge can be drawn along a line: the wing, the open arc, the twin arcs and the angled path all share these,
+// so "Blocks" or "Tapered" looks and behaves the same on each. A gauge gives its line as
+//   geom = { len: length in pixels, at: function (u) -> [x, y, tx, ty], flip: true when its outside is on the other hand }
+// with u from 0 (the scale's start) to 1 (its end) and (tx, ty) the direction it runs in.
+// g is the Gauge: its colours, its value (dfrac), limits, segments and colour sweep.
+
+var names = {
+    solid: "Solid", even: "Even band", blocks: "Blocks", ticks: "Fine ticks", taper: "Tapered", line: "Line and marker",
+    dots: "Dots", chev: "Chevrons", dbl: "Double line", outline: "Outlined", hexes: "Hexagons" }
+var kinds = ["even", "blocks", "ticks", "taper", "line", "dots", "chev", "dbl", "outline", "hexes"]
+function has(k) { return kinds.indexOf(k) >= 0 }
+
+function rgba(Qt, col, a) { return Qt.rgba(col.r, col.g, col.b, a) }
+
+function draw(c, Qt, g, geom, lw, style) {
+    var f = g.stale ? 0 : g.dfrac, L = geom.len, sg = geom.flip ? -1 : 1
+    var span = g.maxV - g.spec.min, redF = g.spec.red >= 0 ? (g.spec.red - g.spec.min) / span : 2
+    function pt(u, v) { var p = geom.at(Math.max(0, Math.min(1, u))); return [p[0] + p[3] * sg * v * lw, p[1] - p[2] * sg * v * lw] }   // v: across the line, + is outside
+    function band(u0, u1, v0, v1) {             // v0 / v1: numbers, or functions of u
+        var n = Math.max(1, Math.ceil((u1 - u0) * L / 5)), i, u, p
+        c.beginPath()
+        for (i = 0; i <= n; ++i) { u = u0 + (u1 - u0) * i / n; p = pt(u, typeof v1 === "function" ? v1(u) : v1); if (i === 0) c.moveTo(p[0], p[1]); else c.lineTo(p[0], p[1]) }
+        for (i = n; i >= 0; --i) { u = u0 + (u1 - u0) * i / n; p = pt(u, typeof v0 === "function" ? v0(u) : v0); c.lineTo(p[0], p[1]) }
+        c.closePath(); c.fill()
+    }
+    function litCol(u, part) { return "" + (part && u > redF + 1e-6 ? g.segRed : (g.swAlong ? g.fillAt(u) : g.mainColor)) }
+    function offCol(u) { return u > redF + 1e-6 ? rgba(Qt, g.segRed, 0.35) : "" + g.dimColor }
+    function fill(u1, v0, v1) {                 // the lit part as one band, or piece by piece for a colour sweep along it
+        if (u1 < 0.004) return
+        if (!g.swAlong) { c.fillStyle = "" + g.mainColor; band(0, u1, v0, v1); return }
+        var n = Math.max(1, Math.ceil(u1 * 48))
+        for (var i = 0; i < n; ++i) { c.fillStyle = "" + g.fillAt(u1 * (i + 0.5) / n); band(u1 * i / n, Math.min(u1, u1 * (i + 1) / n + 0.004), v0, v1) }
+    }
+    function track(v0, v1) {
+        c.fillStyle = "" + g.dimColor; band(0, 1, v0, v1)
+        if (redF <= 1) { c.fillStyle = rgba(Qt, g.redZone, 0.45); band(Math.max(0, redF), 1, v0, v1) }
+    }
+    function glow(v0, v1) {
+        if (!g.glowOn || f < 0.004) return
+        var s = g.pGlow === "strong"
+        for (var i = 2; i >= 1; --i) { c.fillStyle = rgba(Qt, g.glowColor, s ? 0.16 : 0.1); band(0, f, v0 - i * (s ? 0.5 : 0.3), v1 + i * (s ? 0.5 : 0.3)) }
+    }
+    function many(def, lo) { return Math.max(lo || 4, g.segN > 0 ? g.segN : def) }
+    function each(n, fn) { for (var i = 0; i < n; ++i) { var m = (i + 0.5) / n, on = !g.stale && m <= f + 1e-6; c.fillStyle = on ? litCol(m, true) : offCol(m); fn(i, m, on) } }
+    var n, gap, hw
+    switch (style) {
+    case "blocks":
+        n = many(Math.round(Math.max(10, Math.min(30, L / (lw * 1.1)))))
+        gap = g.segGap / n / 2; glow(-0.5, 0.5)
+        each(n, function (i) { band(i / n + gap, (i + 1) / n - gap, -0.5, 0.5) }); break
+    case "ticks":                                // a row of fine ticks, every fifth one longer (a race tacho's sweep)
+        n = many(Math.round(Math.max(20, Math.min(60, L / Math.max(4, lw * 0.42)))), 10); glow(-0.5, 0.5)
+        each(n, function (i, m) { hw = 0.27 / n; band(m - hw, m + hw, i % 5 === 0 ? -0.75 : -0.4, 0.5) }); break
+    case "dots":
+        n = many(Math.round(Math.max(10, Math.min(32, L / (lw * 1.25))))); glow(-0.4, 0.4)
+        each(n, function (i, m) { var p = pt(m, 0); c.beginPath(); c.arc(p[0], p[1], Math.min(lw * 0.46, L / n * 0.42), 0, Math.PI * 2); c.fill() }); break
+    case "hexes":
+        n = many(Math.round(Math.max(8, Math.min(28, L / (lw * 1.2))))); glow(-0.4, 0.4)
+        each(n, function (i, m) {
+            var p = geom.at(m), q = pt(m, 0), r = Math.min(lw * 0.56, L / n * 0.52), a0 = Math.atan2(p[3], p[2])
+            c.beginPath()
+            for (var k = 0; k < 6; ++k) { var a = a0 + Math.PI / 6 + k * Math.PI / 3, x = q[0] + Math.cos(a) * r, y = q[1] + Math.sin(a) * r; if (k === 0) c.moveTo(x, y); else c.lineTo(x, y) }
+            c.closePath(); c.fill() }); break
+    case "chev":                                 // arrow heads that point the way the value runs
+        n = many(Math.round(Math.max(8, Math.min(26, L / (lw * 1.0))))); glow(-0.5, 0.5)
+        each(n, function (i) {
+            var a = i / n, w = 0.55 / n, tip = 0.42 / n, P = [[a, -0.5], [a + w, -0.5], [a + w + tip, 0], [a + w, 0.5], [a, 0.5], [a + tip, 0]]
+            c.beginPath()
+            for (var k = 0; k < 6; ++k) { var q = pt(P[k][0], P[k][1]); if (k === 0) c.moveTo(q[0], q[1]); else c.lineTo(q[0], q[1]) }
+            c.closePath(); c.fill() }); break
+    case "taper": {
+        var low = function (u) { return 0.5 - (0.16 + 0.94 * u) }
+        c.fillStyle = "" + g.dimColor; band(0, 1, low, 0.5)
+        if (redF <= 1) { c.fillStyle = rgba(Qt, g.redZone, 0.45); band(Math.max(0, redF), 1, low, 0.5) }
+        glow(-0.3, 0.5); fill(f, low, 0.5); break }
+    case "line": {
+        track(-0.08, 0.08); glow(-0.16, 0.16); fill(f, -0.15, 0.15)
+        if (!g.stale) { var m0 = pt(f, 0)        // a round marker with a dark ring, so it stands off the line
+            c.fillStyle = "" + g.markEdge; c.beginPath(); c.arc(m0[0], m0[1], lw * 0.62, 0, Math.PI * 2); c.fill()
+            c.fillStyle = litCol(f, false); c.beginPath(); c.arc(m0[0], m0[1], lw * 0.46, 0, Math.PI * 2); c.fill() }
+        break }
+    case "dbl":                                  // the value outside, a thin scale line inside
+        track(-0.5, -0.36); c.fillStyle = "" + g.dimColor; band(0, 1, -0.05, 0.5); glow(-0.05, 0.5); fill(f, -0.05, 0.5); break
+    case "outline": {
+        var t = Math.max(1, lw * 0.09) / lw, e = Math.max(1, lw * 0.09) / L
+        c.fillStyle = "" + g.dimColor; band(0, 1, 0.5 - t, 0.5); band(0, 1, -0.5, -0.5 + t); band(0, e, -0.5, 0.5); band(1 - e, 1, -0.5, 0.5)
+        if (redF <= 1) { c.fillStyle = rgba(Qt, g.redZone, 0.35); band(Math.max(0, redF), 1 - 2 * e, -0.5 + 2 * t, 0.5 - 2 * t) }
+        glow(-0.4, 0.4); if (f > 3 * e) fill(Math.min(f, 1 - 2 * e), -0.5 + 2.2 * t, 0.5 - 2.2 * t); break }
+    default:                                     // even: one plain band with square ends
+        track(-0.5, 0.5); glow(-0.5, 0.5); fill(f, -0.5, 0.5)
+    }
+    marks(c, Qt, g, geom, lw)
+}
+// the extra marker (Data tab) and the held peak, on any gauge that runs along a line
+function marks(c, Qt, g, geom, lw) {
+    var sg = geom.flip ? -1 : 1
+    function bar(u, col, out) {
+        var p = geom.at(Math.max(0, Math.min(1, u))), nx = p[3] * sg, ny = -p[2] * sg
+        c.save(); c.lineCap = "butt"; c.strokeStyle = "" + col; c.lineWidth = Math.max(2, lw * 0.2)
+        c.beginPath(); c.moveTo(p[0] - nx * lw * out, p[1] - ny * lw * out); c.lineTo(p[0] + nx * lw * out, p[1] + ny * lw * out); c.stroke(); c.restore()
+    }
+    if (g.markFrac >= 0) bar(g.markFrac, g.markColor, 0.75)
+    peak(c, g, geom, lw)
+}
+function peak(c, g, geom, lw) {
+    if (g.pPeak !== "on" || g.peakF < 0.01 || g.stale) return
+    var sg = geom.flip ? -1 : 1, p = geom.at(Math.max(0, Math.min(1, g.peakF))), nx = p[3] * sg, ny = -p[2] * sg
+    c.save(); c.lineCap = "butt"; c.strokeStyle = "" + g.redZone; c.lineWidth = Math.max(2, lw * 0.18)
+    c.beginPath(); c.moveTo(p[0] - nx * lw * 0.65, p[1] - ny * lw * 0.65); c.lineTo(p[0] + nx * lw * 0.65, p[1] + ny * lw * 0.65); c.stroke(); c.restore()
+}
+// an arc as a line: from angle a0 over span (negative = the other way round)
+function arcLine(cx, cy, r, a0, span) {
+    var d = span < 0 ? -1 : 1
+    return { len: Math.abs(span) * r, flip: d < 0, at: function (u) { var a = a0 + span * u, s = Math.sin(a), k = Math.cos(a); return [cx + k * r, cy + s * r, -s * d, k * d] } }
+}
+
+// ---- seven-segment digits (race dash and clock numbers): one character in the box x, y, w, h
+var seg7 = { "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g", " ": "" }
+function digit7(c, ch, x, y, w, h, on, off) {
+    var t = Math.min(w * 0.2, h * 0.12), s = w * 0.07, m = y + h / 2, sl = 0.08       // t: how thick, sl: the slight lean
+    function X(px, py) { return px + (y + h - py) * sl - h * sl / 2 }
+    function poly(P) { c.beginPath(); for (var i = 0; i < P.length; ++i) { if (i === 0) c.moveTo(X(P[i][0], P[i][1]), P[i][1]); else c.lineTo(X(P[i][0], P[i][1]), P[i][1]) } c.closePath(); c.fill() }
+    function hz(yy) { poly([[x + s + t * 0.1, yy], [x + s + t / 2 + t * 0.1, yy - t / 2], [x + w - s - t / 2 - t * 0.1, yy - t / 2], [x + w - s - t * 0.1, yy], [x + w - s - t / 2 - t * 0.1, yy + t / 2], [x + s + t / 2 + t * 0.1, yy + t / 2]]) }
+    function vt(xx, y0, y1) { poly([[xx, y0 + t * 0.12], [xx + t / 2, y0 + t * 0.62], [xx + t / 2, y1 - t * 0.62], [xx, y1 - t * 0.12], [xx - t / 2, y1 - t * 0.62], [xx - t / 2, y0 + t * 0.62]]) }
+    var top = y + t / 2, bot = y + h - t / 2, l = x + s, r = x + w - s
+    var D = { a: function () { hz(top) }, g: function () { hz(m) }, d: function () { hz(bot) }, f: function () { vt(l, top, m) }, b: function () { vt(r, top, m) }, e: function () { vt(l, m, bot) }, c: function () { vt(r, m, bot) } }
+    var lit = seg7[ch] !== undefined ? seg7[ch] : ""
+    if (off !== "") { c.fillStyle = off; for (var k in D) if (lit.indexOf(k) < 0) D[k]() }
+    c.fillStyle = on; for (var i = 0; i < lit.length; ++i) D[lit[i]]()
+}

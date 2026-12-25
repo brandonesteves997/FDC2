@@ -9,7 +9,7 @@ name: Android APK
 on:
   workflow_dispatch:
   push:
-    paths: ['android/**', 'e85ui/**', 'headunit/**', 'themes/**', 'defaults/**', 'CMakeLists.txt', '.github/workflows/android.yml']
+    paths: ['android/**', 'fdc2ui/**', 'headunit/**', 'themes/**', 'defaults/**', 'CMakeLists.txt', '.github/workflows/android.yml']
 
 env:
   # Qt 6.12 builds for Android 9 (API 28) up to Android 17 (API 37); the app targets Android 16 (API 36).
@@ -115,7 +115,7 @@ jobs:
           KS_PASS: ${{ secrets.FDC2_KEYSTORE_PASS }}
         run: |
           mkdir -p out
-          SRC="build/headunit/android-build/e85-headunit.apk"
+          SRC="build/headunit/android-build/fdc2-headunit.apk"
           [ -f "$SRC" ] || SRC="$(find build -name '*.apk' | head -1)"
           echo "Using $SRC"
           BT="$ANDROID_HOME/build-tools/${BUILD_TOOLS}"

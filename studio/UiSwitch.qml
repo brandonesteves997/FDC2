@@ -10,11 +10,12 @@ Item {
     property string tip: ""
     signal toggled(bool on)
     width: parent ? parent.width : 280
-    height: hint !== "" ? 44 : 32
+    height: Math.max(32, words.height + (hint !== "" ? 8 : 0))
     Column {
+        id: words
         anchors.left: parent.left; anchors.right: knob.left; anchors.rightMargin: S.sp2; anchors.verticalCenter: parent.verticalCenter
-        Text { width: parent.width; elide: Text.ElideRight; text: sw.label; color: S.text; font.pixelSize: S.fs }
-        Text { visible: sw.hint !== ""; width: parent.width; elide: Text.ElideRight; text: sw.hint; color: S.faint; font.pixelSize: S.fsSmall }
+        Text { width: parent.width; wrapMode: Text.WordWrap; text: sw.label; color: S.text; font.pixelSize: S.fs }
+        Text { visible: sw.hint !== ""; width: parent.width; wrapMode: Text.WordWrap; text: sw.hint; color: S.faint; font.pixelSize: S.fsSmall }
     }
     Rectangle {
         id: knob

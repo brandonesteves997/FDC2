@@ -6,45 +6,45 @@ Delivered as a patch (S1.patch) applied with git apply in ~/automotive-headunit.
 Theme package format: themes/THEME_SPEC.txt, new top section "FORMAT VERSION 2".
 
 WHAT S1 ADDED
-Shared library (e85ui)
-- e85zip.h/.cpp: small zip reader/writer (stored entries only, CRC checked, unsafe names refused).
+Shared library (fdc2ui)
+- fdc2zip.h/.cpp: small zip reader/writer (stored entries only, CRC checked, unsafe names refused).
   Standard C++ only, so it can be tested without Qt (it was tested in Claude's sandbox: g++ plus Python's zipfile,
   both ways, and with broken, compressed and "../" files).
 - screenprofiles.h/.cpp: ScreenProfiles ("Profiles" in QML) and VehicleProfiles ("Vehicles").
   Shipped profiles in profiles/ (14in 3840x1100 bar, 10.25in 1920x720, 10.1in 1280x800, 10.1in 1024x600,
-  7in 1024x600), compiled in as :/e85data/profiles. User profiles in <data>/profiles/. Car profile
+  7in 1024x600), compiled in as :/fdc2data/profiles. User profiles in <data>/profiles/. Car profile
   vehicles/e85-25i.json (gauge ranges as the head unit uses today, signal map summary).
 - themepackage.h/.cpp: ThemeDoc (package v2) read / write / problems, fromLegacy (step 18/19 layout file -> v2),
   toLegacy + install (v2 -> the layout file the current head unit code reads, art to <themes>/packages/<key>/),
   updateSizes (mm sizes, min/max mm, priority, zone per item for a profile).
-- themeimporter.h/.cpp: "Packages" in QML. Head unit USB import: scans E85/themes on E85_USB, ~/e85os/usb,
-  /media, /run/media, /mnt; copies each package to <data>/themes/pkg_<id>.e85theme, unpacks it to
+- themeimporter.h/.cpp: "Packages" in QML. Head unit USB import: scans FDC2/themes on FDC2_USB, ~/FDC2-data/usb,
+  /media, /run/media, /mnt; copies each package to <data>/themes/pkg_<id>.fdc2theme, unpacks it to
   <data>/layouts/pkg_<id>.json and checks it has items the head unit can show.
 - layoutmanager: static shapesFromJson (item rectangles of any layout file), builtinKeys, builtinLayout,
   rescan(), reloadAndSelect(), layoutsDir(). No behaviour change for existing code.
-- e85core: E85_VERSION "0.2.0"; publishes Profiles, Vehicles, Packages, ScreenProfileId; E85_PROFILE=<id> sets
-  the window shape from a screen profile (E85_SCREEN still works); e85ParseOptions takes an app's own parser.
+- fdc2core: FDC2_HU_VERSION "0.2.0"; publishes Profiles, Vehicles, Packages, ScreenProfileId; FDC2_PROFILE=<id> sets
+  the window shape from a screen profile (FDC2_SCREEN still works); fdc2ParseOptions takes an app's own parser.
 - HeadUnitScreen.qml: the whole head-unit screen, moved out of Main.qml unchanged apart from two properties
   (allowEditor, previewOnly). Main.qml is now just the window around it. The Studio canvas uses the same file.
 - SideMenu: Library page in the car has "Import from USB" (shows how many themes are on the stick).
 
 Theme Studio (studio/)
-- Its own data folder ~/e85os/studio-data (--data): config.json, library/*.e85theme, autosave/, layouts/.
-  It reads old themes from the head unit data folder (--hu-data, default /data or ~/e85os/dev-data) and uses the
+- Its own data folder ~/FDC2-data/studio-data (--data): config.json, library/*.fdc2theme, autosave/, layouts/.
+  It reads old themes from the head unit data folder (--hu-data, default /data or ~/FDC2-data/dev-data) and uses the
   head unit's themes folder (colour presets and graphics) unless --themes is given. It never changes the head
   unit's own settings.
 - Window: top bar (Screen, Car, Fit / Real size, Undo, Redo, Save), iDrive-style side panel (Back always top-left),
   canvas, status line. Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z, Ctrl+S.
 - Side panel pages: Library, Old themes (convert all, or open one converted), Screen (profiles, New profile with
   diagonal + resolution, optional datasheet mm and bezel inset), Car (Z4 only), Theme details (name, author),
-  Save, Save as, Export to USB (PC test folder ~/e85os/usb, Windows drives D: and up as /mnt/<letter>,
+  Save, Save as, Export to USB (PC test folder ~/FDC2-data/usb, Windows drives D: and up as /mnt/<letter>,
   Linux sticks, or any folder), Restore / throw away unsaved work.
 - Canvas: the real HeadUnitScreen at the profile's pixel size, scaled. Fit = fit the window; Real size = monitor
   px/mm (Screen.pixelDensity) x the profile's mm width. Input on the canvas is off in S1 (editing arrives in S2).
   The open theme is unpacked as layout "studio_canvas" in the Studio data folder and shown by the shared library;
   its pictures go to <themes folder>/packages/studio_canvas/.
 - Every change goes through StudioBackend::edit(): 50-step undo / redo; autosave every 20 s to
-  studio-data/autosave/current.e85theme while there are unsaved changes; restored from the side panel.
+  studio-data/autosave/current.fdc2theme while there are unsaved changes; restored from the side panel.
 - Save grabs a 1280 px wide preview from the canvas into preview_<profile>.png.
 - Command line: --convert-to DIR, --check-theme FILE, --install-theme FILE --install-data DIR.
 
@@ -57,9 +57,9 @@ Tests
 TESTED (11 Dec 2026, owner's PC)
 - ./build.sh builds; ./tests/run_s1_tests.sh: 6 passed, 0 failed (13 old themes converted).
 - Studio opens, an old theme shows on the 14in canvas, Save works, Export to USB > PC test folder works,
-  Head Unit (E85_PROFILE=vsd-14-3840x1100) Library > Import from USB imports it and shows it.
+  Head Unit (FDC2_PROFILE=vsd-14-3840x1100) Library > Import from USB imports it and shows it.
 - Fixes after the first build: S1b (QVariant::toString has no default argument), S1c (Studio engine needs
-  addImportPath("qrc:/") to find module E85 in Qt 6.4), S1d (Save no longer waits for the canvas picture,
+  addImportPath("qrc:/") to find module FDC2 in Qt 6.4), S1d (Save no longer waits for the canvas picture,
   which may never arrive with WSLg's software GL; Export always reports why it did nothing).
 - Not tried yet: New profile, Real size, undo/redo, autosave restore, Windows drive export.
 
@@ -69,7 +69,7 @@ KNOWN LIMITS / LEFT FOR LATER PHASES
   Drawing night from palettes.json comes with S2 (day and night palettes).
 - theme_mode is written as "head_unit"; the switch and its checks are S2/S3.
 - The "3 themes found, import?" banner when a stick is plugged in is not built; import is a Library row.
-- Deleting an imported theme in the car removes its layout file but leaves <data>/themes/pkg_<id>.e85theme.
+- Deleting an imported theme in the car removes its layout file but leaves <data>/themes/pkg_<id>.fdc2theme.
 - "Made for 14in" badges, Check on other screens and reflow: S3 / later, as the spec says.
 - Real size depends on the DPI Windows/WSLg reports; check with a ruler.
 - SideMenu and widget files still read EditorEnabled directly; the Studio canvas has input off, so this does

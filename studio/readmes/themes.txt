@@ -3,8 +3,8 @@ FDC2 Studio | THEMES | edition 2
 
 WHAT THIS FOLDER IS
 Your themes. A theme is a whole screen: which gauges and parts, where, their styles and colours, and the car it is
-made for. Each theme is one file ending in .e85theme, and every one in here shows in the Studio's Library
-(File > Library). standard.e85theme comes with the Studio and is put back whenever it is missing.
+made for. Each theme is one file ending in .fdc2theme, and every one in here shows in the Studio's Library
+(File > Library). standard.fdc2theme comes with the Studio and is put back whenever it is missing.
 
 WHAT YOU NEED
 Just the FDC2 Studio.
@@ -18,9 +18,9 @@ HOW TO MAKE ONE, STEP BY STEP
 (The full walk-through is in BUILD_SPEC.txt, one folder up.)
 
 HOW TO ADD ONE SOMEONE GAVE YOU
-1. Copy the .e85theme file into this folder.
+1. Copy the .fdc2theme file into this folder.
 2. In the Studio: File > Themes and parts folder > Look again (or restart the Studio).
-3. File > Library: click it once to preview, double-click to open it.
+3. File > Library: click it once to preview, again to open it.
 
 PUTTING A THEME IN THE CAR
 Open it, then File > Export to USB. In the car: Themes > Import from USB.

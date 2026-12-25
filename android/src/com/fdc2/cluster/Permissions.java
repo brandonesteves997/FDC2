@@ -1,6 +1,6 @@
 package com.fdc2.cluster;
 
-// The first-boot setup's permissions page (e85ui/FirstRun.qml, also Menu > Settings > Setup and permissions): which of
+// The first-boot setup's permissions page (fdc2ui/FirstRun.qml, also Menu > Settings > Setup and permissions): which of
 // the permissions FDC2 uses this version of Android has, whether each is allowed, and asking for them.
 //   near    Nearby devices (Android 12+), or location on older ones: finding and using a Bluetooth OBD adapter
 //   notify  notifications (Android 13+): the pairing code, "FDC2 is running"

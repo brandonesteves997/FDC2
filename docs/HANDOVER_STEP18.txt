@@ -12,13 +12,13 @@
      The user builds; you read the last ~20 lines of what they paste back.
   b) Rebuild the source tree from the user's snapshots folder
      ("z4 headunit/snapshots", uploaded as z4_headunit.zip). Extract IN ORDER
-     into one folder (each tar holds e85os/headunit/... paths):
-        e85os_project_step12.tar.gz   (full tree)
-        e85os_step13_patch.tar.gz
-        e85os_step14_patch.tar.gz
-        e85os_step15_patch.tar.gz
-        e85os_step16_patch.tar.gz
-        e85os_step17_patch.tar.gz     (NEW, see 1; user may not have saved it
+     into one folder (each tar holds fdc2os/headunit/... paths):
+        fdc2os_project_step12.tar.gz   (full tree)
+        fdc2os_step13_patch.tar.gz
+        fdc2os_step14_patch.tar.gz
+        fdc2os_step15_patch.tar.gz
+        fdc2os_step16_patch.tar.gz
+        fdc2os_step17_patch.tar.gz     (NEW, see 1; user may not have saved it
                                        into snapshots yet - ask them to upload it)
      If the user uploads a newer full project snapshot, use that instead.
   c) STEP 17 HAS NOT BEEN BUILT BY THE USER YET. Step 18 must not start until
@@ -26,7 +26,7 @@
      Fix step 17 problems first. Likely trouble spots: QML warnings in
      SideMenu.qml / OSK.qml, ShapeCard mask mode (see 1, "Risks").
   d) Ubuntu paths: tar xzf "/mnt/c/Users/p0tow/Downloads/z4 headunit/snapshots/<patch>" -C ~
-     then: cmake --build ~/e85os/headunit/build
+     then: cmake --build ~/FDC2-data/headunit/build
      (patch tars hold changed files only; new .qml files must be listed in
      headunit/CMakeLists.txt QML_FILES or the build will not see them.)
 
@@ -187,7 +187,7 @@
   - Target screen 14" ultrawide 3840x1100 (also test 1920x720, 2560x1080,
     1920x1080). Keep chat replies short; long detail in .txt files.
   - When the user says they restarted, give the commands to reopen Ubuntu
-    and run ~/e85os/scripts/sim-up.sh before continuing.
+    and run ~/FDC2-data/scripts/sim-up.sh before continuing.
   - Remaining older items still outstanding: OEM dials and a proper Z4
     theme, warning icons arranged around the dials, widget entrance
     animations, Phase 5 CarPlay video, hand-over text file upkeep.
@@ -208,4 +208,4 @@
   18g  Night tint / night twin, ClusterWindow follows Theme, docs update
        (THEME_SPEC.txt, this handover).
   After each piece: write a patch tar (changed files only, same naming
-  e85os_step18x_patch.tar.gz), give the two commands, wait for the paste.
+  fdc2os_step18x_patch.tar.gz), give the two commands, wait for the paste.

@@ -1,7 +1,12 @@
 # FDC2
 
-A custom infotainment system for a 2003 BMW Z4 (E85): **FDC2 OS**, the in-car head unit, and
-**FDC2 Studio**, the desktop app for designing its themes. Built with Qt 6 (QML) and Buildroot.
+FDC2 stands for **FreeForm Digital Car Cluster**: car dashboards you design yourself, first made for a 2003 BMW Z4 (E85).
+
+- **FDC2 app**: the Android app and launcher that shows your themes on a phone, tablet or Android head unit.
+- **FDC2 Studio**: the theme editor for Windows and Ubuntu.
+- **FDC2 OS**: the car's own system for a Raspberry Pi 5. On the back burner for now.
+
+A theme is one `.fdc2theme` file. Older `.e85theme` files still open. Built with Qt 6 (QML) and Buildroot.
 
 The full specification, build phases and progress checklist:
 [FDC2 OS and FDC2 Studio spec](https://claude.ai/artifact/N1JYv1p4q13fySg3PoQytj)
@@ -10,12 +15,12 @@ The full specification, build phases and progress checklist:
 
 | Folder | What it holds |
 | --- | --- |
-| `e85ui/` | Shared library: car data (CAN, I-Bus), themes, layouts, gauges, widgets, art (QML module `E85`) |
+| `fdc2ui/` | Shared library: car data (CAN, I-Bus), themes, layouts, gauges, widgets, art (QML module `FDC2`) |
 | `headunit/` | The in-car app (theme editing switched off) |
 | `studio/` | The FDC2 Studio app |
-| `sim/` | `e85_sim.py`, the simulated car (CAN and I-Bus) |
+| `sim/` | `fdc2_sim.py`, the simulated car (CAN and I-Bus) |
 | `scripts/` | Simulator start-up (`sim-up.sh`), Buildroot and QEMU helpers |
-| `br2-external-e85os/` | Buildroot external tree for the car image |
+| `br2-external-fdc2os/` | Buildroot external tree for the car image |
 | `themes/` | Theme folders |
 | `assets/telltales/` | The project's own warning-lamp set (ISO 2575 shapes) |
 | `assets/theme-examples/` | `THEME_SPEC.txt` and example graphics |
@@ -34,5 +39,5 @@ git clone https://github.com/brandonesteves997/FDC2.git && cd FDC2 && ./build.sh
 ```
 
 `./build.sh` builds (`./build.sh clean` from scratch). To drive FDC2 OS from a simulated car, run
-`scripts/sim-up.sh` and `python3 sim/e85_sim.py` first. Making your own themes and parts: `BUILD_SPEC.txt` in
-the Downloads\FDC2 folder (from `studio/readmes/build_spec.txt`).
+`scripts/sim-up.sh` and `python3 sim/fdc2_sim.py` first. Making your own themes and parts: `BUILD_SPEC.txt` in
+your FDC2 Studio folder (Documents\FDC2 Studio on Windows; from `studio/readmes/build_spec.txt`).
