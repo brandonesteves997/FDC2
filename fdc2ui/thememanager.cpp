@@ -1162,37 +1162,37 @@ const std::vector<PartCat> &partCats()
             { "arc", "Open arc", "future" }, { "twin", "Twin side arcs", "jdm" },
             { "step", "Angled path", "race" } } },
         { "dialf", "Dial style", {
-            { "full", "Full sweep", "" }, { "half", "Half sweep", "" }, { "quarter", "Quarter sweep", "" }, { "ring", "Filled ring", "" }, { "marker", "Arrow, no needle", "" } } },
+            { "full", "Full sweep", "" }, { "half", "Half sweep", "" }, { "quarter", "Quarter sweep", "" }, { "ring", "Filled ring", "" }, { "marker", "Arrow, no needle", "" }, { "ringblocks", "Ring of blocks", "" }, { "ringfins", "Ring of fins", "" }, { "ringfade", "Fading ring", "" }, { "ringdots", "Ring of dots", "" } } },
         { "wingv", "Wing style", {
             { "solid", "Thickening", "" }, { "even", "Even band", "" }, { "blocks", "Blocks", "" }, { "ticks", "Fine ticks", "" }, { "line", "Line and marker", "" },
-            { "dots", "Dots", "" }, { "chev", "Chevrons", "" }, { "dbl", "Double line", "" }, { "outline", "Outlined", "" } } },
+            { "dots", "Dots", "" }, { "chev", "Chevrons", "" }, { "dbl", "Double line", "" }, { "outline", "Outlined", "" }, { "fins", "Fins", "" }, { "pills", "Capsules", "" }, { "fade", "Fading band", "" }, { "rail", "Twin rails", "" } } },
         { "arcv", "Arc style", {
             { "solid", "Round ends", "" }, { "even", "Square ends", "" }, { "blocks", "Blocks", "" }, { "ticks", "Fine ticks", "" }, { "taper", "Tapered", "" },
-            { "line", "Line and marker", "" }, { "dots", "Dots", "" }, { "chev", "Chevrons", "" }, { "dbl", "Double line", "" }, { "outline", "Outlined", "" }, { "hexes", "Hexagons", "" } } },
+            { "line", "Line and marker", "" }, { "dots", "Dots", "" }, { "chev", "Chevrons", "" }, { "dbl", "Double line", "" }, { "outline", "Outlined", "" }, { "hexes", "Hexagons", "" }, { "fins", "Fins", "" }, { "pills", "Capsules", "" }, { "fade", "Fading band", "" }, { "rail", "Twin rails", "" } } },
         { "twinv", "Twin arc style", {
             { "solid", "Round ends", "" }, { "oppose", "Opposite ways", "" }, { "blocks", "Blocks", "" }, { "ticks", "Fine ticks", "" }, { "taper", "Tapered", "" },
-            { "line", "Line and marker", "" }, { "dots", "Dots", "" }, { "dbl", "Double line", "" }, { "outline", "Outlined", "" } } },
+            { "line", "Line and marker", "" }, { "dots", "Dots", "" }, { "dbl", "Double line", "" }, { "outline", "Outlined", "" }, { "fins", "Fins", "" }, { "pills", "Capsules", "" }, { "fade", "Fading band", "" }, { "rail", "Twin rails", "" } } },
         { "graphv", "Graph style", {
             { "line", "Line", "" }, { "area", "Filled area", "" }, { "bars", "Bars", "" }, { "dots", "Dots", "" }, { "steps", "Steps", "" }, { "mirror", "Mirrored wave", "" },
-            { "band", "Line with normal range", "" } } },
+            { "band", "Line with normal range", "" }, { "heat", "Heat strip", "" }, { "stems", "Dots on stems", "" }, { "fan", "Fading bars", "" } } },
         { "minv", "Minimal style", {
-            { "under", "Underline", "" }, { "side", "Side line", "" }, { "corner", "Corner brackets", "" }, { "dot", "Dot on a line", "" }, { "tape", "Moving tape", "" } } },
+            { "under", "Underline", "" }, { "side", "Side line", "" }, { "corner", "Corner brackets", "" }, { "dot", "Dot on a line", "" }, { "tape", "Moving tape", "" }, { "blocks", "Blocks under it", "" }, { "frame", "Frame that fills", "" }, { "scale", "Scale and pointer", "" } } },
         { "barv", "Bar style", {
             { "flat", "Flat bar", "classic" }, { "slant", "Slanted bar", "race" }, { "ramp", "Rising ramp", "retro80" },
             { "line", "Hairline and marker", "cockpit" }, { "blocks", "LED blocks", "jdm" },
             { "hex", "Hexagon ends", "" }, { "tube", "Tube", "" }, { "tacho", "Race tacho", "" }, { "chev", "Chevrons", "" }, { "dots", "Dots", "" }, { "therm", "Thermometer", "" },
-            { "pointer", "Pointer and normal range", "" }, { "centre", "From the middle", "" } } },
+            { "pointer", "Pointer and normal range", "" }, { "centre", "From the middle", "" }, { "fins", "Fins", "" }, { "pills", "Capsules", "" }, { "fade", "Fading band", "" }, { "rail", "Twin rails", "" } } },
         { "barmarks", "Bar scale marks", {
             { "none", "None", "classic" }, { "ticks", "Tick marks", "cockpit" }, { "numbers", "Ticks and numbers", "retro80" } } },
         { "bartrack", "Bar outline", {
             { "filled", "Filled", "classic" }, { "outline", "Outline only", "future" } } },
         { "digv", "Digital style", {
             { "plain", "Plain", "classic" }, { "boxed", "Boxed LCD", "headunit" }, { "ghost", "Ghost digits", "retro80" },
-            { "split", "Big value, small unit", "race" }, { "seven", "Seven segment", "" }, { "tiles", "Digit tiles", "" }, { "roll", "Rolling counter", "" }, { "hollow", "Outline", "" } } },
+            { "split", "Big value, small unit", "race" }, { "seven", "Seven segment", "" }, { "tiles", "Digit tiles", "" }, { "roll", "Rolling counter", "" }, { "hollow", "Outline", "" }, { "frame", "Framed", "" }, { "stripe", "Colour stripe", "" } } },
         { "textv", "Text style", {
-            { "plain", "Plain", "classic" }, { "caps", "Capitals", "jdm" }, { "rule", "Underlined", "cockpit" }, { "stack", "Stacked", "" }, { "pill", "Pill", "" }, { "bracket", "Brackets", "" } } },
+            { "plain", "Plain", "classic" }, { "caps", "Capitals", "jdm" }, { "rule", "Underlined", "cockpit" }, { "stack", "Stacked", "" }, { "pill", "Pill", "" }, { "bracket", "Brackets", "" }, { "box", "Box", "" }, { "tag", "Tag", "" }, { "stripe", "Colour stripe", "" } } },
         { "gdesign", "G-meter style", {
-            { "rings", "Rings", "classic" }, { "radar", "Radar sweep", "future" }, { "hud", "HUD brackets", "race" } } },
+            { "rings", "Rings", "classic" }, { "radar", "Radar sweep", "future" }, { "hud", "HUD brackets", "race" }, { "heat", "Heat rings", "" }, { "bowl", "Ball in a bowl", "" }, { "bars", "Four bars", "" }, { "target", "Race target", "" } } },
         { "needle", "Needle", {
             { "line", "Thin line", "classic" }, { "blade", "Blade", "cockpit" }, { "arrow", "Arrow", "jdm" },
             { "bar", "Bold bar", "race" }, { "glow", "Neon glow", "future" } } },

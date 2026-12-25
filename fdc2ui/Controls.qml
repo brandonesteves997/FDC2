@@ -48,7 +48,7 @@ WidgetBase {
     // the plate's corner rounding, for the effects drawn over it
     function plateR(w, h, lk) {
         var m = Math.min(w, h), look = lk || c.look
-        return look === "glass" ? m / 2 : look === "pill" ? h / 2 : look === "neon" ? m * 0.16 : look === "retro" ? m * 0.1 : m * 0.08
+        return look === "glass" ? m / 2 : look === "pill" ? h / 2 : look === "neon" || look === "key" || look === "flat" ? m * 0.16 : look === "retro" ? m * 0.1 : m * 0.08
     }
 
     // ---------------------------------------------------------------- what each set contains
@@ -444,6 +444,16 @@ WidgetBase {
             anchors.centerIn: parent
             color: Qt.rgba(c.accent.r, c.accent.g, c.accent.b, 0.22)
         }
+        Item {                                // a real key: a raised cap on its base, that goes in when pressed
+            visible: b.lk === "key"
+            anchors.fill: parent
+            readonly property real deep: Math.min(width, height) * 0.09
+            Rectangle { anchors.fill: parent; radius: b.pr * 1.2; color: Qt.darker(Theme.button, 1.9) }
+            Rectangle { x: 0; width: parent.width; y: b.down ? parent.deep * 0.8 : 0; height: parent.height - parent.deep; radius: b.pr * 1.2
+                        gradient: Gradient { GradientStop { position: 0; color: Qt.lighter(b.hot ? c.accent : Theme.button, 1.35) } GradientStop { position: 1; color: b.hot ? c.accent : Theme.button } }
+                        border.color: Qt.lighter(b.hot ? c.accent : Theme.button, 1.6); border.width: 1 }
+        }
+        Rectangle { visible: b.lk === "flat"; anchors.fill: parent; radius: b.pr; color: b.hot ? c.accent : Theme.button }
         Rectangle {
             visible: b.lk === "glass" || b.lk === "pill" || b.lk === "retro"
             anchors.fill: parent
@@ -638,6 +648,13 @@ WidgetBase {
 
     // ---------------------------------------------------------------- layout
     readonly property bool sliderOpen: slider !== ""
+    // the buttons and where they are, for the Studio's Move the parts
+    function partRects() {
+        var out = []
+        if (isTray || variant !== "full") return out
+        for (var i = 0; i < gridRep.count; ++i) { var b = gridRep.itemAt(i); if (b) out.push({ key: keys[i], label: ("" + (label(keys[i]) || "Button")), r: [b.x / gridBox.width, b.y / gridBox.height, b.width / gridBox.width, b.height / gridBox.height] }) }
+        return out
+    }
     readonly property real gridW: sliderOpen && !grow ? Math.min(width * 0.34, height * 1.4) : width
 
     Item {                                                       // the buttons
@@ -657,7 +674,10 @@ WidgetBase {
         readonly property real cw: (width - (cols - 1) * gap) / cols
         readonly property real ch: (height - (rows - 1) * gap) / rows
         Repeater {
-            model: c.keys
+            id: gridRep
+            // as text: the buttons are only made again when the list itself changes, not with every other setting
+            readonly property string list: c.keys.join("|")
+            model: list === "" ? [] : list.split("|")
             delegate: Btn {
                 required property string modelData
                 required property int index
@@ -667,16 +687,18 @@ WidgetBase {
                 readonly property bool arcOn: c.layoutK === "arc" && gridBox.many
                 readonly property real bs: Math.min(gridBox.width / (gridBox.n * 1.05), gridBox.height * 0.62)
                 readonly property real t: gridBox.n > 1 ? index / (gridBox.n - 1) : 0.5
-                x: arcOn ? t * (gridBox.width - bs) : (index % gridBox.cols) * (gridBox.cw + gridBox.gap)
-                y: arcOn ? (gridBox.height - bs) * (1 - Math.sin(Math.PI * t)) : Math.floor(index / gridBox.cols) * (gridBox.ch + gridBox.gap)
-                width: arcOn ? bs : gridBox.cw; height: arcOn ? bs : gridBox.ch
+                // moved by hand in the Studio (ct_at { button: [x, y, w, h] }), else its place in the grid
+                readonly property var own: { var a = (c.cl.ct_at || ({}))[modelData]; return a && a.length === 4 && gridBox.many ? a : null }
+                x: own ? own[0] * gridBox.width : arcOn ? t * (gridBox.width - bs) : (index % gridBox.cols) * (gridBox.cw + gridBox.gap)
+                y: own ? own[1] * gridBox.height : arcOn ? (gridBox.height - bs) * (1 - Math.sin(Math.PI * t)) : Math.floor(index / gridBox.cols) * (gridBox.ch + gridBox.gap)
+                width: own ? own[2] * gridBox.width : arcOn ? bs : gridBox.cw; height: own ? own[3] * gridBox.height : arcOn ? bs : gridBox.ch
                 transformOrigin: Item.Bottom
                 scale: c.layoutK !== "dock" || !gridBox.many ? 1
                        : (c.dockIdx === index ? 1.0 : (Math.abs(c.dockIdx - index) === 1 ? 0.88 : 0.78))
                 z: c.dockIdx === index ? 2 : 1
                 Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                Behavior on y { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                Behavior on x { enabled: typeof Studio === "undefined"; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                Behavior on y { enabled: typeof Studio === "undefined"; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             }
         }
     }
@@ -1027,14 +1049,16 @@ WidgetBase {
             color: c.dimText; font.pixelSize: tp.headH * 0.5
         }
     }
-    TrayPanel {                                       // always showing: the tray fills the item
-        visible: c.trayGrid
+    // (each is only made when this item is an apps tray: its tiles are many, and most Buttons items have none)
+    Loader {                                          // always showing: the tray fills the item
+        active: c.trayGrid
         anchors.fill: parent
+        sourceComponent: TrayPanel { }
     }
-    TrayPanel {                                       // the Parts gallery's thumbnail of the button version: shown open
-        visible: c.isTray && !c.trayGrid && c.cfg.previewMenu === true
+    Loader {                                          // the Parts gallery's thumbnail of the button version: shown open
+        active: c.isTray && !c.trayGrid && c.cfg.previewMenu === true
         anchors.fill: parent
-        popped: true
+        sourceComponent: TrayPanel { popped: true }
     }
     // the pop-out: from the apps button, on FDC2's top level, on the side with the most room (or the one set), its
     // size a part of the screen
@@ -1068,8 +1092,9 @@ WidgetBase {
             x = Math.max(0, Math.min(W - pw, x)); y = Math.max(0, Math.min(H - ph, y))
             return { x: x, y: y, w: pw, h: ph, ox: ox, oy: oy }
         }
-        TrayPanel {
-            popped: true
+        Loader {
+            active: c.isTray && !c.trayGrid
+            sourceComponent: TrayPanel { popped: true }
             x: trayPop.g.x; y: trayPop.g.y; width: trayPop.g.w; height: trayPop.g.h
             opacity: c.trayT
             transform: [ Scale { origin.x: trayPop.g.ox - trayPop.g.x; origin.y: trayPop.g.oy - trayPop.g.y

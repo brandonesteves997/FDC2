@@ -1,4 +1,5 @@
 .pragma library
+.import "PartKit.js" as Kit
 // How quickly each item needs reading, and how much a theme asks of the car and of the screen. The Studio's limit bar,
 // its Parts list and the app's menu all use this, so they say the same thing.
 //
@@ -24,6 +25,14 @@ function reads(o, codeReads) {
     if (t === "gear") return ["rpm", "speed"]
     if (t === "gforce") return ["speed"]
     if (t === "zcar") return ["speed", "rpm"]
+    if (Kit.styled(t, c) && t !== "music") {                              // made of parts: only what the shown ones need
+        var a = t === "obc" ? ["speed"] : [], has = function (p) { return Kit.shows(t, c, p) }
+        if (t === "obc" && (has("cons") || has("avg") || has("range"))) a.push("obc")
+        if (t === "obc" && has("range")) a.push("fuel")
+        if ((t === "obc" || t === "clock") && has("temp")) a.push("extTemp")
+        if (t === "camera" && has("speed")) a.push("speed")
+        return a
+    }
     if (t === "obc") return ["obc", "speed"]
     if (t === "lamps") return ["lamps"]
     if (t === "custom") return codeReads || []
@@ -54,6 +63,7 @@ function looks(o) {
     else if (o.type === "custom") n += 6
     else if (o.type === "music") n += (o.cluster || {}).pl_only ? 0.4 : 4           // one part of a split player is a tenth of it
     else if (o.type === "camera") n += 10
+    else if (c.ck_only || c.tr_only || c.ge_only || c.lt_only || c.fc_only) n = 0.3        // one part of a split item
     function on(v) { return v !== undefined && v !== null && v !== "" && v !== "off" && v !== 0 && v !== false && v !== "0" }
     for (k in c) if (/glow|scan|shim|puls|sweep/.test(k) && on(c[k])) { n += 1.5; break }
     for (k in f) if (/glow|scan|shim|puls/.test(k) && on(f[k])) { n += 1.5; break }
@@ -69,7 +79,9 @@ function load(shapes, veh, src, kind, codeReadsOf) {
         var o = shapes[i], cr = o.type === "custom" && codeReadsOf ? codeReadsOf(o) : [], s = speed(o, veh, cr)
         draw += looks(o)
         if (s === "") continue
-        ++n[s]; draw += READ[s]
+        var piece = (o.cluster || {}).only || ""
+        if (piece === "value" || piece === "label") { draw += 0.5; if (piece === "label") continue }        // a split gauge counts once
+        else { ++n[s]; draw += READ[s] }
         var r = reads(o, cr)
         for (k = 0; k < r.length; ++k) {
             if (veh && veh.readSpeed(r[k]) < 0) continue                    // not something OBD can give

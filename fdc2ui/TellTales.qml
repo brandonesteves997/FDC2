@@ -25,15 +25,28 @@ WidgetBase {
     readonly property bool plated: Theme.light                      // lit lamps sit on a dark plate (see below)
     readonly property color plateColour: "#14181E"
     readonly property var lampColours: [TA.colours.white, TA.colours.amber, TA.colours.green, TA.colours.red, TA.colours.blue]
-    readonly property var keys: group === "one" ? [cl.lamp || "left"] : (groups[group] || groups.all)
+    readonly property var hidden: cl.lm_off || ({})                    // lamps left out: { lamp: true }
+    readonly property var keys: group === "one" ? [cl.lamp || "left"] : (groups[group] || groups.all).filter(function (k) { return tt.hidden[k] !== true })
+    readonly property var at: cl.lm_at || ({})                         // lamps moved by hand: { lamp: [x, y, w, h] }
+    function num(k, d) { var v = cl["lm_" + k]; return v === undefined || v === "" ? d : Number(v) }
+    readonly property real faint: num("unlit", 0.09)                   // how much an unlit lamp shows
+    readonly property string line: cl.lm_line || "auto"                // auto | row | column
+    readonly property var names: ({ left: "Left", right: "Right", hazard: "Hazard", beam: "Low beam", high: "High beam", fog: "Fog", hand: "Handbrake", brake: "Brake", engine: "Engine", dsc: "DSC", dscoff: "DSC off", sport: "Sport", cruise: "Cruise",
+                                    doorR: "Driver door", doorL: "Passenger door", lock: "Locked", rev: "Reverse" })
+    function partRects() {
+        var out = []
+        if (n < 2) return out
+        for (var i = 0; i < rep.count; ++i) { var b = rep.itemAt(i); if (b) out.push({ key: keys[i], label: names[keys[i]] || keys[i], r: [b.x / width, b.y / height, b.width / width, b.height / height] }) }
+        return out
+    }
     readonly property int n: keys.length
     // S3u: each look's room round a lamp (a tile, a halo, a bar underneath), and the number of rows that gives the
     // biggest lamps, so every look fits inside its own box (tiles and halos used to spill out and wrap off it)
-    readonly property real fw: look === "chip" ? 1.35 : (look === "glow" ? 1.6 : 1)
-    readonly property real fh: look === "chip" ? 1.35 : (look === "glow" ? 1.6 : (look === "led" ? 1.2 : 1))
-    readonly property real gapF: look === "glow" ? 0.05 : 0.25
-    readonly property var fit: LF.fit(n, width, height, fw, fh, gapF)       // LampFit.js (see there why)
-    readonly property real s: Math.max(6, n === 1 ? fit.s * 0.9 : fit.s)
+    readonly property real fw: ["chip", "lens", "ring", "flat"].indexOf(look) >= 0 ? 1.35 : (look === "glow" ? 1.6 : 1)
+    readonly property real fh: ["chip", "lens", "ring", "flat"].indexOf(look) >= 0 ? 1.35 : (look === "glow" ? 1.6 : (look === "led" ? 1.2 : 1))
+    readonly property real gapF: num("gap", look === "glow" ? 0.05 : 0.25)
+    readonly property var fit: line === "auto" ? LF.fit(n, width, height, fw, fh, gapF) : LF.straight(n, width, height, fw, fh, gapF, line === "column")       // LampFit.js (see there why)
+    readonly property real s: Math.max(6, (n === 1 ? fit.s * 0.9 : fit.s) * num("size", 1))
     function meta(id) {
         switch (id) {
         case "left": return { kind: "left", label: "" }
@@ -106,7 +119,7 @@ WidgetBase {
         property var art: null                  // drawing commands from the fixed set (TelltaleArt.js)
         onArtChanged: requestPaint()
         width: tt.s; height: tt.s
-        opacity: tt.look === "chip" ? (on ? 1 : 0.35) : (on ? 1 : (tt.onlyLit ? 0 : 0.09))
+        opacity: ["chip", "flat", "lens", "ring"].indexOf(tt.look) >= 0 ? (on ? 1 : 0.35) : (on ? 1 : (tt.onlyLit ? 0 : tt.faint))
         onOnChanged: requestPaint()
         onLitChanged: requestPaint()
         Connections { target: Theme; function onChanged() { l.requestPaint() } }
@@ -161,32 +174,48 @@ WidgetBase {
         }
     }
 
-    Flow {
+    Rectangle {                                                  // plate look: one dark plate behind them all
+        visible: tt.look === "plate"
+        anchors.centerIn: parent; width: Math.min(tt.width, field.width + tt.s * 0.5); height: Math.min(tt.height, field.height + tt.s * 0.3); radius: Math.min(width, height) * 0.24; color: tt.plateColour
+    }
+    Item {
+        id: field
         anchors.centerIn: parent
-        width: tt.fit.cols * tt.s * tt.fw + (tt.fit.cols - 1) * spacing + 0.5
-        spacing: tt.s * tt.gapF
+        readonly property real sp: tt.s * tt.gapF
+        readonly property int rows: Math.ceil(tt.n / Math.max(1, tt.fit.cols))
+        width: tt.fit.cols * tt.s * tt.fw + (tt.fit.cols - 1) * sp; height: rows * tt.s * tt.fh + (rows - 1) * sp
+    }
+    Item {
+        anchors.fill: parent
         Repeater {
-            model: tt.keys
+            id: rep
+            readonly property string list: tt.keys.join("|")          // as text: made again only when the list itself changes
+            model: list === "" ? [] : list.split("|")
             delegate: Item {
                 id: cell
                 required property string modelData
                 readonly property bool on: tt.isOn(modelData)
                 readonly property color lit: tt.litOf(modelData)
-                width: tt.s * tt.fw; height: tt.s * tt.fh
+                required property int index
+                readonly property var own: { var a = tt.at[modelData]; return a && a.length === 4 && tt.n > 1 ? a : null }
+                readonly property real s: own ? Math.max(4, Math.min(own[2] * tt.width / tt.fw, own[3] * tt.height / tt.fh)) : tt.s
+                x: own ? own[0] * tt.width : field.x + (index % tt.fit.cols) * (tt.s * tt.fw + field.sp)
+                y: own ? own[1] * tt.height : field.y + Math.floor(index / tt.fit.cols) * (tt.s * tt.fh + field.sp)
+                width: own ? own[2] * tt.width : s * tt.fw; height: own ? own[3] * tt.height : s * tt.fh
                 // S3m: a lamp the car data source cannot give (most of them on OBD-II) is greyed out
                 readonly property bool noData: !tt.testLit && Vehicle.avail[tt.availKey(modelData)] === false
                 opacity: tt.onlyLit && (!on || noData) ? 0 : (noData ? 0.25 : 1)
                 Rectangle {                                    // glow look: a soft halo behind a lit lamp
                     visible: tt.look === "glow"
                     anchors.centerIn: lamp
-                    width: tt.s * 1.6; height: width; radius: width / 2
+                    width: cell.s * 1.6; height: width; radius: width / 2
                     color: cell.lit
                     opacity: cell.on ? 0.22 : 0
                 }
                 Rectangle {
                     visible: tt.look === "glow"
                     anchors.centerIn: lamp
-                    width: tt.s * 1.25; height: width; radius: width / 2
+                    width: cell.s * 1.25; height: width; radius: width / 2
                     color: cell.lit
                     opacity: cell.on ? 0.3 : 0
                 }
@@ -201,26 +230,46 @@ WidgetBase {
                 // fixed, and on a light theme white, amber and green almost vanish (1.0 to 1.9:1), so a lit lamp sits
                 // on a small dark plate there. Dark themes are unchanged.
                 Rectangle {
-                    visible: Theme.light && cell.on
+                    visible: Theme.light && cell.on && ["lens", "flat", "plate"].indexOf(tt.look) < 0
                     anchors.centerIn: lamp
                     width: lamp.width * 1.28; height: width; radius: width * 0.24
                     color: tt.plateColour
+                }
+                Rectangle {                                    // lens look: a round coloured glass in a rim
+                    visible: tt.look === "lens"
+                    anchors.centerIn: parent; width: cell.s * 1.3; height: width; radius: width / 2
+                    gradient: Gradient { GradientStop { position: 0; color: Qt.lighter(cell.on ? cell.lit : Theme.button, cell.on ? 1.45 : 1.2) } GradientStop { position: 1; color: Qt.darker(cell.on ? cell.lit : Theme.button, cell.on ? 1.5 : 1.6) } }
+                    border.color: Qt.lighter(Theme.button, 2.2); border.width: Math.max(1.5, width * 0.05)
+                    Rectangle { x: parent.width * 0.22; y: parent.height * 0.1; width: parent.width * 0.56; height: parent.height * 0.3; radius: height / 2; color: Qt.rgba(1, 1, 1, cell.on ? 0.3 : 0.07) }
+                }
+                Rectangle {                                    // ring look: a thin ring round each
+                    visible: tt.look === "ring"
+                    anchors.centerIn: parent; width: cell.s * 1.32; height: width; radius: width / 2; color: "transparent"; opacity: cell.on ? 1 : 0.4
+                    border.color: cell.on ? cell.lit : tt.lampOff; border.width: Math.max(1.5, width * 0.045)
+                }
+                Rectangle {                                    // flat look: a solid tile in the lamp's colour, the symbol dark on it
+                    visible: tt.look === "flat"
+                    anchors.centerIn: parent; width: cell.s * 1.32; height: width; radius: width * 0.2; color: cell.on ? cell.lit : "transparent"; border.color: cell.on ? cell.lit : tt.lampOff; border.width: Math.max(1, width * 0.03); opacity: cell.on ? 1 : 0.5
                 }
                 Lamp {
                     id: lamp
                     x: (parent.width - width) / 2
                     y: tt.look === "led" ? 0 : (parent.height - height) / 2
-                    width: tt.look === "chip" ? tt.s * 0.8 : tt.s; height: width
+                    width: ["chip", "lens", "ring", "flat"].indexOf(tt.look) >= 0 ? cell.s * 0.8 : cell.s; height: width
                     kind: tt.meta(cell.modelData).kind
                     label: tt.meta(cell.modelData).label
                     art: tt.artOf(cell.modelData)
                     on: cell.on
-                    lit: cell.lit
+                    lit: tt.look === "flat" || tt.look === "lens" ? "#101418" : cell.lit
+                    // pop: a lamp jumps a little as it comes on
+                    scale: 1
+                    onOnChanged: if (on && tt.cl.lm_pop === true && !Config.reduceMotion && !tt.testLit) pop.restart()
+                    SequentialAnimation { id: pop; NumberAnimation { target: lamp; property: "scale"; from: 1; to: 1.35; duration: 110 } NumberAnimation { target: lamp; property: "scale"; to: 1; duration: 160; easing.type: Easing.OutCubic } }
                 }
                 Rectangle {                                    // led look: a little bar under the symbol
                     visible: tt.look === "led"
-                    x: (parent.width - width) / 2; y: tt.s * 1.08
-                    width: tt.s * 0.8; height: Math.max(2, tt.s * 0.07); radius: height / 2
+                    x: (parent.width - width) / 2; y: cell.s * 1.08
+                    width: cell.s * 0.8; height: Math.max(2, cell.s * 0.07); radius: height / 2
                     color: cell.on ? cell.lit : tt.lampOff
                     opacity: cell.on ? 1 : 0.5
                 }

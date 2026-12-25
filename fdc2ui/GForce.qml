@@ -9,18 +9,26 @@ WidgetBase {
     property real lon: 0                 // + = accelerating
     property real lastV: 0
     property var trail: []
-    readonly property real maxG: 1.0
+    readonly property real maxG: Number(cl.gf_max) > 0 ? Number(cl.gf_max) : 1.0          // the outer edge
+    readonly property int tail: cl.gf_tail !== undefined && cl.gf_tail !== "" ? Math.round(Number(cl.gf_tail)) : 17
+    readonly property real dotK: Number(cl.gf_dot) > 0 ? Number(cl.gf_dot) : 1
+    readonly property string says: cl.gf_num || "total"        // total | both (sideways and forward) | peak
+    readonly property bool hold: cl.gf_peak === true
+    property real most: 0                 // the most so far, for the marker and the number
+    property real topAng: 0
+    readonly property string only: cl.only || ""
     readonly property real total: Math.sqrt(lat * lat + lon * lon)
     // design (menu: Gauge design -> G-meter design) and text (menu: Text)
     readonly property var cl: cfg.cluster || ({})
     readonly property string design: cl.gdesign || "rings"
     readonly property var tx: cfg.txt || ({})
-    readonly property bool tVal: tx.val !== false
-    readonly property bool tLab: tx.lab !== false
+    readonly property bool tVal: tx.val !== false && (only === "" || only === "value")
+    readonly property bool tLab: tx.lab !== false && (only === "" || only === "label")
+    readonly property real bodyS: only === "" || only === "body" ? (tx.bs > 0 ? tx.bs : 1) : 0
     readonly property real tScale: tx.size > 0 ? tx.size : 1
     readonly property real tDx: tx.dx || 0
     readonly property real tDy: tx.dy || 0
-    readonly property bool anyText: tVal || tLab
+    readonly property bool anyText: (tx.val !== false) || (tx.lab !== false)
     readonly property real textH: anyText ? height * 0.14 : 0                 // text band under the dial, kept inside the widget
     readonly property real d: Math.max(10, Math.min(width, height - textH - height * 0.04))
 
@@ -43,8 +51,9 @@ WidgetBase {
             }
             gf.lat += (gf.clamp(-ay, -1.2, 1.2) - gf.lat) * 0.2      // felt force: opposite to the turn
             gf.lon += (gf.clamp(ax, -1.2, 1.2) - gf.lon) * 0.2
-            var t = gf.trail.slice(-17)
-            t.push([gf.lat, gf.lon])
+            if (gf.total > gf.most) { gf.most = gf.total; gf.topAng = Math.atan2(gf.lon, gf.lat) }
+            var t = gf.tail < 1 ? [] : gf.trail.slice(-gf.tail)
+            if (gf.tail > 0) t.push([gf.lat, gf.lon])
             gf.trail = t
         }
     }
@@ -54,6 +63,7 @@ WidgetBase {
         width: gf.d; height: gf.d
         anchors.horizontalCenter: parent.horizontalCenter
         y: gf.anyText ? gf.height * 0.02 : (gf.height - gf.d) / 2
+        transform: [ Scale { origin.x: dial.width / 2; origin.y: dial.height / 2; xScale: gf.bodyS; yScale: gf.bodyS }, Translate { x: (gf.tx.bx || 0) * gf.width; y: (gf.tx.by || 0) * gf.height } ]
 
         // ---- rings (the original look)
         Item {
@@ -103,6 +113,51 @@ WidgetBase {
             }
         }
 
+        // ---- a heat plate: the ring fills with colour as the force rises
+        Item {
+            anchors.fill: parent; visible: gf.design === "heat"
+            Repeater { model: 4; Rectangle { required property int index; readonly property real q: 1 - index * 0.25
+                anchors.centerIn: parent; width: parent.width * q; height: width; radius: width / 2
+                readonly property bool lit: gf.total / gf.maxG > q - 0.25
+                color: Qt.rgba((q > 0.76 ? gf.redZone : gf.accent).r, (q > 0.76 ? gf.redZone : gf.accent).g, (q > 0.76 ? gf.redZone : gf.accent).b, lit ? 0.2 : 0.05); border.color: lit ? (q > 0.76 ? gf.redZone : gf.accent) : gf.dimColor; border.width: Math.max(1, gf.d * 0.008) } }
+        }
+        // ---- a ball in a glass bowl
+        Item {
+            anchors.fill: parent; visible: gf.design === "bowl"
+            Rectangle { anchors.fill: parent; radius: width / 2; gradient: Gradient { GradientStop { position: 0; color: Qt.darker(gf.dimColor, 1.7) } GradientStop { position: 1; color: Qt.lighter(gf.dimColor, 1.15) } } border.color: Qt.lighter(gf.dimColor, 2.2); border.width: Math.max(2, gf.d * 0.035) }
+            Rectangle { anchors.centerIn: parent; width: parent.width * 0.3; height: width; radius: width / 2; color: "transparent"; border.color: Qt.rgba(gf.dimText.r, gf.dimText.g, gf.dimText.b, 0.5); border.width: Math.max(1, gf.d * 0.01) }
+            Rectangle { x: parent.width * 0.2; y: parent.height * 0.09; width: parent.width * 0.6; height: parent.height * 0.26; radius: height / 2; color: Qt.rgba(1, 1, 1, 0.05) }
+        }
+        // ---- four bars: left, right, speeding up, braking
+        Item {
+            id: four
+            anchors.fill: parent; visible: gf.design === "bars"
+            Repeater { model: 4; Item { required property int index
+                readonly property bool up: index > 1
+                readonly property real v: Math.max(0, Math.min(1, (index === 0 ? -gf.lat : index === 1 ? gf.lat : index === 2 ? -gf.lon : gf.lon) / gf.maxG))
+                readonly property real t: four.width * 0.14
+                readonly property real l: four.width * 0.4
+                width: up ? t : l; height: up ? l : t; x: up ? (four.width - t) / 2 : index === 0 ? 0 : four.width - l; y: up ? (index === 2 ? 0 : four.height - l) : (four.height - t) / 2
+                Rectangle { anchors.fill: parent; radius: parent.t * 0.25; color: gf.dimColor }
+                Rectangle { radius: parent.t * 0.25; color: parent.v > 0.8 ? gf.redZone : gf.accent
+                    width: parent.up ? parent.width : parent.width * parent.v; height: parent.up ? parent.height * parent.v : parent.height
+                    x: parent.index === 0 ? parent.width - width : 0; y: parent.index === 2 ? parent.height - height : 0 } } }
+        }
+        // ---- a racing target: cross hairs with figures on them
+        Item {
+            anchors.fill: parent; visible: gf.design === "target"
+            Repeater { model: 3; Rectangle { required property int index; anchors.centerIn: parent; width: parent.width * (index + 1) / 3; height: width; radius: width / 2; color: "transparent"; border.color: index === 2 ? gf.dialText : gf.dimColor; border.width: Math.max(1, gf.d * (index === 2 ? 0.02 : 0.007)) } }
+            Repeater { model: 24; Rectangle { required property int index; width: Math.max(1, gf.d * 0.008); height: gf.d * (index % 6 === 0 ? 0.07 : 0.035); x: parent.width / 2 - width / 2; y: 0; color: index % 6 === 0 ? gf.accent : gf.dimText; transform: Rotation { origin.x: width / 2; origin.y: gf.d / 2; angle: index * 15 } } }
+            FitText { visible: gf.tLab; x: parent.width * 0.52; y: parent.height * 0.17; width: parent.width * 0.16; height: parent.height * 0.07; text: (gf.maxG * 0.667).toFixed(1); color: gf.dimText }
+            FitText { visible: gf.tLab; x: parent.width * 0.52; y: parent.height * 0.34; width: parent.width * 0.16; height: parent.height * 0.07; text: (gf.maxG * 0.333).toFixed(1); color: gf.dimText }
+        }
+        Rectangle {                                     // the most so far
+            visible: gf.hold && gf.most > 0.05
+            readonly property real k: Math.min(1, gf.most / gf.maxG)
+            width: gf.d * 0.06; height: width; radius: width / 2; color: "transparent"; border.color: gf.redZone; border.width: Math.max(1.5, gf.d * 0.012)
+            x: dial.width / 2 + Math.cos(gf.topAng) * k * dial.width * 0.5 - width / 2; y: dial.height / 2 + Math.sin(gf.topAng) * k * dial.height * 0.5 - height / 2
+        }
+
         // ---- HUD: corner brackets, fine crosshair and a small centre ring
         Item {
             anchors.fill: parent
@@ -136,7 +191,8 @@ WidgetBase {
                 required property var modelData
                 readonly property real k: Math.min(1, Math.hypot(modelData[0], modelData[1]) / gf.maxG)
                 readonly property real ang: Math.atan2(modelData[1], modelData[0])
-                width: gf.d * 0.035; height: width; radius: width / 2
+                visible: gf.design !== "bars"
+                width: gf.d * 0.035 * gf.dotK; height: width; radius: width / 2
                 x: dial.width / 2 + Math.cos(ang) * k * dial.width * 0.5 - width / 2
                 y: dial.height / 2 + Math.sin(ang) * k * dial.height * 0.5 - height / 2
                 color: gf.accent
@@ -146,7 +202,7 @@ WidgetBase {
         Rectangle {                                     // halo around the dot (radar / HUD)
             readonly property real k: Math.min(1, gf.total / gf.maxG)
             readonly property real ang: Math.atan2(gf.lon, gf.lat)
-            visible: gf.design !== "rings"
+            visible: gf.design === "radar" || gf.design === "hud"
             width: gf.d * 0.16; height: width; radius: width / 2
             x: dial.width / 2 + Math.cos(ang) * k * dial.width * 0.5 - width / 2
             y: dial.height / 2 + Math.sin(ang) * k * dial.height * 0.5 - height / 2
@@ -155,7 +211,8 @@ WidgetBase {
         Rectangle {
             readonly property real k: Math.min(1, gf.total / gf.maxG)
             readonly property real ang: Math.atan2(gf.lon, gf.lat)
-            width: gf.d * 0.085; height: width; radius: width / 2
+            visible: gf.design !== "bars"
+            width: gf.d * (gf.design === "bowl" ? 0.17 : 0.085) * gf.dotK; height: width; radius: width / 2
             x: dial.width / 2 + Math.cos(ang) * k * dial.width * 0.5 - width / 2
             y: dial.height / 2 + Math.sin(ang) * k * dial.height * 0.5 - height / 2
             color: gf.total > 0.8 ? gf.redZone : gf.needle
@@ -164,6 +221,7 @@ WidgetBase {
 
     // text band under the dial: value (left) and label (right); both can be hidden, resized and nudged from the Text page
     FitText {
+        id: valT
         visible: gf.tVal
         scale: gf.tScale
         transform: Translate { x: gf.tDx * gf.width; y: gf.tDy * gf.height }
@@ -171,10 +229,11 @@ WidgetBase {
         y: gf.height - gf.textH; height: gf.textH
         horizontalAlignment: gf.tLab ? Text.AlignRight : Text.AlignHCenter
         font.bold: true
-        text: gf.total.toFixed(2) + " G"
+        text: gf.says === "both" ? Math.abs(gf.lat).toFixed(2) + "  " + Math.abs(gf.lon).toFixed(2) : gf.says === "peak" ? gf.most.toFixed(2) + " G most" : gf.total.toFixed(2) + " G"
         color: gf.dialText
     }
     FitText {
+        id: labT
         visible: gf.tLab
         scale: gf.tx.lsize > 0 ? gf.tx.lsize : 1
         transform: Translate { x: (gf.tx.ldx || 0) * gf.width; y: (gf.tx.ldy || 0) * gf.height }       // the label has its own position
@@ -183,5 +242,14 @@ WidgetBase {
         horizontalAlignment: gf.tVal ? Text.AlignLeft : Text.AlignHCenter
         text: Vehicle.gMeasured ? "measured" : "estimate"
         color: gf.dimText
+    }
+    function partRects() {
+        var out = [], w = Math.max(1, width), h = Math.max(1, height)
+        function add(k, n, a, b) { out.push({ key: k, label: n, r: [Math.min(a.x, b.x) / w, Math.min(a.y, b.y) / h, Math.abs(b.x - a.x) / w, Math.abs(b.y - a.y) / h] }) }
+        function txt(o, k, n) { if (!o.visible) return; var pw = Math.min(o.width, o.paintedWidth), x0 = o.horizontalAlignment === Text.AlignLeft ? 0 : o.horizontalAlignment === Text.AlignRight ? o.width - pw : (o.width - pw) / 2
+                                add(k, n, o.mapToItem(gf, x0, 0), o.mapToItem(gf, x0 + pw, o.height)) }
+        if (bodyS > 0) add("body", "G circle", dial.mapToItem(gf, 0, 0), dial.mapToItem(gf, dial.width, dial.height))
+        txt(valT, "value", "Number"); txt(labT, "label", "Label")
+        return out
     }
 }

@@ -2,7 +2,7 @@
 # A static library that also holds the QML module "FDC2" (loaded as qrc:/FDC2/...).
 qt_add_library(fdc2ui STATIC
     fdc2core.cpp fdc2core.h
-    audiospectrum.cpp audiospectrum.h mediastate.cpp mediastate.h coveritem.cpp coveritem.h
+    audiospectrum.cpp audiospectrum.h mediastate.cpp mediastate.h tripstate.cpp tripstate.h coveritem.cpp coveritem.h
     codewidget.cpp codewidget.h
     visualiseritem.cpp visualiseritem.h
     vehiclestate.cpp vehiclestate.h obdreader.cpp obdreader.h phonemotion.cpp phonemotion.h loadmeter.cpp loadmeter.h drivesim.cpp drivesim.h
@@ -51,7 +51,7 @@ qt_add_qml_module(fdc2ui
               TellTales.qml TelltaleArt.js RoofPanel.qml InfoText.qml PdcPanel.qml
               ActionButton.qml StepBar.qml TouchSlider.qml ClusterWindow.qml ZCar.qml
               MenuIcon.qml ShapeCard.qml EdgeShade.qml GlowFx.qml FaceFx.js GaugeStyles.js GaugeLayers.js ZcSlots.js Tilt.js Speeds.js LampFit.js ZcBehaviour.js SunMoon.js AppWindow.qml CustomWidget.qml AppBox.qml HelperSetup.qml FirstRun.qml ObdSetup.qml AppsMenu.qml SideMenu.qml MenuRow.qml Toaster.qml Controls.qml
-              VolumeBar.qml VolumeWidget.qml VolumeStrip.qml CameraView.qml GForce.qml Visualiser.qml VisDefaults.js VolDefaults.js LevelView.qml KeyButton.qml PlayerDefaults.js MusicWidget.qml LapTimer.qml GearIndicator.qml FaultCodes.qml
+              VolumeBar.qml VolumeWidget.qml VolumeStrip.qml CameraView.qml GForce.qml Visualiser.qml VisDefaults.js VolDefaults.js LevelView.qml KeyButton.qml PlayerDefaults.js MusicWidget.qml KitWidget.qml KitPart.qml KitText.qml ClockWidget.qml TripWidget.qml GearWidget.qml LapWidget.qml FaultWidget.qml CameraWidget.qml PartKit.js LapTimer.qml GearIndicator.qml FaultCodes.qml
               ${FDC2_QML_3D}
 )
 

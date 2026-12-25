@@ -39,7 +39,7 @@ Desktop test: `FDC2_FAKE_ANDROID=1 FDC2_FAKE_INLINE=need-pair`, with `tools/fake
 The theme is always landscape and never moves. On an upright phone the menus, setup pages, All apps and messages turn to
 face you (`Turn.java` reads the tilt sensor, `HeadUnitScreen.qml` turns the overlay they sit in). While a setup page is open
 the Android window turns too, so Android's own permission questions are upright, and `Main.qml` turns the theme back so it
-stays where it was. On for phones; off for head units and tablets, whose sensor can be mounted sideways: Menu > Settings >
+stays where it was. On for phones; off for head units and tablets, whose sensor can be mounted sideways: Menu > Settings > Menu options >
 **Menus turn with the phone**. The pairing number pad (`PairPad.java`) lays itself out again when the screen turns.
 
 Desktop test: add `FDC2_FAKE_TURN=90` (or 270); with a tall `FDC2_SCREEN=360x800` it shows the turned window.
@@ -53,7 +53,7 @@ From Qt 6.12 Android's Back no longer closes the window: it is a key, and FDC2 g
 `fdc2ui/SideMenu.qml` says what is on each page, `MenuRow.qml` how each kind of row works (switch, choices, slider, list),
 `Toaster.qml` shows the short messages. The theme editor that used to be in here is gone: themes are made in FDC2 Studio.
 
-- **Menu:** Themes, Widgets (only when the theme has a Model widget), Apps, Volume, Settings, Demo drive, Exit to head unit.
+- **Menu:** Themes, Widgets (only when the theme has a Model widget), Apps, Volume, Settings, Exit to head unit. Settings has the speed unit, Car data, Menu options (turning with the phone, connection type, gauge limits) and Demo drive.
 - **One tap:** a theme tapped in Themes, or imported, shows at once and the menu closes. The bin deletes it (asks first).
 - **Closing:** the X, a tap beside the menu, or drag the menu back to its edge.
 - **Find:** the magnifying glass searches settings, themes and apps.
@@ -131,7 +131,7 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
 - **App buttons:** a theme's App buttons tray (designed in the Studio) shows the device's apps with their own icons:
   either the last apps opened (the one showing first) or favourites. A favourite button starts with a plus: tap it
   and pick the app; hold it later to change or remove it.
-- **Demo drive:** Menu > **Demo drive** plays 3 minutes on the theme: a B road, the motorway, then a twisty road.
+- **Demo drive:** Menu > Settings > **Demo drive** plays 3 minutes on the theme: a B road, the motorway, then a twisty road.
   Only what the car data source gives moves. It goes back to the car by itself; tap again to stop early.
 - **Full screen:** FDC2 fills the whole screen, behind a camera cut-out too, with Android's own bars hidden (a swipe
   in from the edge shows them for a moment).
@@ -225,6 +225,14 @@ and moving through the song where the app allows it.
   tap the three dots at the top right, then **Allow restricted settings**. Go back and switch it on.
 - **No cover, or no moving through the song:** some apps and radio do not give them. The rest still works.
 - The last song and its cover are kept on the device, for when nothing is playing.
+
+## Gear and Trip info
+Over the CAN bus both come from the car. Over OBD the car does not say them, so FDC2 works them out (fdc2ui/tripstate.h):
+- **Gear:** from engine speed against road speed. It learns the car's gears as you drive (a few minutes, using each gear) and
+  keeps them for that car in `gears.json`. Gear ratios, final drive and tyre size typed in the car's details (Studio, File > Car)
+  make it right from the start. Neutral, or the clutch down, shows as neutral.
+- **Trip:** distance, time, average and top speed are added up from the road speed; fuel used needs a car that sends its air flow
+  or fuel rate; range also needs the tank size in the car's details. A new trip starts after two hours parked, or hold the part.
 
 ## What is not there yet
 USB OBD adapters (Bluetooth and Wi-Fi ELM327 adapters work). Testing on a computer: `python3 tools/fake_elm327.py`

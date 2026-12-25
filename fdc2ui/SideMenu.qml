@@ -41,7 +41,7 @@ Item {
     property var btList: []                     // paired Bluetooth devices, read when the page opens
     property string query: ""                   // the find page's letters
 
-    readonly property var titles: ({ root: "Menu", themes: "Themes", import: "Import from storage", widgets: "Widgets", apps: "Apps", sound: "Sound",
+    readonly property var titles: ({ root: "Menu", menuopts: "Menu options", themes: "Themes", import: "Import from storage", widgets: "Widgets", apps: "Apps", sound: "Sound",
                                      phone: "Phone", settings: "Settings", data: "Car data", reads: "What it can read", codes: "Fault codes",
                                      installer: "Screen fitting", find: "Find" })
     function title() {
@@ -99,7 +99,6 @@ Item {
                 r.push(nav("phone", "Phone", "carplay"))
             }
             r.push({ k: "nav", id: "settings", label: "Settings", icon: "settings", hold: onAndroid ? "" : "installer" })
-            if (hasDemo) r.push(act_("demo", Demo.demo ? "Stop demo drive" : "Demo drive", "speed"))
             if (onAndroid) r.push(act_("exithu", "Exit to head unit", "exithu"))
         } else if (p === "themes") {
             var ps = Layouts.presets
@@ -168,21 +167,24 @@ Item {
             if (Projection.connected || Projection.state === "connecting") r.push(act_("pjoff", "Disconnect", "close"))
             else r.push(act_("pjcp", "Test CarPlay", "carplay"), act_("pjaa", "Test Android Auto", "carplay"))
         } else if (p === "settings") {
-            if (onAndroid) r.push(nav("data", "Car data", "obc"))
             r.push(seg("unit", "Speed", [["mph", "MPH"], ["kmh", "KM/H"]]))
+            if (onAndroid) r.push(nav("data", "Car data", "obc"))
+            r.push(nav("menuopts", "Menu options", "layout"))
             if (!onAndroid) {                    // no camera feed and no reverse signal reach the Android app
                 r.push(sw("cam", "Reverse camera", "camera"))
                 if (Config.reverseCameraEnabled) r.push(sw("guides", "Camera guide lines", "camera"))
             }
             r.push(sw("calm", "Reduce motion", "active"))
-            r.push(sw("mconn", "Show connection type", "obc"), sw("mload", "Show gauge limits", "speed"))
+            if (hasDemo) r.push(act_("demo", Demo.demo ? "Stop demo drive" : "Demo drive", "speed"))
             if (onAndroid) {
                 r.push(act_("bt", "Bluetooth", "bluetooth"))
                 r.push(act_("snd", "Android sound settings", "speaker"))
-                r.push(sw("turn", "Menus turn with the phone", "recirc"))
                 r.push(act_("firstrun", "Setup and permissions", "check"))
             }
             if (typeof Startup !== "undefined" && Startup.text) { r.push(head("Last start")); r.push(note("start")) }
+        } else if (p === "menuopts") {
+            if (onAndroid) r.push(sw("turn", "Menus turn with the phone", "recirc"))
+            r.push(sw("mconn", "Show connection type", "obc"), sw("mload", "Show gauge limits", "speed"))
         } else if (p === "data") {
             r.push(seg("source", "Where it comes from", [["can", "CAN bus"], ["obd", "OBD-II"]]))
             r.push(note("datast"))
@@ -237,12 +239,13 @@ Item {
         case "themes": return themeName()
         case "import": return typeof Packages !== "undefined" && Packages.usbCount > 0 ? Packages.usbCount + (Packages.usbCount === 1 ? " theme found" : " themes found") : "From this device or a USB stick"
         case "widgets": return "This theme's moving parts"
-        case "apps": return Apps.inlineState === "ready" ? (Apps.boxApp.label ? "Now: " + Apps.boxApp.label : "Maps, music and the rest") : appState()
+        case "apps": return Apps.inlineState === "ready" ? (Apps.boxApp.label ? "Now: " + Apps.boxApp.label : "Maps, music and the rest") : Apps.inlineState === "old-android" ? "They open full screen on this device" : appState()
         case "sound": return Audio.muted ? "Muted" : "Volume " + Audio.volume + "%"
         case "phone": return Projection.connected ? Projection.kindName : "Not connected"
         case "demo": return Demo.demo ? "Back to the car's own data" : "3 minutes on this theme"
         case "exithu": return "Home brings FDC2 back"
         case "data": return Apps.carData === "obd" ? "OBD-II: " + (Obd.status || "off") : "CAN bus"
+        case "menuopts": return onAndroid ? "Turning, connection and gauge limits" : "Connection and gauge limits"
         case "bt": return "Pair a phone or an adapter"
         case "turn": return "Hold it upright: the theme stays put"
         case "firstrun": return "Goes through the setup again"
@@ -452,7 +455,7 @@ Item {
             }
         }
         if (q === "") return [note("n7", "Type a few letters of a setting, a theme" + (onAndroid ? " or an app." : "."))]
-        add(build("root")); add(build("settings"))
+        add(build("root")); add(build("settings")); add(build("menuopts"))
         if (onAndroid) { add(build("apps")); add(build("data")) } else add(build("sound"))
         add(build("themes")); add(build("widgets"))
         if (onAndroid) add(Apps.apps.map(function (a) { return { k: "app", id: "a|" + a.pkg, label: a.label || a.pkg, pic: a.icon || "" } }))

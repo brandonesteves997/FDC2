@@ -4,7 +4,6 @@ import FDC2
 import "ItemModel.js" as M
 import "TiltFit.js" as TiltFit
 import "qrc:/FDC2/Tilt.js" as Tilt
-import "qrc:/FDC2/PlayerDefaults.js" as PL
 import "qrc:/FDC2/Speeds.js" as Speeds
 import "CarList.js" as CL
 import "UiStyle.js" as S
@@ -342,7 +341,7 @@ Window {
             panel.carDraft = { id: asNew ? "" : d.id, base: d.id || "", name: asNew ? "" : d.name, engine: asNew ? "" : (d.engine || ""),
                                redline_rpm: d.redline_rpm || 6500, gauges: d.gauges || {} }
             panel.pickB = ""; panel.pickM = ""; panel.pickE = ""; panel.picked = false; panel.carForNew = false
-            if (!asNew) { panel.carDraft.brand = d.brand || ""; panel.carDraft.model = d.model || ""; panel.carDraft.year = d.year || 0; panel.carDraft.obd = d.obd || ""; panel.carDraft.fuel = d.fuel || "" }
+            if (!asNew) { panel.carDraft.gear_ratios = d.gear_ratios || ""; panel.carDraft.final_drive = d.final_drive || 0; panel.carDraft.tyre = d.tyre || ""; panel.carDraft.tank_l = d.tank_l || 0; panel.carDraft.brand = d.brand || ""; panel.carDraft.model = d.model || ""; panel.carDraft.year = d.year || 0; panel.carDraft.obd = d.obd || ""; panel.carDraft.fuel = d.fuel || "" }
             Vehicles.reload()
             go("editcar")
         }
@@ -729,6 +728,15 @@ Window {
                     }
                     Field { label: "Redline (rpm)"; numeric: true; tip: H.tip("caradd")
                             text: panel.carDraft ? "" + panel.carDraft.redline_rpm : ""; onDone: panel.setCar1("redline_rpm", parseInt(text) || 0) }
+                    InfoText { text: "Gearing and tank, if you know them (optional). The Gear part learns the gears while you drive; these help it until then. The tank size gives the range over OBD." }
+                    Field { label: "Gear ratios, first to top"; placeholder: "3.21 1.82 1.31 1.03 0.82 0.67"; tip: H.tip("gearpart")
+                            text: panel.carDraft ? panel.carDraft.gear_ratios || "" : ""; onDone: panel.setCar1("gear_ratios", text.replace(/,\s+/g, " ").replace(/(\d),(\d)/g, "$1.$2")) }
+                    Row {
+                        width: parent.width
+                        Field { width: parent.width / 2; label: "Final drive"; numeric: true; placeholder: "3.94"; tip: H.tip("gearpart"); text: panel.carDraft && panel.carDraft.final_drive ? "" + panel.carDraft.final_drive : ""; onDone: panel.setCar1("final_drive", Number(text) || 0) }
+                        Field { width: parent.width / 2; label: "Fuel tank (litres)"; numeric: true; placeholder: "55"; tip: H.tip("trip"); text: panel.carDraft && panel.carDraft.tank_l ? "" + panel.carDraft.tank_l : ""; onDone: panel.setCar1("tank_l", Number(text) || 0) }
+                    }
+                    Field { label: "Tyre size, driven wheels"; placeholder: "For example 225/45 R17"; tip: H.tip("gearpart"); text: panel.carDraft ? panel.carDraft.tyre || "" : ""; onDone: panel.setCar1("tyre", text) }
                     InfoText { text: "Gauge ranges: where each scale starts and ends, and where its danger or warning starts. Leave a box empty for none." }
                     Repeater {
                         model: panel.page === "editcar" ? panel.carRows : []
@@ -1376,7 +1384,19 @@ Window {
                         id: inkStage
                         x: -30000; y: 0
                         readonly property var src: win.selId !== "" ? win.shapeById(win.selId) : null
-                        readonly property bool wanted: src !== null && src.bare === true && ["zcar", "carplay", "camera", "shape"].indexOf(src.type) < 0
+                        readonly property bool pieces: src !== null && inspector.curTab === "layout" && (inspector.textParts || inspector.hasParts || ["volume", "lamps", "controls"].indexOf(src.type) >= 0 || inspector.kit)
+                        readonly property bool drawnBox: src !== null && src.bare === true && ["zcar", "carplay", "camera", "shape"].indexOf(src.type) < 0
+                        readonly property bool wanted: drawnBox || pieces
+                        onPiecesChanged: partsRead.restart()
+                        // where the item's pieces are, for Move the parts: read from this copy once it has laid itself out
+                        function readParts() {
+                            var h = inkLoader.item, c = pieces && h ? h.content : null
+                            if (!c || !c.partRects || h.width < 4) { inspector.liveParts = []; if (!c) { inspector.liveBox = null; return } }
+                            inspector.liveBox = [c.parent.x / h.width, c.parent.y / h.height, c.parent.width / h.width, c.parent.height / h.height]
+                            if (c.partRects) { var p = c.partRects(); if (JSON.stringify(p) !== JSON.stringify(inspector.liveParts)) inspector.liveParts = p }
+                        }
+                        Timer { id: partsRead; interval: 30; onTriggered: { inkStage.readParts(); partsAgain.restart() } }
+                        Timer { id: partsAgain; interval: 220; onTriggered: inkStage.readParts() }      // texts settle a moment later
                         // only the look and the size matter: moving the item changes nothing here
                         readonly property string key: src ? JSON.stringify([src.id, Math.round(src.w * 1000), Math.round(src.h * 1000), src.type, src.style,
                                                                             src.cluster, src.txt, src.lim, src.shape, src.bare]) : ""
@@ -1388,7 +1408,7 @@ Window {
                                 width = Math.max(8, src.w * overlay.sw / Math.max(0.01, overlay.k))
                                 height = Math.max(8, src.h * overlay.sh / Math.max(0.01, overlay.k))
                             }
-                            inkTimer.restart()
+                            inkTimer.restart(); partsRead.restart()
                         }
                         width: 8; height: 8
                         Loader {
@@ -1404,7 +1424,7 @@ Window {
                         onTriggered: {
                             var id = win.selId
                             if (id === "" || inkStage.grabbing) return
-                            if (!inkStage.wanted || inkLoader.item === null) {
+                            if (!inkStage.drawnBox || inkLoader.item === null) {
                                 if (overlay.inks[id] === undefined) return
                                 var m0 = M.copy(overlay.inks); delete m0[id]; overlay.inks = m0
                                 return
@@ -1693,13 +1713,13 @@ Window {
                         id: partsLayer
                         anchors.fill: parent
                         z: 50
-                        readonly property bool on: inspector.partsOnScreen && win.selId !== "" && inspector.item !== null && inspector.item.type === "music"
+                        readonly property bool on: inspector.partsOnScreen && win.selId !== "" && inspector.item !== null && inspector.hasParts
                         visible: on
                         onOnChanged: if (on) Qt.callLater(function () { partsMa.forceActiveFocus() })
                         readonly property var o: on ? inspector.item : null
                         readonly property var box: on ? overlay.rectOf(win.selId) : null
                         readonly property var lean: on ? Tilt.angles(o) : [0, 0]
-                        readonly property var keys: on ? PL.shown(o.cluster || ({})) : []
+                        readonly property var keys: on ? inspector.partKeys : []
                         property var held: null                // the part's box while it is dragged: { p, r }
                         property var guides: []
                         function rect(p) { return held && held.p === p ? held.r : inspector.partRect(p) }
@@ -1707,8 +1727,8 @@ Window {
                         function toPx(fx, fy) {
                             var W = overlay.sw / overlay.sh, bw = box.w * W, bh = box.h, m = Math.min(bw, bh), R = Math.PI / 180
                             var pad = o.bare === true ? 0.01 : 0.04 + 0.012 * Number((o.fx || ({})).radius || 1), cs = Number((o.fx || ({})).cscale || 1)
-                            var ax = pad * m / bw, ay = pad * m / bh
-                            var kx = (ax + fx * (1 - 2 * ax) - 0.5) * cs * 2, ky = (ay + fy * (1 - 2 * ay) - 0.5) * cs * 2
+                            var lb = inspector.liveBox || [pad * m / bw, pad * m / bh, 1 - 2 * pad * m / bw, 1 - 2 * pad * m / bh]        // what the item draws in
+                            var kx = (lb[0] + fx * lb[2] - 0.5) * cs * 2, ky = (lb[1] + fy * lb[3] - 0.5) * cs * 2
                             var q = TiltFit.at((box.x + box.w / 2) * W, box.y + box.h / 2, bw, bh, Number((o.fx || ({})).rot || 0) * R, lean[0] * R, lean[1] * R, kx, ky)
                             return { x: overlay.sx + q[0] * overlay.sh, y: overlay.sy + q[1] * overlay.sh }
                         }
@@ -1755,23 +1775,27 @@ Window {
                                     var best = null
                                     ;[0, 0.5, 1].forEach(function (k) { var e = near(r[i] + r[i + 2] * k, list, tol); if (e !== null && (best === null || Math.abs(e - r[i] - r[i + 2] * k) < Math.abs(best.by))) best = { by: e - r[i] - r[i + 2] * k, at: e } })
                                     if (best) { r[i] += best.by; g.push([i, best.at]) }
-                                    r[i] = Math.max(0, Math.min(1 - r[i + 2], r[i]))                  // a part stays inside the player: a leaned one would cut it off
+                                    if (!inspector.textParts) r[i] = Math.max(0, Math.min(1 - r[i + 2], r[i]))                  // a part stays inside the player: a leaned one would cut it off
                                 } else {
                                     var far = i === 0 ? d.h === 1 || d.h === 2 : d.h >= 2, a = d.r[i], b = d.r[i] + d.r[i + 2], v = (far ? b : a) + by[i]
                                     t = near(v, list, tol); if (t !== null) { v = t; g.push([i, t]) }
-                                    v = Math.max(0, Math.min(1, v))
+                                    if (!inspector.textParts) v = Math.max(0, Math.min(1, v))
                                     if (far) b = Math.max(a + 0.02, v); else a = Math.min(b - 0.02, v)
                                     r[i] = a; r[i + 2] = b - a
                                 }
                             }
-                            guides = g; held = { p: d.p, r: r }
+                            if (inspector.textParts && d.h >= 0) {          // a gauge's piece keeps its shape: as big as the longer pull, from the far corner
+                                var k = Math.max(0.1, Math.max(r[2] / d.r[2], r[3] / d.r[3])), nw = d.r[2] * k, nh = d.r[3] * k, right = d.h === 1 || d.h === 2, low = d.h >= 2
+                                r = [right ? d.r[0] : d.r[0] + d.r[2] - nw, low ? d.r[1] : d.r[1] + d.r[3] - nh, nw, nh]; g = []
+                            }
+                            guides = g; held = { p: d.p, r: r, from: d.from }
                             partsPush.start_()
                         }
                         property int mark: -1
-                        Timer { id: partsPush; interval: 60; function start_() { if (!running) start() } onTriggered: if (partsLayer.held) inspector.put({ cluster: inspector.partsWith(partsLayer.held.p, partsLayer.held.r) }) }
+                        Timer { id: partsPush; interval: 60; function start_() { if (!running) start() } onTriggered: if (partsLayer.held) inspector.put(inspector.partProps(partsLayer.held.p, partsLayer.held.r, partsLayer.held.from)) }
                         Canvas {
                             anchors.fill: parent
-                            property var key: [partsLayer.on, partsLayer.o, partsLayer.held, partsLayer.guides, inspector.partSel, partsMa.over, overlay.sw, overlay.sh, overlay.sx, overlay.sy]
+                            property var key: [partsLayer.on, partsLayer.o, partsLayer.held, partsLayer.guides, inspector.liveParts, inspector.liveBox, inspector.partSel, partsMa.over, overlay.sw, overlay.sh, overlay.sx, overlay.sy]
                             onKeyChanged: requestPaint()
                             onPaint: {
                                 var g = getContext("2d"); g.reset()
@@ -1798,7 +1822,7 @@ Window {
                             property var d: null
                             property string over: ""
                             property int hh: -1
-                            Accessible.role: Accessible.Canvas; Accessible.name: "Parts of the music player"
+                            Accessible.role: Accessible.Canvas; Accessible.name: "Parts of the item"
                             cursorShape: d ? Qt.ClosedHandCursor : hh >= 0 ? (hh % 2 === 0 ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor) : over !== "" ? Qt.SizeAllCursor : Qt.ArrowCursor
                             onPressed: (m) => {
                                 forceActiveFocus()
@@ -1806,7 +1830,8 @@ Window {
                                 var h = partsLayer.handleAt(m.x, m.y), p = h >= 0 ? inspector.partSel : partsLayer.partAt(m.x, m.y)
                                 if (p === "") return
                                 inspector.partSel = p
-                                d = { p: p, h: h, f: partsLayer.toFrac(m.x, m.y), r: inspector.partRect(p).slice(), x: m.x, y: m.y, went: false }
+                                d = { p: p, h: h, f: partsLayer.toFrac(m.x, m.y), r: inspector.partRect(p).slice(), x: m.x, y: m.y, went: false,
+                                      from: { r: inspector.partRect(p).slice(), t: M.copy(inspector.txt()) } }
                                 partsLayer.mark = Studio.undoMark()
                             }
                             onPositionChanged: (m) => {
@@ -1818,7 +1843,7 @@ Window {
                             onCanceled: finish()
                             function finish() {
                                 partsPush.stop()
-                                if (d && d.went && partsLayer.held) { inspector.partPut(partsLayer.held.p, partsLayer.held.r); Studio.undoJoin(partsLayer.mark) }
+                                if (d && d.went && partsLayer.held) { inspector.partPut(partsLayer.held.p, partsLayer.held.r, partsLayer.held.from); Studio.undoJoin(partsLayer.mark) }
                                 d = null; partsLayer.held = null; partsLayer.guides = []
                             }
                             onWheel: (w) => { var p = mapToItem(canvasFlick, w.x, w.y); canvasArea.zoomAt(p.x, p.y, w.angleDelta.y > 0 ? 1.15 : 1 / 1.15) }
@@ -1840,7 +1865,7 @@ Window {
                             height: 22; width: partTag.implicitWidth + 14; radius: 4; color: S.accent
                             x: c ? Math.max(4, Math.min(parent.width - width - 4, Math.min(c[0].x, c[3].x))) : 0
                             y: c ? (Math.min(c[0].y, c[1].y) > 34 ? Math.min(c[0].y, c[1].y) - 30 : Math.max(c[2].y, c[3].y) + 8) : 0
-                            Text { id: partTag; anchors.centerIn: parent; color: S.bg; font.pixelSize: S.fsSmall; font.bold: true; text: PL.partName(inspector.partSel) }
+                            Text { id: partTag; anchors.centerIn: parent; color: S.bg; font.pixelSize: S.fsSmall; font.bold: true; text: inspector.partName(inspector.partSel) }
                         }
                     }
                     // ---- 3D tilt > Match lines on screen: a pin with two lines, laid over what is drawn in the picture ----

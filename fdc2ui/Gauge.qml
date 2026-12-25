@@ -93,10 +93,10 @@ WidgetBase {
     readonly property bool isBar: ["bar", "vbar", "segments"].indexOf(cfg.style || "digital") >= 0
     readonly property bool barUp: (cfg.style || "") === "vbar" || (isBar && (cfg.cluster || {}).barup === true)
     readonly property string barShape: (cfg.style || "") === "segments" ? "blocks"
-                                      : (["flat", "ramp", "blocks", "line", "slant", "hex", "tube", "chev", "therm", "tacho", "pointer", "centre", "dots"].indexOf((cfg.cluster || {}).barv || "flat") >= 0 ? ((cfg.cluster || {}).barv || "flat") : "flat")
+                                      : (["flat", "ramp", "blocks", "line", "slant", "hex", "tube", "chev", "therm", "tacho", "pointer", "centre", "dots", "fins", "pills", "fade", "rail"].indexOf((cfg.cluster || {}).barv || "flat") >= 0 ? ((cfg.cluster || {}).barv || "flat") : "flat")
     // the bar's own box (its track), in the gauge's space: lying down along the bottom, upright down the middle
     function barBox(w, h) {
-        var s = { hex: "slant", chev: "slant", tube: "flat", therm: "slant", tacho: "ramp", pointer: "ramp", centre: "flat", dots: "flat" }[barShape] || barShape
+        var s = { hex: "slant", chev: "slant", tube: "flat", therm: "slant", tacho: "ramp", pointer: "ramp", centre: "flat", dots: "flat", fins: "slant", pills: "flat", fade: "slant", rail: "flat" }[barShape] || barShape
         if (!barUp) {
             var k = s === "flat" ? 0.3 : (s === "slant" ? 0.36 : (s === "ramp" ? 0.52 : (s === "line" ? 0.34 : Math.min(0.9, 0.5 * Math.min(1.8, segW)))))
             var th = Math.min(h * k, w * k)          // S3u: in a tall box the bar keeps a bar's thickness (it became a round blob)
@@ -570,7 +570,8 @@ WidgetBase {
     readonly property string pDig: cl.digv || "plain"
     readonly property string pText: cl.textv || "plain"
     // how each gauge type is drawn: its own style drop-down in the Studio's Style tab
-    readonly property string pDialForm: ["half", "quarter", "ring", "marker"].indexOf(cl.dialf || "") >= 0 ? cl.dialf : "full"
+    readonly property string pDialForm: ["half", "quarter", "ring", "marker", "ringblocks", "ringfins", "ringfade", "ringdots"].indexOf(cl.dialf || "") >= 0 ? cl.dialf : "full"
+    readonly property bool dialRing: pDialForm.indexOf("ring") === 0
     readonly property string pWing: GS.has(cl.wingv) ? cl.wingv : "solid"
     readonly property string pArcv: GS.has(cl.arcv) ? cl.arcv : "solid"
     readonly property string pTwin: GS.has(cl.twinv) || cl.twinv === "oppose" ? cl.twinv : "solid"
@@ -658,8 +659,42 @@ WidgetBase {
     }
     // text editing (menu: Text page): show/hide value and label, size, and nudge up/down/left/right. Same for every shape.
     readonly property var tx: cfg.txt || ({})
-    readonly property bool tVal: tx.val !== false
-    readonly property bool tLab: tx.lab !== false
+    // only: this gauge is one piece of itself (Split into separate items): "body" | "value" | "label"
+    readonly property string only: cl.only || ""
+    readonly property bool tVal: tx.val !== false && (only === "" || only === "value")
+    readonly property bool tLab: tx.lab !== false && (only === "" || only === "label")
+    readonly property bool figCanvas: ["bar", "vbar", "segments", "dial", "text", "arc", "spark", "minimal", "shift"].indexOf(style) < 0 && ["seven", "tiles", "roll"].indexOf(pDig) >= 0   // figures drawn with the shape
+    readonly property real bodyS: only === "label" || (only === "value" && !figCanvas) ? 0 : tx.bs > 0 ? tx.bs : 1       // the shape's own size
+    readonly property bool hasBody: figCanvas ? false : style === "text" ? ["rule", "pill", "bracket", "box", "tag", "stripe"].indexOf(pText) >= 0 : style === "digital" || style === "" ? ["boxed", "ghost", "frame", "stripe"].indexOf(pDig) >= 0 : true
+    // its pieces and where they are, as fractions of the gauge, for the Studio
+    function partRects() {
+        var out = [], v = null, l = null
+        function grow(b, r) { return b === null ? r : [Math.min(b[0], r[0]), Math.min(b[1], r[1]), Math.max(b[2], r[2]), Math.max(b[3], r[3])] }
+        function walk(o) {
+            if (!o) return
+            if (o.offX !== undefined && o.isLabel !== undefined) {
+                if (!o.visible || ("" + o.text) === "") return
+                var pw = Math.max(o.showIcon ? o.height * 0.85 : 0, Math.min(o.width, o.paintedWidth)), ph = Math.min(o.height, Math.max(o.height * 0.5, o.paintedHeight * 0.86))
+                var x0 = o.horizontalAlignment === Text.AlignLeft ? 0 : o.horizontalAlignment === Text.AlignRight ? o.width - pw : (o.width - pw) / 2, y0 = (o.height - ph) / 2
+                var a = o.mapToItem(g, x0, y0), b = o.mapToItem(g, x0 + pw, y0 + ph)
+                var r = [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y)]
+                if (o.isLabel) l = grow(l, r); else v = grow(v, r)
+                return
+            }
+            for (var i = 0; i < o.children.length; ++i) if (o.children[i].visible) walk(o.children[i])
+        }
+        walk(textLoader.item)
+        function fr(r) { return [r[0] / width, r[1] / height, (r[2] - r[0]) / width, (r[3] - r[1]) / height] }
+        if (figCanvas && tVal) { var k = Math.min(1.1, tScale); v = [width * (0.5 - 0.42 * k) + valDx, height * (0.34 - 0.3 * k) + valDy, width * (0.5 + 0.42 * k) + valDx, height * (0.34 + 0.3 * k) + valDy] }
+        if (hasBody && bodyS > 0) {
+            var sq = style === "dial" && ["round", "arc", "twin"].indexOf(pDial) >= 0 && width > height, bw = sq ? height * Math.min(1, height > 0 ? width / height : 1) : width
+            var w2 = bw * bodyS / 2, h2 = height * bodyS / 2
+            out.push({ key: "body", label: "Gauge", r: [(width / 2 - w2 + bodyX) / width, (height / 2 - h2 + bodyY) / height, 2 * w2 / width, 2 * h2 / height] })
+        }
+        if (v) out.push({ key: "value", label: "Number", r: fr(v) })
+        if (l) out.push({ key: "label", label: style === "text" && tVal ? "Text" : "Label", r: fr(l) })
+        return out
+    }
     readonly property bool labelIcon: tx.lab === "icon" && iconNm !== ""          // label shown as a small drawn icon instead of its word
     readonly property string iconNm: ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost"].indexOf(cfg.type) >= 0 ? cfg.type : ""
     readonly property string labelOut: labelIcon ? "\u2003" : spec.label
@@ -832,7 +867,7 @@ WidgetBase {
         // S3u: the open arc draws its glow along its own lit part (an inside glow under the ring only lit the empty track)
         readonly property bool ownArc: g.style === "arc" || (g.style === "dial" && g.pDial === "arc" && g.pArt === "" && g.dialSrc === "")
         visible: g.glowOn && !g.stepShape && !ownArc      // S3u: every gauge type (digital, text and minimal showed no glow at all)
-        transform: Translate { x: g.bodyX; y: g.bodyY }
+        transform: [ Scale { origin.x: g.width / 2; origin.y: g.height / 2; xScale: g.bodyS; yScale: g.bodyS }, Translate { x: g.bodyX; y: g.bodyY } ]
         faceW: g.width; faceH: g.height
         faceShape: g.bgShape
         // S3u: on a bar the glow is a halo round the lit part (it grows with the reading), not the whole track
@@ -930,7 +965,7 @@ WidgetBase {
         z: g.lz("gauge")
         property bool textPass: false            // S3k: the drawing only; its value and label text are drawn by textLoader
         transform: [
-            Scale { origin.x: shapeLoader.width / 2; origin.y: shapeLoader.height / 2; xScale: g.mirrorX; yScale: g.mirrorY },
+            Scale { origin.x: shapeLoader.width / 2; origin.y: shapeLoader.height / 2; xScale: g.mirrorX * g.bodyS; yScale: g.mirrorY * g.bodyS },
             Translate { x: g.bodyX; y: g.bodyY }
         ]
         sourceComponent: {
@@ -952,7 +987,7 @@ WidgetBase {
                 if (g.pText === "caps") return textCapsC
                 if (g.pText === "rule") return textRuleC
                 if (g.pText === "stack") return textStackC
-                if (g.pText === "pill" || g.pText === "bracket") return textPillC
+                if (["pill", "bracket", "box", "tag", "stripe"].indexOf(g.pText) >= 0) return textPillC
                 return textC
             case "arc": return arcC
             case "spark": return sparkC
@@ -965,6 +1000,7 @@ WidgetBase {
             if (g.pDig === "seven") return digSevenC
             if (g.pDig === "tiles" || g.pDig === "roll") return digTilesC
             if (g.pDig === "hollow") return digHollowC
+            if (g.pDig === "frame" || g.pDig === "stripe") return digFrameC
             return digitalC
         }
     }
@@ -1012,7 +1048,7 @@ WidgetBase {
         id: ovl
         anchors.fill: parent
         z: g.lz("texture")
-        transform: Translate { x: g.bodyX; y: g.bodyY }
+        transform: [ Scale { origin.x: g.width / 2; origin.y: g.height / 2; xScale: g.bodyS; yScale: g.bodyS }, Translate { x: g.bodyX; y: g.bodyY } ]
         visible: g.dialOverlay && g.pTexture === "scan"       // S3g: only when there are scan lines to show
         Canvas {                          // scan lines (S3: inside the element's own outline)
             readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
@@ -1039,7 +1075,7 @@ WidgetBase {
         onColourKeyNowChanged: requestPaint()
         id: pcv1
         anchors.fill: parent
-        transform: Translate { x: g.bodyX; y: g.bodyY }   // S3g: tilts with the gauge
+        transform: [ Scale { origin.x: g.width / 2; origin.y: g.height / 2; xScale: g.bodyS; yScale: g.bodyS }, Translate { x: g.bodyX; y: g.bodyY } ]   // S3g: tilts with the gauge
         z: g.lz("pattern")
         visible: g.dialOverlay && g.pBg !== "plain"
         onPaint: {
@@ -1060,7 +1096,7 @@ WidgetBase {
         onColourKeyNowChanged: requestPaint()
         id: sheenCv
         anchors.fill: parent
-        transform: Translate { x: g.bodyX; y: g.bodyY }
+        transform: [ Scale { origin.x: g.width / 2; origin.y: g.height / 2; xScale: g.bodyS; yScale: g.bodyS }, Translate { x: g.bodyX; y: g.bodyY } ]
         z: g.lz("gauge") + 1
         visible: g.lit3d && ["bar", "vbar", "segments", "arc"].indexOf(g.style) >= 0
         readonly property var key: [g.rich, g.bgShape, g.mirrorX, g.mirrorY, width, height, visible]
@@ -1134,7 +1170,7 @@ WidgetBase {
         enabled: false
         clip: true
         visible: g.pGlass !== "off"
-        transform: Translate { x: g.bodyX; y: g.bodyY }
+        transform: [ Scale { origin.x: g.width / 2; origin.y: g.height / 2; xScale: g.bodyS; yScale: g.bodyS }, Translate { x: g.bodyX; y: g.bodyY } ]
         Canvas {                                      // glass reflection, S3: inside the element's own outline
             readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
             onColourKeyNowChanged: requestPaint()
@@ -1163,7 +1199,7 @@ WidgetBase {
         enabled: false
         clip: true
         visible: g.pVig !== "off"
-        transform: Translate { x: g.bodyX; y: g.bodyY }
+        transform: [ Scale { origin.x: g.width / 2; origin.y: g.height / 2; xScale: g.bodyS; yScale: g.bodyS }, Translate { x: g.bodyX; y: g.bodyY } ]
         EdgeShade {                                   // edge shading: soft / strong vignette, or a curved-screen look
             id: fxVig
             anchors.fill: parent
@@ -1193,7 +1229,7 @@ WidgetBase {
         enabled: false
         clip: true
         visible: g.pShim !== "off"
-        transform: Translate { x: g.bodyX; y: g.bodyY }
+        transform: [ Scale { origin.x: g.width / 2; origin.y: g.height / 2; xScale: g.bodyS; yScale: g.bodyS }, Translate { x: g.bodyX; y: g.bodyY } ]
         Item {                                        // S3: holds the sweep so it can be cut to the outline
             id: shimHost
             anchors.fill: parent
@@ -1372,7 +1408,7 @@ WidgetBase {
     Item {                                            // shift lights (rpm only)
         id: shiftLayer
         anchors.fill: parent
-        transform: Translate { x: g.bodyX; y: g.bodyY }
+        transform: [ Scale { origin.x: g.width / 2; origin.y: g.height / 2; xScale: g.bodyS; yScale: g.bodyS }, Translate { x: g.bodyX; y: g.bodyY } ]
         z: g.lz("shift")
         visible: g.pShift !== "off" && g.cfg.type === "rpm"
         Repeater {
@@ -1570,7 +1606,7 @@ WidgetBase {
                     var redF = g.spec.red >= 0 ? Math.max(0, Math.min(1, (g.spec.red - g.spec.min) / (g.maxV - g.spec.min))) : -1
                     function band(a, b, kind) { c.beginPath(); g.barPath(c, w, h, a, b, kind || "track") }
                     var dim = g.dimColor
-                    if (s === "chev" || s === "dots") return    // drawn whole by the lit canvas (GaugeStyles)
+                    if (["chev", "dots", "fins", "pills", "fade", "rail"].indexOf(s) >= 0) return    // drawn whole by the lit canvas (GaugeStyles)
                     if (s === "pointer") {                      // the normal range is a lighter band, the danger range a red one
                         band(0, 1); c.fillStyle = "" + dim; c.fill()
                         var loF = g.spec.low >= 0 ? Math.max(0, (g.spec.low - g.spec.min) / (g.maxV - g.spec.min)) : 0, hiF = redF >= 0 ? redF : 1
@@ -1646,7 +1682,7 @@ WidgetBase {
                         return gr
                     }
                     var line = { len: L, at: function (u) { var q = g.barPt(B, u, 0.5); return [q[0], q[1], B.up ? 0 : 1, B.up ? -1 : 0] } }
-                    if (s === "chev" || s === "dots") { GS.draw(c, Qt, g, line, T, s); return }
+                    if (["chev", "dots", "fins", "pills", "fade", "rail"].indexOf(s) >= 0) { GS.draw(c, Qt, g, line, T, s); return }
                     GS.peak(c, g, line, T)
                     if (s === "tacho") {
                         if (g.stale) return
@@ -1973,7 +2009,7 @@ WidgetBase {
                     id: formCv
                     anchors.fill: parent
                     opacity: g.flash
-                    visible: g.pDialForm === "ring" || g.pDialForm === "marker"
+                    visible: g.dialRing || g.pDialForm === "marker"
                     readonly property string key: [g.pDialForm, width, Math.round(g.dfrac * 1000), g.stale, "" + g.mainColor, g.swKey, g.pScale, g.numOut, g.limKey].join("|")
                     onKeyChanged: requestPaint()
                     onPaint: {
@@ -1982,9 +2018,9 @@ WidgetBase {
                         var w = width, D = Math.PI / 180, a0 = (g.dA0 - 90) * D, sp = g.dSpan * D
                         // just inside the ticks: under their inner ends, and clear of numbers that sit inside
                         var r = w * (g.numOut ? 0.27 : 0.36), lw = w * 0.035
-                        if (g.pDialForm === "ring") {
+                        if (g.dialRing) {
                             if (g.numsIn) r = w * 0.245
-                            GS.draw(c, Qt, g, GS.arcLine(w / 2, w / 2, r, a0, sp), lw, "even")
+                            GS.draw(c, Qt, g, GS.arcLine(w / 2, w / 2, r, a0, sp), lw * (g.pDialForm === "ring" ? 1 : 1.25), g.pDialForm === "ring" ? "even" : g.pDialForm.slice(4))
                         } else {
                             var a = a0 + sp * g.dfrac, ro = w * (g.numOut ? 0.33 : 0.405), h = w * 0.075, hw = w * 0.034
                             if (g.numsIn) { ro = w * 0.26 }
@@ -2349,14 +2385,17 @@ WidgetBase {
                         c.fillStyle = Qt.rgba(g.scaleMarks.r, g.scaleMarks.g, g.scaleMarks.b, 0.18); c.fillRect(0, yT, width, yB - yT)
                         if (redV >= 0) { c.fillStyle = Qt.rgba(g.redZone.r, g.redZone.g, g.redZone.b, 0.7); c.fillRect(0, yT - 1, width, Math.max(1, lw * 0.4)) }
                     }
-                    if (k === "bars" || k === "dots" || k === "mirror") {     // the last minute in slots: each shows the average of its samples
+                    if (["bars", "dots", "mirror", "heat", "stems", "fan"].indexOf(k) >= 0) {     // the last minute in slots: each shows the average of its samples
                         var slots = Math.max(8, Math.min(40, Math.floor(width / Math.max(5, height * 0.09)))), sw = width / slots
                         for (var q = 0; q < slots; ++q) {
                             var a0 = Math.floor(120 * q / slots) - (120 - n), a1 = Math.floor(120 * (q + 1) / slots) - (120 - n), sum = 0, cnt = 0
                             for (i = Math.max(0, a0); i < Math.min(n, a1); ++i) if (a[i] >= lo || lo < 0) { sum += a[i]; ++cnt }
                             if (cnt === 0) continue
                             var v = sum / cnt; c.fillStyle = colOf(v); y = yy(v)
-                            if (k === "bars") c.fillRect(q * sw + sw * 0.14, y, sw * 0.72, height - y)
+                            if (k === "heat") { c.save(); c.globalAlpha = 0.12 + 0.88 * Math.max(0, Math.min(1, (v - lo) / (hi - lo))); c.fillRect(q * sw, height * 0.18, sw + 0.6, height * 0.64); c.restore() }
+                            else if (k === "fan") { c.save(); c.globalAlpha = 0.15 + 0.85 * (q + 1) / slots; c.fillRect(q * sw + sw * 0.08, y, sw * 0.84, height - y); c.restore() }
+                            else if (k === "stems") { c.fillRect((q + 0.5) * sw - 0.75, y, 1.5, height - y); c.beginPath(); c.arc((q + 0.5) * sw, Math.max(sw * 0.3, y), Math.min(sw * 0.3, height * 0.06), 0, Math.PI * 2); c.fill() }
+                            else if (k === "bars") c.fillRect(q * sw + sw * 0.14, y, sw * 0.72, height - y)
                             else if (k === "mirror") { var hh = Math.max(1.5, (height - y) / 2); c.fillRect(q * sw + sw * 0.2, height / 2 - hh, sw * 0.6, hh * 2) }
                             else { c.beginPath(); c.arc((q + 0.5) * sw, Math.max(sw * 0.3, Math.min(height - sw * 0.3, y)), Math.min(sw * 0.34, height * 0.07), 0, Math.PI * 2); c.fill() }
                         }
@@ -2397,14 +2436,14 @@ WidgetBase {
         id: minC
         Item {
             id: mnRoot
-            readonly property real inX: g.pMin === "side" ? width * 0.08 : (g.pMin === "corner" ? width * 0.09 : 0)
+            readonly property real inX: g.pMin === "side" ? width * 0.08 : (g.pMin === "corner" ? width * 0.09 : g.pMin === "frame" ? Math.min(width, height) * 0.13 : 0)
             readonly property bool mid: g.pMin === "corner"
             FitText {
                 isLabel: true
                 visible: g.tLab
                 scale: g.tScale
                 offX: g.tDx * g.width; offY: g.tDy * g.height
-                x: mnRoot.mid ? parent.width * 0.2 : mnRoot.inX; y: mnRoot.mid ? parent.height * 0.1 : 0
+                x: mnRoot.mid ? parent.width * 0.2 : mnRoot.inX; y: mnRoot.mid ? parent.height * 0.1 : g.pMin === "frame" ? parent.height * 0.09 : 0
                 width: parent.width * 0.6; height: parent.height * (mnRoot.mid ? 0.17 : 0.22)
                 horizontalAlignment: mnRoot.mid ? Text.AlignHCenter : Text.AlignLeft
                 text: g.labelOut + "  " + g.unitText
@@ -2469,6 +2508,19 @@ WidgetBase {
                             c.strokeStyle = !g.stale && f > i / 4 + 0.001 ? now : "" + g.dimColor
                             c.beginPath(); c.moveTo(C[i][0][0], C[i][0][1]); c.lineTo(C[i][1][0], C[i][1][1]); c.lineTo(C[i][2][0], C[i][2][1]); c.stroke()
                         }
+                    } else if (k === "blocks") {
+                        var bn = Math.max(6, Math.min(24, Math.round(w / Math.max(6, h * 0.12)))), bh = h * 0.13
+                        for (var bi = 0; bi < bn; ++bi) { var bm = (bi + 0.5) / bn; c.fillStyle = !g.stale && bm <= f + 1e-6 ? "" + (g.swAlong ? g.fillAt(bm) : g.mainColor) : "" + g.dimColor; c.fillRect(w * bi / bn, h - bh, w / bn * 0.74, bh) }
+                    } else if (k === "frame") {                 // a line round the edge that grows clockwise from the bottom left
+                        t = Math.max(2, h * 0.03); var o2 = t / 2, FW = w - t, FH = h - t, tot = 2 * (FW + FH), go = tot * f, S2 = [[o2, h - o2], [o2, o2], [w - o2, o2], [w - o2, h - o2], [o2, h - o2]]
+                        c.lineWidth = t; c.lineJoin = "miter"; c.strokeStyle = "" + g.dimColor; c.strokeRect(o2, o2, FW, FH)
+                        c.strokeStyle = now; c.beginPath(); c.moveTo(S2[0][0], S2[0][1])
+                        for (var si = 1; si < 5 && go > 0; ++si) { var len = si % 2 ? FH : FW, pr = Math.min(1, go / len); c.lineTo(S2[si - 1][0] + (S2[si][0] - S2[si - 1][0]) * pr, S2[si - 1][1] + (S2[si][1] - S2[si - 1][1]) * pr); go -= len }
+                        c.stroke()
+                    } else if (k === "scale") {                 // a ruler with a pointer above it
+                        var by = h * 0.995, mh = h * 0.16
+                        for (var mi = 0; mi <= 20; ++mi) { var mu = mi / 20, big = mi % 5 === 0, red = g.spec.red >= 0 && g.spec.min + mu * (g.maxV - g.spec.min) >= g.spec.red - 1e-6; c.fillStyle = "" + (red ? g.redZone : big ? g.labelColor : g.dimColor); c.fillRect(mu * (w - 2), by - mh * (big ? 1 : 0.55), Math.max(1, big ? 2 : 1), mh * (big ? 1 : 0.55)) }
+                        if (!g.stale) { var pr2 = h * 0.05, px = Math.max(pr2, Math.min(w - pr2, f * w)); c.fillStyle = now; c.beginPath(); c.moveTo(px, by - mh * 1.05); c.lineTo(px - pr2, by - mh * 1.05 - pr2 * 1.5); c.lineTo(px + pr2, by - mh * 1.05 - pr2 * 1.5); c.closePath(); c.fill() }
                     } else if (k === "dot") {
                         var r = Math.max(3, h * 0.055), y = h - r
                         c.fillStyle = "" + g.dimColor; c.fillRect(0, y - Math.max(1, r * 0.18), w, Math.max(2, r * 0.36))
@@ -2714,8 +2766,8 @@ WidgetBase {
                         }
                         return "" + g.mainColor
                     }
-                    if (["line", "ticks", "chev", "dbl", "hexes", "outline"].indexOf(bar) >= 0) {
-                        GS.draw(c, Qt, g, { len: L, at: function (u) { var q = at(u), v = dirAt(u); return [q[0], q[1], v[0], v[1]] } }, lw * (bar === "line" ? 1.2 : 1.5), bar)
+                    if (["line", "ticks", "chev", "dbl", "hexes", "outline", "fins", "pills", "fade", "rail"].indexOf(bar) >= 0) {
+                        GS.draw(c, Qt, g, { len: L, at: function (u) { var q = at(u), v = dirAt(u); return [q[0], q[1], v[0], v[1]] } }, lw * (bar === "line" ? 1.2 : 1.5), bar, true)
                     } else {
                     if (g.lit3d && bar !== "dots") stroke(1, Qt.rgba(1, 1, 1, g.rich ? 0.22 : 0.12), lw * 1.3)      // chrome rim under the track
                     drawBar(1, "" + g.dimColor, lw)
@@ -2757,6 +2809,7 @@ WidgetBase {
                         }
                         c.restore()
                     }
+                    if (g.lit3d && bar === "dots") GS.draw(c, Qt, g, { len: L, at: function (u) { var q = at(u), v = dirAt(u); return [q[0], q[1], v[0], v[1]] } }, lw, "shade", true)
                     GS.peak(c, g, { len: L, at: function (u) { var q = at(u), v = dirAt(u); return [q[0], q[1], v[0], v[1]] } }, lw * 1.3)
                     }
                     c.fillStyle = "" + g.labelColor
@@ -3086,6 +3139,36 @@ WidgetBase {
             }
         }
     }
+    // a frame with cut corners round the number, or a stripe of the main colour beside it
+    Component {
+        id: digFrameC
+        Item {
+            id: dfRoot
+            readonly property bool stripe: g.pDig === "stripe"
+            Canvas {
+                readonly property string key: [g.gaugeColourKey, "" + g.mainColor, g.pDig, width, height].join("|")
+                onKeyChanged: requestPaint()
+                anchors.fill: parent
+                onPaint: {
+                    var c = getContext("2d"), w = width, h = height, t = Math.max(1.5, h * 0.025), k = h * 0.16, o = t / 2; c.reset()
+                    if (w < 8 || h < 8) return
+                    if (dfRoot.stripe) { c.fillStyle = "" + g.mainColor; c.fillRect(0, h * 0.06, Math.max(3, h * 0.07), h * 0.88); return }
+                    c.beginPath(); c.moveTo(k, o); c.lineTo(w - o, o); c.lineTo(w - o, h - k); c.lineTo(w - k, h - o); c.lineTo(o, h - o); c.lineTo(o, k); c.closePath()
+                    c.fillStyle = Qt.rgba(g.dimColor.r, g.dimColor.g, g.dimColor.b, 0.22); c.fill(); c.lineWidth = t; c.strokeStyle = "" + g.mainColor; c.stroke()
+                }
+            }
+            FitText {
+                visible: g.tVal; scale: g.tScale; offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: dfRoot.stripe ? parent.height * 0.2 : parent.width * 0.06; width: parent.width - x - (dfRoot.stripe ? 0 : parent.width * 0.06); y: parent.height * (dfRoot.stripe ? 0.04 : 0.09); height: parent.height * 0.56
+                horizontalAlignment: dfRoot.stripe ? Text.AlignLeft : Text.AlignHCenter; font.bold: true; text: g.valueText; color: g.valueColor; opacity: g.flash
+            }
+            FitText {
+                isLabel: true; visible: g.tLab; scale: g.tScale; offX: g.tDx * g.width; offY: g.tDy * g.height
+                x: dfRoot.stripe ? parent.height * 0.2 : parent.width * 0.06; width: parent.width - x - (dfRoot.stripe ? 0 : parent.width * 0.06); y: parent.height * 0.68; height: parent.height * 0.2
+                horizontalAlignment: dfRoot.stripe ? Text.AlignLeft : Text.AlignHCenter; text: g.labelOut + "  " + g.unitText; color: g.labelColor
+            }
+        }
+    }
     // hollow numbers: only their outline
     Component {
         id: digHollowC
@@ -3159,7 +3242,12 @@ WidgetBase {
                     var w = width, ph = tpRoot.ph, y = (height - ph) / 2, r = ph / 2, t = Math.max(1.5, ph * 0.05), o = t / 2
                     if (w < 8 || ph < 6) return
                     c.lineWidth = t; c.strokeStyle = "" + g.mainColor
-                    if (g.pText === "pill") {
+                    if (g.pText === "box") { c.fillStyle = Qt.rgba(g.dimColor.r, g.dimColor.g, g.dimColor.b, 0.35); c.fillRect(0, y, w, ph); c.fillStyle = "" + g.mainColor; c.fillRect(0, y + ph - t * 1.6, w, t * 1.6) }
+                    else if (g.pText === "stripe") { c.fillStyle = "" + g.mainColor; c.fillRect(0, y, Math.max(3, ph * 0.12), ph) }
+                    else if (g.pText === "tag") {                // pointed on the right, with a hole
+                        c.fillStyle = Qt.rgba(g.dimColor.r, g.dimColor.g, g.dimColor.b, 0.35); c.beginPath(); c.moveTo(o, y + o); c.lineTo(w - r, y + o); c.lineTo(w - o, y + r); c.lineTo(w - r, y + ph - o); c.lineTo(o, y + ph - o); c.closePath(); c.fill(); c.stroke()
+                        c.fillStyle = "" + g.mainColor; c.beginPath(); c.arc(w - r * 0.75, y + r, r * 0.14, 0, Math.PI * 2); c.fill()
+                    } else if (g.pText === "pill") {
                         c.beginPath(); c.moveTo(r, y + o); c.lineTo(w - r, y + o); c.arc(w - r, y + r, r - o, -Math.PI / 2, Math.PI / 2); c.lineTo(r, y + ph - o); c.arc(r, y + r, r - o, Math.PI / 2, Math.PI * 1.5); c.closePath()
                         c.fillStyle = Qt.rgba(g.dimColor.r, g.dimColor.g, g.dimColor.b, 0.35); c.fill(); c.stroke()
                     } else [0, 1].forEach(function (e) { var x = e ? w - o : o, d = (e ? -1 : 1) * ph * 0.22
@@ -3171,7 +3259,7 @@ WidgetBase {
                 visible: g.tVal || g.tLab
                 scale: g.tScale
                 offX: g.tDx * g.width; offY: g.tDy * g.height
-                x: tpRoot.ph * 0.4; width: parent.width - 2 * x
+                x: tpRoot.ph * 0.4; width: parent.width - 2 * x - (g.pText === "tag" ? tpRoot.ph * 0.3 : 0)
                 y: (parent.height - height) / 2; height: tpRoot.ph * 0.6
                 horizontalAlignment: Text.AlignHCenter
                 text: (g.tLab ? g.labelOut + "  " : "") + (g.tVal ? g.valueText + " " + g.unitText : "")

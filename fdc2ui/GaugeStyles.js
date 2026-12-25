@@ -7,13 +7,14 @@
 
 var names = {
     solid: "Solid", even: "Even band", blocks: "Blocks", ticks: "Fine ticks", taper: "Tapered", line: "Line and marker",
-    dots: "Dots", chev: "Chevrons", dbl: "Double line", outline: "Outlined", hexes: "Hexagons" }
-var kinds = ["even", "blocks", "ticks", "taper", "line", "dots", "chev", "dbl", "outline", "hexes"]
+    dots: "Dots", chev: "Chevrons", dbl: "Double line", outline: "Outlined", hexes: "Hexagons",
+    fins: "Fins", pills: "Capsules", fade: "Fading band", rail: "Twin rails" }
+var kinds = ["even", "blocks", "ticks", "taper", "line", "dots", "chev", "dbl", "outline", "hexes", "fins", "pills", "fade", "rail"]
 function has(k) { return kinds.indexOf(k) >= 0 }
 
 function rgba(Qt, col, a) { return Qt.rgba(col.r, col.g, col.b, a) }
 
-function draw(c, Qt, g, geom, lw, style) {
+function draw(c, Qt, g, geom, lw, style, finish) {
     var f = g.stale ? 0 : g.dfrac, L = geom.len, sg = geom.flip ? -1 : 1
     var span = g.maxV - g.spec.min, redF = g.spec.red >= 0 ? (g.spec.red - g.spec.min) / span : 2
     function pt(u, v) { var p = geom.at(Math.max(0, Math.min(1, u))); return [p[0] + p[3] * sg * v * lw, p[1] - p[2] * sg * v * lw] }   // v: across the line, + is outside
@@ -62,6 +63,33 @@ function draw(c, Qt, g, geom, lw, style) {
             c.beginPath()
             for (var k = 0; k < 6; ++k) { var a = a0 + Math.PI / 6 + k * Math.PI / 3, x = q[0] + Math.cos(a) * r, y = q[1] + Math.sin(a) * r; if (k === 0) c.moveTo(x, y); else c.lineTo(x, y) }
             c.closePath(); c.fill() }); break
+    case "fins":                                 // blades that lean the way the value runs
+        n = many(Math.round(Math.max(12, Math.min(44, L / (lw * 0.62)))), 8); glow(-0.5, 0.5)
+        each(n, function (i) {
+            var a = i / n, w = 0.5 / n, k = 0.5 / n, P = [[a, -0.5], [a + w, -0.5], [a + w + k, 0.5], [a + k, 0.5]]
+            c.beginPath()
+            for (var q = 0; q < 4; ++q) { var e = pt(P[q][0], P[q][1]); if (q === 0) c.moveTo(e[0], e[1]); else c.lineTo(e[0], e[1]) }
+            c.closePath(); c.fill() }); break
+    case "pills": {                              // round-ended pieces lying along the line
+        n = many(Math.round(Math.max(5, Math.min(16, L / (lw * 2.2)))), 3); glow(-0.35, 0.35)
+        var pw = lw * 0.62, ends = Math.min(0.42, pw / 2 / (L / n)); c.save(); c.lineCap = "round"; c.lineWidth = pw
+        each(n, function (i) {
+            var a = (i + ends + 0.05) / n, b = (i + 1 - ends - 0.05) / n, st = Math.max(1, Math.ceil((b - a) * L / 6)); c.strokeStyle = c.fillStyle; c.beginPath()
+            for (var q = 0; q <= st; ++q) { var e = pt(a + Math.max(0.0001, b - a) * q / st, 0); if (q === 0) c.moveTo(e[0], e[1]); else c.lineTo(e[0], e[1]) }
+            c.stroke() })
+        c.restore(); break }
+    case "fade": {                               // faint at the start, full at the value, with a bright edge there
+        track(-0.5, 0.5); glow(-0.5, 0.5)
+        var fn = Math.max(1, Math.ceil(f * 40))
+        c.save()
+        for (var fi = 0; fi < fn && f > 0.004; ++fi) { var fu = f * (fi + 0.5) / fn; c.globalAlpha = 0.12 + 0.88 * Math.pow(fu / f, 1.5); c.fillStyle = litCol(fu, true); band(f * fi / fn, Math.min(f, f * (fi + 1) / fn + 0.001), -0.5, 0.5) }
+        c.restore()
+        if (f > 0.004) { hw = Math.max(1.5, lw * 0.09) / L; c.fillStyle = "" + g.markEdge; band(Math.max(0, f - hw), f, -0.62, 0.62) }
+        break }
+    case "rail": {                               // two thin rails, a block between them
+        track(0.34, 0.5); track(-0.5, -0.34); glow(-0.5, 0.5); fill(f, 0.34, 0.5); fill(f, -0.5, -0.34)
+        if (!g.stale) { hw = Math.max(3, lw * 0.32) / L; c.fillStyle = litCol(f, true); band(Math.max(0, f - hw), Math.min(1, f + hw), -0.24, 0.24) }
+        break }
     case "chev":                                 // arrow heads that point the way the value runs
         n = many(Math.round(Math.max(8, Math.min(26, L / (lw * 1.0))))); glow(-0.5, 0.5)
         each(n, function (i) {
@@ -87,10 +115,18 @@ function draw(c, Qt, g, geom, lw, style) {
         c.fillStyle = "" + g.dimColor; band(0, 1, 0.5 - t, 0.5); band(0, 1, -0.5, -0.5 + t); band(0, e, -0.5, 0.5); band(1 - e, 1, -0.5, 0.5)
         if (redF <= 1) { c.fillStyle = rgba(Qt, g.redZone, 0.35); band(Math.max(0, redF), 1 - 2 * e, -0.5 + 2 * t, 0.5 - 2 * t) }
         glow(-0.4, 0.4); if (f > 3 * e) fill(Math.min(f, 1 - 2 * e), -0.5 + 2.2 * t, 0.5 - 2.2 * t); break }
+    case "shade": break                          // only the finish, over what is drawn already
     default:                                     // even: one plain band with square ends
         track(-0.5, 0.5); glow(-0.5, 0.5); fill(f, -0.5, 0.5)
     }
     marks(c, Qt, g, geom, lw)
+    if (finish && g.lit3d) {                     // the surface finish: light along one side, shade along the other, only on what is drawn
+        c.save(); c.globalCompositeOperation = "source-atop"
+        c.fillStyle = Qt.rgba(1, 1, 1, g.rich ? 0.42 : 0.2); band(0, 1, 0.12, 0.38)
+        c.fillStyle = Qt.rgba(0, 0, 0, g.rich ? 0.42 : 0.24); band(0, 1, -0.75, -0.2)
+        if (g.rich) { c.fillStyle = Qt.rgba(1, 1, 1, 0.5); band(0, 1, 0.2, 0.28) }
+        c.restore()
+    }
 }
 // the extra marker (Data tab) and the held peak, on any gauge that runs along a line
 function marks(c, Qt, g, geom, lw) {
@@ -116,7 +152,8 @@ function arcLine(cx, cy, r, a0, span) {
 }
 
 // ---- seven-segment digits (race dash and clock numbers): one character in the box x, y, w, h
-var seg7 = { "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g", " ": "" }
+var seg7 = { "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g", " ": "",
+             "A": "abcefg", "B": "cdefg", "C": "adef", "D": "bcdeg", "E": "adefg", "F": "aefg", "H": "bcefg", "L": "def", "N": "ceg", "O": "abcdef", "P": "abefg", "R": "eg", "U": "bcdef" }
 function digit7(c, ch, x, y, w, h, on, off) {
     var t = Math.min(w * 0.2, h * 0.12), s = w * 0.07, m = y + h / 2, sl = 0.08       // t: how thick, sl: the slight lean
     function X(px, py) { return px + (y + h - py) * sl - h * sl / 2 }

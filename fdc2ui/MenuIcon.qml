@@ -111,6 +111,9 @@ Canvas {
         case "mpause":   c.fillRect(6.5, 4.5, 3.8, 15); c.fillRect(13.7, 4.5, 3.8, 15); break
         case "mnext":    c.beginPath(); c.moveTo(5.5, 5.5); c.lineTo(15.5, 12); c.lineTo(5.5, 18.5); c.closePath(); c.fill(); c.stroke(); c.fillRect(16.5, 5, 2.6, 14); break
         case "mprev":    c.beginPath(); c.moveTo(18.5, 5.5); c.lineTo(8.5, 12); c.lineTo(18.5, 18.5); c.closePath(); c.fill(); c.stroke(); c.fillRect(4.9, 5, 2.6, 14); break
+        case "reset":    arc(12, 12.5, 7.5, -0.9, 3.9); line([16.2, 2.6, 17, 7, 12.6, 7.9]); break
+        case "flag":     line([5, 21, 5, 3]); poly([5, 4, 19, 4, 15.5, 8.5, 19, 13, 5, 13]); break
+        case "enginel":  line([4, 9, 8, 9, 10, 6, 16, 6, 16, 9, 19, 9, 19, 12, 22, 10, 22, 18, 19, 16, 19, 19, 9, 19, 7, 16, 4, 16, 4, 9]); line([1.5, 10, 1.5, 16]); line([1.5, 13, 4, 13]); break
         case "note":     ring(7.5, 17, 2.6); ring(16.5, 15, 2.6); line([10, 17, 10, 6, 19, 4, 19, 15]); break
         case "mute":     poly([4, 9, 8, 9, 13, 5, 13, 19, 8, 15, 4, 15]); line([16, 9, 21, 15]); line([21, 9, 16, 15]); break
         case "fan":      ring(12, 12, 9); dot(12, 12, 1.6); for (i = 0; i < 3; ++i) { a = i * 2.0944 + 0.3; line([12, 12, 12 + Math.cos(a) * 7, 12 + Math.sin(a) * 7]); arc(12 + Math.cos(a) * 4, 12 + Math.sin(a) * 4, 3, a - 1.3, a + 1.3) } break

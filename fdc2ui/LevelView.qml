@@ -49,9 +49,10 @@ Item {
         x: -pad; y: -pad; width: lev.width + 2 * pad; height: lev.height + 2 * pad
         visible: lev.style !== "buttons"
         readonly property var key: [Math.round(lev.shown * lev.travel * 2), lev.off, lev.style, lev.look, lev.width, lev.height, lev.up]
-        onKeyChanged: requestPaint()
-        onVisibleChanged: requestPaint()
-        Component.onCompleted: requestPaint()
+        function again() { if (visible && width > 1 && height > 1) requestPaint() }
+        onKeyChanged: again()
+        onVisibleChanged: again()
+        Component.onCompleted: again()
         function mix(a, b, t) { return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1) }
         // the colour at a point of the scale (0..1)
         function at(p) {

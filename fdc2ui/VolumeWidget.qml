@@ -16,7 +16,13 @@ WidgetBase {
     readonly property bool android: !pretend && typeof Apps !== "undefined" && Apps.available
     property int demoVol: 60
     property bool demoMuted: false
-    readonly property int vol: pretend ? demoVol : android ? Apps.volume : Audio.volume
+    // the Studio: turned up for two seconds when "Change colour when loud" is switched, so it can be seen
+    readonly property bool loudOn: g("loud") === true
+    property bool ready_: false
+    onLoudOnChanged: if (pretend && ready_) loudShow.restart()
+    Timer { id: loudShow; interval: 2000 }
+    Timer { interval: 300; running: w.pretend; onTriggered: w.ready_ = true }
+    readonly property int vol: pretend ? (loudShow.running ? loudest : demoVol) : android ? Apps.volume : Audio.volume
     readonly property bool muted: pretend ? demoMuted : android ? Apps.volumeMuted : Audio.muted
     readonly property int loudest: Math.max(10, Number(g("max")))              // the loudest it goes: the full end of the scale
     function setVol(v) {
@@ -55,7 +61,28 @@ WidgetBase {
     readonly property real across: flat ? height : width
     // the buttons never take more than about half the length
     readonly property real bs: under ? Math.min(height * 0.24, width / Math.max(1, sum)) : Math.min(across * (round ? 0.5 : 0.82), along * (style === "buttons" ? 0.66 : flat ? 0.5 : 0.62) / Math.max(1, sum), along * (flat ? 0.16 : 0.2))
+    readonly property string only: cl.only || ""                             // one piece on its own (Split into separate items)
+    readonly property var at: cl.vl_at || ({})                                 // pieces that were moved: { piece: [x, y, w, h] }
+    function own(p) { var a = at[p]; return a && a.length === 4 ? Qt.rect(a[0] * width, a[1] * height, a[2] * width, a[3] * height) : null }
+    function shown_(p) { return only === "" || only === p }
+    function partRects() {
+        var out = [], names = { level: style === "buttons" ? "Number" : round ? "Knob" : "Bar", mute: "Mute", minus: "Quieter", plus: "Louder", num: "Number", src: "Source" }
+        function add(k, r) { if (shown_(k)) out.push({ key: k, label: names[k], r: [r.x / width, r.y / height, r.width / width, r.height / height] }) }
+        parts.forEach(function (p) {
+            var b = box(p)
+            if (p === "level" && !round && style !== "buttons" && !own(p)) {       // the bar itself, not the room round it
+                var t = Math.min(lev.up ? b.width : b.height, lev.thick * (g("marks") ? 1.6 : 1.1))
+                b = lev.up ? Qt.rect(b.x + (b.width - t) / 2, b.y, t, b.height) : Qt.rect(b.x, b.y + (b.height - t) / 2, b.width, t)
+            }
+            add(p, b)
+        })
+        if (inside && g("mute")) add("mute", Qt.rect(barKey.x, barKey.y, barKey.width, barKey.height))
+        if (inside && g("num") !== "off") add("num", Qt.rect(barNum.x, barNum.y, barNum.width, barNum.height))
+        return out
+    }
     function box(p) {
+        var o = own(p)
+        if (o) return o
         if (under) {
             var lh = Math.min(width, height - bs * 1.12), y0 = (height - lh - bs * 1.12) / 2
             if (p === "level") return Qt.rect(0, y0, width, lh)
@@ -78,6 +105,7 @@ WidgetBase {
     // ---- the level itself
     LevelView {
         id: lev
+        visible: w.shown_("level")
         readonly property rect b: w.box("level")
         x: b.x; y: b.y; width: b.width; height: b.height
         style: w.style; value: w.vol / w.loudest; off: w.muted; up: !w.flat && !w.round && w.style !== "buttons"
@@ -104,19 +132,23 @@ WidgetBase {
     // ---- in the bar: the icon (tap = mute) at the start and the number at the end
     readonly property real th: Math.min(lev.thick, lev.len * 0.3)
     VolKey {
-        visible: w.inside && w.g("mute")
+        id: barKey
+        readonly property var o: w.own("mute")
+        visible: w.inside && w.g("mute") && w.shown_("mute")
         look: "plain"; icon: w.icon; name: w.muted ? "Sound on" : "Mute"
-        width: w.th; height: w.th
-        x: lev.x + (lev.up ? (lev.width - width) / 2 : w.th * 0.12); y: lev.y + (lev.up ? lev.height - height - w.th * 0.12 : (lev.height - height) / 2)
-        ink: lev.shown * lev.len > w.th * 0.6 ? w.on(lev.at(0)) : w.textColor
+        width: o ? o.width : w.th; height: o ? o.height : w.th
+        x: o ? o.x : lev.x + (lev.up ? (lev.width - width) / 2 : w.th * 0.12); y: o ? o.y : lev.y + (lev.up ? lev.height - height - w.th * 0.12 : (lev.height - height) / 2)
+        ink: !o && lev.shown * lev.len > w.th * 0.6 ? w.on(lev.at(0)) : w.textColor
         onPressed1: w.toggleMute()
     }
     FitText {
-        visible: w.inside && w.g("num") !== "off"
-        width: w.th * (lev.up ? 0.84 : 1.3); height: w.th * (lev.up ? 0.4 : 0.52)
-        x: lev.x + (lev.up ? (lev.width - width) / 2 : lev.width - width - w.th * 0.3); y: lev.y + (lev.up ? w.th * 0.4 : (lev.height - height) / 2)
-        horizontalAlignment: lev.up ? Text.AlignHCenter : Text.AlignRight; font.bold: true; text: w.words
-        color: lev.shown * lev.len > lev.len - w.th * 0.9 ? w.on(lev.at(lev.shown)) : w.dialText
+        id: barNum
+        readonly property var o: w.own("num")
+        visible: w.inside && w.g("num") !== "off" && w.shown_("num")
+        width: o ? o.width : w.th * (lev.up ? 0.84 : 1.3); height: o ? o.height : w.th * (lev.up ? 0.4 : 0.52)
+        x: o ? o.x : lev.x + (lev.up ? (lev.width - width) / 2 : lev.width - width - w.th * 0.3); y: o ? o.y : lev.y + (lev.up ? w.th * 0.4 : (lev.height - height) / 2)
+        horizontalAlignment: o || lev.up ? Text.AlignHCenter : Text.AlignRight; font.bold: true; text: w.words
+        color: !o && lev.shown * lev.len > lev.len - w.th * 0.9 ? w.on(lev.at(lev.shown)) : w.dialText
     }
 
     // ---- the parts beside the level
@@ -128,7 +160,7 @@ WidgetBase {
         property string part: ""
         readonly property bool has: w.parts.indexOf(part) >= 0
         readonly property rect b: has ? w.box(part) : Qt.rect(0, 0, 1, 1)
-        visible: has; x: b.x; y: b.y; width: b.width; height: b.height
+        visible: has && w.shown_(part); x: b.x; y: b.y; width: b.width; height: b.height
     }
     Placed { part: "mute"; icon: w.icon; name: w.muted ? "Sound on" : "Mute"; onPressed1: w.toggleMute() }
     Placed { part: "minus"; icon: "minus"; name: "Quieter"; repeats: true; onPressed1: w.nudge(-1) }
@@ -137,7 +169,7 @@ WidgetBase {
     FitText {
         readonly property bool has: w.parts.indexOf("num") >= 0
         readonly property rect b: has ? w.box("num") : Qt.rect(0, 0, 1, 1)
-        visible: has; x: b.x; y: b.y + (b.height - height) / 2; width: b.width; height: b.height * (w.flat || w.round ? 0.6 : 0.8)
+        visible: has && w.shown_("num"); x: b.x; y: b.y + (b.height - height) / 2; width: b.width; height: b.height * (w.flat || w.round ? 0.6 : 0.8)
         horizontalAlignment: Text.AlignHCenter; font.bold: true; text: w.words; color: w.muted ? w.dimText : w.dialText
     }
 }

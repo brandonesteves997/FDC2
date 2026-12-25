@@ -5,6 +5,7 @@
 #include "vehiclestate.h"
 
 #include <algorithm>
+#include <QTimer>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
@@ -827,6 +828,7 @@ void LayoutManager::beginBatch()
 {
     m_batchSnap = snap();
     m_batch = true;
+    QTimer::singleShot(0, this, &LayoutManager::endBatch);      // never left open: nothing would be redrawn any more
 }
 
 void LayoutManager::endBatch()
@@ -835,6 +837,13 @@ void LayoutManager::endBatch()
         return;
     m_batch = false;
     recordUndo(m_batchSnap);
+    if (!m_batchDirty)
+        return;
+    m_batchDirty = false;
+    if (m_editing)
+        touch();
+    else if (!persistActive())
+        emit changed();
 }
 
 void LayoutManager::undo()
@@ -868,6 +877,7 @@ void LayoutManager::revertToSaved()
 
 void LayoutManager::touch()
 {
+    if (m_batch) { m_batchDirty = true; return; }
     m_dirty = true;
     emit changed();
 }
@@ -1305,6 +1315,7 @@ void LayoutManager::convertToFree()
 
 bool LayoutManager::persistActive()
 {
+    if (m_batch) { m_batchDirty = true; return true; }      // saved and shown once, at the end of the batch
     if (isBuiltin()) {
         int n = 1;
         while (QFile::exists(m_dir + "/custom_" + QString::number(n) + ".json"))

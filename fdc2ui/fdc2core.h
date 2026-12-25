@@ -26,6 +26,8 @@ class BusCommands;
 class AudioState;
 class AudioSpectrum;
 class MediaState;
+class TripState;
+class LapState;
 class Projection;
 class CodeWidgets;
 class AppLauncher;
@@ -99,6 +101,8 @@ private:
     std::unique_ptr<CodeWidgets> m_code;
     std::unique_ptr<ScreenProfiles> m_profiles;
     std::unique_ptr<VehicleProfiles> m_vehicles;
+    std::unique_ptr<LapState> m_laps;           // the Lap timer part's stopwatch
+    std::unique_ptr<TripState> m_trip;          // the trip and the gear, worked out from speed and rpm
     std::unique_ptr<ThemeImporter> m_importer;
     std::unique_ptr<LoadMeter> m_load;          // how hard the screen is to draw (the menu's limit bar)
     std::unique_ptr<ObdReader> m_obd;           // OBD-II adapter (the Android app's "Car data: OBD-II")

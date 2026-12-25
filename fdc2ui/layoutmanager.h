@@ -197,7 +197,7 @@ private:
     QString m_undoId;
     QElapsedTimer m_undoClock;
     int m_histVer = 0;
-    bool m_batch = false;
+    bool m_batch = false, m_batchDirty = false;
     Snap m_batchSnap;
 
     VehicleState *m_v;

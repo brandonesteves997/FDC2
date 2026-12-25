@@ -315,6 +315,14 @@ bool VehicleProfiles::adopt(const QVariantMap &car)
     return ok;
 }
 
+QVariantMap VehicleProfiles::car() const
+{
+    if (m_followTheme && !m_themeCar.value("gauges").toMap().isEmpty())
+        return m_themeCar;
+    const QVariantMap v = get(m_current);
+    return v.isEmpty() ? get(defaultId()) : v;
+}
+
 QVariantMap VehicleProfiles::ranges() const
 {
     if (m_followTheme && !m_themeCar.value("gauges").toMap().isEmpty())
@@ -365,6 +373,14 @@ QString VehicleProfiles::saveCustom(const QVariantMap &car)
     for (const char *k : { "brand", "model", "obd", "fuel" }) {  // which car of the Studio's list, its OBD speed when chosen by hand, petrol or diesel
         const QString v = car.value(QLatin1String(k)).toString();
         if (v.isEmpty()) o.remove(QLatin1String(k)); else o[QLatin1String(k)] = v;
+    }
+    for (const char *k : { "gear_ratios", "tyre" }) {            // its gearing, for the Gear part (TripState), and its tank, for the range
+        const QString v = car.value(QLatin1String(k)).toString().trimmed();
+        if (v.isEmpty()) o.remove(QLatin1String(k)); else o[QLatin1String(k)] = v;
+    }
+    for (const char *k : { "final_drive", "tank_l" }) {
+        const double v = car.value(QLatin1String(k)).toDouble();
+        if (v > 0) o[QLatin1String(k)] = v; else o.remove(QLatin1String(k));
     }
     if (car.value("year").toInt() > 0) o["year"] = car.value("year").toInt(); else o.remove("year");
     o["note"] = QStringLiteral("Made in the FDC2 Studio");

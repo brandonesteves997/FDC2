@@ -3,6 +3,7 @@
 #include "audiospectrum.h"
 #include "coveritem.h"
 #include "mediastate.h"
+#include "tripstate.h"
 #include "visualiseritem.h"
 
 #include <QCommandLineParser>
@@ -172,6 +173,8 @@ FDC2Core::FDC2Core(const FDC2Options &opt)
     VehicleProfiles *vehicles = m_vehicles.get();
     QObject::connect(layouts, &LayoutManager::changed, vehicles, [layouts, vehicles] { vehicles->setThemeCar(layouts->activeCar()); });
     vehicles->setThemeCar(layouts->activeCar());
+    m_laps = std::make_unique<LapState>();
+    m_trip = std::make_unique<TripState>(m_vehicle.get(), vehicles, m_config->dataDir());
     AudioState *audio = m_audio.get();
     QObject::connect(m_projection.get(), &Projection::becameConnected, audio, [audio] { audio->setSource("carplay"); });
 }
@@ -370,6 +373,9 @@ void FDC2Core::publish(QQmlContext *ctx, bool editorEnabled, const QString &mode
     ctx->setContextProperty("Audio", m_audio.get());
     qmlRegisterType<CoverItem>("FDC2Vis", 1, 0, "CoverItem");               // the Music player's album cover
     ctx->setContextProperty("Music", m_music.get());
+    if (!modelsDir.isEmpty()) m_trip->setPretend(true);      // the Studio: nothing learned from a pretend drive
+    ctx->setContextProperty("Laps", m_laps.get());
+    ctx->setContextProperty("Trip", m_trip.get());
     ctx->setContextProperty("Spectrum", m_spectrum.get());   // S3v: the music visualiser's sound
     ctx->setContextProperty("Projection", m_projection.get());
     m_code = std::make_unique<CodeWidgets>(codeDir(modelsDir.isEmpty() ? m_config->dataDir() : QFileInfo(QFileInfo(modelsDir).absolutePath()).absolutePath()),

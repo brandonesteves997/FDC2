@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import "Tilt.js" as Tilt
 import "Speeds.js" as Speeds
+import "PartKit.js" as Kit
 
 // One cell of a region: draws the card and loads the right widget for cfg.type.
 // In Edit Layout mode a layer on top blocks the widget: TAP the card to choose
@@ -9,6 +10,7 @@ import "Speeds.js" as Speeds
 Item {
     id: host
     property var cfg: ({})
+    readonly property Item content: contentLoader.item          // the Studio reads where its pieces are (partRects)
     property var editor: null                  // edit controller from Main.qml
     readonly property bool editing: Layouts.editing && editor !== null
     readonly property bool isGauge: ["clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "music", "gforce", "visual", "custom", "controls", "laptimer", "gear", "dtc", "shape", "camera", "picture", "line"].indexOf(cfg.type) < 0
@@ -107,6 +109,7 @@ Item {
         var t = cfg.type, c = cfg.cluster || ({})
         if (isGauge) return [t]
         if (t === "roof") return ["top"]
+        if (Kit.styled(t, c) && t !== "music") return t === "gear" ? ["gear"] : []       // its own dashes and words say what is missing
         if (t === "obc") return ["obc"]
         if (t === "gforce" || t === "gear" || t === "dtc") return [t]
         if (t === "controls") return c.group === "roof" ? ["top"] : (c.group === "window" ? ["windows"] : [])
@@ -156,7 +159,7 @@ Item {
     readonly property real adjTs: sadj.ts !== undefined ? sadj.ts : 0
     readonly property real adjTip: sadj.tip !== undefined ? sadj.tip : 0.5
     readonly property real adjTe: sadj.te !== undefined ? sadj.te : 1
-    readonly property bool isInfo: cfg.type === "clock" || cfg.type === "obc"
+    readonly property bool isInfo: (cfg.type === "clock" || cfg.type === "obc") && !Kit.styled(cfg.type, gcl)
     // S3u: the gauges that are text in a box (digital, text, minimal, graph, a bar lying down) keep inside a card shape too:
     // their numbers used to run out over a slanted or rounded card's edges
     readonly property bool boxGauge: ["digital", "text", "minimal", "spark"].indexOf(cfg.style || "") >= 0
@@ -257,13 +260,17 @@ Item {
         id: contentLoader
         readonly property real pad: host.bare ? host.m * 0.01 : host.m * (0.04 + 0.012 * host.rad)
         anchors.fill: parent
-        anchors.leftMargin: pad + host.inset[0]
-        anchors.rightMargin: pad + host.inset[1]
-        anchors.topMargin: pad + host.inset[2]
-        anchors.bottomMargin: pad + host.inset[3]
+        // win [x, y, w, h]: this item is one piece of a bigger one (Split into separate items): the whole is laid out round it
+        readonly property var win: host.gcl.win && host.gcl.win.length === 4 ? host.gcl.win : null
+        anchors.leftMargin: win ? -win[0] / win[2] * host.width : pad + host.inset[0]
+        anchors.rightMargin: win ? -(1 - win[0] - win[2]) / win[2] * host.width : pad + host.inset[1]
+        anchors.topMargin: win ? -win[1] / win[3] * host.height : pad + host.inset[2]
+        anchors.bottomMargin: win ? -(1 - win[1] - win[3]) / win[3] * host.height : pad + host.inset[3]
         transform: Scale { origin.x: contentLoader.width / 2; origin.y: contentLoader.height / 2; xScale: host.cscale; yScale: host.cscale }
         opacity: host.noData ? 0.35 : 1
         sourceComponent: {
+            if (host.cfg.type !== "music" && Kit.styled(host.cfg.type, host.gcl))          // made of parts (PartKit.js); without a style: as before
+                return ({ clock: clockC, obc: tripC, gear: gear2C, laptimer: lap2C, dtc: faultC, camera: camera2C })[host.cfg.type]
             switch (host.cfg.type) {
             case "lamps": return lampsC
             case "roof": return roofC
@@ -427,6 +434,12 @@ Item {
     Component { id: visualC; Visualiser { anchors.fill: parent; cfg: host.cfg } }
     Component { id: customC; CustomWidget { anchors.fill: parent; cfg: host.cfg; live: host.realStage } }
     Component { id: infoC; InfoText { anchors.fill: parent; cfg: host.cfg } }
+    Component { id: clockC; ClockWidget { anchors.fill: parent; cfg: host.cfg } }
+    Component { id: tripC; TripWidget { anchors.fill: parent; cfg: host.cfg } }
+    Component { id: gear2C; GearWidget { anchors.fill: parent; cfg: host.cfg } }
+    Component { id: lap2C; LapWidget { anchors.fill: parent; cfg: host.cfg } }
+    Component { id: faultC; FaultWidget { anchors.fill: parent; cfg: host.cfg } }
+    Component { id: camera2C; CameraWidget { anchors.fill: parent; cfg: host.cfg } }
     Component { id: cameraC; CameraView { anchors.fill: parent } }
     // S3g: a Picture item: a picture the theme carries (pictures/ folder), fitted, filling or stretched to the item
     Component {
@@ -438,6 +451,8 @@ Item {
             sourceSize.width: width; sourceSize.height: height
             fillMode: pcl.fit === "fill" ? Image.PreserveAspectCrop : (pcl.fit === "stretch" ? Image.Stretch : Image.PreserveAspectFit)
             clip: pcl.fit === "fill"
+            mirror: pcl.mirror === "x" || pcl.mirror === "xy"
+            mirrorVertically: pcl.mirror === "y" || pcl.mirror === "xy"
             smooth: true; cache: false
             opacity: pcl.alpha !== undefined && pcl.alpha !== "" ? Math.max(0.05, Math.min(1, Number(pcl.alpha))) : 1
             Text {                                        // nothing chosen yet (only shows in the Studio)
@@ -464,9 +479,41 @@ Item {
                 var lw = Math.max(1, Number(lcl.lw) || 4), gl = lcl.glow || "off"
                 var x0 = Number(lcl.x0 !== undefined ? lcl.x0 : 0) * width, y0 = Number(lcl.y0 !== undefined ? lcl.y0 : 0.5) * height
                 var x1 = Number(lcl.x1 !== undefined ? lcl.x1 : 1) * width, y1 = Number(lcl.y1 !== undefined ? lcl.y1 : 0.5) * height
-                c.lineCap = lcl.cap === "round" ? "round" : "butt"
-                function seg(w, a) { c.strokeStyle = Qt.rgba(col.r, col.g, col.b, col.a * a); c.lineWidth = w
-                                     c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke() }
+                var dx = x1 - x0, dy = y1 - y0, len = Math.max(1, Math.sqrt(dx * dx + dy * dy)), ux = dx / len, uy = dy / len
+                var ln = lcl.ln || "", gapK = Number(lcl.ln_gap) || 1
+                c.lineCap = lcl.cap === "round" || ln === "dots" ? "round" : "butt"
+                // a stretch of the line, from a to b (pixels along it), o pixels to its side
+                function bit(a, b, w, al, o) { c.strokeStyle = Qt.rgba(col.r, col.g, col.b, col.a * al); c.lineWidth = w
+                                               c.beginPath(); c.moveTo(x0 + ux * a - uy * o, y0 + uy * a + ux * o)
+                                               c.lineTo(x0 + ux * b - uy * o, y0 + uy * b + ux * o); c.stroke() }
+                function every(on, off, f) { var n = Math.max(1, Math.round((len + off) / (on + off))), k = len / (n * on + (n - 1) * off)
+                                             for (var i = 0; i < n; ++i) f(i * (on + off) * k, (i * (on + off) + on) * k, n > 1 ? i / (n - 1) : 0) }
+                function seg(w, al) {
+                    var x = w - lw          // the glow is the same line drawn wider
+                    if (ln === "dash") every(lw * 4, lw * 2.5 * gapK, function (a, b) { bit(a, b, w, al, 0) })
+                    else if (ln === "blocks") every(lw * 1.4, lw * 0.6 * gapK, function (a, b) { bit(a, b, w, al, 0) })
+                    else if (ln === "dots") { var n = Math.max(1, Math.round((len - lw) / (lw * (1 + 1.2 * gapK))))
+                                              for (var i = 0; i <= n; ++i) { var t = lw / 2 + (len - lw) * i / n; bit(t, t + 0.01, w, al, 0) } }
+                    else if (ln === "double") { var o = lw * (0.35 + 0.35 * gapK); bit(0, len, lw * 0.4 + x, al, -o); bit(0, len, lw * 0.4 + x, al, o) }
+                    else if (ln === "ticks") { bit(0, len, lw * 0.35 + x, al, 0)
+                                               every(lw * 0.35, lw * 2 * gapK, function (a, b, f) { bit(a, b, lw * 2 + x, al, 0) }) }
+                    else if (ln === "fade") {
+                        var g = c.createLinearGradient(x0, y0, x1, y1)
+                        g.addColorStop(0, Qt.rgba(col.r, col.g, col.b, 0)); g.addColorStop(0.3, Qt.rgba(col.r, col.g, col.b, col.a * al))
+                        g.addColorStop(0.7, Qt.rgba(col.r, col.g, col.b, col.a * al)); g.addColorStop(1, Qt.rgba(col.r, col.g, col.b, 0))
+                        c.strokeStyle = g; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke() }
+                    else if (ln === "taper") {
+                        c.fillStyle = Qt.rgba(col.r, col.g, col.b, col.a * al)
+                        c.beginPath(); c.moveTo(x0, y0); c.lineTo((x0 + x1) / 2 - uy * w / 2, (y0 + y1) / 2 + ux * w / 2); c.lineTo(x1, y1)
+                        c.lineTo((x0 + x1) / 2 + uy * w / 2, (y0 + y1) / 2 - ux * w / 2); c.closePath(); c.fill()
+                    } else if (ln === "arrow") {
+                        var h = lw * 3.2
+                        bit(0, len - h * 0.8, w, al, 0)
+                        c.fillStyle = Qt.rgba(col.r, col.g, col.b, col.a * al)
+                        c.beginPath(); c.moveTo(x1, y1); c.lineTo(x1 - ux * h - uy * (h / 2 + x / 2), y1 - uy * h + ux * (h / 2 + x / 2))
+                        c.lineTo(x1 - ux * h + uy * (h / 2 + x / 2), y1 - uy * h - ux * (h / 2 + x / 2)); c.closePath(); c.fill()
+                    } else bit(0, len, w, al, 0)
+                }
                 if (gl !== "off") {
                     var big = gl === "strong" ? 5 : 3
                     for (var i = 4; i >= 1; --i) seg(lw * (1 + i * big / 4), (gl === "strong" ? 0.10 : 0.07) * (5 - i) / 2)

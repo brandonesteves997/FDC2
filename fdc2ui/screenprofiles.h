@@ -74,6 +74,7 @@ public:
     QString current() const { return m_current; }
     void setCurrent(const QString &id);
     QVariantMap ranges() const;                           // the current car's "gauges" block
+    QVariantMap car() const;                              // the whole of it
     Q_INVOKABLE QVariantMap get(const QString &id) const;
     Q_INVOKABLE bool has(const QString &id) const { return !get(id).isEmpty(); }
     // Saves a car the user made or changed: car = { id (empty for a new one), name, engine, redline_rpm, gauges {...} }.

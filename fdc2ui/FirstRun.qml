@@ -103,14 +103,15 @@ Item {
         property string label
         property string detail
         property string icon: ""
-        property string state_: ""               // "" = an arrow, "ok" = a tick, else a button's word
+        property string state_: ""               // "" = an arrow, "ok" = a tick, "none" = only says so, else a button's word
         property real h: Math.max(56, fr.u * 0.13)
         signal tapped()
+        readonly property bool can: state_ !== "ok" && state_ !== "none"
         Accessible.role: Accessible.Button; Accessible.name: label; Accessible.description: (state_ === "ok" ? "Done. " : "") + detail
-        Accessible.onPressAction: if (state_ !== "ok") tapped()
+        Accessible.onPressAction: if (can) tapped()
         width: parent ? parent.width : 0; height: h
         ShapeCard { anchors.fill: parent; shape: "notch"; adjSize: 0.4; strokeW: 1
-                    fill: chTap.pressed && ch.state_ !== "ok" ? Qt.rgba(1, 1, 1, 0.14) : Theme.card; stroke: ch.state_ === "ok" ? Theme.accent : Theme.outline }
+                    fill: chTap.pressed && ch.can ? Qt.rgba(1, 1, 1, 0.14) : Theme.card; stroke: ch.state_ === "ok" ? Theme.accent : Theme.outline }
         MenuIcon { id: chIcon; visible: ch.icon !== ""; x: fr.u * 0.035; anchors.verticalCenter: parent.verticalCenter
                    width: visible ? fr.u * 0.055 : 0; height: fr.u * 0.055; name: ch.icon; color: Theme.accent; lineW: 2 }
         Column {
@@ -119,11 +120,11 @@ Item {
             Text { width: parent.width; elide: Text.ElideRight; font.pixelSize: Math.max(15, fr.u * 0.036); font.bold: true; color: Theme.text; text: ch.label }
             Text { width: parent.width; elide: Text.ElideRight; font.pixelSize: Math.max(12, fr.u * 0.029); color: Theme.dimText; text: ch.detail }
         }
-        Text { visible: ch.state_ !== "" && ch.state_ !== "ok"; anchors.right: parent.right; anchors.rightMargin: fr.u * 0.035; anchors.verticalCenter: parent.verticalCenter
+        Text { visible: ch.state_ !== "" && ch.can; anchors.right: parent.right; anchors.rightMargin: fr.u * 0.035; anchors.verticalCenter: parent.verticalCenter
                font.pixelSize: Math.max(13, fr.u * 0.034); font.bold: true; color: Theme.text; text: ch.state_ }
         MenuIcon { visible: ch.state_ === "" || ch.state_ === "ok"; anchors.right: parent.right; anchors.rightMargin: fr.u * 0.04; anchors.verticalCenter: parent.verticalCenter
                    width: fr.u * 0.045; height: width; name: ch.state_ === "ok" ? "check" : "next"; color: ch.state_ === "ok" ? Theme.accent : Theme.dimText; lineW: 2.4 }
-        MouseArea { id: chTap; anchors.fill: parent; enabled: ch.state_ !== "ok"; onClicked: ch.tapped() }
+        MouseArea { id: chTap; anchors.fill: parent; enabled: ch.can; onClicked: ch.tapped() }
     }
 
     Item {
@@ -209,13 +210,14 @@ Item {
                 model: fr.step === "done" ? [["Permissions", Apps.permissions().every(function (p) { return p.ok }), "All allowed", "Some not allowed"],
                                              ["Car data", Obd.connected, "Connected", Apps.carData !== "obd" ? "CAN bus: waiting for FDC2's box"
                                                 : Apps.obdLink === "wifi" || Apps.obdDevice !== "" ? "OBD-II: connects when the car is on" : "OBD-II: no adapter yet"],
-                                             ["App window", Apps.inlineState === "ready", "Apps open inside the theme", "Not set up"]] : []
+                                             ["App window", Apps.inlineState === "ready", "Apps open inside the theme",
+                                              Apps.inlineState === "old-android" ? "Not on this device: needs Android 10 or newer" : "Not set up"]] : []
                 Choice {                         // what is missing opens its part again
                     required property var modelData
                     required property int index
                     label: modelData[0]
                     detail: modelData[1] ? modelData[2] : modelData[3]
-                    state_: modelData[1] ? "ok" : ""
+                    state_: modelData[1] ? "ok" : index === 2 && Apps.inlineState === "old-android" ? "none" : ""      // "none": nothing to set up here
                     onTapped: fr.to(["allow", "source", "app"][index])
                 }
             }

@@ -2,6 +2,7 @@
 .import "qrc:/FDC2/ZcSlots.js" as Z
 .import "qrc:/FDC2/VolDefaults.js" as VL
 .import "qrc:/FDC2/PlayerDefaults.js" as PL
+.import "qrc:/FDC2/PartKit.js" as Kit
 // FDC2 Studio item model (S2): what can be placed, which settings each item has, and the rules that keep
 // every option relevant to the item being edited. Pure functions over an item's settings
 // ({ type, style, cluster, lim, txt, shape, ... } as LayoutManager.currentShapes() returns them), so the
@@ -108,14 +109,14 @@ var parts = [
     { id: "gforce", type: "gforce", cat: "car", n: "G-force", h: "G-force circle (estimated)", kw: "widget g meter g-meter cornering" },
     { id: "visual", type: "visual", cat: "car", n: "Music visualiser", h: "Moves with the music: bars, lines, a terrain or a sphere, flat or in 3D", kw: "widget music audio sound visualiser visualizer spectrum equaliser equalizer bars wave terrain sphere" },
     { id: "clock", type: "clock", cat: "info", n: "Clock", h: "Time and date", kw: "time date" },
-    { id: "obc", type: "obc", cat: "info", n: "Trip info", h: "Range, average, consumption", kw: "trip computer obc range mpg" },
+    { id: "obc", type: "obc", cat: "info", n: "Trip info", h: "Distance, time, average, fuel used and range", kw: "trip computer obc range mpg" },
     { id: "laptimer", type: "laptimer", cat: "info", n: "Lap timer", h: "Tap start and stop, double tap resets", kw: "lap timer stopwatch track" },
-    { id: "gear", type: "gear", cat: "info", n: "Gear", h: "Gear number (estimated)", kw: "gear indicator" },
+    { id: "gear", type: "gear", cat: "info", n: "Gear", h: "The gear you are in, worked out from revs and speed", kw: "gear indicator" },
     { id: "carplay", type: "carplay", cat: "media", n: "App window", h: "Where the device's apps show: Maps, music, anything", kw: "app window apps screen phone maps carplay android auto media" },
     { id: "music", type: "music", cat: "media", n: "Music player", h: "What is playing: cover, song, scrub bar, play, pause and skip, in nine styles you can take apart",
       kw: "music player song track album cover art spotify play pause skip next previous scrub seek vinyl record cassette tape now playing media" },
     { id: "volume", type: "volume", cat: "media", n: "Volume", h: "The volume as a bar, slider, blocks, knob, ring and more, with mute and - and + if you want them", kw: "sound audio volume mute knob slider ring loud" },
-    { id: "camera", type: "camera", cat: "media", n: "Reverse camera", h: "The rear camera picture, always on", kw: "camera reverse rear parking video" },
+    { id: "camera", type: "camera", cat: "media", n: "Reverse camera", h: "The rear camera picture, in seven styles", kw: "camera reverse rear parking video" },
     // S3o: one Buttons part: any buttons (roof, windows, volume, brightness, climate, camera, Android, apps), any mix
     { id: "ctl_buttons", type: "controls", cat: "controls", n: "Buttons", h: "A tray of buttons: roof, windows, volume, climate, camera, Android, apps ... pick them in Style",
       kw: "buttons button tray controls roof window volume mute brightness climate fan ac camera android back home recent full screen apps favourites launcher",
@@ -231,6 +232,7 @@ function newItemProps(p) {
         o.style = stockLook[t][0]
         for (var k in stockLook[t][1]) o.cluster[k] = stockLook[t][1][k]
     }
+    if (Kit.has(t) && t !== "music") { o.cluster[Kit.pre(t) + "style"] = Kit.styles(t)[0].key; o.bare = true; o.shape = ""; o.clip = false }
     if (p.txt) o.txt = copy(p.txt)                     // S3k: e.g. the shift light strip starts without its numbers
     return o
 }
@@ -238,7 +240,11 @@ function newItemProps(p) {
 function defaultRect(t, aspect) {
     var z = zones(aspect), pick
     function zi(g, n) { for (var i = 0; i < z.length; ++i) if (z[i].g === g && z[i].n === n) return z[i]; return z[0] }
-    if (t === "music") { var mw = 0.38, mh = Math.min(0.9, mw * aspect / 2.6); return { x: 0.31, y: Math.max(0.02, 0.62 - mh / 2), w: mw, h: mh } }      // the shape its first style is drawn for
+    if (Kit.has(t)) {      // the shape its first style is drawn for, a sensible size
+        var ka = Kit.styles(t)[0].aspect, mw = ({ music: 0.38, clock: 0.24, obc: 0.24, gear: 0.1, laptimer: 0.28, dtc: 0.3, camera: 0.34 })[t], mh = Math.min(0.9, mw * aspect / ka)
+        mw = mh * ka / aspect
+        return { x: 0.5 - mw / 2, y: Math.max(0.02, Math.min(0.98 - mh, 0.62 - mh / 2)), w: mw, h: mh }
+    }      // the shape its first style is drawn for
     if (t === "zcar" || t === "carplay" || t === "custom") pick = zi("Centre", "Centre stage")
     else if (t === "shape" || t === "picture") pick = zi("Inner top", "Middle")
     else if (t === "line") { var lz = zi("Inner top", "Middle"); return { x: lz.x, y: lz.y + lz.h * 0.4, w: lz.w, h: Math.max(0.02, lz.h * 0.2) } }   // S3g
@@ -301,7 +307,8 @@ var lmpLists = [ { k: "signals", n: "Indicators", lamps: ["left", "hazard", "rig
                  { k: "warn", n: "Warnings", lamps: ["hand", "brake", "engine", "dsc", "dscoff"] },
                  { k: "status", n: "Status", lamps: ["sport", "cruise", "doorR", "doorL", "lock", "rev"] } ]
 function lampListOf(lamp) { for (var i = 0; i < lmpLists.length; ++i) if (lmpLists[i].lamps.indexOf(lamp) >= 0) return lmpLists[i].k; return "signals" }
-var lmpLooks = [ { k: "oem", n: "OEM", h: "Symbols, faint until lit" }, { k: "glow", n: "Glow", h: "A soft halo when lit" },
+var lmpLooks = [ { k: "oem", n: "OEM", h: "Symbols, faint until lit" }, { k: "glow", n: "Glow", h: "A soft halo when lit" }, { k: "lens", n: "Glass lens", h: "Round coloured glass" }, { k: "ring", n: "Ringed", h: "A thin ring round each" },
+                 { k: "flat", n: "Solid tile", h: "Fills with the lamp's colour" }, { k: "plate", n: "One plate", h: "A dark plate behind them all" },
                  { k: "chip", n: "Tile", h: "A tile that fills when lit" }, { k: "led", n: "LED bar", h: "A small bar under the symbol" } ]
 var lmpShows = [ { k: "always", n: "Always visible", h: "Dim when off" }, { k: "lit", n: "Only when lit", h: "Hidden until on" } ]
 var ctlGroups = [ { k: "roof", n: "Roof" }, { k: "window", n: "Windows" }, { k: "volume", n: "Volume" }, { k: "bright", n: "Brightness" }, { k: "climate", n: "Climate" },
@@ -344,6 +351,7 @@ var iconStyles = [ { k: "", n: "Line", h: "Even, rounded lines (standard)" }, { 
                    { k: "bold", n: "Bold", h: "Thick lines, easiest to see at a glance" }, { k: "sharp", n: "Sharp", h: "Square ends and corners" },
                    { k: "duo", n: "Two-tone", h: "Lines with a soft fill" } ]
 var ctlLooks = [ { k: "oem", n: "OEM iDrive", h: "Notched buttons, slider beside" }, { k: "glass", n: "Round glass", h: "Round buttons grow into a slider" },
+                 { k: "key", n: "Pressed key", h: "A real key that goes in" }, { k: "flat", n: "Flat colour", h: "A solid block, no edge" },
                  { k: "pill", n: "Flat pill", h: "Flat pills, slider beside" }, { k: "retro", n: "Retro hardware", h: "Chunky buttons grow into a fader" },
                  { k: "neon", n: "Neon outline", h: "A glowing outline in the accent colour" }, { k: "minimal", n: "Minimal", h: "Icon and text only, lit when pressed" },
                  { k: "tile", n: "Tiles", h: "Any card shape, with a bar when on" } ]
@@ -402,9 +410,12 @@ function itemName(o) {
     var cl = o.cluster || {}
     if (o.type === "controls" && cl.tray === true) return cl.at_mode === "button" ? "Apps button" : "Apps tray"     // S3v
     if (o.type === "controls" && cl.buttons && cl.buttons.length) return "Buttons"      // S3o: a tray of its own buttons
+    if (o.type === "controls" && cl.tray !== true && cl.buttons && cl.buttons.length === 1) return nameIn(ctlAllButtons(), cl.buttons[0], "One") + " button"
     if (o.type === "controls") return (cl.group === "camera" ? "Camera button" : cl.group === "android" ? "Android buttons"
                                        : ((cl.group || "roof") === "apps" ? "App buttons" : nameIn(ctlGroups, cl.group || "roof", "Roof") + " controls"))
-    if (o.type === "music" && PL.only(cl) !== "") return PL.only(cl) === "back" ? "Player background" : PL.partName(PL.only(cl))
+    if (Kit.has(o.type) && Kit.only(o.type, cl) !== "") return Kit.only(o.type, cl) === "back" ? (o.type === "music" ? "Player" : Kit.def(o.type).name) + " background" : Kit.partName(o.type, Kit.only(o.type, cl))
+    if (cl.only) { var whole = o.type === "volume" ? "Volume" : o.type === "gforce" ? "G-force" : names[o.type] || "Gauge"
+                   return whole + ({ body: isGauge(o.type) ? " gauge" : " circle", value: " number", label: " label", level: " bar", num: " number", mute: ": mute", minus: ": quieter", plus: ": louder", src: ": source" }[cl.only] || "") }
     if (o.type === "shape") return nameIn(shapeList, o.shape || "", "Shape") + " shape"
     if (o.type === "picture") return "Picture" + (cl.pic ? ": " + cl.pic : "")       // S3g
     if (o.type === "line") return "Line"
@@ -429,7 +440,7 @@ var typeList = [
     { n: "Shift lights", s: "shift", dv: "", rpm: true } ]          // S3k: RPM only: a strip of shift lights
 // S3k: the Bar's shape and whether it stands upright (older themes' upright bar and segments are the Bar too)
 function isBarStyle(o) { return ["bar", "vbar", "segments"].indexOf((o && o.style) || "") >= 0 }
-var barStyles = ["flat", "ramp", "blocks", "line", "slant", "hex", "tube", "tacho", "chev", "dots", "therm", "pointer", "centre"]
+var barStyles = ["flat", "ramp", "blocks", "line", "slant", "hex", "tube", "tacho", "chev", "dots", "therm", "pointer", "centre", "fins", "pills", "fade", "rail"]
 function barShapeOf(o) { var st = (o && o.style) || "", b = ((o && o.cluster) || {}).barv || "flat"
                          return st === "segments" ? "blocks" : (barStyles.indexOf(b) >= 0 ? b : "flat") }
 function barUp(o) { return ((o && o.style) || "") === "vbar" || (isBarStyle(o) && ((o.cluster || {}).barup === true)) }
@@ -515,20 +526,26 @@ function relevant(o, cat) {
     if (r === "dial") list.push("trail")
     if (["dial", "wing", "arc", "twin", "step", "bar", "barflat", "s_arc"].indexOf(r) >= 0) list.push("peak")       // the highest value, held: on every gauge with a scale
     if ((isDialRenderer(r) || r === "barflat" || r === "bar" || r === "s_arc") && o.type === "rpm") list.push("shift")
+    // only what changes something on this gauge: bare figures have no surface to finish or run scan lines over
+    if (cat === "depth" && ["s_digital", "s_text", "s_minimal", "s_spark"].indexOf(r) >= 0) return false
+    if (cat === "texture" && (r === "s_minimal" || (r === "s_digital" && ["boxed", "ghost", "frame", "stripe"].indexOf(cl.digv || "") < 0)
+                              || (r === "s_text" && ["rule", "pill", "bracket", "box", "tag", "stripe"].indexOf(cl.textv || "") < 0))) return false
+    if (cat === "needle" && cl.dialf === "marker") return false
     return list.indexOf(cat) >= 0
 }
 // the gauge is drawn in pieces (blocks, dots ...): their number and gap can be set. The open arc always can be.
 function inPieces(o) {
-    var c = gaugeComp(o), cl = o.cluster || {}, P = ["blocks", "ticks", "dots", "chev", "hexes"]
+    var c = gaugeComp(o), cl = o.cluster || {}, P = ["blocks", "ticks", "dots", "chev", "hexes", "fins", "pills"]
     if (c === "seg" || c === "arc") return true
-    return P.indexOf(({ wing: cl.wingv, twin: cl.twinv })[c] || "") >= 0 || (c === "step" && ["ticks", "chev", "hexes"].indexOf(cl.stepbar || "") >= 0)
+    return P.indexOf(({ wing: cl.wingv, twin: cl.twinv })[c] || "") >= 0 || (c === "step" && ["ticks", "chev", "hexes", "fins", "pills"].indexOf(cl.stepbar || "") >= 0)
 }
 // the standard choice of each part (what you get when nothing is picked)
 // S3e: the angled path's style: how its bar is built
 var stepBars = [ { key: "solid", label: "Solid", family: "" }, { key: "blocks", label: "Blocks", family: "" }, { key: "slits", label: "Slits", family: "" },
                  { key: "slant", label: "Slanted slits", family: "" }, { key: "ticks", label: "Fine ticks", family: "" }, { key: "taper", label: "Tapered", family: "" },
                  { key: "line", label: "Line and marker", family: "" }, { key: "dots", label: "Dots", family: "" }, { key: "chev", label: "Chevrons", family: "" },
-                 { key: "dbl", label: "Double line", family: "" }, { key: "outline", label: "Outlined", family: "" }, { key: "hexes", label: "Hexagons", family: "" } ]
+                 { key: "dbl", label: "Double line", family: "" }, { key: "outline", label: "Outlined", family: "" }, { key: "hexes", label: "Hexagons", family: "" },
+                 { key: "fins", label: "Fins", family: "" }, { key: "pills", label: "Capsules", family: "" }, { key: "fade", label: "Fading band", family: "" }, { key: "rail", label: "Twin rails", family: "" } ]
 var partDefault = { stepbar: "solid", dialf: "full", wingv: "solid", arcv: "solid", twinv: "solid", graphv: "line", minv: "under", dialv: "round", barv: "flat", barmarks: "none", bartrack: "filled", digv: "plain", textv: "plain",
                     gdesign: "rings", needle: "line", scale: "ticks", glow: "off", startup: "off", bg: "plain",
                     texture: "none", depth: "flat", bezel: "none", bglayer: "std", glass: "off", vignette: "off", shimmer: "off",
@@ -736,6 +753,8 @@ var cardShades = [ { k: "", n: "Off" }, { k: "soft", n: "Soft" }, { k: "strong",
 var cardSweeps = [ { k: "", n: "Off" }, { k: "soft", n: "Soft" }, { k: "bright", n: "Bright" } ]
 var glowDirs = [ { k: "", n: "Inside" }, { k: "out", n: "Outside" }, { k: "both", n: "Both" }, { k: "centre", n: "From the centre" } ]
 var alignList = [ { k: "", n: "Auto" }, { k: "left", n: "Left" }, { k: "centre", n: "Centre" }, { k: "right", n: "Right" } ]
+var lineStyles = [{ k: "", n: "Solid" }, { k: "dash", n: "Dashes" }, { k: "dots", n: "Dots" }, { k: "blocks", n: "Blocks" }, { k: "double", n: "Double" },
+                  { k: "ticks", n: "Ticks" }, { k: "taper", n: "Tapered" }, { k: "fade", n: "Faded ends" }, { k: "arrow", n: "Arrow" }]
 function isInfoType(t) { return t === "clock" || t === "obc" }
 
 // the outline of a card shape as [x, y] points in a W x H box (straight edges get a middle point too):
@@ -819,8 +838,8 @@ function gaugeComp(o) {
         if (art !== "" && d === "round") return "artDial"
         return d === "wing" ? "wing" : (d === "arc" ? "arc" : (d === "twin" ? "twin" : (d === "step" ? "step" : "dial")))
     case "vbar": case "segments":
-    case "bar": { var b = barShapeOf(o); return b === "slant" ? "barSlant" : (b === "ramp" ? "barRamp" : (b === "line" ? "barLine" : (["blocks", "tacho", "chev", "dots"].indexOf(b) >= 0 ? "seg" : (b === "pointer" ? "barLine" : "bar")))) }
-    case "text": { var t = cl.textv || "plain"; return t === "caps" ? "textCaps" : (t === "rule" ? "textRule" : "text") }
+    case "bar": { var b = barShapeOf(o); return b === "slant" ? "barSlant" : (b === "ramp" ? "barRamp" : (b === "line" ? "barLine" : (["blocks", "tacho", "chev", "dots", "fins", "pills"].indexOf(b) >= 0 ? "seg" : (b === "pointer" ? "barLine" : "bar")))) }
+    case "text": { var t = cl.textv || "plain"; return t === "caps" ? "textCaps" : (t === "rule" || t === "stripe" || t === "box" ? "textRule" : "text") }
     case "arc": return "arc"
     case "spark": return "spark"
     case "minimal": return "minimal"
@@ -829,6 +848,15 @@ function gaugeComp(o) {
     var g = cl.digv || "plain"
     return g === "boxed" ? "digBox" : (g === "ghost" ? "digGhost" : (g === "split" ? "digSplit" : "digital"))
 }
+// the same for the items made of parts, where they differ
+var kitTexts = {
+    any: { trayBg: "Background", track: "Tiles and empty parts", text: "Buttons", accent: "Main colour", needle: "Hand", dialText: "Numbers", dimText: "Small text", redZone: "Warning" },
+    clock: { dialText: "Time, hands and marks", dimText: "Date and small marks", accent: "Second hand, ring and line", trayBg: "Background and watch face", track: "Tiles and unlit ring" },
+    obc: { dialText: "Trip numbers", dimText: "Names and units", accent: "Icons and stripes", trayBg: "Background and tiles", track: "Counter drums and lines", text: "Reset button" },
+    gear: { dialText: "Gear number", dimText: "Other gears and caption", accent: "The gear you are in, revs", trayBg: "Background, gate and knob", track: "Slots, tile and empty ring", redZone: "Reverse and near the limit" },
+    laptimer: { dialText: "This lap", dimText: "Names and older laps", accent: "Best lap, ahead, start button", redZone: "Behind", needle: "Stopwatch hand", track: "Tiles, bar and stopwatch case", trayBg: "Background and stopwatch face", text: "Other buttons" },
+    dtc: { trayBg: "Background and code reader", track: "Behind each code, buttons", text: "Button words" },
+    camera: { trayBg: "Monitor frame", accent: "Rim, corner marks, front wheels", dialText: "Speed", dimText: "Heading and car" } }
 var otherTexts = {
     laptimer: { accent: "Running time", dialText: "Stopped time", dimText: "Previous times" },
     gear: { dialText: "Gear number", dimText: "Caption", redZone: "Reverse" },
@@ -921,27 +949,28 @@ function colourRoles(o, models) {
         switch (t) {
         case "gforce": keys = ["accent", "needle", "dialText", "dimText", "track", "redZone"]; break
         case "visual": keys = ["visLow", "visMid", "visHigh", "visFloor", "visFill"]; break
-        case "clock": case "obc": keys = ["text", "dimText"]; break
+        case "clock": case "obc": keys = Kit.styled(t, cl) ? Kit.colours(t, cl) : ["text", "dimText"]; break
         case "roof": keys = ["accent", "text", "dimText"]; break
         case "volume": keys = VL.colours(cl); break
         case "music": keys = PL.colours(cl); break
-        case "laptimer": keys = ["accent", "dialText", "dimText"]; break
-        case "gear": keys = ["dialText", "dimText", "redZone"]; break
-        case "dtc": keys = ["accent", "dialText", "dimText", "redZone"]; break
+        case "camera": keys = Kit.styled(t, cl) ? Kit.colours(t, cl) : []; break
+        case "laptimer": keys = Kit.styled(t, cl) ? Kit.colours(t, cl) : ["accent", "dialText", "dimText"]; break
+        case "gear": keys = Kit.styled(t, cl) ? Kit.colours(t, cl) : ["dialText", "dimText", "redZone"]; break
+        case "dtc": keys = Kit.styled(t, cl) ? Kit.colours(t, cl) : ["accent", "dialText", "dimText", "redZone"]; break
         case "controls": keys = cl.look === "retro" ? ["accent", "text", "track", "dimText"] : ["accent", "text", "track"]
                          if (cl.tray === true) keys = keys.concat(["dimText", "trayBg"]).filter(function (x, i, a) { return a.indexOf(x) === i }); break
         case "carplay": keys = ["accent", "text", "dimText"]; break
         case "custom": keys = ["accent", "needle", "dialText", "text", "dimText", "track", "redZone", "warningZone"]; break
         case "zcar": keys = zcarColourKeys(cl, models); break
         case "lamps": keys = cl.show === "lit" ? [] : ["lampOff"]; break
-        case "shape": case "camera": case "picture": case "line": keys = []; break
+        case "shape": case "picture": case "line": keys = []; break
         }
     }
     if (o.bare !== true) keys = keys.concat(["card", "cardBorder"])
     var c2 = isGauge(t) ? gaugeComp(o) : ""
     return keys.map(function (r) {
         var n = r === "card" ? "Card colour" : (r === "cardBorder" ? "Card outline"
-              : (isGauge(t) ? gaugeRoleName(r, c2) : ((otherTexts[t] || {})[r] || r)))
+              : (isGauge(t) ? gaugeRoleName(r, c2) : ((Kit.styled(t, cl) && t !== "music" ? (kitTexts[t] || {})[r] : "") || (otherTexts[t] || {})[r] || kitTexts.any[r] || r)))
         return { k: r, n: n }
     })
 }

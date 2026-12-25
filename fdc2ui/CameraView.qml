@@ -6,13 +6,23 @@ import QtQuick
 Item {
     id: cv
     readonly property real u: Math.max(1, Math.min(width, height))
-    readonly property real steer: Math.max(-1, Math.min(1, Vehicle.steer / 360))
+    property bool acting: false                    // the Studio: the wheel turned, to show the lines bend
+    readonly property real steer: acting ? 0.6 : Math.max(-1, Math.min(1, Vehicle.steer / 360))
+    property string guides: Config.cameraGuides ? "bands" : "off"     // bands | thin | dots | off
+    property bool bend: true                       // the lines follow the steering
+    property bool bumper: true
+    property bool words: true
+    property bool flip: false                      // left and right swapped, as in a mirror
+    onGuidesChanged: cnv.requestPaint()
+    onBendChanged: cnv.requestPaint()
+    onBumperChanged: cnv.requestPaint()
     property bool live: false                      // becomes true when a real video feed is attached
 
     Rectangle { anchors.fill: parent; color: "#06090C" }
     Canvas {
         id: cnv
         anchors.fill: parent
+        transform: Scale { origin.x: cnv.width / 2; xScale: cv.flip ? -1 : 1 }
         onPaint: {
             var c = getContext("2d")
             c.reset()
@@ -35,8 +45,8 @@ Item {
                     c.beginPath(); c.moveTo(cx, hz + (h - hz) * t0); c.lineTo(cx, hz + (h - hz) * t1); c.stroke()
                 }
             }
-            if (Config.cameraGuides) {
-                var st = cv.steer
+            if (cv.guides !== "off") {
+                var st = cv.bend ? cv.steer : 0
                 function pt(side, d) {                       // d: 0 at the bumper .. 1 at the horizon
                     var y = h - (h - hz) * d * 0.9
                     var half = w * 0.36 * (1 - d * 0.7)
@@ -47,7 +57,12 @@ Item {
                 c.lineCap = "round"; c.lineJoin = "round"
                 for (var b = 0; b < bands.length; ++b) {
                     c.strokeStyle = bands[b][2]
-                    c.lineWidth = Math.max(3, cv.u * 0.014) * (1 - bands[b][0] * 0.4)
+                    c.lineWidth = (cv.guides === "thin" ? Math.max(1, cv.u * 0.005) : Math.max(3, cv.u * 0.014)) * (1 - bands[b][0] * 0.4)
+                    if (cv.guides === "dots") {
+                        c.fillStyle = bands[b][2]
+                        for (var e = -1; e <= 1; e += 2) for (var j = 0; j < 5; ++j) { var q = pt(e, bands[b][0] + (bands[b][1] - bands[b][0]) * j / 5); c.beginPath(); c.arc(q[0], q[1], Math.max(1.5, cv.u * 0.012 * (1 - bands[b][0] * 0.5)), 0, 6.2832); c.fill() }
+                        continue
+                    }
                     for (var sd = -1; sd <= 1; sd += 2) {
                         c.beginPath()
                         for (var i = 0; i <= 8; ++i) {
@@ -61,7 +76,7 @@ Item {
                 }
             }
             c.fillStyle = "#05070A"                          // the car's own bumper along the bottom
-            c.fillRect(0, h - h * 0.05, w, h * 0.05)
+            if (cv.bumper) c.fillRect(0, h - h * 0.05, w, h * 0.05)
         }
         Component.onCompleted: requestPaint()
         onWidthChanged: requestPaint()
@@ -77,6 +92,7 @@ Item {
         }
     }
     FitText {
+        visible: cv.words
         x: cv.u * 0.04; y: cv.u * 0.03
         width: cv.width * 0.4; height: cv.u * 0.07
         font.bold: true
@@ -84,7 +100,7 @@ Item {
         color: "#9FB6C6"
     }
     FitText {
-        visible: !cv.live
+        visible: cv.words && !cv.live
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: cv.u * 0.07 }
         width: cv.width * 0.7; height: cv.u * 0.05
         horizontalAlignment: Text.AlignHCenter

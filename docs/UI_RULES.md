@@ -73,3 +73,7 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 48. Every drop-down jumps to a name when its first letters are typed, however it was opened.
 49. Words on a picture are always readable: a pale picture is brought down behind them, and dark text turns white there.
 50. A part with pieces inside can be taken apart: move the pieces on the canvas, put them back, or split them into items. Each is one Undo.
+51. Every part's Style tab goes in the same order: its styles as pictures, What it shows, how it looks, Background, Extras. Extras start off.
+52. A style is a starting point: it never locks a setting, and a theme made before a part had styles keeps looking the same ("Original").
+53. Figures side by side in one part come out the same size: the one that fits least sets it.
+54. A button that can change nothing on the chosen style is not shown. One that only matters in the car says so, or is acted out for two seconds.

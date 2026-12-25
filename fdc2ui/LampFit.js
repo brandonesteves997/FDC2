@@ -13,3 +13,8 @@ function fit(n, w, h, fw, fh, gap) {
     }
     return best
 }
+// all in one line: across, or down
+function straight(n, w, h, fw, fh, gap, down) {
+    var c = down ? 1 : n, r = down ? n : 1
+    return { s: Math.max(4, Math.min(w * 0.96 / (c * fw + (c - 1) * gap), h * 0.92 / (r * fh + (r - 1) * gap))), cols: c, rows: r }
+}
