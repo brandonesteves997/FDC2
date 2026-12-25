@@ -104,6 +104,8 @@ Canvas {
         case "sun":      ring(12, 12, 4); for (i = 0; i < 8; ++i) { a = i * 0.7854; line([12 + Math.cos(a) * 6.5, 12 + Math.sin(a) * 6.5, 12 + Math.cos(a) * 9.5, 12 + Math.sin(a) * 9.5]) } break
         case "moon":     ring(12, 12, 8); c.beginPath(); c.arc(12, 12, 8, 1.5708, 4.7124); c.closePath(); c.fill(); break
         case "speaker":  poly([4, 9, 8, 9, 13, 5, 13, 19, 8, 15, 4, 15]); arc(13, 12, 4, -0.9, 0.9); arc(13, 12, 8, -0.9, 0.9); break
+        case "speakerlow": poly([4, 9, 8, 9, 13, 5, 13, 19, 8, 15, 4, 15]); arc(13, 12, 4, -0.9, 0.9); break
+        case "minus":    line([4, 12, 20, 12]); break
         case "mute":     poly([4, 9, 8, 9, 13, 5, 13, 19, 8, 15, 4, 15]); line([16, 9, 21, 15]); line([21, 9, 16, 15]); break
         case "fan":      ring(12, 12, 9); dot(12, 12, 1.6); for (i = 0; i < 3; ++i) { a = i * 2.0944 + 0.3; line([12, 12, 12 + Math.cos(a) * 7, 12 + Math.sin(a) * 7]); arc(12 + Math.cos(a) * 4, 12 + Math.sin(a) * 4, 3, a - 1.3, a + 1.3) } break
         case "snow":     for (i = 0; i < 3; ++i) { a = i * 1.0472; line([12 - Math.cos(a) * 9, 12 - Math.sin(a) * 9, 12 + Math.cos(a) * 9, 12 + Math.sin(a) * 9]) } break

@@ -416,7 +416,7 @@ Item {
     Component { id: roofC; RoofPanel { anchors.fill: parent; cfg: host.cfg } }
     Component { id: carplayC; AppWindow { anchors.fill: parent; cfg: host.cfg; live: host.editor !== null } }
     Component { id: zcarC; ZCar { anchors.fill: parent; cfg: host.cfg } }
-    Component { id: volumeC; VolumeWidget { anchors.fill: parent; cfg: host.cfg } }
+    Component { id: volumeC; VolumeWidget { anchors.fill: parent; anchors.margins: host.cfg.bare === true ? 0 : Math.min(host.width, host.height) * 0.09; cfg: host.cfg } }
     Component { id: controlsC; Controls { anchors.fill: parent; cfg: host.cfg } }
     Component { id: lapC; LapTimer { anchors.fill: parent; cfg: host.cfg } }
     Component { id: gearC; GearIndicator { anchors.fill: parent; cfg: host.cfg } }

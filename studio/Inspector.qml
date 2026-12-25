@@ -9,6 +9,7 @@ import "qrc:/FDC2/Tilt.js" as Tilt
 import "TiltFit.js" as TiltFit
 import "qrc:/FDC2/Speeds.js" as Speeds
 import "qrc:/FDC2/VisDefaults.js" as VD
+import "qrc:/FDC2/VolDefaults.js" as VL
 
 // Settings panel (S2), right of the canvas.
 // With an item selected: a toolbar, a live preview, then tabs (Layout, Style, Shape, Text, Colours, Data) showing
@@ -175,7 +176,7 @@ Rectangle {
     property string tab: "layout"
     property string themeTab: "colours"
     property string openPart: ""                // Style tab: the design part whose styles are open ("" = the list)
-    readonly property bool hasStyle: gauge || type === "gforce" || type === "lamps" || type === "controls" || type === "zcar" || type === "visual" || type === "carplay" || type === "custom" || M.isInfoType(type) || type === "picture" || type === "line"   // S3g
+    readonly property bool hasStyle: gauge || type === "gforce" || type === "lamps" || type === "controls" || type === "zcar" || type === "visual" || type === "volume" || type === "carplay" || type === "custom" || M.isInfoType(type) || type === "picture" || type === "line"   // S3g
     readonly property var itemTabs: {
         if (!item) return []
         // S3v: Style first, then Move and size (every position, size, turn and tilt of the item and its parts)
@@ -369,6 +370,12 @@ Rectangle {
                            onClicked: ins.setRole(rr.modelData.k, ins.themeColour(rr.modelData.k)) }
             }
         }
+    }
+    // the Volume widget's number settings (VolDefaults.js)
+    component VolSlider: VisSlider {
+        panel: ins; width: parent.width; pre: "vl_"
+        getv: function (c, k) { return VL.get(c, k) }
+        stdv: function (c, k) { return VL.standard(c, k) }
     }
     component FxSlider: UiSlider {
         from: lo * mul; to: hi * mul; stepBy: Math.max(1, mul / Math.pow(10, dec)); std: d * mul
@@ -1157,6 +1164,66 @@ Rectangle {
                            onClicked: { var c = M.copy(ins.cl()); ["msub_side", "msub_size", "msub_gap", "msub_dist", "msub_shift"].forEach(function (k) { delete c[k] }); ins.put({ cluster: c }) } }
                 Text { width: subMenuSec.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
                        text: "The canvas shows the sub menu open while this is open. How it is laid out and how it opens: Style tab > Sub menu." }
+            }
+            // ---- the Volume widget (fdc2ui/VolumeWidget.qml, settings in VolDefaults.js) ----
+            UiSection {
+                id: volSec
+                title: "Volume style"
+                tip: H.tip("vol_style")
+                shown: ins.isTab("style") && ins.type === "volume"
+                open: true
+                readonly property var c: ins.type === "volume" ? ins.cl() : ({})
+                function g(k) { return VL.get(c, k) }
+                function has(k) { return VL.uses(c, k) }
+                function set(k, v) { var m = M.copy(ins.cl()); if (v === VL.standard(m, k)) delete m["vl_" + k]; else m["vl_" + k] = v; ins.put({ cluster: m }) }
+                function withStyle(cl, k) { var m = M.copy(cl); VL.ofStyle.forEach(function (x) { delete m["vl_" + x] }); m.vl_style = k; return m }
+                note: VL.labelOf(VL.styles, g("style"))
+                UiTiles {
+                    tip: H.tip("vol_style"); columns: 3
+                    options: !(volSec.shown && ins.baseCfg.type === "volume") ? [] : VL.styles.map(function (o) {
+                        return { k: o.key, n: o.label, cfg: ins.cfgWith({ cluster: volSec.withStyle(ins.bcl(), o.key), bare: true }) } })
+                    current: volSec.g("style")
+                    onPicked: (k) => { if (k !== current) ins.put({ cluster: volSec.withStyle(ins.cl(), k) }) }
+                }
+                UiDropdown { tip: H.tip("vol_style"); label: "Direction"; width: parent.width; visible: volSec.has("dir")
+                             options: VL.dirs.map(function (o) { return { k: o.key, n: o.label } }); current: volSec.g("dir"); onPicked: (k) => volSec.set("dir", k) }
+            }
+            UiSection {
+                title: "Look"
+                tip: H.tip("vol_look")
+                shown: ins.isTab("style") && ins.type === "volume" && volSec.g("style") !== "buttons"
+                VolSlider { key: "thick"; label: "Thickness"; lo: 0.4; hi: 1.6; st: 0.05; tip: H.tip("vol_look"); visible: volSec.has("thick"); fmt: function (v) { return Math.round(v * 100) + " %" } }
+                VolSlider { key: "segs"; label: volSec.g("style") === "knob" ? "Lights round it" : "How many pieces"; lo: 5; hi: 50; st: 1; tip: H.tip("vol_look"); visible: volSec.has("segs"); fmt: function (v) { return "" + Math.round(v) } }
+                VolSlider { key: "gap"; label: "Gap between them"; lo: 0; hi: 0.8; st: 0.05; tip: H.tip("vol_look"); visible: volSec.has("gap"); fmt: function (v) { return Math.round(v * 100) + " %" } }
+                VolSlider { key: "round"; label: "Round corners"; lo: 0; hi: 1; st: 0.05; tip: H.tip("vol_look"); visible: volSec.has("round"); fmt: function (v) { return Math.round(v * 100) + " %" } }
+                VolSlider { key: "glow"; label: "Glow"; lo: 0; hi: 1; st: 0.05; tip: H.tip("vol_look"); fmt: function (v) { return v < 0.01 ? "Off" : Math.round(v * 100) + " %" } }
+                UiDropdown { tip: H.tip("vol_look"); label: "Handle"; width: parent.width; visible: volSec.has("handle")
+                             options: VL.handles.map(function (o) { return { k: o.key, n: o.label } }); current: volSec.g("handle"); onPicked: (k) => volSec.set("handle", k) }
+                UiSwitch { tip: H.tip("vol_look"); label: "Scale marks"; checked: volSec.g("marks"); visible: volSec.has("marks"); onToggled: (on) => volSec.set("marks", on) }
+                UiSwitch { tip: H.tip("vol_look"); label: "Blend into the loud colour"; hint: checked ? "Colours tab > Warnings > Loud colour" : ""; checked: volSec.g("blend"); onToggled: (on) => volSec.set("blend", on) }
+                UiSwitch { tip: H.tip("vol_look"); label: "Change colour when loud"; hint: checked ? "Colours tab > Warnings > Loud colour" : ""; checked: volSec.g("loud"); onToggled: (on) => volSec.set("loud", on) }
+                VolSlider { key: "loudat"; label: "Loud starts at"; lo: 30; hi: 95; st: 5; tip: H.tip("vol_look"); visible: volSec.g("loud"); fmt: function (v) { return Math.round(v) + " %" } }
+            }
+            UiSection {
+                title: "Number and buttons"
+                tip: H.tip("vol_parts")
+                shown: ins.isTab("style") && ins.type === "volume"
+                UiChoice { tip: H.tip("vol_parts"); label: "Number"; options: VL.numbers.filter(function (o) { return o.key !== "off" || volSec.g("style") !== "buttons" }).map(function (o) { return { k: o.key, n: o.label } })
+                           current: volSec.g("num"); onPicked: (k) => volSec.set("num", k) }
+                UiSwitch { tip: H.tip("vol_parts"); label: "Mute"; hint: volSec.g("style") === "bar" ? "Tap the speaker in the bar" : ""; checked: volSec.g("mute"); onToggled: (on) => volSec.set("mute", on) }
+                UiSwitch { tip: H.tip("vol_parts"); label: "- and + buttons"; visible: volSec.g("style") !== "buttons"; checked: volSec.g("pm"); onToggled: (on) => volSec.set("pm", on) }
+                UiSwitch { tip: H.tip("vol_parts"); label: "Source button"; hint: "FDC2 OS only. The Android app leaves it out."; checked: volSec.g("src"); onToggled: (on) => volSec.set("src", on) }
+                UiChoice { tip: H.tip("vol_parts"); label: "Button look"; visible: volSec.g("pm") || volSec.g("src") || (volSec.g("mute") && volSec.g("style") !== "bar")
+                           options: VL.looks.map(function (o) { return { k: o.key, n: o.label } }); current: volSec.g("look"); onPicked: (k) => volSec.set("look", k) }
+            }
+            UiSection {
+                title: "How it works"
+                tip: H.tip("vol_use")
+                shown: ins.isTab("style") && ins.type === "volume"
+                UiDropdown { tip: H.tip("vol_use"); label: "Touch"; width: parent.width; visible: volSec.has("touch")
+                             options: VL.touches.map(function (o) { return { k: o.key, n: volSec.g("style") === "knob" && o.key === "drag" ? "Turn it" : o.label } }); current: volSec.g("touch"); onPicked: (k) => volSec.set("touch", k) }
+                VolSlider { key: "step"; label: "One press of - or +"; lo: 1; hi: 20; st: 1; tip: H.tip("vol_use"); visible: volSec.g("pm"); fmt: function (v) { return Math.round(v) + " %" } }
+                VolSlider { key: "max"; label: "Loudest it goes"; lo: 20; hi: 100; st: 5; tip: H.tip("vol_use"); fmt: function (v) { return Math.round(v) + " %" } }
             }
             // ---- S3v: the music visualiser (fdc2ui/Visualiser.qml, settings in VisDefaults.js) ----
             UiSection {

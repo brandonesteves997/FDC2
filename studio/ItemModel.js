@@ -1,5 +1,6 @@
 .pragma library
 .import "qrc:/FDC2/ZcSlots.js" as Z
+.import "qrc:/FDC2/VolDefaults.js" as VL
 // FDC2 Studio item model (S2): what can be placed, which settings each item has, and the rules that keep
 // every option relevant to the item being edited. Pure functions over an item's settings
 // ({ type, style, cluster, lim, txt, shape, ... } as LayoutManager.currentShapes() returns them), so the
@@ -110,7 +111,7 @@ var parts = [
     { id: "laptimer", type: "laptimer", cat: "info", n: "Lap timer", h: "Tap start and stop, double tap resets", kw: "lap timer stopwatch track" },
     { id: "gear", type: "gear", cat: "info", n: "Gear", h: "Gear number (estimated)", kw: "gear indicator" },
     { id: "carplay", type: "carplay", cat: "media", n: "App window", h: "Where the device's apps show: Maps, music, anything", kw: "app window apps screen phone maps carplay android auto media" },
-    { id: "volume", type: "volume", cat: "media", n: "Volume", h: "Volume bar with mute and source", kw: "sound audio volume" },
+    { id: "volume", type: "volume", cat: "media", n: "Volume", h: "The volume as a bar, slider, blocks, knob, ring and more, with mute and - and + if you want them", kw: "sound audio volume mute knob slider ring loud" },
     { id: "camera", type: "camera", cat: "media", n: "Reverse camera", h: "The rear camera picture, always on", kw: "camera reverse rear parking video" },
     // S3o: one Buttons part: any buttons (roof, windows, volume, brightness, climate, camera, Android, apps), any mix
     { id: "ctl_buttons", type: "controls", cat: "controls", n: "Buttons", h: "A tray of buttons: roof, windows, volume, climate, camera, Android, apps ... pick them in Style",
@@ -220,7 +221,7 @@ function newItemProps(p) {
     var t = p.type
     if (t === "shape") return { type: t, style: "", bare: false, shape: p.shape || "rect", clip: false, fade: 0, cluster: ({}), fx: { card: "gradient" } }
     if (t === "picture" || t === "line") return { type: t, style: "", bare: true, shape: "", clip: false, fade: 0, cluster: p.cluster ? copy(p.cluster) : ({}) }   // S3g
-    var bare = ["carplay", "obc", "roof", "volume", "controls", "camera"].indexOf(t) < 0
+    var bare = ["carplay", "obc", "roof", "controls", "camera"].indexOf(t) < 0
     var o = { type: t, style: p.style ? p.style : ((t === "rpm" || t === "speed") ? "dial" : "bar"), bare: bare, shape: bare || t === "camera" ? "" : (t === "carplay" ? "rect" : "slant"),
               clip: t === "carplay" || t === "camera", fade: 0, cluster: p.cluster ? copy(p.cluster) : ({}) }
     if (!p.style && stockLook[t]) {
@@ -832,7 +833,7 @@ var otherTexts = {
     clock: { text: "Time", dimText: "Date" },
     obc: { text: "Trip numbers", dimText: "Trip headings" },
     roof: { accent: "Pressed button", text: "Button names", dimText: "Status line" },
-    volume: { accent: "Volume bar", dialText: "Volume number", track: "Empty bar" },
+    volume: { accent: "Volume level", track: "Empty part", dialText: "Volume number", text: "Icons and buttons", needle: "Handle or pointer", dimText: "Scale marks", redZone: "Loud colour" },
     controls: { accent: "Active button", text: "Button names", track: "Slider track", dimText: "Fader ticks, search hint", trayBg: "Apps tray background" },
     custom: { accent: "Main colour", needle: "Needle or marker", dialText: "Numbers", text: "Text", dimText: "Small text", track: "Empty part", redZone: "Danger", warningZone: "Warning" },
     carplay: { accent: "Icons", text: "App names and heading", dimText: "Small text" },
@@ -916,7 +917,7 @@ function colourRoles(o, models) {
         case "visual": keys = ["visLow", "visMid", "visHigh", "visFloor", "visFill"]; break
         case "clock": case "obc": keys = ["text", "dimText"]; break
         case "roof": keys = ["accent", "text", "dimText"]; break
-        case "volume": keys = ["accent", "dialText", "track"]; break
+        case "volume": keys = VL.colours(cl); break
         case "laptimer": keys = ["accent", "dialText", "dimText"]; break
         case "gear": keys = ["dialText", "dimText", "redZone"]; break
         case "dtc": keys = ["accent", "dialText", "dimText", "redZone"]; break
@@ -953,7 +954,7 @@ function colourGroup(k, type) {
     case "warningZone": case "redZone": return "warn"
     case "glow": return "glow"
     case "shLow": case "shMid": case "shHigh": case "shFlash": return "shift"
-    case "accent": return "accent"
+    case "accent": return type === "volume" ? "fill" : "accent"
     case "lampOff": return "lamps"
     case "visLow": case "visMid": case "visHigh": case "visFloor": case "visFill": return "vis"
     case "trayBg": return "card"

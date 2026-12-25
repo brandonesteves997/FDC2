@@ -143,6 +143,8 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
   the next start shows the built-in Standard theme and says so. The theme stays in the Library and can be picked again.
 - **Browse:** under Import from storage, **Browse** lists the device's storage places (internal storage, SD card,
   USB). Open folders and tap any `.fdc2theme` file to import it.
+- **Volume part (themes):** the Volume part of a theme sets Android's media volume too, and follows the head unit's own
+  volume buttons within a second. Its nine styles and its settings are in FDC2 Studio. The source button is FDC2 OS only.
 - **Volume:** in the Android app the menu has a **Volume** slider instead of Sound and Phone (all the way
   down is off). Android's own sound settings are in Menu > Settings. It sets Android's own media volume, which Maps, Spotify and
   the other apps play at.
