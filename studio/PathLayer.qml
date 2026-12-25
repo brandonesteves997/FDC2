@@ -3,7 +3,6 @@ import "UiStyle.js" as S
 import "ItemModel.js" as M
 import "TiltFit.js" as TiltFit
 import "qrc:/FDC2/PathShape.js" as PS
-import "qrc:/FDC2/Tilt.js" as Tilt
 
 // The pen tool on the canvas: a gauge's own line (cluster.gp), point by point, wherever the gauge is, turned and leaned with it.
 // Editing: drag a point or a handle, click the line for a new point, Delete removes, the arrows nudge.
@@ -21,7 +20,6 @@ Item {
     onDrawingChanged: if (drawing) Qt.callLater(function () { ma.forceActiveFocus() })
     readonly property var o: on ? insp.item : null
     readonly property var box: on ? ov.rectOf(sel) : null
-    readonly property var lean: on ? Tilt.angles(o) : [0, 0]
     readonly property bool fx_: on && o.lim !== undefined && o.lim.inv === true       // the gauge is flipped: so are its points
     readonly property bool fy_: on && o.lim !== undefined && o.lim.inv2 === true
     readonly property var gp: drawing ? { pts: insp.pathDraft } : insp.gpNow
@@ -32,10 +30,10 @@ Item {
     function toPx(fx, fy) {
         if (fx_) fx = 1 - fx
         if (fy_) fy = 1 - fy
-        var W = ov.sw / ov.sh, bw = box.w * W, bh = box.h, m = Math.min(bw, bh), R = Math.PI / 180, f = o.fx || ({})
+        var W = ov.sw / ov.sh, bw = box.w * W, bh = box.h, m = Math.min(bw, bh), f = o.fx || ({})
         var pad = o.bare === true ? 0.01 : 0.04 + 0.012 * Number(f.radius || 1), cs = Number(f.cscale || 1)
         var lb = insp.liveBox || [pad * m / bw, pad * m / bh, 1 - 2 * pad * m / bw, 1 - 2 * pad * m / bh]
-        var q = TiltFit.at((box.x + box.w / 2) * W, box.y + box.h / 2, bw, bh, Number(f.rot || 0) * R, lean[0] * R, lean[1] * R, (lb[0] + fx * lb[2] - 0.5) * cs * 2, (lb[1] + fy * lb[3] - 0.5) * cs * 2)
+        var q = TiltFit.on(o, (box.x + box.w / 2) * W, box.y + box.h / 2, bw, bh, (lb[0] + fx * lb[2] - 0.5) * cs * 2, (lb[1] + fy * lb[3] - 0.5) * cs * 2)
         return { x: ov.sx + q[0] * ov.sh, y: ov.sy + q[1] * ov.sh }
     }
     function toFrac(px, py) {

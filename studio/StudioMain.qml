@@ -1386,7 +1386,7 @@ Window {
                         x: -30000; y: 0
                         readonly property var src: win.selId !== "" ? win.shapeById(win.selId) : null
                         readonly property bool pieces: src !== null && (inspector.curTab === "style" && inspector.gauge || inspector.curTab === "layout" && (inspector.textParts || inspector.hasParts || ["volume", "lamps", "controls"].indexOf(src.type) >= 0 || inspector.kit))
-                        readonly property bool drawnBox: src !== null && src.bare === true && ["zcar", "carplay", "camera", "shape"].indexOf(src.type) < 0
+                        readonly property bool drawnBox: src !== null && src.bare === true && Tilt.quad(src) === null && ["zcar", "carplay", "camera", "shape"].indexOf(src.type) < 0
                         readonly property bool wanted: drawnBox || pieces
                         onPiecesChanged: partsRead.restart()
                         // where the item's pieces are, for Move the parts: read from this copy once it has laid itself out
@@ -1400,7 +1400,7 @@ Window {
                         Timer { id: partsAgain; interval: 220; onTriggered: inkStage.readParts() }      // texts settle a moment later
                         // only the look and the size matter: moving the item changes nothing here
                         readonly property string key: src ? JSON.stringify([src.id, Math.round(src.w * 1000), Math.round(src.h * 1000), src.type, src.style,
-                                                                            src.cluster, src.txt, src.lim, src.shape, src.bare]) : ""
+                                                                            src.cluster, src.txt, src.lim, src.shape, src.bare, Tilt.quad(src) !== null]) : ""
                         property var probeCfg: ({})
                         property bool grabbing: false
                         onKeyChanged: {
@@ -1721,7 +1721,6 @@ Window {
                         onOnChanged: if (on) Qt.callLater(function () { partsMa.forceActiveFocus() })
                         readonly property var o: on ? inspector.item : null
                         readonly property var box: on ? overlay.rectOf(win.selId) : null
-                        readonly property var lean: on ? Tilt.angles(o) : [0, 0]
                         readonly property var keys: on ? inspector.partKeys : []
                         property var held: null                // the part's box while it is dragged: { p, r }
                         property var guides: []
@@ -1732,7 +1731,7 @@ Window {
                             var pad = o.bare === true ? 0.01 : 0.04 + 0.012 * Number((o.fx || ({})).radius || 1), cs = Number((o.fx || ({})).cscale || 1)
                             var lb = inspector.liveBox || [pad * m / bw, pad * m / bh, 1 - 2 * pad * m / bw, 1 - 2 * pad * m / bh]        // what the item draws in
                             var kx = (lb[0] + fx * lb[2] - 0.5) * cs * 2, ky = (lb[1] + fy * lb[3] - 0.5) * cs * 2
-                            var q = TiltFit.at((box.x + box.w / 2) * W, box.y + box.h / 2, bw, bh, Number((o.fx || ({})).rot || 0) * R, lean[0] * R, lean[1] * R, kx, ky)
+                            var q = TiltFit.on(o, (box.x + box.w / 2) * W, box.y + box.h / 2, bw, bh, kx, ky)
                             return { x: overlay.sx + q[0] * overlay.sh, y: overlay.sy + q[1] * overlay.sh }
                         }
                         function toFrac(px, py) {
@@ -1882,7 +1881,7 @@ Window {
                         readonly property var q: on ? inspector.tiltPins : null
                         readonly property var fit: inspector.tiltFit
                         // the corner across: where it was put, or where the match says it is
-                        readonly property var across: !on || !q ? [0, 0] : q.d ? q.d : (fit ? fit.d : [q.a[0] + q.b[0] - q.p[0], q.a[1] + q.b[1] - q.p[1]])
+                        readonly property var across: !on || !q ? [0, 0] : q.d ? q.d : ([q.a[0] + q.b[0] - q.p[0], q.a[1] + q.b[1] - q.p[1]])
                         function px(c) { return !c ? { x: 0, y: 0 } : { x: overlay.sx + c[0] * overlay.sh, y: overlay.sy + c[1] * overlay.sh } }
                         function where(k) { return !q ? null : k === "d" ? across : q[k] }
                         function shift(k, dx, dy) {              // canvas pixels; k "all": the whole shape
@@ -1893,7 +1892,7 @@ Window {
                             ks.forEach(function (i) { if (!n[i]) return
                                                       mx = Math.max(-0.02 - n[i][0], Math.min(W + 0.02 - n[i][0], mx)); my = Math.max(-0.02 - n[i][1], Math.min(1.02 - n[i][1], my)) })
                             ks.forEach(function (i) { if (n[i]) { n[i][0] += mx; n[i][1] += my } })
-                            inspector.tiltPins = n
+                            inspector.tiltPins = n; inspector.tiltTry()
                         }
                         MouseArea { id: tiltAll; anchors.fill: parent; acceptedButtons: Qt.AllButtons; hoverEnabled: true       // the canvas stays still
                                     property real lx: 0
@@ -1916,7 +1915,7 @@ Window {
                                     onWheel: (w) => { var p = mapToItem(canvasFlick, w.x, w.y); canvasArea.zoomAt(p.x, p.y, w.angleDelta.y > 0 ? 1.15 : 1 / 1.15) } }
                         Canvas {
                             anchors.fill: parent
-                            property var key: [tiltLayer.q, tiltLayer.fit, overlay.sw, overlay.sh, overlay.sx, overlay.sy, inspector.tiltPlace, tiltLayer.on]
+                            property var key: [tiltLayer.q, tiltLayer.fit, overlay.sw, overlay.sh, overlay.sx, overlay.sy, tiltLayer.on]
                             onKeyChanged: requestPaint()
                             onPaint: {
                                 var g = getContext("2d"); g.reset()
@@ -1934,8 +1933,7 @@ Window {
                                                                      [a[0] + (b[0] - a[0]) * (j + 0.55) / n, a[1] + (b[1] - a[1]) * (j + 0.55) / n], S.accent, 2)
                                 }
                                 if (f) {                       // the flat grid the match sees, lying on the picture
-                                    var R = Math.PI / 180
-                                    var at = function (x, y) { return TiltFit.at(f.cx, f.cy, f.w, f.h, f.rot * R, f.lr * R, f.ud * R, x, y) }
+                                    var W2 = Tilt.warp([].concat.apply([], f)), at = function (x, y) { return Tilt.warped(W2, (x + 1) / 2, (y + 1) / 2) }
                                     for (i = -1; i < 1.01; i += 0.5) { line(at(i, -1), at(i, 1), S.accentHi, 1); line(at(-1, i), at(1, i), S.accentHi, 1) }
                                 }
                                 dashes(q.a, tiltLayer.across); dashes(q.b, tiltLayer.across)

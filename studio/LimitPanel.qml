@@ -8,7 +8,7 @@ UiSection {
     id: lp
     property var insp
     readonly property var cl: insp && insp.item ? insp.cl() : ({})
-    title: "Near the red line"; tip: H.tip("nearred")
+    canBeOn: true; title: "Near the red line"; tip: H.tip("nearred")
     readonly property var keys: ["rl_edge", "rl_tint", "rl_zone", "rl_pop", "rl_chime", "rl_trail"]
     readonly property int n: keys.filter(function (k) { return cl[k] === true }).length
     readonly property bool any: n > 0

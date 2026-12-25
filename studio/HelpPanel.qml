@@ -45,7 +45,7 @@ Rectangle {
             width: list.width
             Item {                                  // group: click to open or close it
                 visible: entry.firstOfGroup
-                width: parent.width; height: S.rowH + S.sp1
+                width: parent.width; height: 40 + S.sp2
                 UiFoldRow { x: 12; width: parent.width - 24; open: hp.groupOpen(entry.modelData.g)
                             label: (function () { for (var i = 0; i < H.groups.length; ++i) if (H.groups[i].k === entry.modelData.g) return H.groups[i].n; return "" })()
                             value: "" + H.items.filter(function (i) { return i.g === entry.modelData.g }).length

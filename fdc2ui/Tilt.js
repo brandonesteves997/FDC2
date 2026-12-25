@@ -28,6 +28,42 @@ function angles(cfg) {
     return [clamp(lr), clamp(ud)]
 }
 
+// an item laid onto four corners instead (Studio: 3D tilt > Match lines on screen): fx.quad = where its top left, top right,
+// bottom right and bottom left go, each x, y in shares of its own box. It then sits exactly on them, whatever their shape;
+// the two angles are not used.
+function quad(cfg) {
+    var q = cfg && cfg.fx ? cfg.fx.quad : null
+    if (!q || q.length !== 8) return null
+    var o = []; for (var i = 0; i < 8; ++i) { var v = Number(q[i]); if (isNaN(v)) return null; o.push(v) }
+    return convex(o) ? o : null
+}
+function convex(q) {                             // four corners that go round the same way with no fold in them
+    for (var i = 0; i < 4; ++i) {
+        var a = i * 2, b = (i + 1) % 4 * 2, c = (i + 2) % 4 * 2, ux = q[b] - q[a], uy = q[b + 1] - q[a + 1], vx = q[c] - q[b], vy = q[c + 1] - q[b + 1]
+        if (ux * vy - uy * vx < 0.02 * Math.sqrt((ux * ux + uy * uy) * (vx * vx + vy * vy)) + 1e-9) return false
+    }
+    return true
+}
+// the eight numbers that take a flat unit square onto q: x' = (a x + b y + c) / (g x + h y + 1), y' = (d x + e y + f) / the same
+function warp(q) {
+    var dx1 = q[2] - q[4], dx2 = q[6] - q[4], dx3 = q[0] - q[2] + q[4] - q[6], dy1 = q[3] - q[5], dy2 = q[7] - q[5], dy3 = q[1] - q[3] + q[5] - q[7]
+    var n = dx1 * dy2 - dx2 * dy1, g = (dx3 * dy2 - dx2 * dy3) / n, h = (dx1 * dy3 - dx3 * dy1) / n
+    return [q[2] - q[0] + g * q[2], q[6] - q[0] + h * q[6], q[0], q[3] - q[1] + g * q[3], q[7] - q[1] + h * q[7], q[1], g, h]
+}
+function warped(k, x, y) { var z = k[6] * x + k[7] * y + 1; return [(k[0] * x + k[1] * y + k[2]) / z, (k[3] * x + k[4] * y + k[5]) / z] }
+function quadMatrix(Qt, w, h, q) {
+    if (!(w > 0 && h > 0)) return Qt.matrix4x4()
+    var k = warp(q)
+    return Qt.matrix4x4(k[0], k[1] * w / h, 0, k[2] * w,  k[3] * h / w, k[4], 0, k[5] * h,  0, 0, 1, 0,  k[6] / w, k[7] / h, 0, 1)
+}
+// for a sub menu round a button on four corners: the lean at the button's middle, without the far end blowing up
+function quadPlane(Qt, cx, cy, w, h, rot, q) {
+    var k = warp(q), z = (k[6] + k[7]) / 2 + 1, m = warped(k, 0.5, 0.5), r = rot * Math.PI / 180
+    var a = (k[0] - k[6] * m[0]) / z, b = (k[1] - k[7] * m[0]) / z * w / h, c = (k[3] - k[6] * m[1]) / z * h / w, d = (k[4] - k[7] * m[1]) / z
+    var to = Qt.matrix4x4(1, 0, 0, cx + (m[0] - 0.5) * w, 0, 1, 0, cy + (m[1] - 0.5) * h, 0, 0, 1, 0, 0, 0, 0, 1), from = Qt.matrix4x4(1, 0, 0, -cx, 0, 1, 0, -cy, 0, 0, 1, 0, 0, 0, 0, 1)
+    return to.times(Qt.matrix4x4(a, b, 0, 0, c, d, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)).times(Qt.matrix4x4(Math.cos(r), -Math.sin(r), 0, 0, Math.sin(r), Math.cos(r), 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)).times(from)
+}
+
 // the same lean, and the item's turn, for something bigger that belongs to it (a sub menu round its button): about the
 // point cx, cy, for a drawing up to `far` away from it. The viewer steps back for the bigger drawing, so it lies in the
 // button's own plane without the far end blowing up.

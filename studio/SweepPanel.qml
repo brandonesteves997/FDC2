@@ -10,7 +10,7 @@ UiSection {
     property var insp
     readonly property var cl: insp && insp.item ? insp.cl() : ({})
     readonly property bool on: cl.csw === true
-    title: "Colour sweep"; tip: H.tip("coloursweep"); note: on ? pts.length + " colours" : "Off"
+    canBeOn: true; title: "Colour sweep"; tip: H.tip("coloursweep"); note: on ? pts.length + " colours" : "Off"
     readonly property var parts: { var p = cl.cswparts; return p && p.length !== undefined ? p : ["fill", "needle", "num", "glow"] }
     readonly property real lo: insp && insp.item ? Number(M.limVal(insp.item, "min", insp.limUnit)) : 0
     readonly property real hi: insp && insp.item ? Math.max(lo + 0.001, Number(M.limVal(insp.item, "max", insp.limUnit))) : 1
@@ -42,7 +42,7 @@ UiSection {
     }
     Text { visible: sw.on && sw.follows !== ""; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
            text: "Here the other reading is shown as high as this one. In the car it is the real one." }
-    UiChoice { visible: sw.on && sw.follows === ""; tip: H.tip("coloursweep"); label: "How it shows"
+    UiChoice { visible: sw.on && sw.follows === ""; tip: H.tip("coloursweep"); label: "How it shows"; cfgFor: sw.insp ? sw.insp.clPic("cswmode", "whole") : null
                options: [{ k: "along", n: "Painted along the scale" }, { k: "whole", n: "Whole fill changes" }]
                current: (sw.cl.cswmode || "") === "along" ? "along" : "whole"
                onPicked: (k) => sw.insp.setCl("cswmode", k === "along" ? "along" : "") }

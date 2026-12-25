@@ -8,7 +8,7 @@ Rectangle {
     property string current: ""
     signal picked(string k)
     width: parent ? parent.width : 300
-    height: S.rowH
+    height: 40
     color: S.panel
     // S3v: each tab as wide as its name needs (a long one like "Move and size" no longer runs into its neighbours);
     // when the panel is narrow a name wraps onto two lines
@@ -22,7 +22,7 @@ Rectangle {
         Qt.callLater(function () { var it = rep.itemAt(j); if (it) it.keyItem.forceActiveFocus() })
     }
     Row {
-        anchors.fill: parent
+        anchors.fill: parent; spacing: 2
         Repeater {
             id: rep
             model: tb.tabs
@@ -32,8 +32,8 @@ Rectangle {
                 required property int index
                 property alias keyItem: tkey
                 readonly property bool on: tb.current === modelData.k
-                width: tb.width * tb.need(modelData.n) / tb.total; height: tb.height
-                color: on ? S.panel2 : (tm.containsMouse ? S.hover : "transparent")
+                width: (tb.width - 2 * (tb.tabs.length - 1)) * tb.need(modelData.n) / tb.total; height: tb.height
+                color: on ? S.accentDim : (tm.containsMouse ? S.hover : S.panel2)
                 Text { anchors.centerIn: parent; width: parent.width - 6; horizontalAlignment: Text.AlignHCenter
                        wrapMode: Text.WordWrap; maximumLineCount: 2; lineHeight: 0.9
                        text: tab.modelData.n; color: tab.on ? S.text : S.dim; font.pixelSize: S.fs }      // no bold: the names stay put when the tab changes

@@ -82,3 +82,8 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 56. What depends on a limit is tied to the car's own red line, never to a fixed number, builds up gently and never flashes faster than
     three times a second.
 57. Scale numbers never sit on each other, on their line or on the big number. The ones that do not fit are left out.
+58. Three kinds of row, never mixed up: a solid bar opens a settings group (open: blue, with its settings in a blue-edged panel), a plain
+    row with a line under it opens a smaller group inside (open: behind a guide line), a dark field with an arrow button is a pick list.
+59. An option is shown as a picture of the item itself wherever a picture can show the difference, Off included. Pointing at one shows it
+    big in the preview; only a click uses it. Words are for what a still picture cannot show.
+60. Long tabs are split by headings. An effect that is on has a green dot on its row; what is off or standard is grey.

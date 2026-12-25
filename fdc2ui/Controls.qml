@@ -755,7 +755,7 @@ WidgetBase {
     // them (msub_gap, x a button), how far out it sits (msub_dist, buttons) and how far along it slides (msub_shift)
     function msub(k, d) { var v = cl[k]; return v !== undefined && v !== "" && !isNaN(Number(v)) ? Number(v) : d }
     // a sub menu and the apps tray lie in the plane of their button: its rotation and 3D tilt are theirs too
-    readonly property var lean: { var t = Tilt.angles(cfg), r = Number((cfg.fx || {}).rot || 0); return { on: (r !== 0 || t[0] !== 0 || t[1] !== 0), rot: r, lr: t[0], ud: t[1] } }
+    readonly property var lean: { var t = Tilt.angles(cfg), r = Number((cfg.fx || {}).rot || 0); var q = Tilt.quad(cfg); return { quad: q, on: (q !== null || r !== 0 || t[0] !== 0 || t[1] !== 0), rot: r, lr: t[0], ud: t[1] } }
     // the button's box on the screen: as drawn when it is straight; as it was before it leaned when it is not (the
     // menu is laid out from that, then leaned with it)
     function buttonBox(on) {
@@ -768,7 +768,7 @@ WidgetBase {
     function leanWith(cx, cy, x0, y0, x1, y1, W, H, ox, oy) {        // ox, oy: where 0, 0 is on the screen
         if (!lean.on) return Qt.matrix4x4()
         var far = Math.max(Math.abs(x0 - cx), Math.abs(x1 - cx), Math.abs(y0 - cy), Math.abs(y1 - cy))
-        var m = Tilt.plane(Qt, cx, cy, far, lean.rot, lean.lr, lean.ud), lo = [1e9, 1e9], hi = [-1e9, -1e9]
+        var g = c.buttonBox(true), m = lean.quad ? Tilt.quadPlane(Qt, cx, cy, Math.max(1, g.w), Math.max(1, g.h), lean.rot, lean.quad) : Tilt.plane(Qt, cx, cy, far, lean.rot, lean.lr, lean.ud), lo = [1e9, 1e9], hi = [-1e9, -1e9]
         ;[[x0, y0], [x1, y0], [x1, y1], [x0, y1]].forEach(function (p) {
             var q = m.times(Qt.vector4d(p[0], p[1], 0, 1)), px = q.x / q.w, py = q.y / q.w
             lo = [Math.min(lo[0], px), Math.min(lo[1], py)]; hi = [Math.max(hi[0], px), Math.max(hi[1], py)]

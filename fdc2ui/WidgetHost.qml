@@ -34,7 +34,8 @@ Item {
     // S3v: 3D tilt for every item, around its centre: turn left/right and tilt up/down (Card tab > 3D tilt; Tilt.js).
     // Not the app window: the apps shown in it can't lean with it.
     readonly property var tiltA: cfg.type === "carplay" ? [0, 0] : Tilt.angles(cfg)
-    readonly property bool tilted: tiltA[0] !== 0 || tiltA[1] !== 0
+    readonly property var tiltQ: cfg.type === "carplay" ? null : Tilt.quad(cfg)          // laid onto four corners instead
+    readonly property bool tilted: tiltQ !== null || tiltA[0] !== 0 || tiltA[1] !== 0
     readonly property real tiltPad: Math.max(4, Math.min(width, height) * 0.06)
     // drawn flat first, then leaned, so its edges stay smooth (a clear margin round it, squeezed back to size)
     layer.enabled: tilted
@@ -44,7 +45,7 @@ Item {
     Scale { id: tiltFit; origin.x: host.width / 2; origin.y: host.height / 2
             xScale: host.width > 0 ? (host.width + 2 * host.tiltPad) / host.width : 1
             yScale: host.height > 0 ? (host.height + 2 * host.tiltPad) / host.height : 1 }
-    Matrix4x4 { id: tiltM; matrix: Tilt.matrix(Qt, host.width, host.height, host.tiltA[0], host.tiltA[1]) }
+    Matrix4x4 { id: tiltM; matrix: host.tiltQ !== null ? Tilt.quadMatrix(Qt, host.width, host.height, host.tiltQ) : Tilt.matrix(Qt, host.width, host.height, host.tiltA[0], host.tiltA[1]) }
     property real cardOp: 1
     property real cardSc: 1
     property real cardDy: 0

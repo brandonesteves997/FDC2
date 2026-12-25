@@ -19,16 +19,16 @@ UiSection {
     function pc(v) { return Math.round(v * 100) + " %" }
     // ---- line
     LnSlider { visible: ln.part === "line"; key: "w"; label: "Thickness"; lo: 0.2; hi: 5; st: 0.05; fmt: ln.pc }
-    UiChoice { visible: ln.part === "line"; tip: H.tip("pathline"); label: "Its thickness goes"; options: [{ k: "", n: "Both sides" }, { k: "out", n: "Outside" }, { k: "in", n: "Inside" }]
+    UiChoice { visible: ln.part === "line"; tip: H.tip("pathline"); label: "Its thickness goes"; cfgFor: ln.insp ? ln.insp.clPic("gp_side", "") : null; options: [{ k: "", n: "Both sides" }, { k: "out", n: "Outside" }, { k: "in", n: "Inside" }]
                current: ln.cl.gp_side || ""; onPicked: (k) => ln.insp.setCl("gp_side", k) }
-    UiChoice { visible: ln.part === "line"; tip: H.tip("pathline"); label: "Fills from"
+    UiChoice { visible: ln.part === "line"; tip: H.tip("pathline"); label: "Fills from"; cfgFor: ln.insp ? ln.insp.clPic("gp_from", "") : null
                options: [{ k: "", n: "Start" }, { k: "centre", n: "Middle" }].concat(ln.insp && ln.insp.item && Number(M.limVal(ln.insp.item, "min", ln.insp.limUnit)) < 0 ? [{ k: "zero", n: "Zero" }] : [])
                current: ln.cl.gp_from || ""; onPicked: (k) => ln.insp.setCl("gp_from", k) }
-    UiChoice { visible: ln.part === "line"; tip: H.tip("pathline"); label: "Unlit part"; options: [{ k: "", n: "Dim" }, { k: "line", n: "Outline" }, { k: "hide", n: "Hidden" }]
+    UiChoice { visible: ln.part === "line"; tip: H.tip("pathline"); label: "Unlit part"; cfgFor: ln.insp ? ln.insp.clPic("gp_track", "") : null; options: [{ k: "", n: "Dim" }, { k: "line", n: "Outline" }, { k: "hide", n: "Hidden" }]
                current: ln.cl.gp_track || ""; onPicked: (k) => ln.insp.setCl("gp_track", k) }
     UiSwitch { visible: ln.part === "line" && ln.gp.closed !== true; tip: H.tip("pathline"); label: "Ends fade away"; checked: ln.cl.gp_ends === true; onToggled: (v) => ln.insp.setCl("gp_ends", v ? true : "") }
     UiSwitch { visible: ln.part === "line"; tip: H.tip("pathline"); label: "Shade the area inside"; checked: ln.cl.gp_fill === true; onToggled: (v) => ln.insp.setCl("gp_fill", v ? true : "") }
-    UiChoice { visible: ln.part === "line"; tip: H.tip("pathhead"); label: "Head at the value"
+    UiChoice { visible: ln.part === "line"; tip: H.tip("pathhead"); label: "Head at the value"; cfgFor: ln.insp ? ln.insp.clPic("gp_head", "off") : null
                options: [{ k: "off", n: "None" }, { k: "line", n: "Line" }, { k: "dot", n: "Dot" }, { k: "arrow", n: "Arrow" }, { k: "blob", n: "Glow" }, { k: "needle", n: "Needle" }]
                current: ln.cl.gp_head || "off"; onPicked: (k) => ln.insp.setCl("gp_head", k === "off" ? "" : k) }
     Repeater {                                   // where the needle turns
@@ -44,9 +44,9 @@ UiSection {
         }
     }
     // ---- scale
-    UiChoice { visible: ln.part === "scale"; tip: H.tip("pathscale"); label: "Marks"; options: [{ k: "", n: "Automatic" }, { k: "out", n: "Outside" }, { k: "in", n: "Inside" }, { k: "over", n: "Across" }, { k: "off", n: "None" }]
+    UiChoice { visible: ln.part === "scale"; tip: H.tip("pathscale"); label: "Marks"; cfgFor: ln.insp ? ln.insp.clPic("gp_tick", "") : null; options: [{ k: "", n: "Automatic" }, { k: "out", n: "Outside" }, { k: "in", n: "Inside" }, { k: "over", n: "Across" }, { k: "off", n: "None" }]
                current: ln.cl.gp_tick || ""; onPicked: (k) => ln.insp.setCl("gp_tick", k) }
-    UiChoice { visible: ln.part === "scale"; tip: H.tip("pathscale"); label: "Numbers"; options: [{ k: "", n: "Automatic" }, { k: "out", n: "Outside" }, { k: "in", n: "Inside" }, { k: "on", n: "On the line" }, { k: "off", n: "None" }]
+    UiChoice { visible: ln.part === "scale"; tip: H.tip("pathscale"); label: "Numbers"; cfgFor: ln.insp ? ln.insp.clPic("gp_num", "") : null; options: [{ k: "", n: "Automatic" }, { k: "out", n: "Outside" }, { k: "in", n: "Inside" }, { k: "on", n: "On the line" }, { k: "off", n: "None" }]
                current: ln.cl.gp_num || ""; onPicked: (k) => ln.insp.setCl("gp_num", k) }
     LnSlider { visible: ln.part === "scale" && ln.cl.gp_num !== "off"; key: "numsz"; label: "Number size"; lo: 0.5; hi: 2.5; st: 0.05; fmt: ln.pc }
     UiSwitch { visible: ln.part === "scale" && ln.cl.gp_num !== "off"; tip: H.tip("pathscale"); label: "Numbers turn with the line"; checked: ln.cl.gp_turn === true; onToggled: (v) => ln.insp.setCl("gp_turn", v ? true : "") }

@@ -43,7 +43,7 @@ UiSection {
         readonly property var p: sh.sel >= 0 ? sh.gp.pts[sh.sel] : [0, 0, 0, 0, 0, 0, 0, 1]
         id: ptBox
         Text { text: "Point " + (sh.sel + 1) + " of " + sh.gp.pts.length; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
-        UiChoice { tip: H.tip("pathpoint"); label: "The line here is"; options: [{ k: "0", n: "A corner" }, { k: "1", n: "Smooth" }, { k: "2", n: "Set by handles" }]
+        UiChoice { tip: H.tip("pathpoint"); label: "The line here is"; cfgFor: (function (k) { return { cfg: sh.insp.cfgWith({ cluster: M.with1(sh.insp.bcl(), "gp", PS.withKind(sh.gp, sh.sel, Number(k))) }) } }); options: [{ k: "0", n: "A corner" }, { k: "1", n: "Smooth" }, { k: "2", n: "Set by handles" }]
                    current: "" + PS.num(ptBox.p[2], 0); onPicked: (k) => sh.insp.pathPut(PS.withKind(sh.gp, sh.sel, Number(k))) }
         UiSlider { tip: H.tip("pathpoint"); label: "Thickness here"; from: 10; to: 300; std: 100; stepBy: 5
                    value: (PS.num(ptBox.p[7], 1) - 0.1) / 2.9; valueText: Math.round(PS.num(ptBox.p[7], 1) * 100) + " %"
@@ -70,7 +70,7 @@ UiSection {
                onToggled: (v) => { if (v && sh.gp.pts.length < 3) return; var g = PS.clone(sh.gp); if (v) g.closed = true; else delete g.closed; sh.insp.pathPut(g) } }
     UiSwitch { visible: sh.is; tip: H.tip("pathwhole"); label: "Runs the other way"; hint: "The scale starts at the other end"; checked: sh.gp.rev === true
                onToggled: (v) => { var g = PS.clone(sh.gp); if (v) g.rev = true; else delete g.rev; sh.insp.pathPut(g) } }
-    UiChoice { visible: sh.is; tip: H.tip("pathpair"); label: "Second line, mirrored"; options: [{ k: "", n: "None" }, { k: "x", n: "Left and right" }, { k: "y", n: "Top and bottom" }]
+    UiChoice { visible: sh.is; tip: H.tip("pathpair"); label: "Second line, mirrored"; cfgFor: (function (k) { var g = PS.clone(sh.gp); if (k) g.pair = k; else delete g.pair; return { cfg: sh.insp.cfgWith({ cluster: M.with1(sh.insp.bcl(), "gp", g) }) } }); options: [{ k: "", n: "None" }, { k: "x", n: "Left and right" }, { k: "y", n: "Top and bottom" }]
                current: sh.gp.pair || ""; onPicked: (k) => { var g = PS.clone(sh.gp); if (k) g.pair = k; else delete g.pair; sh.insp.pathPut(g) } }
     // ---- a mirrored copy for another reading
     Text { visible: sh.is; text: "Mirrored copy for another reading"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true; topPadding: S.sp1 }

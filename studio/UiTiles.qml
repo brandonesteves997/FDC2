@@ -21,6 +21,14 @@ Item {
     readonly property bool twoLines: { var w = (width - (columns - 1) * S.sp2) / columns - 6
                                        return options.some(function (o) { return cm.advanceWidth("" + o.n) > w }) }
     readonly property real capH: twoLines ? 36 : 22
+    // pointing at a picture shows it big in the preview at the top (the Inspector's peek), without using it
+    property var home: null
+    function findHome() { for (var p = tl.parent; p; p = p.parent) if (p.peek !== undefined) return p; return null }
+    function peekAt(o) { if (!home) home = findHome(); if (home) home.peek = o && o.cfg ? { n: o.n, cfg: o.cfg } : null }
+    property var pointed: null
+    Timer { id: peekIn; interval: 180; onTriggered: tl.peekAt(tl.pointed) }
+    onVisibleChanged: if (!visible && pointed) { pointed = null; peekIn.stop(); peekAt(null) }
+    Component.onDestruction: if (pointed && home) home.peek = null
     width: parent ? parent.width : 280
     height: (label !== "" ? 22 : 0) + grid.height
     Text { id: tll; visible: tl.label !== ""; text: tl.label; color: S.text; font.pixelSize: S.fs
@@ -60,6 +68,19 @@ Item {
                         width: asp > 0 ? Math.min(fw, fh * asp) : fw; height: asp > 0 ? width / asp : fh; anchors.centerIn: parent
                         active: tile.modelData.cfg !== undefined
                         sourceComponent: WidgetHost { cfg: tile.modelData.cfg; enabled: false }
+                    }
+                    // a little diagram of which way something opens
+                    Item {
+                        visible: tile.modelData.pic !== undefined
+                        anchors.centerIn: parent; width: Math.min(parent.width, parent.height * 1.5) * 0.9; height: width / 1.5
+                        readonly property string d: tile.modelData.pic || ""
+                        Rectangle { id: pb; width: parent.width * 0.24; height: parent.height * 0.3; radius: 3; color: S.accent
+                                    x: parent.d === "r" ? 0 : parent.d === "l" ? parent.width - width : (parent.width - width) / 2; y: parent.d === "u" ? parent.height - height : parent.d === "d" ? 0 : (parent.height - height) / 2 }
+                        Repeater { model: parent.d === "best" ? 4 : 1
+                            Rectangle { required property int index; readonly property string w: parent.d === "best" ? "rlud"[index] : parent.d; readonly property bool all: parent.d === "best"
+                                color: "transparent"; border.color: S.text; border.width: 1.5; radius: 3; opacity: all ? 0.6 : 1
+                                width: w === "l" || w === "r" ? parent.width * (all ? 0.3 : 0.6) : parent.width * (all ? 0.24 : 0.5); height: w === "u" || w === "d" ? parent.height * (all ? 0.26 : 0.58) : parent.height * (all ? 0.3 : 0.8)
+                                x: w === "r" ? parent.width - width : w === "l" ? 0 : (parent.width - width) / 2; y: w === "d" ? parent.height - height : w === "u" ? 0 : (parent.height - height) / 2 } }
                     }
                     ShapeCard {
                         visible: tile.modelData.card !== undefined
@@ -109,7 +130,10 @@ Item {
                     verticalAlignment: Text.AlignVCenter; fontSizeMode: Text.Fit; minimumPixelSize: 10
                     text: tile.modelData.n; color: S.text; font.pixelSize: S.fsSmall; font.bold: tile.now
                 }
-                MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: tl.picked(tile.modelData.k) }
+                Rectangle { visible: tile.now; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: -4; width: 18; height: 18; radius: 9; color: S.accent
+                            Text { anchors.centerIn: parent; text: "✓"; color: S.bg; font.pixelSize: 12; font.bold: true } }
+                MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: { peekIn.stop(); tl.pointed = null; tl.peekAt(null); tl.picked(tile.modelData.k) }
+                            onContainsMouseChanged: { if (containsMouse) { tl.pointed = tile.modelData; peekIn.restart() } else if (tl.pointed === tile.modelData) { tl.pointed = null; peekIn.stop(); tl.peekAt(null) } } }
                 UiKey { id: ckey; roving: true; stop: tile.now || (!tl.any && tile.index === 0); onGo: (by) => tl.goTo(tile.index + by); onEdge: (by) => tl.goTo(by < 0 ? 0 : -1); name: tile.modelData.n; on: tile.now ? "yes" : "no"; role: Accessible.RadioButton; onPress: tl.picked(tile.modelData.k) }
                 UiTip { text: tile.modelData.h ? (tile.modelData.h === "Standard" ? tile.modelData.n : tile.modelData.h) : tile.modelData.n; hovered: tm.containsMouse }
             }
