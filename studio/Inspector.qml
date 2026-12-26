@@ -17,6 +17,8 @@ import "qrc:/FDC2/Materials.js" as Mat
 import "qrc:/FDC2/Scenes.js" as Scenes
 import "qrc:/FDC2/Cogs.js" as Cogs
 import "qrc:/FDC2/Fonts.js" as Fonts
+import "qrc:/FDC2/Made.js" as Made
+import "qrc:/FDC2/Moves.js" as Mv
 
 // Settings panel (S2), right of the canvas.
 // With an item selected: a toolbar, a live preview, then tabs (Layout, Style, Shape, Text, Colours, Data) showing
@@ -655,11 +657,56 @@ Rectangle {
         if (v && (k === "card" || k === "grad") && f.mat) { f = M.copy(f); delete f.mat; p.fx = f }       // a flat effect or a gradient takes the material's place
         put(p)
     }
+    // ---- your own materials, scenes, cogs, lettering and icons (their folders), beside the built-in ones
+    function ownOf(kind) { return (Studio.assets[kind] || []).filter(function (a) { return (a.problem || "") === "" }) }
+    // a material of yours as settings. used: what Studio.useMade gave back; without it, for a picture tile (its picture straight from the folder)
+    function matOfRec(r, used) {
+        var d = r.data || {}, p = { mat: r.pic ? "own" : Mat.get(d.made_of || "") ? d.made_of : "paint", mat_name: r.name }
+        ;[["mat_g", "pattern_size"], ["mat_b", "pattern_depth"], ["mat_s", "shine"], ["mat_edge", "rounded_edge"]].forEach(function (k) { p[k[0]] = isFinite(Number(d[k[1]])) && d[k[1]] !== "" && d[k[1]] !== undefined ? Number(d[k[1]]) : "" })
+        p.mat_col = /^#[0-9A-Fa-f]{6}$/.test(d.colour || "") ? d.colour : ""
+        p.mat_pic = used ? used.pic || "" : ""; if (!used && r.pic) p.mat_url = r.url
+        return p
+    }
+    readonly property var noMat: ({ mat: "", mat_name: "", mat_g: "", mat_b: "", mat_s: "", mat_edge: "", mat_col: "", mat_pic: "" })
+    // the material tiles: cfgOf(patch) makes one tile's item; none: what "no material" is called ("" = None)
+    function matTiles(cfgOf, none) {
+        var l = [{ k: "", n: none || "None", cfg: cfgOf(noMat) }]
+        Mat.built().forEach(function (m) { l.push({ k: m.k, n: m.n, cfg: cfgOf(M.withAll(noMat, { mat: m.k })) }) })
+        ownOf("materials").forEach(function (r) { l.push({ k: "own:" + r.name, n: r.name, cfg: cfgOf(matOfRec(r)) }) })
+        return l
+    }
+    function matPick(k) {                        // the settings for a tile that was clicked; null when it could not be used
+        if (k.indexOf("own:") !== 0) return M.withAll(noMat, { mat: k })
+        var r = ownOf("materials").filter(function (a) { return "own:" + a.name === k })[0]; if (!r) return null
+        var u = Studio.useMade("materials", r.file); return u.name === undefined ? null : matOfRec(r, u)
+    }
+    // ---- what the pieces inside the item are made of (cluster.mo, Made.js)
+    property string madePiece: ""
+    readonly property var madePieces: item ? M.pieces(item) : []
+    readonly property string madeNow: madePieces.indexOf(madePiece) >= 0 ? madePiece : madePieces[0] || ""
+    function moOf(c, k) { return (c && c.mo && c.mo[k]) || ({}) }
+    function moWith(c, k, patch) {
+        var o = M.withAll(moOf(c, k), patch), mo = M.copy((c && c.mo) || ({}))
+        if (!o.mat && !o.rim) delete mo[k]; else mo[k] = o
+        return M.with1(c, "mo", Object.keys(mo).length ? mo : "")
+    }
+    function setMo(k, patch) {
+        clearTry()
+        if (Made.hollow.indexOf(k) >= 0) { patch = M.copy(patch); if (patch.mat) patch.rim = ""; else if (patch.rim) for (var x in noMat) patch[x] = "" }      // a frame is either a ring of a material or a rim
+        var p = { cluster: moWith((item && item.cluster) || ({}), k, patch) }
+        if (patch.mat !== undefined && ownColours) {        // it brings its own colour
+            var c = M.copy(item.cols || ({})); delete c["mo_" + k]
+            if (patch.mat !== "" && Made.keeps.indexOf(k) < 0) c["mo_" + k] = patch.mat_col || Mat.get(patch.mat).col
+            p.cols = c
+        }
+        put(p)
+    }
     // the card made of a material: it takes the place of the flat effects, and brings its own colour
     function matWith(k) {
-        var f = M.copy(fxOf(item)); delete f.mat; ["mat_g", "mat_b", "mat_s"].forEach(function (x) { delete f[x] })
-        if (k !== "") { f.mat = k; delete f.card; delete f.grad }
-        var p = { fx: f }; if (k !== "" && ownColours) p.cols = M.with1((item && item.cols) || ({}), "card", Mat.get(k).col)
+        var m = matPick(k); if (!m) return null
+        var e = fxOf(item).mat_edge, f = M.withAll(fxOf(item), m); if (m.mat_edge === "" && e !== undefined && m.mat !== "") f.mat_edge = e       // the edge stays as it was set
+        if (k !== "") { delete f.card; delete f.grad }
+        var p = { fx: f }; if (k !== "" && ownColours) p.cols = M.with1((item && item.cols) || ({}), "card", m.mat_col || Mat.get(m.mat).col)
         return p
     }
     // ---- picture tiles: built from the item's LOOK only (not its place, a preview or a test value), so they are
@@ -752,14 +799,22 @@ Rectangle {
         if (k === "visHigh") return "#FF2D95"
         if (k === "visFloor") return "#4800E5FF"
         if (k === "visFill") return "#E6000000"
-        if (k === "card" && item && M.madeOf(item) && Mat.get(fxOf(item).mat || "")) return Mat.get(fxOf(item).mat).col      // a material's usual colour
+        if (k.indexOf("mo") === 0 && k.indexOf("_") > 0) {
+            var pk = k.slice(k.indexOf("_") + 1), mt = moOf(cl(), pk)
+            if (k.indexOf("mor_") === 0) return "#C9CED6"
+            if (k.indexOf("mof_") === 0) return "#B9BEC6"
+            if (mt.mat_col) return mt.mat_col
+            if (Made.keeps.indexOf(pk) < 0) return Mat.get(mt.mat || "") ? Mat.get(mt.mat).col : Theme.card
+            return pk === "needle" ? roleColour("needle") : pk === "fill" ? roleColour("infill") : pk === "hands" ? roleColour("dialText") : pk === "line" ? Theme.accent : roleColour("text")
+        }
+        if (k === "card" && item && M.madeOf(item) && Mat.get(fxOf(item).mat || "")) return fxOf(item).mat_col || Mat.get(fxOf(item).mat).col      // a material's usual colour
         if (k === "matRim") return "#C9CED6"
         if (k === "matFix") return "#B9BEC6"
         if (k === "matThread") return Theme.accent
         if (k === "scSky") return Scenes.get(cl().sc || "city").a
         if (k === "scGlow") return Scenes.get(cl().sc || "city").b
         if (k === "scLight") return Scenes.get(cl().sc || "city").c
-        if (k === "cogMetal") return Mat.get(cl().cg_mat || "spun").col
+        if (k === "cogMetal") return cl().cg_col || Mat.get(cl().cg_mat || "spun").col
         if (k === "cogHub") return cl().cg_hub === "jewel" ? "#D3123A" : "#C9A25C"
         if (k === "text" && type === "label") return Theme.text
         return Theme[k]
@@ -1253,11 +1308,34 @@ Rectangle {
                 FxSlider { visible: (ins.fxOf(ins.item).fix || "") !== ""; label: "Screws in from the edge"; tip: H.tip("cardfix"); key: "fix_in"; lo: 0.01; hi: 0.4; d: 0.06; dec: 3 }
                 FxSlider { visible: ins.fxOf(ins.item).seam === true; label: "Stitches in from the edge"; tip: H.tip("cardfix"); key: "seam_in"; lo: 0.02; hi: 0.3; d: 0.06; dec: 3 }
             }
+            MadePanel { insp: ins; part: "size"; shown: ins.isTab("layout") && ins.madePieces.some(function (k) { var o = ins.moOf(ins.cl(), k); return (o.rim || "") !== "" || (o.fix || "") !== "" || (Made.hollow.indexOf(k) >= 0 && (o.mat || "") !== "") }) }
+            UiSection {
+                id: mvSec
+                title: "Movement"
+                tip: H.tip("movement"); canBeOn: true
+                shown: ins.isTab("layout") && ins.item !== null && ins.type !== "carplay" && ins.type !== "scene"
+                readonly property var mv: ins.fxOf(ins.item).mv || ({})
+                readonly property string does: mv.does || ""
+                note: does === "" ? "None" : Mv.get(Mv.does, does).n + ", " + Mv.get(Mv.by, mv.by || "revs").n.toLowerCase()
+                function with_(k, v) { return M.with1(mv, k, v) }
+                UiDropdown { label: "What it does"; tip: H.tip("movement"); options: Mv.does; current: mvSec.does
+                             onPicked: (k) => { if (k === "") { ins.setFx("mv", ""); return } var m = mvSec.with_("does", k); if (m.by === "always" && Mv.ticks.indexOf(k) < 0) delete m.by; ins.setFx("mv", m) } }
+                UiDropdown { visible: mvSec.does !== ""; label: "Moved by"; tip: H.tip("movement"); options: Mv.byFor(mvSec.does); current: mvSec.mv.by || "revs"
+                             onPicked: (k) => ins.setFx("mv", mvSec.with_("by", k === "revs" ? "" : k)) }
+                UiSlider { visible: mvSec.does !== ""; from: 10; to: mvSec.does === "fade" || mvSec.does === "dim" ? 100 : 300; stepBy: 5; std: 100; tip: H.tip("movement"); label: "How much"
+                           readonly property real now: mvSec.mv.amt !== undefined && mvSec.mv.amt !== "" ? Number(mvSec.mv.amt) : 1
+                           value: (now * 100 - from) / (to - from); valueText: Math.round(now * 100) + " %"
+                           function amt(x) { return Math.round((from + x * (to - from)) / 5) * 5 / 100 }
+                           onMoved: (x) => ins.tryProps = { fx: M.with1(ins.fxOf(ins.item), "mv", mvSec.with_("amt", amt(x))) }
+                           onReleased: (x) => { ins.tryProps = null; ins.setFx("mv", mvSec.with_("amt", amt(x) === 1 ? "" : amt(x))) } }
+                UiSwitch { visible: ["spin", "swing", "sway", "slide", "rise", "grow"].indexOf(mvSec.does) >= 0; label: "The other way"; tip: H.tip("movement"); checked: mvSec.mv.rev === true; onToggled: (on) => ins.setFx("mv", mvSec.with_("rev", on ? true : "")) }
+                Text { visible: mvSec.does !== ""; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; text: "See it with Test Drive. It holds still when Reduce motion is on." }
+            }
             UiSection {
                 id: scPlace
                 title: "Scene view"
                 tip: H.tip("scene")
-                shown: ins.isTab("layout") && ins.type === "scene"
+                shown: ins.isTab("layout") && ins.type === "scene" && ins.cl().sc !== "own"
                 NumSlider { key: "sc_y"; label: "Horizon, up and down"; lo: -0.4; hi: 0.4; d: 0; tip: H.tip("scene") }
                 NumSlider { key: "sc_x"; label: "Straight ahead, across"; lo: -0.4; hi: 0.4; d: 0; tip: H.tip("scene") }
                 NumSlider { key: "sc_zoom"; label: "Zoom"; lo: 0.5; hi: 2.5; d: 1; tip: H.tip("scene") }
@@ -2637,13 +2715,19 @@ Rectangle {
                 id: scSec
                 open: true; title: "Scene"
                 tip: H.tip("scene")
-                note: Scenes.get(ins.cl().sc || "city").n
+                readonly property bool own: ins.cl().sc === "own"
+                note: own ? (ins.cl().sc_own || {}).name || "Your own" : Scenes.get(ins.cl().sc || "city").n
                 shown: ins.isTab("style") && ins.type === "scene"
                 UiTiles { tip: H.tip("scene"); columns: 2
-                          options: !scSec.shown || !scSec.open ? [] : Scenes.list.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "sc", g.k), palette: "", cols: ({}) }) } })
-                          current: ins.cl().sc || "city"
-                          onPicked: (k) => { var p = { cluster: M.with1((ins.item && ins.item.cluster) || ({}), "sc", k) }        // each scene brings its own colours
+                          options: !scSec.shown || !scSec.open ? [] : Scenes.list.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(M.with1(ins.bcl(), "sc", g.k), "sc_own", ""), palette: "", cols: ({}) }) } }).concat(ins.ownOf("scenes").map(function (r) {
+                              return { k: "own:" + r.name, n: r.name, cfg: ins.cfgWith({ cluster: M.with1(M.with1(ins.bcl(), "sc", "own"), "sc_own", r.scene) }) } }))
+                          current: scSec.own ? "own:" + (ins.cl().sc_own || {}).name : ins.cl().sc || "city"
+                          onPicked: (k) => { if (k.indexOf("own:") === 0) { var r = ins.ownOf("scenes").filter(function (a) { return "own:" + a.name === k })[0], u = r ? Studio.useMade("scenes", r.file) : ({})
+                                                                           if (u.scene) ins.put({ cluster: M.with1(M.with1((ins.item && ins.item.cluster) || ({}), "sc", "own"), "sc_own", u.scene) }); return }
+                                             var p = { cluster: M.with1((ins.item && ins.item.cluster) || ({}), "sc", k) }        // each scene brings its own colours
+                                             p.cluster = M.with1(p.cluster, "sc_own", "")
                                              if (ins.ownColours) { p.palette = ""; p.cols = ({}) } ins.put(p) } }
+                OwnParts { kind: "scenes"; what: "scene" }
                 Text { visible: !Config.shaderMask; width: parent.width; wrapMode: Text.WordWrap; color: S.warn; font.pixelSize: S.fsSmall; text: "This computer cannot draw moving scenes. The car or your device still can." }
             }
             UiSection {
@@ -2655,26 +2739,31 @@ Rectangle {
                 UiChoice { label: "Moves with"; tip: H.tip("scene"); width: scMove.width - 24; options: [{ k: "speed", n: "Speed" }, { k: "revs", n: "Revs" }, { k: "steady", n: "Steady" }]
                            current: ins.cl().sc_by || "speed"; onPicked: (k) => ins.setCl("sc_by", k === "speed" ? "" : k) }
                 NumSlider { key: "sc_rate"; label: "How fast"; lo: 0.1; hi: 4; d: 1; tip: H.tip("scene") }
-                NumSlider { key: "sc_rain"; label: "Rain on the glass"; lo: 0; hi: 1; d: 0; tip: H.tip("scene") }
+                NumSlider { visible: !scSec.own; key: "sc_rain"; label: "Rain on the glass"; lo: 0; hi: 1; d: 0; tip: H.tip("scene") }
                 UiSwitch { label: "Leans in corners"; hint: "The view turns with the car"; tip: H.tip("scene"); checked: ins.cl().sc_turn !== false; onToggled: (on) => ins.setCl("sc_turn", on ? "" : false) }
-                Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; text: "Its three colours: Colours tab > Scene. Where the horizon sits: Move and size tab > Scene view." }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; visible: !scSec.own; text: "Its three colours: Colours tab > Scene. Where the horizon sits: Move and size tab > Scene view." }
             }
             // ================================================================ ITEM: cog wheel
             UiSection {
                 id: cgSec
                 open: true; title: "Cog style"
                 tip: H.tip("cog")
-                note: Cogs.get(ins.cl().cg_style || "spoke").n
+                readonly property bool own: ins.cl().cg_style === "own"
+                note: own ? "Your own" : Cogs.get(ins.cl().cg_style || "spoke").n
                 shown: ins.isTab("style") && ins.type === "cog"
                 readonly property var d: Cogs.get(ins.cl().cg_style || "spoke")
                 UiTiles { tip: H.tip("cog"); columns: 3; lift: true; tileAspect: 0.9
-                          options: !cgSec.shown || !cgSec.open ? [] : Cogs.list.map(function (g) { var c = M.with1(M.with1(M.with1(ins.bcl(), "cg_style", g.k), "cg_teeth", ""), "cg_arms", ""); return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: c }) } })
-                          current: ins.cl().cg_style || "spoke"; onPicked: (k) => ins.put({ cluster: M.with1(M.with1(M.with1((ins.item && ins.item.cluster) || ({}), "cg_style", k), "cg_teeth", ""), "cg_arms", "") }) }
-                NumSlider { visible: cgSec.d.teeth > 0; key: "cg_teeth"; label: "Teeth"; lo: 8; hi: 90; d: cgSec.d.teeth; mul: 1; dec: 0; suffix: ""; tip: H.tip("cog") }
-                NumSlider { visible: cgSec.d.arms > 0; key: "cg_arms"; label: ({ holes: "Holes", turbine: "Blades", disc: "Drill rows" })[cgSec.d.k] || "Spokes"; lo: 2; hi: 24; d: cgSec.d.arms; mul: 1; dec: 0; suffix: ""; tip: H.tip("cog") }
+                          options: !cgSec.shown || !cgSec.open ? [] : Cogs.list.map(function (g) { var c = M.with1(M.with1(M.with1(ins.bcl(), "cg_style", g.k), "cg_teeth", ""), "cg_arms", ""); return { k: g.k, n: g.n, cfg: ins.cfgWith({ cluster: c }) } }).concat(ins.ownOf("cogs").map(function (r) {
+                              return { k: "own:" + r.file, n: r.name, cfg: ins.cfgWith({ cluster: M.withAll(ins.bcl(), { cg_style: "own", cg_url: r.url, cg_pic: "", cg_teeth: "", cg_arms: "" }) }) } }))
+                          current: cgSec.own ? "own:" + (ins.ownOf("cogs").filter(function (r) { return "cog_" + Studio.slugOf(r.name) === ins.cl().cg_pic })[0] || {}).file : ins.cl().cg_style || "spoke"
+                          onPicked: (k) => { if (k.indexOf("own:") !== 0) { ins.put({ cluster: M.withAll((ins.item && ins.item.cluster) || ({}), { cg_style: k, cg_teeth: "", cg_arms: "", cg_pic: "" }) }); return }
+                                             var u = Studio.useMade("cogs", k.slice(4)); if (u.pic) ins.put({ cluster: M.withAll((ins.item && ins.item.cluster) || ({}), { cg_style: "own", cg_pic: u.pic, cg_teeth: "", cg_arms: "" }) }) } }
+                OwnParts { kind: "cogs"; what: "cog" }
+                NumSlider { visible: !cgSec.own && cgSec.d.teeth > 0; key: "cg_teeth"; label: "Teeth"; lo: 8; hi: 90; d: cgSec.d.teeth; mul: 1; dec: 0; suffix: ""; tip: H.tip("cog") }
+                NumSlider { visible: !cgSec.own && cgSec.d.arms > 0; key: "cg_arms"; label: ({ holes: "Holes", turbine: "Blades", disc: "Drill rows" })[cgSec.d.k] || "Spokes"; lo: 2; hi: 24; d: cgSec.d.arms; mul: 1; dec: 0; suffix: ""; tip: H.tip("cog") }
                 UiChoice { label: "Middle"; tip: H.tip("cog"); width: cgSec.width - 24; cfgFor: ins.clPic("cg_hub", ""); options: [{ k: "", n: "Plain" }, { k: "cap", n: "Cap" }, { k: "jewel", n: "Jewel" }]
                            current: ins.cl().cg_hub || ""; onPicked: (k) => ins.setCl("cg_hub", k) }
-                UiSwitch { visible: cgSec.d.swing === true; label: "Hairspring"; tip: H.tip("cog"); checked: ins.cl().cg_spring !== false; onToggled: (on) => ins.setCl("cg_spring", on ? "" : false) }
+                UiSwitch { visible: !cgSec.own && cgSec.d.swing === true; label: "Hairspring"; tip: H.tip("cog"); checked: ins.cl().cg_spring !== false; onToggled: (on) => ins.setCl("cg_spring", on ? "" : false) }
             }
             UiSection {
                 id: cgMove
@@ -2691,12 +2780,17 @@ Rectangle {
                 id: cgMat
                 title: "Made of"
                 tip: H.tip("cog")
-                note: Mat.get(ins.cl().cg_mat || "spun").n
+                note: ins.cl().cg_mname || Mat.get(ins.cl().cg_mat || "spun").n
                 shown: ins.isTab("style") && ins.type === "cog"
                 UiTiles { tip: H.tip("cog"); columns: 3; lift: true; tileAspect: 0.9
-                          options: !cgMat.shown || !cgMat.open ? [] : Mat.list.filter(function (m) { return ["spun", "brushed", "polished", "hammered", "carbon", "paint", "sunray", "plating"].indexOf(m.k) >= 0 }).map(function (m) { return { k: m.k, n: m.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "cg_mat", m.k), palette: "", cols: ({}) }) } })
-                          current: ins.cl().cg_mat || "spun"
-                          onPicked: (k) => { var p = { cluster: M.with1((ins.item && ins.item.cluster) || ({}), "cg_mat", k === "spun" ? "" : k) }; if (ins.ownColours) p.cols = M.with1(ins.item.cols || ({}), "cogMetal", Mat.get(k).col); ins.put(p) } }
+                          options: !cgMat.shown || !cgMat.open ? [] : Mat.list.filter(function (m) { return ["spun", "brushed", "polished", "hammered", "carbon", "paint", "sunray", "plating"].indexOf(m.k) >= 0 }).map(function (m) { return { k: m.k, n: m.n, cfg: ins.cfgWith({ cluster: M.withAll(ins.bcl(), cgMat.as_({ mat: m.k })), palette: "", cols: ({}) }) } }).concat(ins.ownOf("materials").map(function (r) {
+                              return { k: "own:" + r.name, n: r.name, cfg: ins.cfgWith({ cluster: M.withAll(ins.bcl(), cgMat.as_(ins.matOfRec(r))), palette: "", cols: ({}) }) } }))
+                          current: ins.cl().cg_mname ? "own:" + ins.cl().cg_mname : ins.cl().cg_mat || "spun"
+                          onPicked: (k) => { var m = ins.matPick(k); if (!m) return; var p = { cluster: M.withAll((ins.item && ins.item.cluster) || ({}), cgMat.as_(m)) }; if (p.cluster.cg_mat === "spun") delete p.cluster.cg_mat
+                                             if (ins.ownColours) p.cols = M.with1(ins.item.cols || ({}), "cogMetal", m.mat_col || Mat.get(m.mat).col); ins.put(p) } }
+                // a material's settings as the cog keeps them
+                function as_(m) { return { cg_mat: m.mat, cg_mname: m.mat_name || "", cg_mpic: m.mat_pic || "", cg_murl: m.mat_url || "", cg_col: m.mat_col || "", cg_g: m.mat_g || "", cg_b: m.mat_b === undefined ? "" : m.mat_b, cg_s: m.mat_s === undefined ? "" : m.mat_s, cg_edge: "" } }
+                OwnParts { kind: "materials"; what: "material" }
                 NumSlider { key: "cg_s"; label: "Shine"; lo: 0; hi: 2; d: 1; tip: H.tip("cog") }
                 NumSlider { key: "cg_edge"; label: "Rounded edge"; lo: 0; hi: 0.12; d: 0.03; dec: 3; tip: H.tip("cog") }
                 NumSlider { key: "cg_drop"; label: "Shadow behind"; lo: 0; hi: 1.2; d: 1; tip: H.tip("cog") }
@@ -2716,16 +2810,24 @@ Rectangle {
                           current: ins.cl().lb_look || ""; onPicked: (k) => ins.setCl("lb_look", k) }
                 UiSwitch { label: "Bold"; tip: H.tip("words"); checked: ins.cl().lb_bold === true; onToggled: (on) => ins.setCl("lb_bold", on ? true : "") }
             }
+            UiHead { text: "Made of"; shown: ins.isTab("style") && ins.madePieces.length > 0 }
+            MadePanel { insp: ins; part: "mat"; shown: ins.isTab("style") && ins.madePieces.length > 0 }
+            MadePanel { insp: ins; part: "rim"; shown: ins.isTab("style") && ins.madePieces.length > 0 }
+            MadePanel { insp: ins; part: "fix"; shown: ins.isTab("style") && ins.madePieces.some(function (k) { return Made.screwed.indexOf(k) >= 0 }) }
             // the lettering: any item with words or numbers of its own
             UiSection {
                 id: fontSec
                 title: "Lettering"
                 tip: H.tip("lettering")
-                note: M.nameIn(Fonts.list, ins.cl().font || "", "Standard")
-                shown: ins.isTab("style") && ins.item !== null && (ins.gauge || ins.type === "label" || ins.type === "music" || M.isKit(ins.item))
+                readonly property string now: ins.cl().font || ""
+                note: now.indexOf("own_") === 0 ? now.slice(4).replace(/_/g, " ") : M.nameIn(Fonts.list, now, "Standard")
+                shown: ins.isTab("style") && ins.item !== null && (ins.gauge || ins.type === "label" || ins.type === "music" || (M.isKit(ins.item) && (ins.type !== "camera" || ["title", "speed"].some(function (p) { return Kit.shows("camera", ins.cl(), p) }))))
                 UiTiles { tip: H.tip("lettering"); columns: 3; lift: ins.type === "label"
-                          options: !fontSec.shown || !fontSec.open ? [] : Fonts.list.map(function (f) { return { k: f.k, n: f.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "font", f.k) }) } })
-                          current: ins.cl().font || ""; onPicked: (k) => ins.setCl("font", k) }
+                          options: !fontSec.shown || !fontSec.open ? [] : Fonts.list.map(function (f) { return { k: f.k, n: f.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "font", f.k) }) } }).concat(ins.ownOf("lettering").map(function (f) {
+                              return { k: "own:" + f.file, n: f.name, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "font", "fam:" + f.family) }) } }))
+                          current: fontSec.now.indexOf("own_") === 0 ? "own:" + (ins.ownOf("lettering").filter(function (f) { return "own_" + Studio.slugOf(f.name) === fontSec.now })[0] || {}).file : fontSec.now
+                          onPicked: (k) => { if (k.indexOf("own:") !== 0) { ins.setCl("font", k); return } var u = Studio.useMade("lettering", k.slice(4)); if (u.font) ins.setCl("font", u.font) } }
+                OwnParts { kind: "lettering"; what: "typeface" }
             }
             // ================================================================ S3g: ITEM: line
             UiSection {
@@ -2920,10 +3022,14 @@ Rectangle {
                 id: ctlIconSec
                 title: "Icon style"; tip: H.tip("iconstyle")
                 shown: ins.isTab("style") && ins.type === "controls"
-                note: M.nameIn(M.iconStyles, ins.cl().iconset || "", "Line")
+                readonly property string now: ins.cl().iconset || ""
+                note: now.indexOf("own_") === 0 ? now.slice(4).replace(/_/g, " ") : M.nameIn(M.iconStyles, now, "Line")
                 UiTiles { tip: H.tip("iconstyle"); columns: 3
-                          options: !(ctlIconSec.open && ins.type === "controls") ? [] : M.iconStyles.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "iconset", g.k) }) } })
-                          current: ins.cl().iconset || ""; onPicked: (k) => ins.setCl("iconset", k) }
+                          options: !(ctlIconSec.open && ins.type === "controls") ? [] : M.iconStyles.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "iconset", g.k) }) } }).concat(ins.ownOf("icons").map(function (r) {
+                              return { k: "own:" + r.file, n: r.name, cfg: ins.cfgWith({ cluster: M.withAll(ins.bcl(), { iconset: "own", icurls: r.urls }) }) } }))
+                          current: ctlIconSec.now.indexOf("own_") === 0 ? "own:" + (ins.ownOf("icons").filter(function (r) { return "own_" + Studio.slugOf(r.name) === ctlIconSec.now })[0] || {}).file : ctlIconSec.now
+                          onPicked: (k) => { if (k.indexOf("own:") !== 0) { ins.setCl("iconset", k); return } var u = Studio.useMade("icons", k.slice(4)); if (u.set) ins.setCl("iconset", u.set) } }
+                OwnParts { kind: "icons"; what: "icon set" }
             }
             UiSection {
                 id: ctlTileSec
@@ -3240,13 +3346,21 @@ Rectangle {
                 tip: H.tip("material")
                 shown: ins.isTab("shape") && ins.cardOn; canBeOn: true
                 readonly property string now: ins.fxOf(ins.item).mat || ""
+                readonly property string own: ins.fxOf(ins.item).mat_name || ""
                 readonly property var def: Mat.get(now)
-                note: def ? def.n : "None"
+                note: own !== "" ? own : def ? def.n : "None"
                 UiTiles { tip: H.tip("material"); columns: 3; lift: true
-                          options: !(ins.curTab === "shape" && matSec.open) ? [] : [{ k: "", n: "None" }].concat(Mat.list).map(function (m) {
-                              var f = M.copy(ins.baseCfg.fx || {}); delete f.mat; if (m.k !== "") { f.mat = m.k; delete f.card }
-                              return { k: m.k, n: m.n, cfg: ins.cfgWith(m.k === "" ? { fx: f } : { fx: f, palette: "x", cols: M.with1(ins.baseCfg.cols || ({}), "card", m.col) }) } })
-                          current: matSec.now; onPicked: (k) => ins.put(ins.matWith(k)) }
+                          options: !(ins.curTab === "shape" && matSec.open) ? [] : ins.matTiles(function (p) { var f = M.withAll(ins.baseCfg.fx || ({}), p); if (p.mat !== "") delete f.card
+                                                                                                        return ins.cfgWith(p.mat === "" ? { fx: f } : { fx: f, palette: "x", cols: M.with1(ins.baseCfg.cols || ({}), "card", p.mat_col || Mat.get(p.mat).col) }) })
+                          current: matSec.own !== "" ? "own:" + matSec.own : matSec.now; onPicked: (k) => { var p = ins.matWith(k); if (p) ins.put(p) } }
+                OwnParts { kind: "materials"; what: "material" }
+                Row {                            // this material, as it is set now, kept for other themes
+                    visible: matSec.def !== null; width: parent.width; spacing: S.sp1
+                    UiField { id: matNameF; width: parent.width - matSaveB.width - S.sp1; placeholder: "Name, to keep it as your own"; tip: H.tip("ownparts") }
+                    UiButton { id: matSaveB; label: "Save"; tip: H.tip("ownparts"); enabled: matNameF.text.trim() !== ""
+                               onClicked: { var f = ins.fxOf(ins.item), d = { made_of: f.mat === "own" ? "" : f.mat, picture: f.mat_pic || "", colour: ("" + ins.roleColour("card")).slice(0, 7), pattern_size: Mat.num(f, "mat_g", 1), pattern_depth: Mat.num(f, "mat_b", 1), shine: Mat.num(f, "mat_s", 1), rounded_edge: Mat.num(f, "mat_edge", 0.02) }
+                                            if (Studio.saveMaterial(matNameF.text, d)) matNameF.text = "" } }
+                }
                 FxSlider { visible: matSec.def !== null && Mat.sized.indexOf(matSec.now) >= 0; label: "Pattern size"; tip: H.tip("material"); key: "mat_g"; lo: 0.4; hi: 4; d: 1 }
                 FxSlider { visible: matSec.def !== null && Mat.deep.indexOf(matSec.now) >= 0; label: "Pattern depth"; tip: H.tip("material"); key: "mat_b"; lo: 0; hi: 2; d: 1 }
                 FxSlider { visible: matSec.def !== null; label: "Shine"; tip: H.tip("material"); key: "mat_s"; lo: 0; hi: 2; d: 1 }
@@ -3628,6 +3742,12 @@ Rectangle {
                 shown: ins.isTab("colours") && ins.rolesIn("cog").length > 0
                 note: ins.groupNote("cog")
                 RoleRows { group: "cog" }
+            }
+            UiSection {
+                title: "Parts"; tip: H.tip("made"); open: true
+                shown: ins.isTab("colours") && ins.rolesIn("made").length > 0
+                note: ins.groupNote("made")
+                RoleRows { group: "made" }
             }
             UiSection {
                 title: "Line"; tip: H.tip("lineitem")

@@ -1,4 +1,4 @@
-FDC2 Studio | WIDGETS/MY WIDGETS: YOUR OWN | edition 1
+FDC2 Studio | WIDGETS/MY WIDGETS: YOUR OWN | edition 2
 ========================================================
 
 WHAT THIS FOLDER IS
@@ -10,7 +10,7 @@ MAKING ONE WITHOUT CODE
 1. Put the items on the canvas: a card, some gauges, a picture, anything.
 2. Shift+click each one, or click just one.
 3. In the settings on the right press Save as widget, type a name and press Save.
-4. It is now in Parts > Widgets. Click it to add it to any theme. Its parts can still be changed there.
+4. It is now in Parts > Widgets (one gauge on its own goes to the gauges folder and Parts > Your gauges). Click it to add it to any theme. Its parts can still be changed there.
 To share it, send the .fdc2widget file. To add one, use Parts > Widgets > Add a widget, or copy it into this folder.
 
 MAKING ONE WITH CODE
@@ -36,4 +36,5 @@ They have no network and cannot open files outside their folder. Anything that t
 "import QtQuick" and your own .js files work. Each one has to be allowed once on every device, and again when it is changed.
 No wall is perfect, so only allow ones you trust. A badly written one can also slow the screen down or freeze it.
 
-A theme carries the widgets it uses, so they come along when you send it to the car.
+A theme carries the widgets it uses, so they come along when you send it to the car. One that only came with somebody's theme
+works in that theme but is not listed in Parts. To have it there, add its folder with Add a widget.

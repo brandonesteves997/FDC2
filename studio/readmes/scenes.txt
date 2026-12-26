@@ -1,0 +1,45 @@
+FDC2 Studio | SCENES | edition 1
+================================
+
+WHAT THIS FOLDER IS
+Moving backgrounds of your own, for the Moving scene in Parts > Widgets. Each one is a folder with pictures in
+it and a small text file, scene.json, that says how each picture moves with the car.
+
+HOW TO MAKE ONE, STEP BY STEP
+1. Copy the "hills" folder and give the copy a new name.
+2. Draw the layers, from the back to the front: a sky, far things, near things. SVG, or PNG with see-through
+   parts so the layer behind shows.
+3. A layer that moves sideways repeats: its left edge must run on into its right edge.
+4. Open scene.json in Notepad and list your pictures, the one furthest away first.
+5. In the Studio: Parts > Widgets > Moving scene, then Style tab > Scene. Press Look again and pick yours.
+
+SCENE.JSON
+  {
+    "name": "Dusk hills",
+    "colour": "#141B3C",
+    "layers": [
+      { "picture": "sky.svg",  "does": "still" },
+      { "picture": "near.svg", "does": "side", "pace": 1, "y": 0.68, "h": 0.4 }
+    ]
+  }
+  colour    what shows where no picture is
+  picture   a file in the same folder
+  does      still    stays where it is
+            side     passes by sideways, again and again
+            towards  comes at you out of the middle, growing (a tunnel ring, a star, a gate)
+            rise     moves down past you, again and again (a road seen from above)
+  pace      how quickly: 0.1 far away, 1 close by, up to 5
+  y         where its top is: 0 the top of the scene, 1 the bottom
+  h         how tall it is: 1 the whole scene
+  see       how solid it is: 0 to 1
+Up to 12 layers. How fast it all goes, and whether the speed or the revs move it, is in the Style tab.
+
+FOR AN AGENT OR HELPER: EXACT RULES
+  Deliver   one folder: scene.json and its pictures (SVG or PNG; JPG for a back layer), each under 8 MB.
+  Size      as wide as the screen or wider: 1600 to 2560 pixels. Fewer and smaller layers run smoother in the car.
+  Check     [ ] every "side" picture joins up left to right  [ ] every name in scene.json is spelt as the file is
+
+GOOD TO KNOW
+- After adding or changing files, press Look again under the list (or in File > Themes and parts folder).
+- The theme gets its own copy when you use it, so it works on any device, and later changes here do not alter
+  a theme until you pick it again.

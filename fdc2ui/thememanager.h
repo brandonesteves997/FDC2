@@ -114,6 +114,7 @@ class ThemeManager : public QObject
     Q_PROPERTY(bool sportPreview READ sportPreview NOTIFY changed)   // menu "Preview Sport" is on
     Q_PROPERTY(QVariantMap dials READ dials NOTIFY changed)        // gauge name or "default" -> SVG url
     Q_PROPERTY(QVariantMap needles READ needles NOTIFY changed)
+    Q_PROPERTY(QVariantMap fonts READ fonts NOTIFY changed)        // the theme's own lettering (fonts/ folder): name -> family
     Q_PROPERTY(QVariantMap pictures READ pictures NOTIFY changed)  // S3g: Picture items' files (pictures/ folder), by name
     Q_PROPERTY(QColor dialText READ dialText NOTIFY changed)       // the numbers on gauges (own colour, default = needle)
     Q_PROPERTY(bool outlines READ outlines NOTIFY changed)         // thin line round cards / centre viewport
@@ -151,6 +152,7 @@ public:
         bool light = false, shift = false;
         QVariantMap dials, needles;                   // graphics found in the theme folder
         QVariantMap pictures;                         // S3g: pictures/ (Picture items)
+        QVariantMap fonts;                            // lettering the theme brings: its name -> the family it was loaded as
         QVariantMap infoArt;                          // pictures from the theme's info/ folder
         QColor dialText;                              // invalid = same as needle
         bool outlines = true;
@@ -243,6 +245,7 @@ public:
     QVariantMap dials() const { return m.dials; }
     QVariantMap needles() const { return m.needles; }
     QVariantMap pictures() const { return m.pictures; }
+    QVariantMap fonts() const { return m.fonts; }
 
     Q_INVOKABLE void cycle();                         // next theme in the list (quick tap-through)
     QColor dialText() const { return m.dialText; }
@@ -309,6 +312,7 @@ private:
     QVariantList buildList(const QStringList &keys, const QString &current);
     QJsonObject info(const QString &key);
     QVariantMap scanGraphics(const QString &folder, const QString &sub) const;
+    QVariantMap scanFonts(const QString &folder) const;
     QVariantMap scanInfo(const QString &folder) const;
     QColor fieldColor(const QString &key) const;
     void refreshDraft();

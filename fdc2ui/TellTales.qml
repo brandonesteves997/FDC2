@@ -1,6 +1,7 @@
 import QtQuick
 import "TelltaleArt.js" as TA
 import "LampFit.js" as LF
+import "Made.js" as Made
 
 // OEM-style warning symbols, nearly invisible until lit.
 // S2: the symbols come from the project's fixed warning-lamp set (assets/telltales, fdc2-telltales, ISO 2575 shapes)
@@ -42,8 +43,9 @@ WidgetBase {
     readonly property int n: keys.length
     // S3u: each look's room round a lamp (a tile, a halo, a bar underneath), and the number of rows that gives the
     // biggest lamps, so every look fits inside its own box (tiles and halos used to spill out and wrap off it)
-    readonly property real fw: ["chip", "lens", "ring", "flat"].indexOf(look) >= 0 ? 1.35 : (look === "glow" ? 1.6 : 1)
-    readonly property real fh: ["chip", "lens", "ring", "flat"].indexOf(look) >= 0 ? 1.35 : (look === "glow" ? 1.6 : (look === "led" ? 1.2 : 1))
+    readonly property bool housed: Made.of(cfg, "housing") !== null       // each lamp in a housing made of a material
+    readonly property real fw: housed ? 1.5 : ["chip", "lens", "ring", "flat"].indexOf(look) >= 0 ? 1.35 : (look === "glow" ? 1.6 : 1)
+    readonly property real fh: housed ? 1.5 : ["chip", "lens", "ring", "flat"].indexOf(look) >= 0 ? 1.35 : (look === "glow" ? 1.6 : (look === "led" ? 1.2 : 1))
     readonly property real gapF: num("gap", look === "glow" ? 0.05 : 0.25)
     readonly property var fit: line === "auto" ? LF.fit(n, width, height, fw, fh, gapF) : LF.straight(n, width, height, fw, fh, gapF, line === "column")       // LampFit.js (see there why)
     readonly property real s: Math.max(6, (n === 1 ? fit.s * 0.9 : fit.s) * num("size", 1))
@@ -205,6 +207,7 @@ WidgetBase {
                 // S3m: a lamp the car data source cannot give (most of them on OBD-II) is greyed out
                 readonly property bool noData: !tt.testLit && Vehicle.avail[tt.availKey(modelData)] === false
                 opacity: tt.onlyLit && (!on || noData) ? 0 : (noData ? 0.25 : 1)
+                MadeOf { cfg: tt.cfg; piece: "housing"; anchors.centerIn: parent; width: Math.min(parent.width, parent.height); height: width; radius: ["chip", "flat"].indexOf(tt.look) >= 0 ? width * 0.22 : width / 2; base: "#20262E"; enabled: false }
                 Rectangle {                                    // glow look: a soft halo behind a lit lamp
                     visible: tt.look === "glow"
                     anchors.centerIn: lamp

@@ -32,6 +32,7 @@ layout(std140, binding = 0) uniform buf {
     float unit;       // px of the short side
 };
 layout(binding = 1) uniform sampler2D fieldTex;
+layout(binding = 2) uniform sampler2D ownTex;     // your own picture, repeated
 
 const float PI = 3.14159265;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
@@ -72,7 +73,7 @@ float relief(vec2 p, vec2 q, float g) {
     if (kind > 7.5 && kind < 8.5) { float r = length(q), a = atan(q.y, q.x); return sin(r / (g * 0.16) + 2.6 * sin(a * 24.0) * smoothstep(0.0, unit * 0.12, r)) * 0.42; }   // engraved rosette
     if (kind > 11.5 && kind < 12.5) {                                                                                                                          // plating
         vec4 t = plate(p, g); float e = min(t.x, t.y); return -smoothstep(1.6, 0.5, e) * 0.9 - 0.35 * smoothstep(2.6, 1.6, abs(length(vec2(t.x - 6.0, t.y - 6.0)))) * step(26.0, t.w); }
-    if (kind > 13.5) { return -smoothstep(0.30, 0.24, length(fract(p / (g * 0.9) + vec2(0.5 * mod(floor(p.y / (g * 0.9)), 2.0), 0.0)) - 0.5)) * 1.2; }          // punched
+    if (kind > 13.5 && kind < 14.5) { return -smoothstep(0.30, 0.24, length(fract(p / (g * 0.9) + vec2(0.5 * mod(floor(p.y / (g * 0.9)), 2.0), 0.0)) - 0.5)) * 1.2; }          // punched
     return 0.0;
 }
 vec3 metal(vec3 base, vec3 n, float soft) { vec3 r = reflect(vec3(0.0, 0.0, -1.0), n); return base * room(r, soft) * (0.55 + 0.75 * shine); }
@@ -173,6 +174,9 @@ void main() {
     else if (kind < 13.5) {                                                      // marble
         vec2 u = pp / (g * 5.0); float w = fbm(u + fbm(u * 1.7 + 3.0) * 1.6); float v = pow(1.0 - abs(2.0 * w - 1.0), 14.0) + 0.5 * pow(1.0 - abs(2.0 * fbm(u * 2.1 + 7.0) - 1.0), 18.0);
         k = b * (0.75 + 0.45 * w) * lit * fall * 0.9 + v * 0.42 * bump * mix(vec3(1.0), rimCol.rgb, 0.35); vec3 m = normalize(vec3(n.xy + q / unit * 0.6, 1.0)); k += room(reflect(vec3(0.0, 0.0, -1.0), m), 0.15) * 0.08 * shine + spec * 0.4; }
+    else if (kind > 14.5) {                                                      // your own picture
+        vec4 t = texture(ownTex, fract(pp / (g * 14.0))); vec3 pic = t.rgb + b * 0.35 * (1.0 - t.a); vec3 m = normalize(vec3(n.xy + q / unit * 0.55, 1.0));
+        k = pic * b * lit * fall * 0.98 + room(reflect(vec3(0.0, 0.0, -1.0), m), 0.3) * 0.05 * shine + spec * 0.25; }
     else {                                                                       // punched sheet: small holes
         vec2 row = vec2(0.5 * mod(floor(pp.y / (g * 0.9)), 2.0), 0.0); float r = length(fract(pp / (g * 0.9) + row) - 0.5); float hole = smoothstep(0.285, 0.25, r); if (din < g * 0.5) hole = 0.0;
         float w = q.x / unit * 1.2; k = b * (0.6 + 0.5 * exp(-w * w * 1.4) * shine) * lit * 0.95; k += spec * 0.2; k *= 1.0 - 0.94 * hole; }

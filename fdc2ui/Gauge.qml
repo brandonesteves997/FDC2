@@ -1707,6 +1707,11 @@ WidgetBase {
                 text: baRoot.up ? g.valueText : g.valueText + " " + g.unitText
                 color: g.valueColor
             }
+            MadeOf {                             // the case the bar lies in
+                readonly property real t: baRoot.up ? baRoot.box.w : baRoot.box.h
+                readonly property real over: Math.max(3, Math.min(t * 0.32, 16))
+                cfg: g.cfg; piece: "casing"; x: baRoot.box.x - over; y: baRoot.box.y - over; width: baRoot.box.w + 2 * over; height: baRoot.box.h + 2 * over; radius: over * 1.6; base: g.dimColor
+            }
             // what does not move: the empty bar, the danger zone, marks and numbers, the extra marker
             Canvas {
                 readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
@@ -1769,6 +1774,7 @@ WidgetBase {
                 }
             }
             // what moves: the lit part (and the hairline's marker)
+            MadeOf { cfg: g.cfg; piece: "fill"; anchors.fill: parent; mask: baFill; base: g.tickColor; z: 1; opacity: g.flash; visible: on && ["flat", "ramp", "slant", "hex", "tube", "therm"].indexOf(g.barShape) >= 0 }
             Canvas {
                 readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
                 onColourKeyNowChanged: requestPaint()
@@ -2195,6 +2201,12 @@ WidgetBase {
                                             angle: g.dA0 + g.dSpan * g.dfrac + g.pv("needle", "r", 0) } ]
                 }
 
+                MadeOf {                      // the needle made of a material: drawn once, then turned
+                    id: needleMade
+                    cfg: g.cfg; piece: "needle"; anchors.fill: parent; mask: needleCv; base: g.needleColor; z: 1
+                    visible: on && g.needleSrc === "" && g.pDialForm !== "marker"; opacity: g.flash
+                    transform: Rotation { origin.x: needleMade.width / 2; origin.y: needleMade.height / 2; angle: g.dA0 + g.dSpan * g.dfrac }
+                }
                 Canvas {                      // built-in needle (shape from the "needle" part, glow from the "glow" part)
                     readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
                     onColourKeyNowChanged: requestPaint()
@@ -2202,6 +2214,8 @@ WidgetBase {
                     visible: g.needleSrc === "" && g.pDialForm !== "marker"
                     anchors.fill: parent
                     opacity: g.flash
+                    readonly property bool made: needleMade.on && Config.shaderMask      // only its outline: the material does the rest
+                    onMadeChanged: requestPaint()
                     onPaint: {
                         var c = getContext("2d"); c.reset()
                         var w = width, cx = w / 2, cy = w / 2, L = w * Math.max(g.needleOut, g.needleIn + 0.03), k = g.pNeedle
@@ -2215,14 +2229,14 @@ WidgetBase {
                             c.lineCap = k === "bar" ? "butt" : "round"
                             c.beginPath(); c.moveTo(cx, cy + tail); c.lineTo(cx, cy - L); c.stroke()
                         }
-                        if (g.lit3d && !g.solidNeedle) {                 // drop shadow under the needle
+                        if (g.lit3d && !g.solidNeedle && !made) {        // drop shadow under the needle
                             c.save(); c.translate(w * 0.012, w * 0.018)
                             c.strokeStyle = Qt.rgba(0, 0, 0, g.rich ? 0.5 : 0.3); c.lineWidth = lw * 1.3; c.lineCap = "round"
                             c.beginPath(); c.moveTo(cx, cy + tail); c.lineTo(cx, cy - L); c.stroke()
                             c.restore()
                         }
                         var gl = g.pGlow
-                        if (gl !== "off") {
+                        if (gl !== "off" && !made) {
                             var m = gl === "strong" ? [3, 0.30, 6, 0.15, 9, 0.07] : [2.5, 0.18, 4, 0.08]
                             for (var i = m.length - 2; i >= 0; i -= 2)
                                 body(lw * m[i], m[i + 1], g.glowColor)
@@ -2242,10 +2256,10 @@ WidgetBase {
                             var pts = k === "sword" ? [[0.5, y0], [1, cy - L * 0.72], [0, y1]] : k === "leaf" ? [[0.35, y0], [0.35, cy - L * 0.1], [1, cy - L * 0.55], [0, y1]]
                                     : k === "tail" ? [[2.0, y0], [1.6, cy + w * 0.055], [1, cy + w * 0.035], [0.22, y1]] : [[1, y0], [1, cy - L * 0.80], [0, y1]]
                             function side(s, dx, dy) { c.beginPath(); c.moveTo(cx + dx, y0 + dy); pts.forEach(function (q) { c.lineTo(cx + dx + s * q[0] * hw, q[1] + dy) }); c.closePath() }
-                            c.fillStyle = "rgba(0,0,0,0.20)"; for (var sh = 1; sh <= 3; ++sh) { side(-1, w * 0.006 * sh, w * 0.008 * sh); c.fill(); side(1, w * 0.006 * sh, w * 0.008 * sh); c.fill() }
+                            c.fillStyle = "rgba(0,0,0,0.20)"; for (var sh = made ? 9 : 1; sh <= 3; ++sh) { side(-1, w * 0.006 * sh, w * 0.008 * sh); c.fill(); side(1, w * 0.006 * sh, w * 0.008 * sh); c.fill() }
                             c.fillStyle = "" + Qt.lighter(col, 1.45); side(-1, 0, 0); c.fill(); c.fillStyle = "" + Qt.darker(col, 1.45); side(1, 0, 0); c.fill()
                             if (k === "open") { c.globalCompositeOperation = "destination-out"; c.fillStyle = "#000000"; c.beginPath(); c.moveTo(cx - hw * 0.45, cy - L * 0.25); c.lineTo(cx + hw * 0.45, cy - L * 0.25); c.lineTo(cx + hw * 0.45, cy - L * 0.74); c.lineTo(cx, cy - L * 0.84); c.lineTo(cx - hw * 0.45, cy - L * 0.74); c.closePath(); c.fill(); c.globalCompositeOperation = "source-over" }
-                        } else if (k === "glow") {
+                        } else if (k === "glow" && !made) {
                             body(lw * 2.2, 0.35)
                             body(lw, 1)
                             c.strokeStyle = Qt.rgba(1, 1, 1, 0.55); c.lineWidth = Math.max(1, lw * 0.35); c.lineCap = "round"
@@ -2288,6 +2302,7 @@ WidgetBase {
                                  Rotation { origin.x: ringImg.width / 2; origin.y: ringImg.height / 2; angle: g.pv("ring", "r", 0) },
                                  Translate { x: g.pv("ring", "x", 0) * ringImg.width; y: g.pv("ring", "y", 0) * ringImg.height } ]
                 }
+                MadeOf { cfg: g.cfg; piece: "cap"; anchors.centerIn: parent; width: face.width * 0.13; height: width; radius: width / 2; base: g.hubColor; z: 3; visible: on && g.pDialForm !== "marker" }
                 Canvas {                      // domed hub cap (depth soft / rich)
                     readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
                     onColourKeyNowChanged: requestPaint()

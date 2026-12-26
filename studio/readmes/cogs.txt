@@ -1,0 +1,25 @@
+FDC2 Studio | COGS | edition 1
+==============================
+
+WHAT THIS FOLDER IS
+Shapes of your own for the Cog wheel (Parts > Widgets): cogs, fans, wheels, badges, anything that turns. You draw
+only the outline. The Studio makes it of metal, rounds its edges and lights it.
+
+HOW TO MAKE ONE, STEP BY STEP
+1. In Inkscape (free, inkscape.org) make a square page, 512 x 512.
+2. Draw the shape in one plain colour, centred: it turns about the exact middle, and should nearly touch the sides.
+3. Cut the holes right through (Path > Difference): see-through places are holes.
+4. Save it in this folder as SVG (or PNG, 1024 x 1024, with a see-through background).
+5. In the Studio: a Cog wheel > Style tab > Cog style. Press Look again and pick it.
+
+FOR AN AGENT OR HELPER: EXACT RULES
+  Deliver   a square SVG or PNG; solid shape, see-through outside it and in its holes. Its colour is not used.
+  Centre    the exact middle of the picture. Teeth evenly spaced, or it will look as if it wobbles.
+  Check     [ ] square  [ ] centred  [ ] no background
+
+GOOD TO KNOW
+- hooked_blades.svg is an example: change or delete it.
+- Shape points thinner than about 4 of the 512 can vanish at small sizes.
+- After adding or changing files, press Look again under the list (or in File > Themes and parts folder).
+- The theme gets its own copy when you use it, so it works on any device, and later changes here do not alter
+  a theme until you pick it again.

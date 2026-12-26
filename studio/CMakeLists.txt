@@ -7,7 +7,7 @@ qt_add_qml_module(fdc2-studio
     QML_FILES StudioMain.qml PartsPanel.qml Inspector.qml ColourPicker.qml
               UiSection.qml UiHead.qml UiKey.qml UiSwitch.qml UiSlider.qml UiButton.qml UiChoice.qml UiField.qml UiDropdown.qml MadeFor.qml SpeedTag.qml LimitBar.qml
               UiTip.qml UiInfo.qml UiTabs.qml HelpPanel.qml ZonePicker.qml DemoPlayer.qml StudioMap.qml TestDrive.qml UiTiles.qml UiTick.qml FullPreview.qml FadeTone.qml UiFold.qml UiFoldRow.qml UiSegment.qml UiScrollBar.qml PlaceSliders.qml SlotControls.qml ModelColours.qml GradientEditor.qml PicturePicker.qml LayerSteps.qml VisSlider.qml
-              PathLayer.qml ShapePanel.qml LinePanel.qml SweepPanel.qml LimitPanel.qml
+              PathLayer.qml ShapePanel.qml LinePanel.qml MadePanel.qml OwnParts.qml TileHost.qml SweepPanel.qml LimitPanel.qml
               ItemModel.js TiltFit.js UiStyle.js HelpText.js HelpDemos.js CarList.js
 )
 target_link_libraries(fdc2-studio PRIVATE fdc2ui fdc2uiplugin)
@@ -20,7 +20,7 @@ endif()
 # S3g: the README written into each themes and parts folder (how to make your own)
 qt_add_resources(fdc2-studio "studio-tools" PREFIX "/tools" BASE ../tools/blender FILES ../tools/blender/glb_to_car_mesh.py)
 qt_add_resources(fdc2-studio "studio-readmes" PREFIX "/readmes" BASE readmes
-    FILES readmes/themes.txt readmes/colour_palettes.txt readmes/faces.txt readmes/needles.txt readmes/rings.txt readmes/patterns.txt readmes/pictures.txt readmes/shapes.txt readmes/widgets.txt readmes/widget_my.txt readmes/widget_models.txt readmes/widget_gsensor.txt readmes/widget_visualiser.txt
+    FILES readmes/themes.txt readmes/colour_palettes.txt readmes/faces.txt readmes/needles.txt readmes/rings.txt readmes/patterns.txt readmes/pictures.txt readmes/shapes.txt readmes/gauges.txt readmes/materials.txt readmes/scenes.txt readmes/cogs.txt readmes/lettering.txt readmes/icons.txt readmes/widgets.txt readmes/widget_my.txt readmes/widget_models.txt readmes/widget_gsensor.txt readmes/widget_visualiser.txt
            readmes/top.txt readmes/build_spec.txt readmes/start_up.txt readmes/scene_model.txt readmes/scene_ground.txt readmes/scene_edging.txt readmes/scene_prop.txt readmes/scene_fx.txt)
 
 # Windows: the program icon and version details, no console window, and `cmake --install` lays out what the installer

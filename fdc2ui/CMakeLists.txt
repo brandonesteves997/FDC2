@@ -56,7 +56,7 @@ qt_add_qml_module(fdc2ui
               ActionButton.qml StepBar.qml TouchSlider.qml ClusterWindow.qml ZCar.qml
               MenuIcon.qml ShapeCard.qml EdgeShade.qml GlowFx.qml FaceFx.js GaugeStyles.js GaugeLayers.js ZcSlots.js Tilt.js Speeds.js LampFit.js ZcBehaviour.js SunMoon.js AppWindow.qml CustomWidget.qml AppBox.qml HelperSetup.qml FirstRun.qml ObdSetup.qml AppsMenu.qml SideMenu.qml MenuRow.qml Toaster.qml Controls.qml
               VolumeBar.qml VolumeWidget.qml VolumeStrip.qml CameraView.qml GForce.qml Visualiser.qml VisDefaults.js VolDefaults.js LevelView.qml LimitGlow.qml PathShape.js PathGauge.qml KeyButton.qml PlayerDefaults.js MusicWidget.qml KitWidget.qml KitPart.qml KitText.qml ClockWidget.qml TripWidget.qml GearWidget.qml LapWidget.qml FaultWidget.qml CameraWidget.qml PartKit.js LapTimer.qml GearIndicator.qml FaultCodes.qml
-              Materials.js MaterialCard.qml Scenes.js SceneView.qml Cogs.js CogWidget.qml Fonts.js LabelWidget.qml
+              Materials.js MaterialCard.qml Made.js MadeOf.qml ClockFace.js Moves.js Mover.qml OwnScene.qml Scenes.js SceneView.qml Cogs.js CogWidget.qml Fonts.js LabelWidget.qml
               ${FDC2_QML_3D}
 )
 

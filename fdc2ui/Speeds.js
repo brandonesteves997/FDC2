@@ -1,5 +1,6 @@
 .pragma library
 .import "PartKit.js" as Kit
+.import "Moves.js" as Moves
 // How quickly each item needs reading, and how much a theme asks of the car and of the screen. The Studio's limit bar,
 // its Parts list and the app's menu all use this, so they say the same thing.
 //
@@ -20,7 +21,13 @@ function sum(l) { return l.fast * READ.fast + l.medium * READ.medium + l.slow * 
 function limitText(kind) { var l = LIMITS[kind] || LIMITS.can; return l.fast + " fast, " + l.medium + " medium and " + l.slow + " slow gauge" + (l.slow === 1 ? "" : "s") }
 
 // the car readings an item shows or works from (codeReads: the ones a code widget's own code uses)
+// an item that moves with the car (fx.mv) needs what it moves with as well
 function reads(o, codeReads) {
+    var out = shown(o, codeReads), mv = (o.fx || {}).mv, more = mv && mv.does ? Moves.wants[mv.by || "revs"] || [] : []
+    for (var i = 0; i < more.length; ++i) if (out.indexOf(more[i]) < 0) out = out.concat([more[i]])
+    return out
+}
+function shown(o, codeReads) {
     var t = o.type, c = o.cluster || {}
     if (t === "gear") return ["rpm", "speed"]
     if (t === "gforce") return ["speed"]

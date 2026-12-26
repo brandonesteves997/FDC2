@@ -37,9 +37,21 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_SMALLDESC
 
+Var LibDir
+Var LibStd
+
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE DirLeave      ; keeps the folder name "FDC2 Studio" at the end of the path
+!insertmacro MUI_PAGE_DIRECTORY
+; where the themes and parts folder goes (Documents\FDC2 Studio unless chosen); the program makes it, with a folder and a README for
+; every kind of part, the first time it starts
+!define MUI_PAGE_HEADER_TEXT "Your themes and parts"
+!define MUI_PAGE_HEADER_SUBTEXT "Choose where the FDC2 Studio folder goes."
+!define MUI_DIRECTORYPAGE_VARIABLE $LibDir
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Your themes, gauges, needles, rings and everything else you make are kept in this folder. Each kind has its own folder inside, with a README on how to make it.$\r$\n$\r$\nIt is never deleted, not even when the program is removed."
+!define MUI_DIRECTORYPAGE_TEXT_DESTINATION "Themes and parts folder"
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE LibLeave
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\fdc2-studio.exe"
@@ -59,8 +71,29 @@ Function DirLeave
     StrCpy $INSTDIR "$INSTDIR\${APPNAME}"
 FunctionEnd
 
+; the parts folder keeps the name "FDC2 Studio" and stays out of the program's own folder, which the uninstaller deletes
+Function LibLeave
+  StrLen $0 "${APPNAME}"
+  IntOp $1 0 - $0
+  StrCpy $2 $LibDir "" $1
+  StrCmp $2 "${APPNAME}" +2 0
+    StrCpy $LibDir "$LibDir\${APPNAME}"
+  StrLen $0 $INSTDIR
+  StrCpy $1 $LibDir $0
+  StrCmp $1 $INSTDIR 0 ok
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Please choose a folder outside the program's own folder, so your work is safe when the program is updated or removed."
+    StrCpy $LibDir $LibStd
+    Abort
+ok:
+FunctionEnd
+
 ; An older install is removed first (its program files only), so no stale files stay behind after an update.
 Function .onInit
+  SetShellVarContext current
+  StrCpy $LibStd "$DOCUMENTS\${APPNAME}"
+  ReadRegStr $LibDir HKLM "Software\FDC2Studio" "LibraryDir"
+  StrCmp $LibDir "" 0 +2
+    StrCpy $LibDir $LibStd
   ReadRegStr $0 HKLM "Software\FDC2Studio" "InstallDir"
   StrCmp $0 "" done
   IfFileExists "$0\Uninstall.exe" 0 done
@@ -92,6 +125,8 @@ Section "${APPNAME} (required)" SecMain
 
   WriteRegStr HKLM "Software\FDC2Studio" "InstallDir" "$INSTDIR"
   WriteRegStr HKLM "Software\FDC2Studio" "Version" "${VERSION}"
+  StrCmp $LibDir $LibStd +2 0                              ; the usual place is not written down: each person has their own Documents
+    WriteRegStr HKLM "Software\FDC2Studio" "LibraryDir" "$LibDir"
   WriteRegStr HKLM "${UNKEY}" "DisplayName" "${APPNAME}"
   WriteRegStr HKLM "${UNKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKLM "${UNKEY}" "Publisher" "FDC2"

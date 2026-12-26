@@ -663,7 +663,7 @@ Window {
                     width: parent.width; spacing: S.sp1
                     visible: panel.page === "folder"
                     Item { width: 1; height: 6 }
-                    InfoText { text: "Themes and parts are read from this folder, nothing is built in. Put a file in the right folder and it can be used: themes, colour palettes, faces, needles, rings, patterns, pictures and shapes. Each folder has a README on making your own." }
+                    InfoText { text: "Themes and parts are read from this folder, nothing is built in. Put a file in the right folder and it can be used: themes, colour palettes, faces, needles, rings, patterns, pictures, shapes, gauges, materials, scenes, cogs, lettering, icons and widgets. Each folder has a README on making your own." }
                     Field { id: folderField; label: "Folder"; tip: H.tip("partsfolder"); text: Studio.libraryRoot; onDone: {} }
                     MenuRow { visible: Studio.canBrowse; tip: H.tip("partsfolder"); label: "Browse…"; hint: "Pick the folder in your files"
                               onClicked: { var f = Studio.browseFolder("Themes and parts folder", Studio.libraryRoot); if (f !== "") folderField.text = f } }
@@ -672,9 +672,9 @@ Window {
                     MenuRow { tip: H.tip("partsfolder"); label: "Look again"; hint: "After adding or removing files in the folder"
                               onClicked: { Studio.refresh(); Studio.rescanAssets() } }
                     Repeater {
-                        model: panel.page === "folder" ? ["themes", "faces", "needles", "rings", "patterns", "pictures", "shapes"] : []
+                        model: panel.page === "folder" ? ["themes", "faces", "needles", "rings", "patterns", "pictures", "shapes", "gauges", "materials", "scenes", "cogs", "lettering", "icons", "widgets"] : []
                         InfoText { required property string modelData
-                                   readonly property int n: modelData === "themes" ? Studio.library.length : (modelData === "shapes" ? Studio.customShapes.length : (Studio.assets[modelData] || []).length)
+                                   readonly property int n: modelData === "themes" ? Studio.library.length : (modelData === "shapes" ? Studio.customShapes.length : modelData === "gauges" || modelData === "widgets" ? M.madeParts(Studio.savedWidgets, CodeWidgets.list, "", modelData === "gauges").length : (Studio.assets[modelData] || []).length)
                                    text: modelData.charAt(0).toUpperCase() + modelData.slice(1) + ": " + (n === 0 ? "none yet" : n + (n === 1 ? " file" : " files")) }
                     }
                 }

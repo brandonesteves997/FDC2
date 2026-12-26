@@ -45,11 +45,12 @@ KitWidget {
         property alias fig: fig
         readonly property var v: on ? w.read(part) : ["", ""]
         readonly property string back: w.g("cellback")
-        readonly property real pad: back === "panel" ? Math.min(width, height) * 0.12 : back === "slant" ? height * 0.35 : 0
+        readonly property real pad: back === "panel" || w.made("cells") ? Math.min(width, height) * 0.12 : back === "slant" ? height * 0.35 : 0
         readonly property bool stack: w.cell === "stack"
         readonly property bool lab: w.g("labels")
         readonly property bool ic: w.g("icons")
         Rectangle { visible: rd.back === "panel"; anchors.fill: parent; radius: Math.min(width, height) * 0.5 * Number(w.g("corner")); color: w.panel }
+        MadeOf { cfg: w.cfg; piece: "cells"; anchors.fill: parent; radius: Math.min(width, height) * 0.5 * Number(w.g("corner")); base: w.panel }
         Rectangle { visible: rd.back === "line"; y: parent.height - height; width: parent.width; height: Math.max(1, w.u * 0.006); color: w.dimColor }
         Item {                                     // slanted, with a stripe of the main colour
             visible: rd.back === "slant"; anchors.fill: parent; clip: true
@@ -97,5 +98,5 @@ KitWidget {
     Reading { id: rTemp; kw: w; part: "temp" }
     KitPart { kw: w; part: "title"; KitText { anchors.fill: parent; text: "This trip"; look: "bold"; ink: w.dimText; side: Text.AlignLeft } }
     KitPart { kw: w; part: "reset"
-              KeyButton { anchors.centerIn: parent; width: Math.min(parent.width, parent.height); height: width; icon: "reset"; name: "Start a new trip"; look: w.g("look"); ink: w.textColor; fill: w.dimColor; accent: w.accent; onPressed1: if (!w.inStudio) Trip.reset() } }
+              KeyButton { anchors.centerIn: parent; width: Math.min(parent.width, parent.height); height: width; cfg: w.cfg; icon: "reset"; name: "Start a new trip"; look: w.g("look"); ink: w.textColor; fill: w.dimColor; accent: w.accent; onPressed1: if (!w.inStudio) Trip.reset() } }
 }

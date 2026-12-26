@@ -110,7 +110,7 @@ int installModels(const ThemeDoc &doc, const QString &modelsDir);
 // The same for the code widgets a theme uses (code/<name>/<file>; codewidget.h). overwrite: a changed one replaces the
 // device's copy (it then has to be allowed again); off, yours is kept.
 void addCode(ThemeDoc *doc, const QString &codeDir);
-int installCode(const ThemeDoc &doc, const QString &codeDir, bool overwrite);
+int installCode(const ThemeDoc &doc, const QString &codeDir, bool overwrite, bool mark = false);   // mark: note them as brought by a theme (CodeWidgets::brought)
 bool install(const ThemeDoc &doc, const QString &key, const QString &layoutsDir, const QString &themesDir, QString *error,
              bool allowEmpty = false);
 

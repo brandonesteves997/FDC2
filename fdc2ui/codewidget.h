@@ -44,6 +44,9 @@ public:
     bool answered() const { return all() || m_ok.contains(QStringLiteral("asked")); }
     Q_INVOKABLE void setAnswered();
     Q_INVOKABLE void rescan();
+    // the ones a theme brought: they run in that theme, but are not among your own parts (their names are kept in .from_themes)
+    static QStringList brought(const QString &folder);
+    static void setBrought(const QString &folder, const QStringList &names, bool on);
     QQmlPropertyMap *car() { return &m_car; }
     void want(bool on);                                          // a widget is showing: keep the readings fresh
     static QString check(const QString &dir);                    // what is wrong with it, in words ("" = fine)

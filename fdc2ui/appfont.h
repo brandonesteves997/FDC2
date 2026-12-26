@@ -8,6 +8,10 @@
 
 inline void fdc2InstallAppFont(QGuiApplication &app)
 {
+    // Qt sets aside room for every object a screen could ever have. The Studio's settings have outgrown its usual 4 MB (it
+    // crashed while starting), so there is four times as much. It is only used when needed. Must be set before the QML engine.
+    if (!qEnvironmentVariableIsSet("QV4_JS_MAX_STACK_SIZE"))
+        qputenv("QV4_JS_MAX_STACK_SIZE", "16777216");
     const int id = QFontDatabase::addApplicationFont(QStringLiteral(":/fdc2fonts/fonts/DejaVuSans.ttf"));
     QFontDatabase::addApplicationFont(QStringLiteral(":/fdc2fonts/fonts/DejaVuSans-Bold.ttf"));
     for (const char *n : { "BodoniModa", "ChakraPetch", "Cinzel", "Michroma", "Saira" })      // the lettering an item can choose (Fonts.js)

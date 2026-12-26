@@ -10,9 +10,10 @@ Item {
     readonly property var cl: cfg.cluster || ({})
     readonly property var d: Cogs.get(cl.cg_style || "spoke")
     readonly property string mat: cl.cg_mat || "spun"
+    readonly property bool own: cl.cg_style === "own"
     function num(k, x) { return Mat.num(cl, k, x) }
     function pc(k, x) { return (cfg.palette || "") !== "" && cfg.cols && cfg.cols[k] !== undefined ? cfg.cols[k] : x }
-    readonly property color metal: pc("cogMetal", Mat.get(mat) ? Mat.get(mat).col : "#A7ADB6")
+    readonly property color metal: pc("cogMetal", cl.cg_col ? cl.cg_col : Mat.get(mat) ? Mat.get(mat).col : "#A7ADB6")
     readonly property color hubCol: pc("cogHub", cl.cg_hub === "jewel" ? "#D3123A" : "#C9A25C")
     readonly property int teeth: d.teeth > 0 ? Math.round(num("cg_teeth", d.teeth)) : 0
     readonly property int arms: d.arms > 0 ? Math.round(num("cg_arms", d.arms)) : 0
@@ -34,9 +35,14 @@ Item {
     readonly property real size: Math.min(width, height)
     Item {
         anchors.centerIn: parent; width: w.size; height: width
+        Image {                                  // your own shape (the cogs folder): a picture, see-through round it
+            id: ownShp
+            anchors.fill: parent; source: w.own ? w.cl.cg_url || Theme.pictures[w.cl.cg_pic || ""] || "" : ""; sourceSize: Qt.size(Math.max(8, Math.round(width)), Math.max(8, Math.round(width))); fillMode: Image.PreserveAspectFit; smooth: true
+            visible: w.own; rotation: Config.shaderMask ? 0 : w.angle
+        }
         Canvas {
             id: shp
-            anchors.fill: parent; visible: !Config.shaderMask
+            anchors.fill: parent; visible: !Config.shaderMask && !w.own
             rotation: Config.shaderMask ? 0 : w.angle
             readonly property string key: [w.d.k, w.teeth, w.arms, width].join("|")
             onKeyChanged: requestPaint()
@@ -44,8 +50,8 @@ Item {
                        if (!Config.shaderMask) { c.globalCompositeOperation = "source-in"; var g = c.createLinearGradient(-width / 2, -width / 2, width / 2, width / 2); g.addColorStop(0, "" + Qt.lighter(w.metal, 1.5)); g.addColorStop(0.5, "" + w.metal); g.addColorStop(1, "" + Qt.darker(w.metal, 1.9)); c.fillStyle = g; c.fillRect(-width / 2, -width / 2, width, width) } }
         }
         Loader { anchors.fill: parent; active: Config.shaderMask
-                 sourceComponent: MaterialCard { mask: shp; col: w.metal; turn: w.angle
-                                                 fx: ({ mat: w.mat, mat_g: w.num("cg_g", 1), mat_b: w.num("cg_b", 1), mat_s: w.num("cg_s", 1), mat_edge: w.num("cg_edge", 0.03), drop: w.num("cg_drop", 1), lamp: w.num("cg_lamp", 0) }) } }
+                 sourceComponent: MaterialCard { mask: w.own ? ownShp : shp; col: w.metal; turn: w.angle
+                                                 fx: ({ mat: w.mat, mat_pic: w.cl.cg_mpic || "", mat_url: w.cl.cg_murl || "", mat_g: w.num("cg_g", 1), mat_b: w.num("cg_b", 1), mat_s: w.num("cg_s", 1), mat_edge: w.num("cg_edge", 0.03), drop: w.num("cg_drop", 1), lamp: w.num("cg_lamp", 0) }) } }
         Canvas {                                 // the hairspring of a balance wheel
             anchors.centerIn: parent; width: parent.width * 0.62; height: width; visible: w.d.swing === true && w.cl.cg_spring !== false
             readonly property real breathe: 1 + 0.10 * Math.sin(w.beat * Math.PI * 2)

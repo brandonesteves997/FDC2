@@ -28,6 +28,7 @@ KitWidget {
         kw: w; part: "frame"
         Rectangle { anchors.fill: parent; radius: Math.min(width, height) * 0.12; gradient: Gradient { GradientStop { position: 0; color: Qt.lighter(w.panel, 1.9) } GradientStop { position: 1; color: Qt.lighter(w.panel, 1.2) } }
                     border.color: Qt.lighter(w.panel, 2.6); border.width: Math.max(1, width * 0.01) }
+        MadeOf { cfg: w.cfg; piece: "reader"; anchors.fill: parent; radius: Math.min(width, height) * 0.12; base: Qt.lighter(w.panel, 1.5) }
         Rectangle { x: parent.width * 0.1; y: parent.height * 0.085; width: parent.width * 0.8; height: parent.height * 0.49; radius: width * 0.03; color: "#0C1512"; border.color: Qt.darker(w.panel, 1.6); border.width: Math.max(1, width * 0.02) }
         Repeater { model: 3; Rectangle { required property int index; x: parent.width * (0.42 + index * 0.06); y: parent.height * 0.615; width: parent.width * 0.035; height: width; radius: width / 2; color: index === 0 && w.n > 0 ? w.redZone : index === 2 && w.n === 0 ? "#46C28A" : w.dimColor } }
         Rectangle { x: parent.width * 0.36; y: parent.height * 0.93; width: parent.width * 0.28; height: parent.height * 0.02; radius: height / 2; color: Qt.darker(w.panel, 1.3) }
@@ -76,7 +77,7 @@ KitWidget {
         property string name: ""
         signal hit()
         KeyButton { anchors.centerIn: parent; readonly property bool wide: parent.width > parent.height * 2
-                    width: wide ? parent.width : Math.min(parent.width, parent.height * 1.6); height: wide ? parent.height : Math.min(parent.height, width); corner: 0.5; icon: wide ? "" : ky.icon; label: wide ? ky.name : ""; name: ky.name
+                    width: wide ? parent.width : Math.min(parent.width, parent.height * 1.6); height: wide ? parent.height : Math.min(parent.height, width); cfg: w.cfg; corner: 0.5; icon: wide ? "" : ky.icon; label: wide ? ky.name : ""; name: ky.name
                     look: w.g("look"); ink: w.textColor; fill: w.dimColor; accent: w.accent; onPressed1: ky.hit() }
     }
     Key { kw: w; part: "read"; icon: "reset"; name: "Read again"; opacity: w.inStudio || w.live ? 1 : 0.4; onHit: if (w.live) Obd.readCodes() }

@@ -108,7 +108,7 @@ WidgetBase {
         visible: w.shown_("level")
         readonly property rect b: w.box("level")
         x: b.x; y: b.y; width: b.width; height: b.height
-        style: w.style; value: w.vol / w.loudest; off: w.muted; up: !w.flat && !w.round && w.style !== "buttons"
+        cfg: w.cfg; style: w.style; value: w.vol / w.loudest; off: w.muted; up: !w.flat && !w.round && w.style !== "buttons"
         fill: w.accent; track: w.dimColor; knob: w.needle; dimInk: w.dimText; loud: w.redZone
         thickK: Number(w.g("thick")); corner: Number(w.g("round")); glow: Number(w.g("glow")); gap: Number(w.g("gap")); segs: Number(w.g("segs")); handle: w.g("handle")
         marks: w.g("marks") && VL.uses(w.cl, "marks"); blend: w.g("blend"); loudAt: w.g("loud") ? Number(w.g("loudat")) / w.loudest : 1
@@ -153,6 +153,7 @@ WidgetBase {
 
     // ---- the parts beside the level
     component VolKey: KeyButton {
+        cfg: w.cfg
         look: w.g("look"); ink: w.textColor; fill: w.dimColor; accent: w.accent
         corner: VL.uses(w.cl, "round") ? Math.max(0.3, Number(w.g("round"))) : 1
     }

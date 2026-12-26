@@ -5,6 +5,8 @@
 #include "vehiclestate.h"
 
 #include <QDir>
+#include <QFontDatabase>
+#include <QHash>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -273,6 +275,27 @@ QVariantMap ThemeManager::scanGraphics(const QString &folder, const QString &sub
     return found;
 }
 
+// the theme's own lettering: fonts/<name>.ttf, each loaded once for as long as the program runs
+QVariantMap ThemeManager::scanFonts(const QString &folder) const
+{
+    static QHash<QString, QString> loaded;                    // the file and its size -> its family
+    QVariantMap found;
+    if (folder.isEmpty())
+        return found;
+    for (const QFileInfo &fi : QDir(folder + "/fonts").entryInfoList({ "*.ttf", "*.otf" }, QDir::Files, QDir::Name)) {
+        if (fi.size() > 6 * 1024 * 1024)
+            continue;
+        const QString k = fi.fileName() + "|" + QString::number(fi.size());
+        if (!loaded.contains(k)) {
+            const QStringList fam = QFontDatabase::applicationFontFamilies(QFontDatabase::addApplicationFont(fi.absoluteFilePath()));
+            loaded.insert(k, fam.value(0));
+        }
+        if (!loaded.value(k).isEmpty())
+            found.insert(QStringLiteral("own_") + fi.completeBaseName(), loaded.value(k));
+    }
+    return found;
+}
+
 // info/ pictures: <folder>/info/clock.svg, obc.svg, default.svg (also .png / .jpg)
 QVariantMap ThemeManager::scanInfo(const QString &folder) const
 {
@@ -474,6 +497,7 @@ ThemeManager::Look ThemeManager::lookFrom(const QJsonObject &o, const QString &n
     L.dials = scanGraphics(folder, "dials");
     L.pictures = scanGraphics(folder, "pictures");            // S3g: Picture items
     L.needles = scanGraphics(folder, "needles");
+    L.fonts = scanFonts(folder);
     L.infoArt = scanInfo(folder);
     L.dialText = col("text_on_gauges", "dial_text", L.needle);
     L.outlines = o.value("outlines").toBool(true);

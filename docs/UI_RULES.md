@@ -98,3 +98,7 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 69. On a screen that cannot keep up, a scene draws itself smaller; it never slows the gauges down.
 70. A needle or bar is never left behind its reading: when the screen is too slow to ease it along, it jumps to the value.
 71. A number typed into a slider sets exactly that number. After Duplicate the copy is the one selected. An item that is made wider or taller stays on the screen.
+72. The pieces inside every item can be made of the same materials, with the same rims and screws, as a card (Made.js). A new item type names its pieces there, so no part is left plain.
+73. Every item can move with the car (Moves.js), set in one place: Move and size > Movement. It holds still with Reduce motion on.
+74. Anything a person can make has a folder of its own with a README on making it, and shows beside the built-in ones where it is used. A theme carries what it uses.
+75. A code widget that only came with a theme stays with that theme; it is not offered as a part.

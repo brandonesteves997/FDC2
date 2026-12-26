@@ -6,6 +6,7 @@
 .import "qrc:/FDC2/Materials.js" as Mat
 .import "qrc:/FDC2/Scenes.js" as Scenes
 .import "qrc:/FDC2/Cogs.js" as Cogs
+.import "qrc:/FDC2/Made.js" as Made
 // FDC2 Studio item model (S2): what can be placed, which settings each item has, and the rules that keep
 // every option relevant to the item being edited. Pure functions over an item's settings
 // ({ type, style, cluster, lim, txt, shape, ... } as LayoutManager.currentShapes() returns them), so the
@@ -41,6 +42,7 @@ var partGroupList = [
     { k: "temp",   n: "Temperatures",      h: "Coolant, oil, intake, exhaust" },
     { k: "press",  n: "Pressures",         h: "Boost, fuel, rail, outside air" },
     { k: "lamps",  n: "Lamps and faults",  h: "Warning lamps, indicators, fault codes" },
+    { k: "mine",   n: "Your gauges",       h: "Gauges you saved" },
     { k: "widgets", n: "Widgets",          h: "3D model, moving scene, cog, G-force, yours" },
     { k: "media",  n: "Media and phone",   h: "App window, music player, volume, reverse camera" },
     { k: "buttons", n: "Buttons and apps", h: "Any buttons, the apps tray" },
@@ -149,11 +151,12 @@ var lineParts = [
     { id: "line_glow", type: "line", cat: "shapes", n: "Glowing line", h: "A line with a soft glow", kw: "line neon glow horizon laser",
       cluster: { x0: 0, y0: 0.5, x1: 1, y1: 0.5, lw: 4, col: "accent", glow: "soft" } } ]
 // widgets people made: saved ones (Studio.savedWidgets) and code ones (CodeWidgets.list)
-function madeParts(saved, code, q) {
+function madeParts(saved, code, q, gauges) {
     var out = []
-    ;(saved || []).forEach(function (w) { out.push({ id: "saved_" + w.file, type: "saved", cat: "widgets", n: w.name, h: w.count === 1 ? "Saved widget" : "Saved widget, " + w.count + " parts",
+    ;(saved || []).forEach(function (w) { if ((w.gauge === true) === (gauges === true)) out.push({ id: "saved_" + w.file, type: "saved", cat: gauges ? "gauges" : "widgets", n: w.name, h: gauges ? "Your own gauge" : w.count === 1 ? "Saved widget" : "Saved widget, " + w.count + " parts",
                                                       kw: "widget saved own mine " + w.name, file: w.file, url: w.url, aspect: w.aspect }) })
-    ;(code || []).forEach(function (w) { out.push({ id: "code_" + w.id, type: "custom", cat: "widgets", n: w.name, h: w.problem !== "" ? w.problem : (w.about || "Code widget"),
+    // ones a theme brought are only for that theme
+    ;(gauges ? [] : code || []).forEach(function (w) { if (w.brought !== true) out.push({ id: "code_" + w.id, type: "custom", cat: "widgets", n: w.name, h: w.problem !== "" ? w.problem : (w.about || "Code widget"),
                                                      kw: "widget code own mine custom " + w.name, dir: w.dir, bad: w.problem !== "", cluster: { wid: w.id } }) })
     return out.filter(function (p) { return partMatches(p, "all", q) })
 }
@@ -180,6 +183,7 @@ function galleryParts(group, flt, q, pics, saved, code, speedOf) {
     for (i = 0; i < all.length; ++i)
         if ((group === "" || groupOfType[all[i].type] === group) && partMatches(all[i], flt, q)) out.push(all[i])
     if (group === "widgets" || (group === "" && q !== "")) out = out.concat(madeParts(saved, code, q))
+    if (group === "mine" || (group === "" && q !== "")) out = out.concat(madeParts(saved, [], q, true))
     if (group === "pictures" || (group === "" && q !== "")) out = out.concat(pictureParts(pics, q))
     return out.filter(function (p) { return partSpeedOk(speedOf(p), flt) })
 }
@@ -1030,7 +1034,7 @@ function colourRoles(o, models) {
         case "custom": keys = ["accent", "needle", "dialText", "text", "dimText", "track", "redZone", "warningZone"]; break
         case "zcar": keys = zcarColourKeys(cl, models); break
         case "lamps": keys = cl.show === "lit" ? [] : ["lampOff"]; break
-        case "scene": keys = ["scSky", "scGlow", "scLight"]; break
+        case "scene": keys = cl.sc === "own" ? [] : ["scSky", "scGlow", "scLight"]; break
         case "cog": keys = (cl.cg_hub || "") !== "" || (Cogs.get(cl.cg_style || "spoke").swing && cl.cg_spring !== false) ? ["cogMetal", "cogHub"] : ["cogMetal"]; break
         case "label": keys = cl.lb_look === "neon" ? ["text", "glow"] : ["text"]; break
         case "shape": case "picture": case "line": keys = []; break
@@ -1038,9 +1042,14 @@ function colourRoles(o, models) {
     }
     if (o.bare !== true) keys = keys.concat(madeOf(o) ? ["card"] : ["card", "cardBorder"])
     if (madeOf(o)) { var mf = o.fx; if ((mf.rim || "") !== "" || mf.frame === true) keys.push("matRim"); if ((mf.fix || "") !== "") keys.push("matFix"); if (mf.seam === true) keys.push("matThread") }
+    pieces(o).forEach(function (p) {              // the pieces that are made of something
+        var m = cl.mo ? cl.mo[p] : null; if (!m || (!m.mat && !m.rim)) return
+        if (m.mat) keys.push("mo_" + p); if (m.rim) keys.push("mor_" + p); if (m.fix && Made.screwed.indexOf(p) >= 0) keys.push("mof_" + p)
+    })
     var c2 = isGauge(t) ? gaugeComp(o) : ""
     return keys.map(function (r) {
-        var n = matNames[r] ? matNames[r] : r === "card" ? (madeOf(o) && Mat.get(o.fx.mat || "") ? Mat.get(o.fx.mat).n + " colour" : "Card colour") : (r === "cardBorder" ? "Card outline"
+        var mk = /^mo([rf]?)_(.+)$/.exec(r)
+        var n = mk ? Made.name(mk[2]) + (mk[1] === "r" ? ": rim" : mk[1] === "f" ? ": screws" : "") : matNames[r] ? matNames[r] : r === "card" ? (madeOf(o) && Mat.get(o.fx.mat || "") ? Mat.get(o.fx.mat).n + " colour" : "Card colour") : (r === "cardBorder" ? "Card outline"
               : (isGauge(t) ? gaugeRoleName(r, c2) : ((Kit.styled(t, cl) && t !== "music" ? (kitTexts[t] || {})[r] : "") || (otherTexts[t] || {})[r] || kitTexts.any[r] || r)))
         return { k: r, n: n }
     })
@@ -1048,15 +1057,24 @@ function colourRoles(o, models) {
 
 var matNames = { matRim: "Rim", matFix: "Screws", matThread: "Stitches", scSky: "Sky", scGlow: "Glow", scLight: "Lights", cogMetal: "Metal", cogHub: "Middle and spring" }
 // is this item's card made of a material (or has it a rim)? (Materials.js)
-var matKeys = ["mat", "mat_g", "mat_b", "mat_s", "mat_edge", "mat_sunk", "rim", "rim_w", "frame", "fix", "fix_n", "fix_s", "fix_in", "seam", "seam_in", "drop", "lamp", "lamp_move"]
+// the pieces of an item that can be made of a material (Made.js)
+function pieces(o) {
+    var cl = o.cluster || {}, t = o.type, c = isGauge(t) ? gaugeComp(o) : ""
+    if (isGauge(t) && (c === "seg" || c.indexOf("bar") === 0) && (o.style === "bar" || o.style === "vbar" || o.style === "segments")) c = "bar"
+    var kit = Kit.styled(t, cl) && t !== "music" || t === "music"
+    return Made.pieces(t, cl, c, kit ? function (k) { return Kit.get(t, cl, k) } : null, function (p) { return Kit.shows(t, cl, p) })
+}
+function withAll(o, patch) { var r = copy(o || {}); for (var k in patch) { if (patch[k] === "" || patch[k] === undefined) delete r[k]; else r[k] = patch[k] } return r }
+var matKeys = ["mat_pic", "mat_name", "mat_col", "mat", "mat_g", "mat_b", "mat_s", "mat_edge", "mat_sunk", "rim", "rim_w", "frame", "fix", "fix_n", "fix_s", "fix_in", "seam", "seam_in", "drop", "lamp", "lamp_move"]
 function madeOf(o) { var f = o ? o.fx || {} : {}; return !!o && o.bare !== true && ((f.mat || "") !== "" || (f.rim || "") !== "" || f.frame === true) }
 function matFx(f) { var r = {}; matKeys.forEach(function (k) { if (f && f[k] !== undefined && f[k] !== "") r[k] = f[k] }); return r }
 // S3v: the Colours tab's drop-downs: which part each colour belongs to
 var colourGroups = [ { g: "card", n: "Card" }, { g: "face", n: "Face and pattern" }, { g: "needle", n: "Needle" },
                      { g: "fill", n: "Fill, bar and scale" }, { g: "text", n: "Text and numbers" }, { g: "warn", n: "Warnings" },
                      { g: "glow", n: "Glow" }, { g: "shift", n: "Shift lights" }, { g: "accent", n: "Highlights" },
-                     { g: "lamps", n: "Lamps" }, { g: "line", n: "Line" }, { g: "model", n: "Model" }, { g: "vis", n: "Visualiser" }, { g: "scene", n: "Scene" }, { g: "cog", n: "Cog wheel" }, { g: "other", n: "Other" } ]
+                     { g: "lamps", n: "Lamps" }, { g: "line", n: "Line" }, { g: "model", n: "Model" }, { g: "vis", n: "Visualiser" }, { g: "scene", n: "Scene" }, { g: "cog", n: "Cog wheel" }, { g: "made", n: "Parts" }, { g: "other", n: "Other" } ]
 function colourGroup(k, type) {
+    if (/^mo[rf]?_/.test(k)) return "made"
     switch (k) {
     case "card": case "cardBorder": case "matRim": case "matFix": case "matThread": return "card"
     case "scSky": case "scGlow": case "scLight": return "scene"

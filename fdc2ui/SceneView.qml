@@ -39,8 +39,10 @@ Item {
             v.way = (v.way + v.pace * h) % 100000; v.time = (v.time + h) % 3600
         }
     }
+    Loader { anchors.fill: parent; active: v.own; sourceComponent: OwnScene { scene: v.cl.sc_own; way: v.way; time: v.time; bend: v.bend } }
+    readonly property bool own: v.cl.sc === "own" && v.cl.sc_own !== undefined
     ShaderEffect {
-        anchors.fill: parent
+        anchors.fill: parent; visible: !v.own
         blending: false
         layer.enabled: true; layer.smooth: true
         layer.textureSize: Qt.size(Math.max(8, Math.round(width * v.detail)), Math.max(8, Math.round(height * v.detail)))

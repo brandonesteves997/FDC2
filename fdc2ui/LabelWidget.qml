@@ -7,17 +7,18 @@ Canvas {
     id: w
     property var cfg: ({})
     readonly property var cl: cfg.cluster || ({})
+    property bool made: false                   // made of a material: only the shape of the letters is drawn
     function num(k, d) { var v = Number(cl[k]); return cl[k] !== undefined && cl[k] !== "" && isFinite(v) ? v : d }
     function pc(k, d) { return (cfg.palette || "") !== "" && cfg.cols && cfg.cols[k] !== undefined ? cfg.cols[k] : d }
     readonly property color ink: pc("text", Theme.text)
     readonly property color halo: pc("glow", Theme.accent)
     readonly property string words: cl.lb_text !== undefined && cl.lb_text !== "" ? "" + cl.lb_text : "Label"
-    readonly property string fam: Fonts.family(cl.font || "") || Qt.application.font.family
-    readonly property string key: [words, fam, cl.lb_look, cl.lb_gap, cl.lb_bend, cl.lb_fill, cl.lb_bold, ink, halo, width, height].join("|")
+    readonly property string fam: Theme.fonts[cl.font || ""] || Fonts.family(cl.font || "") || Qt.application.font.family
+    readonly property string key: [words, fam, cl.lb_look, cl.lb_gap, cl.lb_bend, cl.lb_fill, cl.lb_bold, made, ink, halo, width, height].join("|")
     onKeyChanged: requestPaint()
     onPaint: {
         var c = getContext("2d"); c.reset(); if (width < 4 || height < 4) return
-        var look = cl.lb_look || "plain", bend = num("lb_bend", 0), gap = num("lb_gap", 0), W = width * 0.94, H = height * 0.86
+        var look = made ? "plain" : cl.lb_look || "plain", bend = num("lb_bend", 0), gap = num("lb_gap", 0), W = width * 0.94, H = height * 0.86
         function face(px) { c.font = (cl.lb_bold === true ? "bold " : "") + px + "px \"" + fam + "\"" }
         face(100); var ws = [], sum = 0, i; for (i = 0; i < words.length; ++i) { var a = c.measureText(words.charAt(i)).width; ws.push(a); sum += a + (i < words.length - 1 ? gap * 100 : 0) }
         var px = Math.max(4, Math.min(H * (Math.abs(bend) > 0.02 ? 0.62 : 0.92), W / Math.max(1, sum) * 100) * num("lb_fill", 1)), k = px / 100; face(Math.round(px * 10) / 10)

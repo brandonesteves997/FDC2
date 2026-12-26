@@ -1,0 +1,20 @@
+FDC2 Studio | LETTERING | edition 1
+===================================
+
+WHAT THIS FOLDER IS
+Typefaces of your own for numbers and words. Put a .ttf or .otf file in here and it shows after the built-in ones
+in Style tab > Lettering.
+
+WHERE TO GET ONE
+- fonts.google.com has hundreds that are free to use and share. Download one, open the zip, and copy a .ttf file
+  in here. (A file for each weight: pick the Bold one for gauges.)
+- To make your own: FontForge (free, fontforge.org) or calligraphr.com, which turns your handwriting into one.
+
+GOOD TO KNOW
+- A theme carries the typeface inside it, so if you share the theme you share the typeface. Only use ones whose
+  licence allows that (the ones from Google Fonts do).
+- Up to 6 MB. It needs at least the numbers 0 to 9, the capitals, and . , : - / % and the degree sign.
+- Numbers all of one width (tabular figures) stop a gauge's number from shaking as it changes.
+- After adding or changing files, press Look again under the list (or in File > Themes and parts folder).
+- The theme gets its own copy when you use it, so it works on any device, and later changes here do not alter
+  a theme until you pick it again.

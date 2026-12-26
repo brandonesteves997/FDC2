@@ -1,4 +1,5 @@
 import QtQuick
+import "ClockFace.js" as ClockFace
 
 // The Clock: time, date, seconds, outside temperature and a watch face, in nine styles (PartKit.js "clock").
 KitWidget {
@@ -52,38 +53,16 @@ KitWidget {
         id: face
         kw: w; part: "face"
         readonly property real d: Math.min(width, height)
+        MadeOf { id: faceMade; cfg: w.cfg; piece: "face"; anchors.centerIn: parent; width: face.d; height: width; radius: width / 2; base: w.panel }
         Canvas {
-            anchors.centerIn: parent; width: face.d; height: face.d
-            readonly property string key: [w.colourKey, w.g("face"), w.g("faceback"), width].join("|")
+            anchors.centerIn: parent; width: face.d; height: face.d; scale: 1 - 2 * faceMade.rimIn
+            readonly property bool discOn: w.g("faceback") === true && !faceMade.on
+            readonly property string edgeCol: faceMade.on ? "transparent" : "" + w.fade(w.dimText, 0.8)
+            readonly property string key: [w.colourKey, w.g("face"), w.g("faceback"), faceMade.on, width].join("|")
             onKeyChanged: requestPaint()
             onPaint: {
-                var c = getContext("2d"), R = width / 2, i, m = w.g("face"), roman = ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"]
-                c.reset(); if (R < 6) return
-                c.translate(R, R)
-                if (w.g("faceback")) {
-                    var gr = c.createRadialGradient(0, -R * 0.3, R * 0.1, 0, 0, R); gr.addColorStop(0, "" + Qt.lighter(w.panel, 1.5)); gr.addColorStop(1, "" + w.panel)
-                    c.fillStyle = gr; c.beginPath(); c.arc(0, 0, R * 0.985, 0, 6.2832); c.fill()
-                }
-                c.strokeStyle = "" + w.fade(w.dimText, 0.8); c.lineWidth = Math.max(1, R * 0.03); c.beginPath(); c.arc(0, 0, R * 0.97, 0, 6.2832); c.stroke()
-                if (m === "plain") return
-                for (i = 0; i < 60; ++i) {
-                    var a = i * Math.PI / 30, big = i % 5 === 0, q = i % 15 === 0
-                    if (!big && (m === "dots" || m === "roman" || m === "numbers") && m !== "numbers") continue
-                    c.save(); c.rotate(a)
-                    c.fillStyle = "" + (big ? w.dialText : w.dimText)
-                    if (m === "dots") { c.beginPath(); c.arc(0, -R * 0.84, R * (q ? 0.045 : 0.028), 0, 6.2832); c.fill() }
-                    else if (m === "race") { if (i >= 55 || i === 0) c.fillStyle = "" + w.accent; c.fillRect(-R * (big ? 0.022 : 0.008), -R * 0.92, R * (big ? 0.044 : 0.016), R * (big ? 0.17 : 0.09)) }
-                    else c.fillRect(-R * (big ? 0.012 : 0.006), -R * 0.92, R * (big ? 0.024 : 0.012), R * (big ? (m === "ticks" ? (q ? 0.16 : 0.11) : 0.06) : 0.04))
-                    c.restore()
-                }
-                if (m === "numbers" || m === "roman" || m === "race") {
-                    c.fillStyle = "" + w.dialText; c.textAlign = "center"; c.textBaseline = "middle"
-                    c.font = (m === "race" ? "bold " : "") + Math.round(R * (m === "roman" ? 0.15 : m === "race" ? 0.2 : 0.19)) + "px " + (m === "roman" ? "serif" : "sans-serif")
-                    for (i = 0; i < 12; ++i) {
-                        if (m === "race" && i % 3 !== 0) continue
-                        var b = i * Math.PI / 6, rr = R * (m === "race" ? 0.62 : 0.72); c.fillText(m === "roman" ? roman[i] : "" + (i === 0 ? 12 : i), Math.sin(b) * rr, -Math.cos(b) * rr + R * 0.01)
-                    }
-                }
+                ClockFace.paint(getContext("2d"), width / 2, { face: w.g("face"), disc: discOn, edge: edgeCol, panelTop: "" + Qt.lighter(w.panel, 1.5), panel: "" + w.panel,
+                                                              text: "" + w.dialText, dim: "" + w.dimText, accent: "" + w.accent })
             }
         }
         component Hand: Rectangle {
@@ -94,6 +73,7 @@ KitWidget {
             transformOrigin: Item.Center
             property real deg: 0
             transform: Rotation { origin.x: width / 2; origin.y: face.d * len / 2; angle: deg }
+            MadeOf { cfg: w.cfg; piece: "hands"; anchors.fill: parent; radius: parent.radius; base: parent.color }
         }
     }
     KitPart { id: rule; kw: w; part: "rule"; Rectangle { anchors.fill: parent; color: w.fade(w.accent, 0.8); radius: Math.min(width, height) / 2 } }

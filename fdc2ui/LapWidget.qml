@@ -43,15 +43,16 @@ KitWidget {
             Rectangle { x: parent.width * 0.44; y: -parent.height * 0.13; width: parent.width * 0.12; height: parent.height * 0.13; radius: width * 0.2; color: Qt.lighter(w.dimColor, 1.6) }
             Rectangle { x: parent.width * 0.41; y: -parent.height * 0.14; width: parent.width * 0.18; height: parent.height * 0.07; radius: height * 0.4; color: Laps.running ? w.accent : Qt.lighter(w.dimColor, 2) }
             Rectangle { x: parent.width * 0.83; y: parent.height * 0.045; width: parent.width * 0.1; height: parent.height * 0.1; radius: width * 0.25; rotation: 42; color: Qt.lighter(w.dimColor, 1.6) }
+            MadeOf { id: caseMade; cfg: w.cfg; piece: "stopwatch"; anchors.fill: parent; radius: width / 2; base: w.dimColor }
             Canvas {
                 anchors.fill: parent
-                readonly property string key: [w.colourKey, Fonts.of(w.parent), width].join("|")
+                readonly property string key: [w.colourKey, Fonts.of(w.parent), caseMade.on, width].join("|")
                 onKeyChanged: requestPaint()
                 onPaint: {
                     var c = getContext("2d"), R = width / 2, i; c.reset(); if (R < 8) return
                     c.translate(R, R)
                     var gr = c.createLinearGradient(0, -R, 0, R); gr.addColorStop(0, "" + Qt.lighter(w.dimColor, 2.4)); gr.addColorStop(1, "" + Qt.darker(w.dimColor, 1.3))
-                    c.fillStyle = gr; c.beginPath(); c.arc(0, 0, R * 0.99, 0, 6.2832); c.fill()
+                    if (!caseMade.on) { c.fillStyle = gr; c.beginPath(); c.arc(0, 0, R * 0.99, 0, 6.2832); c.fill() }
                     c.fillStyle = "" + w.panel; c.beginPath(); c.arc(0, 0, R * 0.89, 0, 6.2832); c.fill()
                     c.textAlign = "center"; c.textBaseline = "middle"; c.font = "bold " + Math.round(R * 0.12) + "px \"" + (Fonts.of(w.parent) || "sans-serif") + "\""
                     for (i = 0; i < 60; ++i) {
@@ -130,7 +131,7 @@ KitWidget {
         property bool main: false
         signal hit()
         KeyButton { anchors.centerIn: parent; readonly property bool wide: parent.width > parent.height * 1.5
-                    width: wide ? parent.width : Math.min(parent.width, parent.height); height: wide ? parent.height : width; corner: wide ? 0.4 : 1; icon: ky.icon; name: ky.name
+                    width: wide ? parent.width : Math.min(parent.width, parent.height); height: wide ? parent.height : width; cfg: w.cfg; corner: wide ? 0.4 : 1; icon: ky.icon; name: ky.name
                     look: ky.main ? w.g("play") : w.g("look"); ink: ky.main && look === "fill" ? w.on(w.accent) : w.textColor; fill: ky.main ? w.accent : w.dimColor; accent: w.accent; onPressed1: if (!w.inStudio) ky.hit() }
     }
     Key { kw: w; part: "reset"; icon: "reset"; name: "Clear the laps"; onHit: Laps.reset() }

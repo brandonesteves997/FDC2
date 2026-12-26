@@ -182,8 +182,27 @@ QString CodeWidgets::check(const QString &dir)
     return QString();
 }
 
+QStringList CodeWidgets::brought(const QString &folder)
+{
+    QFile f(folder + "/.from_themes");
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    return QString::fromUtf8(f.readAll()).split('\n', Qt::SkipEmptyParts);
+}
+
+void CodeWidgets::setBrought(const QString &folder, const QStringList &names, bool on)
+{
+    QStringList l = brought(folder);
+    for (const QString &n : names)
+        if (on != l.contains(n)) { if (on) l << n; else l.removeAll(n); }
+    QFile f(folder + "/.from_themes");
+    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        f.write(l.join('\n').toUtf8() + '\n');
+}
+
 void CodeWidgets::rescan()
 {
+    const QStringList came = brought(m_folder);
     QVariantList out;
     for (const QFileInfo &fi : QDir(m_folder).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
         const QString id = fi.fileName(), dir = fi.absoluteFilePath();
@@ -203,7 +222,7 @@ void CodeWidgets::rescan()
         out << QVariantMap{ { "id", id }, { "name", m.value("name").toString().isEmpty() ? id : m.value("name").toString().left(60) },
                             { "about", m.value("about").toString().left(200) }, { "author", m.value("author").toString().left(60) },
                             { "settings", m.value("settings") }, { "reads", reads }, { "problem", goodId(id) ? check(dir) : QStringLiteral("Use letters, numbers, spaces, - and _ in its folder's name") },
-                            { "hash", hash }, { "allowed", all() || m_ok.contains(hash) }, { "dir", dir } };
+                            { "hash", hash }, { "allowed", all() || m_ok.contains(hash) }, { "dir", dir }, { "brought", came.contains(id) } };
     }
     m_list = out;
     ++m_stamp;

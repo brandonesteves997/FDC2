@@ -1,0 +1,31 @@
+{
+  "name": "Dusk hills",
+  "colour": "#141B3C",
+  "layers": [
+    {
+      "picture": "sky.svg",
+      "does": "still"
+    },
+    {
+      "picture": "far.svg",
+      "does": "side",
+      "pace": 0.15,
+      "y": 0.45,
+      "h": 0.4
+    },
+    {
+      "picture": "middle.svg",
+      "does": "side",
+      "pace": 0.4,
+      "y": 0.55,
+      "h": 0.42
+    },
+    {
+      "picture": "near.svg",
+      "does": "side",
+      "pace": 1,
+      "y": 0.68,
+      "h": 0.4
+    }
+  ]
+}

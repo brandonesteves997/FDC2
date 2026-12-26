@@ -397,7 +397,7 @@ WidgetBase {
         // so they are made afresh once the button's size has settled.
         readonly property string sizeKey: Math.round(width) + "x" + Math.round(height)
         onSizeKeyChanged: remake.restart()
-        Timer { id: remake; interval: 120; onTriggered: { plateL.active = false; plateL.active = true } }
+        Timer { id: remake; interval: 120; onTriggered: { plateL.active = false; plateL.active = true; madeL.active = false; madeL.active = true } }
         Loader {
             id: plateL
             anchors.fill: parent
@@ -517,6 +517,15 @@ WidgetBase {
                 }
             }
         }
+        Loader {                               // the button made of a material, over the plate and under its icon (made afresh with the plate)
+            id: madeL
+            anchors.fill: parent
+            sourceComponent: Item {
+                ShapeCard { id: keyShape; visible: false; anchors.fill: parent; alphaMask: true; shape: b.lk === "tile" ? (c.cl.tileShape || "pod") : "notch" }
+                MadeOf { cfg: c.cfg; piece: "keys"; anchors.fill: parent; enabled: false; opacity: b.plated ? 1 : 0
+                         mask: b.shaped ? keyShape : null; radius: b.pr; base: Theme.button; pressed: b.down; lit: b.hot; litCol: c.accent }
+            }
+        }
         // S3n: an app button: the app's own icon
         readonly property var app: c.isApp(k) ? c.appOf(k) : ({})
         readonly property bool appIcon: !!(app.icon)
@@ -529,7 +538,7 @@ WidgetBase {
             Loader {
                 id: icoL
                 anchors.fill: parent
-                sourceComponent: MenuIcon { name: (b.app.glyph || c.icon(b.k)) || ""; color: b.fg; lineW: 2.4; pack: c.cl.iconset || "line" }
+                sourceComponent: MenuIcon { name: (b.app.glyph || c.icon(b.k)) || ""; color: b.fg; lineW: 2.4; pack: c.cl.iconset || "line"; urls: c.cl.icurls || null }
                 visible: !b.appIcon
             }
             Image {
@@ -973,7 +982,7 @@ WidgetBase {
                     width: parent.width - (tp.popped ? closeB.width + tp.headH * 0.3 : 0); height: parent.height
                     radius: height / 2
                     color: Qt.rgba(c.dimColor.r, c.dimColor.g, c.dimColor.b, 0.55); border.color: q.activeFocus ? c.accent : Theme.outline
-                    MenuIcon { x: parent.height * 0.25; y: parent.height * 0.2; width: parent.height * 0.6; height: width; name: "search"; color: c.dimText; lineW: 2; pack: c.cl.iconset || "line" }
+                    MenuIcon { x: parent.height * 0.25; y: parent.height * 0.2; width: parent.height * 0.6; height: width; name: "search"; color: c.dimText; lineW: 2; pack: c.cl.iconset || "line"; urls: c.cl.icurls || null }
                     TextInput {
                         id: q
                         x: parent.height; width: parent.width - x - parent.height * 0.4; height: parent.height

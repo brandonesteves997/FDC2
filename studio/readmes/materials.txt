@@ -1,0 +1,45 @@
+FDC2 Studio | MATERIALS | edition 1
+===================================
+
+WHAT THIS FOLDER IS
+Materials of your own for cards, needles, buttons, knobs, cogs and the other parts of an item. They show after
+the built-in ones wherever a material can be chosen. The light, rim, screws and shadow work on them the same.
+
+THE QUICK WAY
+- From the Studio: Card tab > Material, set one up, type a name under it and press Save.
+- From a picture: put a PNG or JPG in this folder. That is all; it is a material now.
+
+A PICTURE FOR A MATERIAL
+1. Take or draw a square picture of the surface, seen straight on, evenly lit: 512 x 512 is plenty.
+2. It repeats, so its left edge must run on into its right edge and its top into its bottom. (GIMP: Filters >
+   Map > Tile Seamless. Krita: press W while painting.)
+3. Leave out shadows and shine: the Studio adds them.
+
+THE TEXT FILE (only to set more than the picture)
+Make a file ending in .json in Notepad. One of made_of or picture is needed, the rest can be left out:
+  {
+    "name": "Rusty steel",
+    "picture": "rusty_steel.png",
+    "colour": "#8A5A3A",
+    "pattern_size": 1,
+    "pattern_depth": 1,
+    "shine": 0.4,
+    "rounded_edge": 0.02
+  }
+  name           what the Studio calls it
+  picture        a picture in this folder. Or, in its place:
+  made_of        a built-in one to start from: brushed, polished, spun, hammered, knurled, carbon, leather,
+                 engraved, sunray, paint, wood, marble, glass, plating, punched
+  colour         #RRGGBB (for a picture: the colour behind see-through places)
+  pattern_size   0.4 to 4        pattern_depth  0 to 2 (not for a picture)
+  shine          0 to 2          rounded_edge   0 to 0.2
+
+FOR AN AGENT OR HELPER: EXACT RULES
+  Deliver   a square PNG or JPG that repeats without a seam, 256 to 1024 pixels, under 8 MB, plus the .json above.
+  Check     [ ] no seam when tiled 2 x 2  [ ] evenly lit  [ ] the .json opens in a JSON checker
+
+GOOD TO KNOW
+- brushed_copper.json and woven_grey are examples: change or delete them.
+- After adding or changing files, press Look again under the list (or in File > Themes and parts folder).
+- The theme gets its own copy when you use it, so it works on any device, and later changes here do not alter
+  a theme until you pick it again.

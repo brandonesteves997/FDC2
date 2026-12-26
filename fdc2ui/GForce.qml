@@ -65,6 +65,7 @@ WidgetBase {
         y: gf.anyText ? gf.height * 0.02 : (gf.height - gf.d) / 2
         transform: [ Scale { origin.x: dial.width / 2; origin.y: dial.height / 2; xScale: gf.bodyS; yScale: gf.bodyS }, Translate { x: (gf.tx.bx || 0) * gf.width; y: (gf.tx.by || 0) * gf.height } ]
 
+        MadeOf { cfg: gf.cfg; piece: "dial"; anchors.fill: parent; radius: gf.design === "hud" || gf.design === "bars" ? width * 0.08 : width / 2; base: gf.dimColor }
         // ---- rings (the original look)
         Item {
             anchors.fill: parent
@@ -216,6 +217,7 @@ WidgetBase {
             x: dial.width / 2 + Math.cos(ang) * k * dial.width * 0.5 - width / 2
             y: dial.height / 2 + Math.sin(ang) * k * dial.height * 0.5 - height / 2
             color: gf.total > 0.8 ? gf.redZone : gf.needle
+            MadeOf { cfg: gf.cfg; piece: "ball"; anchors.fill: parent; radius: width / 2; base: parent.color }
         }
     }
 

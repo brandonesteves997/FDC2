@@ -176,6 +176,9 @@ public:
     Q_INVOKABLE QString addWidgetFile();                                               // from this PC
     // S3g: put a picture from a parts folder (or anywhere) into the open theme. kind: "face" / "needle" (one gauge,
     // itemId) or "picture" (a Picture item). Returns the name the theme knows it by, or "" (status says why).
+    Q_INVOKABLE QVariantMap useMade(const QString &kind, const QString &file);   // materials, scenes, cogs, lettering, icons: into the theme
+    Q_INVOKABLE QString slugOf(const QString &s) const;
+    Q_INVOKABLE bool saveMaterial(const QString &name, const QVariantMap &data);
     Q_INVOKABLE QString useAsset(const QString &kind, const QString &file, const QString &itemId);
     // S3g: pick a picture on the computer and copy it into one of the parts folders (faces, needles, rings,
     // patterns, pictures). Returns the copy's path, or "" (cancelled, or no file picker: the status says what to do).
@@ -216,6 +219,7 @@ private:
     ThemeDoc withCar(const ThemeDoc &d) const;          // S3e: the doc with its car written into the manifest
     QVariantList m_customShapes;
     QString m_libRoot;
+    QVariantList scanMade(const QString &kind) const;
     QVariantMap m_assets;
     void ensureLibraryFolders();
     static QString defaultLibraryRoot();

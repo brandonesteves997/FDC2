@@ -17,8 +17,8 @@
 
 namespace {
 const QStringList kGeomKeys{ "id", "type", "region", "weight", "x", "y", "w", "h", "z" };
-const QStringList kArtFolders{ "dials", "needles", "info", "pictures" };   // S3g: pictures/ for Picture items
-const QStringList kArtSuffixes{ "svg", "png", "jpg", "jpeg" };
+const QStringList kArtFolders{ "dials", "needles", "info", "pictures", "fonts" };   // S3g: pictures/ for Picture items; fonts/ for a theme's own lettering
+const QStringList kArtSuffixes{ "svg", "png", "jpg", "jpeg", "ttf", "otf" };
 
 // places and sizes are kept to 0.003 mm on a 14 inch screen, so a 0.1 mm nudge is recorded, undone and saved
 double r5(double v) { return qRound(v * 100000.0) / 100000.0; }
@@ -743,7 +743,7 @@ void addCode(ThemeDoc *doc, const QString &codeDir)
         }
 }
 
-int installCode(const ThemeDoc &doc, const QString &codeDir, bool overwrite)
+int installCode(const ThemeDoc &doc, const QString &codeDir, bool overwrite, bool mark)
 {
     static const QRegularExpression okFile(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9 _.()-]*$"));
     QStringList done, skip;
@@ -762,6 +762,8 @@ int installCode(const ThemeDoc &doc, const QString &codeDir, bool overwrite)
         if (f.open(QIODevice::WriteOnly))
             f.write(it.value());
     }
+    if (mark && !done.isEmpty())
+        CodeWidgets::setBrought(codeDir, done, true);
     return int(done.size());
 }
 

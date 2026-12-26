@@ -29,6 +29,7 @@ KitWidget {
         }
         Item { id: maskBox; width: pic.width; height: pic.height; visible: Config.shaderMask && view.rad > 1; Rectangle { anchors.fill: parent; radius: Math.max(0, view.rad - view.rim); color: "white" } }
         ShaderEffectSource { id: maskSrc; sourceItem: maskBox; hideSource: true; visible: false; live: true }
+        MadeOf { cfg: w.cfg; piece: "frame"; x: pic.x - view.rim; y: pic.y - view.rim; width: w.frame === "bezel" ? view.width : view.fw; height: w.frame === "bezel" ? view.height : view.fh; radius: view.rad + (w.frame === "bezel" ? view.rim : 0); base: w.panel; z: 2; enabled: false }
         Rectangle { visible: w.frame === "ring"; x: pic.x - view.rim; y: pic.y - view.rim; width: view.fw; height: view.fh; radius: view.rad; color: "transparent"; border.color: w.accent; border.width: view.rim }
         Repeater {                                 // corner marks
             model: w.frame === "corners" ? 4 : 0

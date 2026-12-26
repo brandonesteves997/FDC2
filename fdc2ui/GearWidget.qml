@@ -32,13 +32,14 @@ KitWidget {
         id: gate
         kw: w; part: "gate"
         readonly property real d: Math.min(width, height)
+        MadeOf { id: gateMade; cfg: w.cfg; piece: w.g("knob") ? "knob" : "gate"; anchors.centerIn: parent; width: gate.d; height: width; radius: w.g("knob") ? width / 2 : width * 0.08; base: w.panel }
         Canvas {
             anchors.centerIn: parent; width: gate.d; height: gate.d
-            readonly property string key: [w.gear, w.n, w.g("knob"), w.g("neutral"), w.colourKey, Fonts.of(w.parent), w.hot, width].join("|")
+            readonly property string key: [gateMade.on, w.gear, w.n, w.g("knob"), w.g("neutral"), w.colourKey, Fonts.of(w.parent), w.hot, width].join("|")
             onKeyChanged: requestPaint()
             onPaint: {
                 var c = getContext("2d"), S = width, knob = w.g("knob"), i; c.reset(); if (S < 12) return
-                if (knob) {                        // a turned ball with a flat top
+                if (knob && !gateMade.on) {        // a turned ball with a flat top
                     var R = S / 2, gr = c.createRadialGradient(R * 0.7, R * 0.55, R * 0.1, R, R, R)
                     gr.addColorStop(0, "" + Qt.lighter(w.panel, 2.6)); gr.addColorStop(0.55, "" + Qt.lighter(w.panel, 1.3)); gr.addColorStop(1, "" + Qt.darker(w.panel, 1.8))
                     c.fillStyle = gr; c.beginPath(); c.arc(R, R, R * 0.98, 0, 6.2832); c.fill()

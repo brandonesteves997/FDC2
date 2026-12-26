@@ -43,12 +43,25 @@ Item {
     signal dragged(real v)
     signal dropped(real v)
 
+    property var cfg: ({})                      // the item it belongs to: what its knob or its case is made of
+    MadeOf {                                    // the cap of a knob
+        id: capMade
+        readonly property real d: Math.min(lev.width, lev.height)
+        cfg: lev.cfg; piece: "knob"; visible: on && lev.style === "knob"; enabled: false
+        width: d * 0.74; height: width; radius: width / 2; x: (lev.width - width) / 2; y: (lev.height - height) / 2 + d * 0.03; base: lev.track
+    }
+    MadeOf {                                    // the case a straight level lies in
+        readonly property real t: lev.thick * (lev.style === "slider" ? 1.35 : 1.5)
+        cfg: lev.cfg; piece: "casing"; visible: on && !lev.round && lev.style !== "buttons"; enabled: false
+        readonly property real over: Math.min(lev.thick * 0.3, 14)
+        width: lev.up ? t : lev.len + 2 * over; height: lev.up ? lev.len + 2 * over : t; radius: Math.min(width, height) / 2 * Math.max(0.2, lev.corner); x: (lev.width - width) / 2; y: (lev.height - height) / 2; base: lev.track
+    }
     Canvas {
         id: cv
         readonly property real pad: Math.ceil(Math.min(lev.width, lev.height) * 0.12)       // room for the glow
         x: -pad; y: -pad; width: lev.width + 2 * pad; height: lev.height + 2 * pad
         visible: lev.style !== "buttons"
-        readonly property var key: [Math.round(lev.shown * lev.travel * 2), lev.off, lev.style, lev.look, lev.width, lev.height, lev.up]
+        readonly property var key: [Math.round(lev.shown * lev.travel * 2), lev.off, lev.style, lev.look, lev.width, lev.height, lev.up, capMade.on]
         function again() { if (visible && width > 1 && height > 1) requestPaint() }
         onKeyChanged: again()
         onVisibleChanged: again()
@@ -149,9 +162,9 @@ Item {
                     c.fillStyle = on ? "" + col : tr; c.beginPath(); c.arc(cx + Math.cos(a) * R * 0.92, cy + Math.sin(a) * R * 0.92, dr, 0, 6.2832); c.fill(); glowOff(c) }
                 var kr = R * 0.74, bd = lev.track
                 var gr = c.createLinearGradient(cx, cy - kr, cx, cy + kr); gr.addColorStop(0, "" + Qt.lighter(bd, 1.9)); gr.addColorStop(1, "" + Qt.darker(bd, 1.7))
-                c.fillStyle = gr; c.beginPath(); c.arc(cx, cy, kr, 0, 6.2832); c.fill()
+                if (!capMade.on) { c.fillStyle = gr; c.beginPath(); c.arc(cx, cy, kr, 0, 6.2832); c.fill() }
                 gr = c.createLinearGradient(cx, cy - kr, cx, cy + kr); gr.addColorStop(0, "" + Qt.lighter(bd, 1.25)); gr.addColorStop(1, "" + Qt.darker(bd, 1.15))
-                c.fillStyle = gr; c.beginPath(); c.arc(cx, cy, kr * 0.9, 0, 6.2832); c.fill()
+                if (!capMade.on) { c.fillStyle = gr; c.beginPath(); c.arc(cx, cy, kr * 0.9, 0, 6.2832); c.fill() }
                 var pa = a0 + span * f
                 glowOn(c, lev.knob, R * 0.4); c.strokeStyle = "" + (lev.off ? lev.dimInk : lev.knob); c.lineCap = "round"; c.lineWidth = R * 0.07
                 c.beginPath(); c.moveTo(cx + Math.cos(pa) * kr * 0.6, cy + Math.sin(pa) * kr * 0.6); c.lineTo(cx + Math.cos(pa) * kr * 0.8, cy + Math.sin(pa) * kr * 0.8); c.stroke(); glowOff(c)

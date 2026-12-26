@@ -9,6 +9,11 @@ Canvas {
     // how the icon is drawn: line (standard) | fine | bold | sharp | duo. Buttons choose theirs in the Studio (Style tab >
     // Icon style). All five are the same shapes in one weight, so any set reads as one family.
     property string pack: "line"
+    // your own set (the icons folder): a picture for each icon it has; the rest are drawn as Line
+    property var urls: null                     // name -> file, for the Studio's pictures of a set that is not in the theme yet
+    readonly property string own: urls ? urls[name] || "" : pack.indexOf("own_") === 0 ? Theme.pictures["icon_" + pack.slice(4) + "_" + name] || "" : ""
+    onOwnChanged: requestPaint()
+    Image { anchors.fill: parent; visible: ic.own !== ""; source: ic.own; sourceSize.width: 128; sourceSize.height: 128; fillMode: Image.PreserveAspectFit; smooth: true }
     onPackChanged: requestPaint()
     onNameChanged: requestPaint()
     onColorChanged: requestPaint()
@@ -16,7 +21,7 @@ Canvas {
     onHeightChanged: requestPaint()
     onPaint: {
         var c = getContext("2d"); c.reset()
-        if (width < 2 || height < 2) return
+        if (width < 2 || height < 2 || ic.own !== "") return
         c.scale(width / 24, height / 24)
         c.strokeStyle = "" + color; c.fillStyle = "" + color
         // themes from before December 2026 had seven other icon packs: each becomes the nearest of these

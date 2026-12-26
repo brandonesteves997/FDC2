@@ -25,7 +25,7 @@ Item {
     readonly property var matDef: Mat.get(fx.mat || "")
     readonly property bool matOn: !bare && (matDef !== null || (fx.rim || "") !== "" || fx.frame === true)
     readonly property bool matShown: matOn && Config.shaderMask
-    readonly property string itemFont: Fonts.family(gcl.font || "")          // the item's lettering (FitText, KitText and the gauges ask for it)
+    readonly property string itemFont: Theme.fonts[gcl.font || ""] || Fonts.family(gcl.font || "")          // the item's lettering (FitText, KitText and the gauges ask for it)
     function ownCol(k, d) { var c = ownCard ? cfg.cols || ({}) : ({}); return c[k] !== undefined ? c[k] : d }
     // S3: the card's own layers (pattern, screen effect, finish, glow and its direction), inside the card shape
     // S3g: plus the card's own pattern size and strength, glass reflection, edge shading and moving light sweep
@@ -50,7 +50,14 @@ Item {
     layer.enabled: tilted
     layer.smooth: true
     layer.sourceRect: Qt.rect(-tiltPad, -tiltPad, width + 2 * tiltPad, height + 2 * tiltPad)
-    transform: tilted ? [tiltFit, tiltM] : []
+    // Movement (fx.mv, Moves.js): the whole item turns, slides, grows ... with the car
+    readonly property bool mvOn: (fx.mv || ({})).does !== undefined && fx.mv.does !== "" && !Config.reduceMotion && cfg.id !== "tile" && cfg.type !== "carplay"
+    Loader { id: mvL; active: host.mvOn; sourceComponent: Mover { hold: host.editor !== null && Vehicle.rpm < 1 && Vehicle.speedMph < 1; mv: host.fx.mv; w: host.width; h: host.height } }
+    readonly property var mvI: mvL.item
+    transform: (tilted ? [tiltFit, tiltM] : []).concat(mvOn ? [mvGrow, mvTurn, mvMove] : [])
+    Scale { id: mvGrow; origin.x: host.width / 2; origin.y: host.height / 2; xScale: host.mvI ? host.mvI.size : 1; yScale: xScale }
+    Rotation { id: mvTurn; origin.x: host.width / 2; origin.y: host.height / 2; angle: host.mvI ? host.mvI.turn : 0 }
+    Translate { id: mvMove; x: host.mvI ? host.mvI.dx : 0; y: host.mvI ? host.mvI.dy : 0 }
     Scale { id: tiltFit; origin.x: host.width / 2; origin.y: host.height / 2
             xScale: host.width > 0 ? (host.width + 2 * host.tiltPad) / host.width : 1
             yScale: host.height > 0 ? (host.height + 2 * host.tiltPad) / host.height : 1 }
@@ -214,13 +221,14 @@ Item {
     // a gauge's colour sweep can take in its card: the outline whole, the fill as a wash
     readonly property string inkLine: isGauge && contentLoader.item && contentLoader.item.cardLineInk ? contentLoader.item.cardLineInk : ""
     readonly property string inkFill: isGauge && contentLoader.item && contentLoader.item.cardFillInk ? contentLoader.item.cardFillInk : ""
-    readonly property color cardOwn: ownCard && (cfg.cols || ({})).card !== undefined ? cfg.cols.card : matDef ? matDef.col : Theme.card
+    readonly property color cardOwn: ownCard && (cfg.cols || ({})).card !== undefined ? cfg.cols.card : matDef ? fx.mat_col || matDef.col : Theme.card
     readonly property color cardFill: { if (inkFill === "") return cardOwn; var a = Qt.lighter(inkFill, 1.0), b = cardOwn; return Qt.rgba(b.r * 0.6 + a.r * 0.4, b.g * 0.6 + a.g * 0.4, b.b * 0.6 + a.b * 0.4, Math.max(b.a, 0.5)) }
     readonly property color cardLine: inkLine !== "" ? inkLine : ownCard && cfg.cols.cardBorder !== undefined ? cfg.cols.cardBorder : Theme.cardBorder
     // the card and the content live in one layer so the edge fade dissolves BOTH into whatever is behind the tile
     Item {
         id: faceLayer
         anchors.fill: parent
+        opacity: host.mvI ? host.mvI.show : 1
     Item {                                     // S3: the card on its own layer, so a gauge and its card can fade differently
         id: cardLayer
         anchors.fill: parent
@@ -472,7 +480,9 @@ Item {
         speed: host.cfg.id === "tile" ? 40 : Vehicle.speedMph; revs: Vehicle.rpm / 7000; steer: Math.max(-1, Math.min(1, Vehicle.gLat * 1.6))
         still: Config.reduceMotion; fps: host.cfg.id === "tile" ? 8 : 30; detail: host.cfg.id === "tile" ? 1 : 0.62 } }
     Component { id: cogC; CogWidget { anchors.fill: parent; cfg: host.cfg } }
-    Component { id: labelC; LabelWidget { anchors.fill: parent; cfg: host.cfg } }
+    Component { id: labelC; Item { anchors.fill: parent
+        LabelWidget { id: lbw; anchors.fill: parent; cfg: host.cfg; made: lbMade.on && Config.shaderMask }
+        MadeOf { id: lbMade; cfg: host.cfg; piece: "letters"; anchors.fill: parent; mask: lbw; base: lbw.ink } } }
     Component { id: infoC; InfoText { anchors.fill: parent; cfg: host.cfg } }
     Component { id: clockC; ClockWidget { anchors.fill: parent; cfg: host.cfg } }
     Component { id: tripC; TripWidget { anchors.fill: parent; cfg: host.cfg } }
@@ -491,6 +501,8 @@ Item {
             sourceSize.width: width; sourceSize.height: height
             fillMode: pcl.fit === "fill" ? Image.PreserveAspectCrop : (pcl.fit === "stretch" ? Image.Stretch : Image.PreserveAspectFit)
             clip: pcl.fit === "fill"
+            MadeOf { cfg: host.cfg; piece: "frame"; anchors.centerIn: parent; enabled: false; width: parent.fillMode === Image.PreserveAspectFit ? Math.min(parent.width, parent.paintedWidth || parent.width) : parent.width
+                     height: parent.fillMode === Image.PreserveAspectFit ? Math.min(parent.height, parent.paintedHeight || parent.height) : parent.height; radius: Math.min(width, height) * 0.03 }
             mirror: pcl.mirror === "x" || pcl.mirror === "xy"
             mirrorVertically: pcl.mirror === "y" || pcl.mirror === "xy"
             smooth: true; cache: false
@@ -507,8 +519,12 @@ Item {
     // and an optional soft glow (no blurred shadow: drawn as wider faint strokes, cheap without a graphics card)
     Component {
         id: lineC
+        Item { anchors.fill: parent
+        MadeOf { id: lnMade; z: 1; cfg: host.cfg; piece: "line"; anchors.fill: parent; mask: lineCv; base: lineCv.col }
         Canvas {
             id: lineCv
+            readonly property bool made: lnMade.on && Config.shaderMask
+            onMadeChanged: requestPaint()
             anchors.fill: parent
             readonly property var lcl: host.cfg.cluster || ({})
             readonly property var key: [JSON.stringify(lcl), width, height, "" + col]
@@ -554,12 +570,13 @@ Item {
                         c.lineTo(x1 - ux * h + uy * (h / 2 + x / 2), y1 - uy * h - ux * (h / 2 + x / 2)); c.closePath(); c.fill()
                     } else bit(0, len, w, al, 0)
                 }
-                if (gl !== "off") {
+                if (gl !== "off" && !made) {
                     var big = gl === "strong" ? 5 : 3
                     for (var i = 4; i >= 1; --i) seg(lw * (1 + i * big / 4), (gl === "strong" ? 0.10 : 0.07) * (5 - i) / 2)
                 }
                 seg(lw, 1)
             }
+        }
         }
     }
 

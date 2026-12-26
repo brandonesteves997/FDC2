@@ -1,5 +1,6 @@
 import QtQuick
 import "PartKit.js" as K
+import "Made.js" as Made
 
 // The base of every item that can be taken apart (Clock, Trip info, Gear, Lap timer, Fault codes, Reverse camera): its settings,
 // its background, and what its parts share. Parts are KitPart and KitText; their places and styles are in PartKit.js.
@@ -8,6 +9,7 @@ WidgetBase {
     property string kind: cfg.type || ""
     readonly property var cl: cfg.cluster || ({})
     readonly property string one: K.only(kind, cl)
+    function made(k) { return Made.of(cfg, k) !== null }
     readonly property bool inStudio: typeof Studio !== "undefined"
     function g(k) { return K.get(kind, cl, k) }
     function has(p) { return K.shows(kind, cl, p) }
@@ -32,4 +34,5 @@ WidgetBase {
         color: w.g("back") === "panel" ? w.panel : "transparent"
         border.color: w.fade(w.dimText, w.g("back") === "line" ? 0.6 : 0.28); border.width: w.g("back") === "line" ? Math.max(1, w.u * 0.012) : 1      // a thin edge, so a panel close to the theme's own colour can be seen
     }
+    MadeOf { cfg: w.cfg; piece: "back"; anchors.fill: parent; radius: w.cornerPx; base: w.panel; enabled: false; opacity: w.one === "" || w.one === "back" ? 1 : 0 }
 }

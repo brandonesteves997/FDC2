@@ -1,4 +1,4 @@
-FDC2 Studio | START UP: INSTALLING AND STARTING FDC2 STUDIO | edition 2
+FDC2 Studio | START UP: INSTALLING AND STARTING FDC2 STUDIO | edition 3
 =======================================================================
 
 FDC2 Studio is a normal Windows app now: an installer to set it up, a Start menu entry and desktop icon to start it,
@@ -6,7 +6,8 @@ and an uninstaller to take it off again. Nothing else has to be installed, and U
 
 INSTALL
 1. Run   FDC2-Studio-Setup-<version>.exe   (the installer).
-2. Follow the pages: where to put it, and the extras to tick (desktop icon, 3D model upload).
+2. Follow the pages: the extras to tick (desktop icon, 3D model upload), where to put the program, and where your
+   FDC2 Studio folder goes (Documents\FDC2 Studio unless you choose another place).
 3. If Windows says "Windows protected your PC" (the installer is not signed with a paid certificate): click
    "More info", then "Run anyway".
 
@@ -15,8 +16,9 @@ START
 
 YOUR THEMES AND PARTS
 This folder is where FDC2 Studio keeps your themes and parts: see README.txt and BUILD_SPEC.txt here.
-  - If Downloads\FDC2 is there (the folder it has always used), the app uses that one: nothing to move.
-  - Otherwise it makes Documents\FDC2.
+  - It is the folder you chose while installing, Documents\FDC2 Studio unless you changed it. The first start makes
+    a folder in it for every kind of part, each with a README on making your own.
+  - If Downloads\FDC2 is there (the folder used before there was an app), what is in it is copied across once.
   - To use another folder: File > Themes and parts folder.
 The program's own settings and autosave are in  %LOCALAPPDATA%\FDC2 Studio  (paste that into the Explorer address bar).
 

@@ -1,5 +1,6 @@
 # Builds FDC2 Studio for Windows and packs it into an installer (FDC2-Studio-Setup-<version>.exe, with its uninstaller).
-# Run it from GitHub: Actions > "Windows installer" > Run workflow. The installer is under "Artifacts" when it finishes.
+# Every push to main builds it, as it does the Android app. It can also be run by hand: Actions > "Windows installer" > Run workflow.
+# The installer is under "Artifacts" when it finishes.
 # Push a tag like v1.0.0 and it also puts the installer on the Releases page.
 name: Windows installer
 
@@ -11,6 +12,7 @@ on:
         required: false
         default: ''
   push:
+    branches: [main]
     tags: ['v*']
 
 permissions:

@@ -1,0 +1,26 @@
+FDC2 Studio | ICONS | edition 1
+===============================
+
+WHAT THIS FOLDER IS
+Icon sets of your own for the buttons. Each set is a folder with a picture for each icon. A set does not have to be
+complete: any icon it lacks is drawn as the standard line one.
+
+HOW TO MAKE ONE, STEP BY STEP
+1. Copy the "chunky" folder and give the copy a new name.
+2. Draw each icon as a square SVG (or PNG, 256 x 256) with a see-through background and a little room round it.
+   They are shown in their own colours, so draw them in the colour you want on the buttons.
+3. Give each file the name of the icon it replaces, in small letters:
+     home  back  recent  fullscr (full screen)  exithu (leave)  widgets (all apps)  carplay (an app)  menu  close  plus
+     speaker  mute  music  sun (brightness, day)  moon (night)  camera  roof  window
+     coolant (temperature)  fan  snow (air con)  recirc  defrost  active (anything else)
+4. In the Studio: select the buttons > Style tab > Icon style. Press Look again and pick your set.
+
+FOR AN AGENT OR HELPER: EXACT RULES
+  Deliver   one folder of square SVG or PNG files named as above. One weight and one style throughout.
+  Check     [ ] square  [ ] see-through background  [ ] names in small letters  [ ] readable at 40 pixels
+
+GOOD TO KNOW
+- "chunky" is an example with five icons: change or delete it.
+- After adding or changing files, press Look again under the list (or in File > Themes and parts folder).
+- The theme gets its own copy when you use it, so it works on any device, and later changes here do not alter
+  a theme until you pick it again.

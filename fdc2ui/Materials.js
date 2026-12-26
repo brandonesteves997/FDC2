@@ -16,12 +16,15 @@ var list = [
     { k: "marble",   n: "Marble",          id: 13, col: "#23282B", g: 1,    b: 1,   s: 0.9 },
     { k: "plating",  n: "Armour plating",  id: 12, col: "#4B5563", g: 1,    b: 1,   s: 0.5 },
     { k: "punched",  n: "Punched sheet",   id: 14, col: "#6B727C", g: 1,    b: 1,   s: 0.6 },
-    { k: "glass",    n: "Smoked glass",    id: 11, col: "#141C26", g: 1,    b: 1,   s: 0.9 } ]
+    { k: "glass",    n: "Smoked glass",    id: 11, col: "#141C26", g: 1,    b: 1,   s: 0.9 },
+    { k: "own",      n: "Your picture",    id: 15, col: "#FFFFFF", g: 1,    b: 1,   s: 0.6, own: true } ]        // a picture that repeats (mat_pic: its name in the theme)
+// the ones that come with FDC2 (your own are added from the materials folder)
+function built() { return list.filter(function (m) { return !m.own }) }
 var rims = [ { k: "", n: "No rim", id: 0 }, { k: "round", n: "Round", id: 0 }, { k: "flat", n: "Flat", id: 1 }, { k: "step", n: "Stepped", id: 2 }, { k: "coin", n: "Coin edge", id: 3 }, { k: "rope", n: "Rope", id: 4 } ]
 var fixes = [ { k: "", n: "None", id: 0 }, { k: "slot", n: "Slotted", id: 1 }, { k: "hex", n: "Hex", id: 2 }, { k: "cross", n: "Cross", id: 3 }, { k: "rivet", n: "Rivet", id: 4 } ]
 var plans = [ { k: "", n: "Corners", id: 0 }, { k: "mid", n: "Corners and middles", id: 1 }, { k: "r4", n: "4 round the edge", id: 4 }, { k: "r6", n: "6 round the edge", id: 6 }, { k: "r8", n: "8 round the edge", id: 8 }, { k: "r12", n: "12 round the edge", id: 12 } ]
 // materials whose pattern has a size, and a depth (the others would have a slider that does nothing)
-var sized = ["brushed", "hammered", "knurled", "carbon", "leather", "engraved", "wood", "marble", "plating", "punched"]
+var sized = ["brushed", "hammered", "knurled", "carbon", "leather", "engraved", "wood", "marble", "plating", "punched", "own"]
 var deep = ["brushed", "spun", "hammered", "knurled", "carbon", "leather", "engraved", "sunray", "plating", "marble"]
 function find(a, k) { for (var i = 0; i < a.length; ++i) if (a[i].k === k) return a[i]; return null }
 function get(k) { return find(list, k) }

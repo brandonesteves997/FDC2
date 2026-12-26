@@ -92,6 +92,8 @@ WidgetBase {
     CoverItem { visible: (PL.only(w.cl) === "" || PL.only(w.cl) === "back") && w.g("back") === "blur"; anchors.fill: parent; music: Music; blurred: true; corner: w.cornerPx; emptyColour: w.panel
                 Rectangle { anchors.fill: parent; radius: w.cornerPx; color: Qt.rgba(0, 0, 0, 0.42) } }
 
+    MadeOf { cfg: w.cfg; piece: "back"; anchors.fill: parent; enabled: false; radius: w.cornerPx; base: w.panel; opacity: PL.only(w.cl) === "" || PL.only(w.cl) === "back" ? 1 : 0 }
+
     // ---- the cover
     Part {
         id: coverBox
@@ -115,6 +117,8 @@ WidgetBase {
                 corner: coverBox.kind === "circle" ? width / 2 : coverBox.full ? w.cornerPx : Math.min(width, height) * 0.5 * Number(w.g("corner"))
                 emptyColour: Qt.lighter(w.panel, 1.35); noteColour: w.dimText
             }
+            MadeOf { cfg: w.cfg; piece: "cover"; visible: on && (coverBox.kind === "square" || coverBox.kind === "circle"); z: 3; enabled: false; anchors.fill: parent; base: w.panel
+                     radius: coverBox.kind === "circle" ? width / 2 : coverBox.full ? w.cornerPx : Math.min(width, height) * 0.5 * Number(w.g("corner")) }
             // darker, so what lies on it can be read: from the bottom on a big cover, all over on a round one
             Rectangle {
                 id: shade
@@ -174,6 +178,7 @@ WidgetBase {
                 readonly property real u: width / 100
                 Rectangle { anchors.fill: parent; radius: tape.u * 3.4; gradient: Gradient { GradientStop { position: 0; color: Qt.lighter(w.panel, 1.75) } GradientStop { position: 1; color: Qt.lighter(w.panel, 1.15) } }
                             border.color: Qt.lighter(w.panel, 2.3); border.width: Math.max(1, tape.u * 0.4) }
+                MadeOf { cfg: w.cfg; piece: "tape"; anchors.fill: parent; radius: tape.u * 3.4; base: Qt.lighter(w.panel, 1.45) }
                 CoverItem { x: tape.u * 7; y: tape.u * 5; width: tape.u * 86; height: tape.u * 40; corner: tape.u * 2.2; music: w.empty ? null : Music; blurred: true; emptyColour: Qt.lighter(w.panel, 2)
                             Rectangle { anchors.fill: parent; radius: tape.u * 2.2; color: Qt.rgba(0, 0, 0, 0.34) } }
                 Rectangle { x: tape.u * 7; y: tape.u * 37.4; width: tape.u * 86; height: tape.u * 1.5; color: w.tone }
@@ -292,7 +297,7 @@ WidgetBase {
             anchors.centerIn: parent
             width: b.open ? parent.width : Math.min(parent.width, parent.height); height: b.open ? parent.height : width
             icon: b.open ? "" : b.icon; label: b.open ? (w.blocked ? "Allow" : "Open music") : ""; name: b.name
-            look: b.main || b.open ? w.g("play") : w.g("look"); iconK: look === "plain" ? 0.86 : 0.52
+            cfg: w.cfg; look: b.main || b.open ? w.g("play") : w.g("look"); iconK: look === "plain" ? 0.86 : 0.52
             fill: b.main || b.open ? w.tone : w.dimColor; accent: w.tone; corner: 1
             ink: (b.main || b.open) && w.g("play") === "fill" ? w.on(w.tone) : w.overCover(w.textColor, w.onCover)
             onPressed1: b.pressed1()
