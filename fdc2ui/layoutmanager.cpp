@@ -21,6 +21,7 @@ const QStringList kRegions{"top", "left", "right", "bottom", "free"};
 const QStringList kTypes{"rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost",
                          "clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "music", "gforce", "visual", "controls", "laptimer", "gear", "custom",
                          "shape", "camera",       // S3: boost gauge, a plain shape, an always-on camera picture
+                         "scene", "cog", "label", // a moving scene, a cog wheel, words of your own
                          "picture", "line",       // S3g: a picture from the theme, a straight line
                          "iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp",     // S3m: OBD-II readings
                          "fuelrate", "lambdacmd", "lambda", "pedal", "torque", "milkm", "cat", "egt", "dpfp", "dpft", "rail", "egr", "boostcmd",  // S3n: EOBD extras
@@ -210,7 +211,7 @@ const Builtin kBuiltins[] = {
    },
    "lim": {
     "red": 6500,
-    "divs": 7,
+    "even": true,
     "inv": true
    }
   },
@@ -1388,8 +1389,8 @@ QString LayoutManager::placeWidget(const QString &type, double x, double y, doub
 {
     if (!kTypes.contains(type))
         return QString();
-    w = qBound(0.06, w, 1.0);
-    h = qBound(0.06, h, 1.0);
+    w = qBound(0.03, w, 1.0);
+    h = qBound(0.03, h, 1.0);
     x = qBound(0.0, x, 1.0 - w);
     y = qBound(0.0, y, 1.0 - h);
 
@@ -1477,7 +1478,7 @@ void LayoutManager::updateWidget(const QString &id, const QVariantMap &p)
     QVariantMap pp = p;
     if (pp.contains("x") && pp.contains("y") && pp.contains("w") && pp.contains("h")) {
         double x = pp.value("x").toDouble(), y = pp.value("y").toDouble();
-        double w = qBound(0.06, pp.value("w").toDouble(), 1.0), h = qBound(0.06, pp.value("h").toDouble(), 1.0);
+        double w = qBound(0.03, pp.value("w").toDouble(), 1.0), h = qBound(0.03, pp.value("h").toDouble(), 1.0);
         // S3: the box may hang over the edge (the Studio keeps what is drawn on the screen); at least 2 % stays on
         x = qBound(0.02 - w, x, 0.98); y = qBound(0.02 - h, y, 0.98);
         if (m_snap)
@@ -1527,8 +1528,8 @@ void LayoutManager::updateWidget(const QString &id, const QVariantMap &p)
         if (p.contains("fx"))
             m["fx"] = p.value("fx").toMap();
         if (p.contains("x") && p.contains("y") && p.contains("w") && p.contains("h")) {
-            const double w = qBound(0.06, p.value("w").toDouble(), 1.0);
-            const double h = qBound(0.06, p.value("h").toDouble(), 1.0);
+            const double w = qBound(0.03, p.value("w").toDouble(), 1.0);
+            const double h = qBound(0.03, p.value("h").toDouble(), 1.0);
             m["w"] = w; m["h"] = h;
             m["x"] = qBound(0.02 - w, p.value("x").toDouble(), 0.98);
             m["y"] = qBound(0.02 - h, p.value("y").toDouble(), 0.98);

@@ -1,4 +1,5 @@
 import QtQuick
+import "Fonts.js" as Fonts
 
 // Text that shrinks to fit the box it is given (no hard-coded pixel sizes).
 // offX / offY nudge it (the text-position setting). Inside a mirrored (inverted) gauge it counter-mirrors itself so it stays readable.
@@ -22,7 +23,8 @@ Text {
         name: ft.showIcon ? ft.upProp("iconNm") : ""
         color: ft.color
         lineW: 1.6                              // S3: thinner, clearer gauge icons
-        height: ft.height * 0.85
+        // no taller than the text it stands in for: the space left for it is one letter wide, so a taller one covers the number
+        height: Math.min(ft.height * 0.85, ft.text.trim() === "" ? ft.height : ft.fontInfo.pixelSize)
         width: height
         y: (ft.height - height) / 2
         x: ft.horizontalAlignment === Text.AlignRight ? ft.width - ft.paintedWidth : (ft.horizontalAlignment === Text.AlignHCenter ? (ft.width - ft.paintedWidth) / 2 : 0)
@@ -57,6 +59,7 @@ Text {
     readonly property real mx: mirrorOf(0)
     readonly property real my: mirrorOf(1)
     font.pixelSize: Math.max(8, height)
+    font.family: Fonts.of(ft.parent) || Qt.application.font.family      // the item's own lettering (Style > Lettering)
     fontSizeMode: Text.Fit
     minimumPixelSize: 6
     wrapMode: Text.NoWrap

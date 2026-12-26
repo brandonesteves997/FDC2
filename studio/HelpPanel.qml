@@ -9,12 +9,15 @@ Rectangle {
     color: S.panel
     property string openId: ""
     property var openGroups: ({})               // S3e: headings are drop-downs, all closed at first
-    function groupOpen(g) { return openGroups[g] === true }
+    function groupOpen(g) { return searching || openGroups[g] === true }
     function toggleGroup(g) { var m = {}; for (var k in openGroups) m[k] = openGroups[k]; m[g] = !(m[g] === true); openGroups = m }
     // S3e: every entry sorted under its own group (entries added later sat at the end of the list, so their
     // group's heading showed up again further down)
+    property string query: ""                   // the search box: only the tools whose name or words match, every group open
+    readonly property bool searching: query.trim() !== ""
+    function found(it) { var q = query.trim().toLowerCase().split(/\s+/), t = (it.n + " " + (it.tip || "") + " " + (it.what || "")).toLowerCase(); return q.every(function (w) { return t.indexOf(w) >= 0 }) }
     readonly property var items: {
-        var order = {}, a = H.items.map(function (it, i) { return { it: it, i: i } })
+        var order = {}, a = H.items.filter(function (it) { return !hp.searching || hp.found(it) }).map(function (it, i) { return { it: it, i: i } })
         for (var g = 0; g < H.groups.length; ++g) order[H.groups[g].k] = g
         a.sort(function (x, y) { var gx = order[x.it.g] !== undefined ? order[x.it.g] : 999, gy = order[y.it.g] !== undefined ? order[y.it.g] : 999
                                  return gx !== gy ? gx - gy : x.i - y.i })
@@ -22,6 +25,7 @@ Rectangle {
     }
     signal showMe(string where)                 // light up the real tool in the Studio
     function show(id) {
+        find.text = ""; query = ""
         var h = H.byId(id)
         if (h && !groupOpen(h.g)) toggleGroup(h.g)
         openId = id; for (var i = 0; i < list.count; ++i) if (hp.items[i].id === id) list.positionViewAtIndex(i, ListView.Beginning) }
@@ -29,11 +33,13 @@ Rectangle {
     Text { id: head; x: 12; y: 12; text: "Help"; color: S.dim; font.pixelSize: S.fsHead; font.bold: true }
     Text { x: 12; y: 30; width: parent.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
            text: "Hover any button for a short tip. Click a tool below for the full explanation." }
+    UiField { id: find; x: 12; y: 64; width: parent.width - 24; placeholder: "Search the help: tilt, colours, export…"; tip: "Finds a tool by its name or by what it does."; onEdited: hp.query = text }
+    Text { visible: hp.items.length === 0; x: 12; y: list.y + 6; width: parent.width - 24; wrapMode: Text.WordWrap; color: S.dim; font.pixelSize: S.fs; text: "Nothing matches \"" + hp.query + "\"." }
     ListView {
         interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
         UiScrollBar { target: list }
         id: list
-        x: 0; y: 62; width: parent.width; height: parent.height - 62
+        x: 0; y: find.y + find.height + 8; width: parent.width; height: parent.height - y
         clip: true; boundsBehavior: Flickable.StopAtBounds
         model: hp.items
         delegate: Column {
@@ -48,7 +54,7 @@ Rectangle {
                 width: parent.width; height: 40 + S.sp2
                 UiFoldRow { x: 12; width: parent.width - 24; open: hp.groupOpen(entry.modelData.g)
                             label: (function () { for (var i = 0; i < H.groups.length; ++i) if (H.groups[i].k === entry.modelData.g) return H.groups[i].n; return "" })()
-                            value: "" + H.items.filter(function (i) { return i.g === entry.modelData.g }).length
+                            value: "" + hp.items.filter(function (i) { return i.g === entry.modelData.g }).length
                             onPressed: hp.toggleGroup(entry.modelData.g) }
             }
             Rectangle {

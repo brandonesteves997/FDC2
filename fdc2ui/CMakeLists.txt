@@ -17,7 +17,8 @@ qt_add_library(fdc2ui STATIC
 file(GLOB FDC2_PROFILE_FILES ${CMAKE_CURRENT_SOURCE_DIR}/../profiles/*.json ${CMAKE_CURRENT_SOURCE_DIR}/../vehicles/*.json)
 qt_add_resources(fdc2ui "fdc2-data" PREFIX "/fdc2data" BASE ${CMAKE_CURRENT_SOURCE_DIR}/.. FILES ${FDC2_PROFILE_FILES})
 # plugin trial: the one typeface both apps use (see appfont.h), read as :/fdc2fonts/fonts/...
-qt_add_resources(fdc2ui "fdc2-fonts" PREFIX "/fdc2fonts" FILES fonts/DejaVuSans.ttf fonts/DejaVuSans-Bold.ttf)
+qt_add_resources(fdc2ui "fdc2-fonts" PREFIX "/fdc2fonts" FILES fonts/DejaVuSans.ttf fonts/DejaVuSans-Bold.ttf
+                     fonts/BodoniModa.ttf fonts/ChakraPetch.ttf fonts/Cinzel.ttf fonts/Michroma.ttf fonts/Saira.ttf)
 # The scene items that come with the build (models, grounds, edgings, props, fx): copied once into the data or library
 # folder (FDC2Core::seedSceneFolders). Made by tools/blender/make_default_scenery.py and glb_to_car_mesh.py.
 file(GLOB_RECURSE FDC2_SCENE_FILES ${CMAKE_CURRENT_SOURCE_DIR}/../defaults/*.bin ${CMAKE_CURRENT_SOURCE_DIR}/../defaults/*.json
@@ -55,6 +56,7 @@ qt_add_qml_module(fdc2ui
               ActionButton.qml StepBar.qml TouchSlider.qml ClusterWindow.qml ZCar.qml
               MenuIcon.qml ShapeCard.qml EdgeShade.qml GlowFx.qml FaceFx.js GaugeStyles.js GaugeLayers.js ZcSlots.js Tilt.js Speeds.js LampFit.js ZcBehaviour.js SunMoon.js AppWindow.qml CustomWidget.qml AppBox.qml HelperSetup.qml FirstRun.qml ObdSetup.qml AppsMenu.qml SideMenu.qml MenuRow.qml Toaster.qml Controls.qml
               VolumeBar.qml VolumeWidget.qml VolumeStrip.qml CameraView.qml GForce.qml Visualiser.qml VisDefaults.js VolDefaults.js LevelView.qml LimitGlow.qml PathShape.js PathGauge.qml KeyButton.qml PlayerDefaults.js MusicWidget.qml KitWidget.qml KitPart.qml KitText.qml ClockWidget.qml TripWidget.qml GearWidget.qml LapWidget.qml FaultWidget.qml CameraWidget.qml PartKit.js LapTimer.qml GearIndicator.qml FaultCodes.qml
+              Materials.js MaterialCard.qml Scenes.js SceneView.qml Cogs.js CogWidget.qml Fonts.js LabelWidget.qml
               ${FDC2_QML_3D}
 )
 
@@ -70,7 +72,8 @@ else()
 endif()
 
 if(TARGET Qt6::ShaderTools)
-    qt_add_shaders(fdc2ui "fdc2-shaders" BATCHABLE PREFIX "/" FILES shaders/shapemask.frag)
+    qt_add_shaders(fdc2ui "fdc2-shaders" BATCHABLE PREFIX "/" FILES shaders/shapemask.frag shaders/edgefield.frag shaders/material.frag
+                    shaders/scene_city.frag shaders/scene_tunnel.frag shaders/scene_road.frag shaders/scene_grid.frag shaders/scene_space.frag shaders/scene_warp.frag shaders/scene_aurora.frag)
     # PUBLIC: config.h checks this macro, so every app that includes it must see the same value
     target_compile_definitions(fdc2ui PUBLIC FDC2_SHADERS)
 else()

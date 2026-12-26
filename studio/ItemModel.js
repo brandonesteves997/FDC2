@@ -3,6 +3,9 @@
 .import "qrc:/FDC2/VolDefaults.js" as VL
 .import "qrc:/FDC2/PlayerDefaults.js" as PL
 .import "qrc:/FDC2/PartKit.js" as Kit
+.import "qrc:/FDC2/Materials.js" as Mat
+.import "qrc:/FDC2/Scenes.js" as Scenes
+.import "qrc:/FDC2/Cogs.js" as Cogs
 // FDC2 Studio item model (S2): what can be placed, which settings each item has, and the rules that keep
 // every option relevant to the item being edited. Pure functions over an item's settings
 // ({ type, style, cluster, lim, txt, shape, ... } as LayoutManager.currentShapes() returns them), so the
@@ -13,6 +16,7 @@
 var names = { rpm: "RPM", speed: "Speed", coolant: "Coolant", oil: "Oil", fuel: "Fuel", volt: "Battery", throttle: "Throttle",
               clock: "Clock", obc: "Trip info", lamps: "Lamps", roof: "Roof and windows", zcar: "Model", custom: "Widget", carplay: "App window",
               volume: "Volume", music: "Music player", gforce: "G-force", visual: "Visualiser", laptimer: "Lap timer", gear: "Gear", controls: "Controls",
+              scene: "Moving scene", cog: "Cog wheel", label: "Words",
               boost: "Boost", shape: "Shape", camera: "Camera",
               iat: "Intake air", maf: "Airflow", baro: "Outside pressure", load: "Engine load", timing: "Ignition timing",
               runtime: "Run time", stft: "Short fuel trim", ltft: "Long fuel trim", o2: "O2 sensor", fuelp: "Fuel pressure",
@@ -37,10 +41,10 @@ var partGroupList = [
     { k: "temp",   n: "Temperatures",      h: "Coolant, oil, intake, exhaust" },
     { k: "press",  n: "Pressures",         h: "Boost, fuel, rail, outside air" },
     { k: "lamps",  n: "Lamps and faults",  h: "Warning lamps, indicators, fault codes" },
-    { k: "widgets", n: "Widgets",          h: "3D model, G-force, music visualiser and your own" },
+    { k: "widgets", n: "Widgets",          h: "3D model, moving scene, cog, G-force, yours" },
     { k: "media",  n: "Media and phone",   h: "App window, music player, volume, reverse camera" },
     { k: "buttons", n: "Buttons and apps", h: "Any buttons, the apps tray" },
-    { k: "shapes", n: "Shapes and lines",  h: "Cards, panels, frames" },
+    { k: "shapes", n: "Shapes and lines",  h: "Cards, panels, frames, words" },
     { k: "pictures", n: "Pictures",        h: "From your pictures folder" } ]
 var groupOfType = {
     rpm: "engine", throttle: "engine", pedal: "engine", load: "engine", torque: "engine", timing: "engine", maf: "engine", volt: "engine", runtime: "engine", egr: "engine",
@@ -48,7 +52,7 @@ var groupOfType = {
     fuel: "fuel", fuelrate: "fuel", stft: "fuel", ltft: "fuel", o2: "fuel", lambda: "fuel", lambdacmd: "fuel",
     coolant: "temp", oil: "temp", iat: "temp", cat: "temp", egt: "temp", dpft: "temp",
     boost: "press", boostcmd: "press", fuelp: "press", rail: "press", baro: "press", dpfp: "press",
-    lamps: "lamps", dtc: "lamps", zcar: "widgets", gforce: "widgets", visual: "widgets", custom: "widgets", camera: "media",
+    lamps: "lamps", dtc: "lamps", zcar: "widgets", gforce: "widgets", visual: "widgets", scene: "widgets", cog: "widgets", label: "shapes", custom: "widgets", camera: "media",
     carplay: "media", volume: "media", music: "media", controls: "buttons", shape: "shapes", line: "shapes", picture: "pictures" }
 // how a gauge looks when it is first added (and in its thumbnail): each reading starts with a face that suits it, so no
 // two in a group look the same. Everything can be changed in the Style tab.
@@ -108,6 +112,10 @@ var parts = [
     { id: "zcar", type: "zcar", cat: "car", n: "Model", h: "A 3D model (the Z4 as standard) driving along a road, reacting to the car", kw: "widget car z4 3d model scene road wireframe hologram fdc2" },
     { id: "gforce", type: "gforce", cat: "car", n: "G-force", h: "G-force circle (estimated)", kw: "widget g meter g-meter cornering" },
     { id: "visual", type: "visual", cat: "car", n: "Music visualiser", h: "Moves with the music: bars, lines, a terrain or a sphere, flat or in 3D", kw: "widget music audio sound visualiser visualizer spectrum equaliser equalizer bars wave terrain sphere" },
+    { id: "scene", type: "scene", cat: "widgets", n: "Moving scene", h: "A city, tunnel, night road, deep space and more that moves with your speed; goes behind everything", kw: "widget background scene moving animated city neon tunnel road space stars warp aurora northern lights grid rain live wallpaper",
+      cluster: { sc: "city" } },
+    { id: "cog", type: "cog", cat: "widgets", n: "Cog wheel", h: "A metal cog, turbine, brake disc or watch balance that turns with the engine", kw: "widget cog gear wheel teeth clockwork watch steampunk turbine fan brake disc balance mechanical spin",
+      cluster: { cg_style: "spoke" } },
     { id: "clock", type: "clock", cat: "info", n: "Clock", h: "Time and date", kw: "time date" },
     { id: "obc", type: "obc", cat: "info", n: "Trip info", h: "Distance, time, average, fuel used and range", kw: "trip computer obc range mpg" },
     { id: "laptimer", type: "laptimer", cat: "info", n: "Lap timer", h: "Tap start and stop, double tap resets", kw: "lap timer stopwatch track" },
@@ -134,6 +142,8 @@ var parts = [
 var shapeParts = []
 // S3g: a Line item (start and end points, thickness, colour, glow) sits with the shapes
 var lineParts = [
+    { id: "label", type: "label", cat: "shapes", n: "Words", h: "Your own words: a heading, a name plate, letters round a dial", kw: "text words label title heading name plate sign letters engraved neon curved",
+      cluster: { lb_text: "FDC2" } },
     { id: "line_h", type: "line", cat: "shapes", n: "Line", h: "A straight line: horizon, bracket, frame", kw: "line rule horizon bracket frame stroke",
       cluster: { x0: 0, y0: 0.5, x1: 1, y1: 0.5, lw: 4, col: "accent", glow: "off" } },
     { id: "line_glow", type: "line", cat: "shapes", n: "Glowing line", h: "A line with a soft glow", kw: "line neon glow horizon laser",
@@ -189,7 +199,7 @@ function onObd(p) {
 }
 // S3n: the tag by an item's name in the Inspector: which car data can drive it ("" = needs no car data)
 function sourceTag(o) {
-    if (!o || ["shape", "picture", "line", "carplay", "volume", "music", "visual", "clock", "laptimer", "camera"].indexOf(o.type) >= 0) return ""
+    if (!o || ["shape", "picture", "line", "label", "carplay", "volume", "music", "visual", "clock", "laptimer", "camera"].indexOf(o.type) >= 0) return ""
     if (o.type === "controls" && ["android", "apps", "camera", "media"].indexOf((o.cluster || {}).group) >= 0) return ""
     var c = onCan(o), d = onObd(o)
     return c && d !== "" ? "OBD/CAN" : (c ? "CAN BUS" : (d !== "" ? "OBD" : ""))
@@ -224,9 +234,9 @@ function partMatches(p, flt, q) {
 function newItemProps(p) {
     var t = p.type
     if (t === "shape") return { type: t, style: "", bare: false, shape: p.shape || "rect", clip: false, fade: 0, cluster: ({}), fx: { card: "gradient" } }
-    if (t === "picture" || t === "line") return { type: t, style: "", bare: true, shape: "", clip: false, fade: 0, cluster: p.cluster ? copy(p.cluster) : ({}) }   // S3g
+    if (t === "picture" || t === "line" || t === "scene" || t === "cog" || t === "label") return { type: t, style: "", bare: true, shape: "", clip: false, fade: 0, cluster: p.cluster ? copy(p.cluster) : ({}) }   // S3g
     var bare = ["carplay", "obc", "roof", "controls", "camera"].indexOf(t) < 0
-    var o = { type: t, style: p.style ? p.style : ((t === "rpm" || t === "speed") ? "dial" : "bar"), bare: bare, shape: bare || t === "camera" ? "" : (t === "carplay" ? "rect" : "slant"),
+    var o = { type: t, style: p.style ? p.style : ((t === "rpm" || t === "speed") ? "dial" : "bar"), bare: bare, shape: bare || t === "camera" || t === "controls" ? "" : (t === "carplay" ? "rect" : "slant"),
               clip: t === "carplay" || t === "camera", fade: 0, cluster: p.cluster ? copy(p.cluster) : ({}) }
     if (!p.style && stockLook[t]) {
         o.style = stockLook[t][0]
@@ -234,10 +244,11 @@ function newItemProps(p) {
     }
     if (Kit.has(t) && t !== "music") { o.cluster[Kit.pre(t) + "style"] = Kit.styles(t)[0].key; o.bare = true; o.shape = ""; o.clip = false }
     if (p.txt) o.txt = copy(p.txt)                     // S3k: e.g. the shift light strip starts without its numbers
+    if (t === "rpm") o.lim = { even: true }            // numbered in whole thousands
     return o
 }
 // where a new item goes when it is added with a click (fractions of the stage), by the screen's shape
-function defaultRect(t, aspect) {
+function defaultRect(t, aspect, id) {
     var z = zones(aspect), pick
     function zi(g, n) { for (var i = 0; i < z.length; ++i) if (z[i].g === g && z[i].n === n) return z[i]; return z[0] }
     if (Kit.has(t)) {      // the shape its first style is drawn for, a sensible size
@@ -246,14 +257,32 @@ function defaultRect(t, aspect) {
         return { x: 0.5 - mw / 2, y: Math.max(0.02, Math.min(0.98 - mh, 0.62 - mh / 2)), w: mw, h: mh }
     }      // the shape its first style is drawn for
     if (t === "zcar" || t === "carplay" || t === "custom") pick = zi("Centre", "Centre stage")
+    else if (t === "scene") return { x: 0, y: 0, w: 1, h: 1 }                  // behind everything, edge to edge
+    else if (t === "cog") return { x: 0.5 - 0.18 / aspect, y: 0.32, w: 0.36 / aspect, h: 0.36 }
+    else if (t === "label") return { x: 0.39, y: 0.44, w: 0.22, h: 0.12 }
     else if (t === "shape" || t === "picture") pick = zi("Inner top", "Middle")
     else if (t === "line") { var lz = zi("Inner top", "Middle"); return { x: lz.x, y: lz.y + lz.h * 0.4, w: lz.w, h: Math.max(0.02, lz.h * 0.2) } }   // S3g
     else if (t === "camera") pick = zi("Right side", "Top")
     else if (t === "lamps" || t === "volume") pick = zi("Outer bottom", "Middle")
-    else if (t === "controls") pick = zi("Right side", "Bottom")
+    else if (t === "controls") { pick = zi("Right side", "Bottom"); if (id === "ctl_buttons") { var bh = pick.w * aspect / 3.1; return { x: pick.x, y: pick.y + pick.h - bh, w: pick.w, h: bh } } }   // three in a row
     else if (t === "clock" || t === "obc") pick = zi("Left side", "Bottom")
     else pick = zi("Left side", "Top")
     return { x: pick.x, y: pick.y, w: Math.max(0.06, pick.w), h: Math.max(0.06, pick.h) }
+}
+
+// a clicked part goes to its usual place; when something is there already, to the nearest place with the least in the way
+function freeSpot(r, items) {
+    if (r.w * r.h > 0.9) return r
+    var there = items.filter(function (o) { return o.id !== "viewport" && o.w * o.h < 0.55 && o.type !== "shape" && o.type !== "picture" && o.type !== "line" && o.type !== "scene" })
+    function over(x, y) { var s = 0; there.forEach(function (o) { var w = Math.min(x + r.w, o.x + o.w) - Math.max(x, o.x), h = Math.min(y + r.h, o.y + o.h) - Math.max(y, o.y); if (w > 0.002 && h > 0.002) s += w * h }); return s }
+    var best = { x: r.x, y: r.y }, bs = over(r.x, r.y) / (r.w * r.h)
+    if (bs < 0.02) return r
+    for (var i = 0; i <= 24; ++i) for (var j = 0; j <= 18; ++j) {
+        var x = 0.01 + i / 24 * Math.max(0, 0.98 - r.w), y = 0.01 + j / 18 * Math.max(0, 0.98 - r.h)
+        var s = over(x, y) / (r.w * r.h) * 3 + (Math.abs(x - r.x) + Math.abs(y - r.y)) * 0.25
+        if (s < bs * 3 - 1e-6 && (best.s === undefined || s < best.s)) best = { x: x, y: y, s: s }
+    }
+    return { x: best.x, y: best.y, w: r.w, h: r.h }
 }
 
 // the layout zones (spec: inner / outer top and bottom, middle, left and right), worked out from the screen shape
@@ -282,6 +311,11 @@ function zones(A) {
 }
 function zoneOf(o, aspect) {
     var zs = zones(aspect), best = "", ba = 0
+    if (o.w * o.h > 0.6) return "Whole screen"
+    for (var j = 0; j < zs.length; ++j) if (zs[j].n === "Centre stage" || zs[j].n === "Full height") {        // most of one big zone, and mostly in it
+        var b = zs[j], bw = Math.min(o.x + o.w, b.x + b.w) - Math.max(o.x, b.x), bh = Math.min(o.y + o.h, b.y + b.h) - Math.max(o.y, b.y)
+        if (bw > 0 && bh > 0 && bw * bh > 0.55 * b.w * b.h && bw * bh > 0.6 * o.w * o.h) return b.n === "Centre stage" ? "Centre" : b.g
+    }
     for (var i = 0; i < zs.length; ++i) {
         var z = zs[i]
         if (z.n === "Whole screen" || z.n === "Full height" || z.n === "Centre stage") continue
@@ -419,6 +453,9 @@ function itemName(o) {
     if (o.type === "shape") return nameIn(shapeList, o.shape || "", "Shape") + " shape"
     if (o.type === "picture") return "Picture" + (cl.pic ? ": " + cl.pic : "")       // S3g
     if (o.type === "line") return "Line"
+    if (o.type === "scene") return "Scene: " + Scenes.get(cl.sc || "city").n
+    if (o.type === "cog") return Cogs.get(cl.cg_style || "spoke").n + (["Balance wheel", "Turbine", "Brake disc", "Ring gear"].indexOf(Cogs.get(cl.cg_style || "spoke").n) >= 0 ? "" : " cog")
+    if (o.type === "label") return "Words: " + (cl.lb_text || "Label")
     if (o.type === "custom" && cl.wid) return ("" + cl.wid).charAt(0).toUpperCase() + ("" + cl.wid).slice(1)
     if (o.type === "lamps") {
         var g = cl.group || "all"
@@ -485,7 +522,9 @@ function withType(o, i) {
     var t = typeList[i], cl = copy(o.cluster || {})
     delete cl.art
     if (t.s !== "bar") delete cl.barup
-    if (t.s === "shift" && (!cl.shift || cl.shift === "off")) cl.shift = "leds"
+    // the Shift lights type switches the lights on; they go again with it, or every type tried after it would keep them
+    if (t.s === "shift" && (!cl.shift || cl.shift === "off")) { cl.shift = "leds"; cl.shiftby = "type" }
+    else if (t.s !== "shift" && cl.shiftby === "type") { delete cl.shift; delete cl.shiftby }
     if (t.dv === "") delete cl.dialv; else cl.dialv = t.dv
     if (t.dv === "wing" && typeIndex(o) !== i) cl.wingdir = "ltr"        // the rpm wing used to run right to left; ones made before keep it
     return { style: t.s, cluster: cl }
@@ -643,6 +682,22 @@ var limTab = {
 // S3: boost is shown in bar or psi (1 bar = 14.5038 psi); the gauge's own lim.unit says which
 var boostUnits = [ { k: "bar", n: "bar" }, { k: "psi", n: "psi" } ]
 // S3: each warning row also picks its effect (fx: the lim key holding it)
+// does this gauge write numbers along its scale?
+function hasScaleNumbers(o) {
+    if (!o) return false
+    var cl = o.cluster || {}, r = renderer(o), sc = cl.scale || "ticks"
+    if (r === "dial") return sc === "numbers" || sc === "wedge" || sc === "fine" || sc === "baton"
+    if (r === "artDial" || r === "artShape") return cl.art_nums !== "off"
+    if (r === "wing" || r === "step") return true
+    if (r === "path") return cl.gp_num !== "off"
+    return r === "barflat" && cl.barmarks === "numbers"
+}
+// a limit row that changes something on this gauge (no scale numbers, no "Numbers on scale")
+function limUsed(o, k) {
+    if (!o) return false
+    var cl = o.cluster || {}
+    return k === "shift" ? (cl.shift && cl.shift !== "off") || o.style === "shift" : k === "divs" ? hasScaleNumbers(o) : true
+}
 function limRows(t) {
     var r = [ { k: "min", t: "Scale starts at" }, { k: "max", t: "Scale ends at" }, { k: "red", t: "Danger starts at", fx: "fxRed" },
               { k: "low", t: "Warning below", fx: "fxLow" }, { k: "high", t: "Warning above", fx: "fxHigh" }, { k: "divs", t: "Numbers on scale" },
@@ -679,6 +734,7 @@ function limVal(o, k, unit) {
     var lim = o.lim || {}
     if (lim[k] !== undefined && lim[k] !== null) return lim[k]
     var b = limInfo(o.type, unit, o)
+    if (k === "max" && lim.even === true && o.type === "rpm") { var red = lim.red !== undefined ? lim.red : b.red, w = Math.round(b.max / 1000) * 1000; return w < red + 250 ? w + 1000 : w }   // as Gauge.wholeRpm
     return b[k] !== undefined ? b[k] : (k === "divs" ? 0 : -1)
 }
 function limText(o, k, unit) {
@@ -761,6 +817,7 @@ var glowDirs = [ { k: "", n: "Inside" }, { k: "out", n: "Outside" }, { k: "both"
 var alignList = [ { k: "", n: "Auto" }, { k: "left", n: "Left" }, { k: "centre", n: "Centre" }, { k: "right", n: "Right" } ]
 var lineStyles = [{ k: "", n: "Solid" }, { k: "dash", n: "Dashes" }, { k: "dots", n: "Dots" }, { k: "blocks", n: "Blocks" }, { k: "double", n: "Double" },
                   { k: "ticks", n: "Ticks" }, { k: "taper", n: "Tapered" }, { k: "fade", n: "Faded ends" }, { k: "arrow", n: "Arrow" }]
+function isKit(o) { return !!o && Kit.has(o.type) && Kit.styled(o.type, o.cluster || ({})) }      // made of parts (PartKit.js)
 function isInfoType(t) { return t === "clock" || t === "obc" }
 
 // the outline of a card shape as [x, y] points in a W x H box (straight edges get a middle point too):
@@ -972,26 +1029,37 @@ function colourRoles(o, models) {
         case "custom": keys = ["accent", "needle", "dialText", "text", "dimText", "track", "redZone", "warningZone"]; break
         case "zcar": keys = zcarColourKeys(cl, models); break
         case "lamps": keys = cl.show === "lit" ? [] : ["lampOff"]; break
+        case "scene": keys = ["scSky", "scGlow", "scLight"]; break
+        case "cog": keys = (cl.cg_hub || "") !== "" || (Cogs.get(cl.cg_style || "spoke").swing && cl.cg_spring !== false) ? ["cogMetal", "cogHub"] : ["cogMetal"]; break
+        case "label": keys = cl.lb_look === "neon" ? ["text", "glow"] : ["text"]; break
         case "shape": case "picture": case "line": keys = []; break
         }
     }
-    if (o.bare !== true) keys = keys.concat(["card", "cardBorder"])
+    if (o.bare !== true) keys = keys.concat(madeOf(o) ? ["card"] : ["card", "cardBorder"])
+    if (madeOf(o)) { var mf = o.fx; if ((mf.rim || "") !== "" || mf.frame === true) keys.push("matRim"); if ((mf.fix || "") !== "") keys.push("matFix"); if (mf.seam === true) keys.push("matThread") }
     var c2 = isGauge(t) ? gaugeComp(o) : ""
     return keys.map(function (r) {
-        var n = r === "card" ? "Card colour" : (r === "cardBorder" ? "Card outline"
+        var n = matNames[r] ? matNames[r] : r === "card" ? (madeOf(o) && Mat.get(o.fx.mat || "") ? Mat.get(o.fx.mat).n + " colour" : "Card colour") : (r === "cardBorder" ? "Card outline"
               : (isGauge(t) ? gaugeRoleName(r, c2) : ((Kit.styled(t, cl) && t !== "music" ? (kitTexts[t] || {})[r] : "") || (otherTexts[t] || {})[r] || kitTexts.any[r] || r)))
         return { k: r, n: n }
     })
 }
 
+var matNames = { matRim: "Rim", matFix: "Screws", matThread: "Stitches", scSky: "Sky", scGlow: "Glow", scLight: "Lights", cogMetal: "Metal", cogHub: "Middle and spring" }
+// is this item's card made of a material (or has it a rim)? (Materials.js)
+var matKeys = ["mat", "mat_g", "mat_b", "mat_s", "mat_edge", "mat_sunk", "rim", "rim_w", "frame", "fix", "fix_n", "fix_s", "fix_in", "seam", "seam_in", "drop", "lamp", "lamp_move"]
+function madeOf(o) { var f = o ? o.fx || {} : {}; return !!o && o.bare !== true && ((f.mat || "") !== "" || (f.rim || "") !== "" || f.frame === true) }
+function matFx(f) { var r = {}; matKeys.forEach(function (k) { if (f && f[k] !== undefined && f[k] !== "") r[k] = f[k] }); return r }
 // S3v: the Colours tab's drop-downs: which part each colour belongs to
 var colourGroups = [ { g: "card", n: "Card" }, { g: "face", n: "Face and pattern" }, { g: "needle", n: "Needle" },
                      { g: "fill", n: "Fill, bar and scale" }, { g: "text", n: "Text and numbers" }, { g: "warn", n: "Warnings" },
                      { g: "glow", n: "Glow" }, { g: "shift", n: "Shift lights" }, { g: "accent", n: "Highlights" },
-                     { g: "lamps", n: "Lamps" }, { g: "line", n: "Line" }, { g: "model", n: "Model" }, { g: "vis", n: "Visualiser" }, { g: "other", n: "Other" } ]
+                     { g: "lamps", n: "Lamps" }, { g: "line", n: "Line" }, { g: "model", n: "Model" }, { g: "vis", n: "Visualiser" }, { g: "scene", n: "Scene" }, { g: "cog", n: "Cog wheel" }, { g: "other", n: "Other" } ]
 function colourGroup(k, type) {
     switch (k) {
-    case "card": case "cardBorder": return "card"
+    case "card": case "cardBorder": case "matRim": case "matFix": case "matThread": return "card"
+    case "scSky": case "scGlow": case "scLight": return "scene"
+    case "cogMetal": case "cogHub": return "cog"
     case "pattern": case "patSky": case "patSun": return "face"
     case "needle": case "needleHub": return "needle"
     case "infill": case "track": case "artFrom": case "artTo": return "fill"

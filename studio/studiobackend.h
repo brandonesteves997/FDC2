@@ -246,6 +246,7 @@ private:
     void scanWidgets();
     bool m_allowExample = false;
     QString m_autosaveTime;
+    bool m_autosavedHere = false;                   // the autosave file is this session's own
     QString m_status;
     QTimer m_autosaveTimer;
     double m_lastPress = 0;

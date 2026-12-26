@@ -1,4 +1,5 @@
 import QtQuick
+import "Fonts.js" as Fonts
 
 // The Lap timer: laps, best, last and how far ahead or behind you are, in nine styles (PartKit.js "laptimer"). One stopwatch
 // (Laps, tripstate.h) runs for every item, so a timer split into its parts stays together.
@@ -44,7 +45,7 @@ KitWidget {
             Rectangle { x: parent.width * 0.83; y: parent.height * 0.045; width: parent.width * 0.1; height: parent.height * 0.1; radius: width * 0.25; rotation: 42; color: Qt.lighter(w.dimColor, 1.6) }
             Canvas {
                 anchors.fill: parent
-                readonly property string key: [w.colourKey, width].join("|")
+                readonly property string key: [w.colourKey, Fonts.of(w.parent), width].join("|")
                 onKeyChanged: requestPaint()
                 onPaint: {
                     var c = getContext("2d"), R = width / 2, i; c.reset(); if (R < 8) return
@@ -52,7 +53,7 @@ KitWidget {
                     var gr = c.createLinearGradient(0, -R, 0, R); gr.addColorStop(0, "" + Qt.lighter(w.dimColor, 2.4)); gr.addColorStop(1, "" + Qt.darker(w.dimColor, 1.3))
                     c.fillStyle = gr; c.beginPath(); c.arc(0, 0, R * 0.99, 0, 6.2832); c.fill()
                     c.fillStyle = "" + w.panel; c.beginPath(); c.arc(0, 0, R * 0.89, 0, 6.2832); c.fill()
-                    c.textAlign = "center"; c.textBaseline = "middle"; c.font = "bold " + Math.round(R * 0.12) + "px sans-serif"
+                    c.textAlign = "center"; c.textBaseline = "middle"; c.font = "bold " + Math.round(R * 0.12) + "px \"" + (Fonts.of(w.parent) || "sans-serif") + "\""
                     for (i = 0; i < 60; ++i) {
                         c.save(); c.rotate(i * Math.PI / 30); c.fillStyle = "" + (i % 5 === 0 ? w.dialText : w.dimText)
                         c.fillRect(-R * (i % 5 ? 0.006 : 0.013), -R * 0.86, R * (i % 5 ? 0.012 : 0.026), R * (i % 5 ? 0.06 : 0.1)); c.restore()

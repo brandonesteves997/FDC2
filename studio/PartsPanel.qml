@@ -32,7 +32,7 @@ Rectangle {
 
     readonly property var pics: Studio.assets.pictures || []
     function shapeOf(p) {                           // width / height of the box a click adds it in
-        var n = M.newItemProps(p), r = M.defaultRect(n.style === "shift" ? "line" : p.type, screenAspect)
+        var n = M.newItemProps(p), r = M.defaultRect(n.style === "shift" ? "line" : p.type, screenAspect, p.id)
         return Math.max(0.9, Math.min(3.2, r.w * screenAspect / r.h))
     }
     function previewCfg(p) {
@@ -124,7 +124,7 @@ Rectangle {
                     Flow {
                         visible: grp.isOpen && grp.modelData.k === "widgets"; width: parent.width; spacing: S.sp1
                         UiButton { visible: Studio.canBrowse; icon: "+"; label: "Add a widget"; tip: H.tip("mywidgets"); onClicked: Studio.addWidgetFile() }
-                        UiButton { icon: "\uD83D\uDCC2"; label: "Open the folder"; tip: H.tip("mywidgets"); onClicked: Studio.openFolder("widgets/my widgets") }
+                        UiButton { label: "Open the folder"; tip: H.tip("mywidgets"); onClicked: Studio.openFolder("widgets/my widgets") }
                     }
                     Text { visible: grp.isOpen && grp.list.length === 0; width: parent.width; wrapMode: Text.WordWrap; color: S.dim; font.pixelSize: S.fs
                            text: grp.searching ? "Nothing matches \"" + pp.query + "\"" + (pp.fltOn === 0 ? "." : ". Try clearing the filter.")
@@ -157,7 +157,7 @@ Rectangle {
                 Rectangle {
                     id: pvBox
                     x: 6; y: 6; width: parent.width - 12; height: parent.height - card.under - 6; radius: 4
-                    color: Theme.bg; clip: true
+                    color: card.modelData.type === "shape" ? Qt.tint(Theme.bg, Qt.rgba(0.5, 0.55, 0.62, 0.45)) : Theme.bg; clip: true       // shapes are as dark as the background: something lighter behind them
                     Image {                          // S3g: a picture card shows the picture itself
                         anchors.fill: parent; anchors.margins: 4
                         visible: card.modelData.type === "picture" || card.modelData.type === "saved"

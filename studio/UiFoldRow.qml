@@ -23,6 +23,16 @@ Rectangle {
     readonly property bool quiet: ["", "Off", "None", "Flat", "Plain", "Standard", "No pattern", "0.0°", "100 %"].indexOf(value) >= 0
     readonly property bool pick: kind === "pick"
     signal pressed()
+    // after opening: scroll the panel so what came out can be seen, never so far that the row itself goes off the top
+    function reveal(group) { revealT.group = group; revealT.restart() }
+    Timer { id: revealT; property Item group: null; interval: 60; onTriggered: {
+        var p = group ? group.parent : null
+        while (p && p.contentY === undefined) p = p.parent
+        if (!p) return
+        var y = group.mapToItem(p.contentItem, 0, 0).y, want = Math.min(y - 6, y + group.height + 8 - p.height), top = Math.max(0, p.contentHeight - p.height)
+        if (want > p.contentY) revealA.go(p, Math.min(top, want))
+    } }
+    NumberAnimation { id: revealA; property: "contentY"; duration: 160; easing.type: Easing.OutCubic; function go(f, to_) { stop(); target = f; to = to_; start() } }
     width: parent ? parent.width : 280
     height: sub !== "" ? 50 : kind === "section" ? 40 : 34
     radius: S.radius

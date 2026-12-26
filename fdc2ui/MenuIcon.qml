@@ -38,6 +38,7 @@ Canvas {
         var i, a
         switch (name) {
         case "layout":   box(3, 5, 18, 14, 2); line([10, 5, 10, 19]); line([10, 12, 21, 12]); break
+        case "folder":   poly([3, 19, 3, 6, 9, 6, 11, 8.5, 21, 8.5, 21, 19]); break
         case "widgets":  box(3, 3, 8, 8, 1.5); box(13, 3, 8, 8, 1.5); box(3, 13, 8, 8, 1.5); box(13, 13, 8, 8, 1.5); break
         case "theme":    ring(12, 12, 9); dot(8, 9, 1.4); dot(13, 7.5, 1.4); dot(16.5, 11, 1.4); dot(9, 15, 1.4); break
         case "display":  box(3, 4, 18, 12, 2); line([8, 20, 16, 20]); line([12, 16, 12, 20]); break

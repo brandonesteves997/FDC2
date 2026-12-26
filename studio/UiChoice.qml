@@ -51,8 +51,9 @@ Item {
                 required property int index
                 property alias keyItem: ckey
                 readonly property bool on: modelData.k === ch.current
-                height: S.ctrlH; width: Math.max(S.ctrlH, lt.implicitWidth + S.sp4 + S.sp1); radius: S.radius
+                height: S.ctrlH; width: Math.max(S.ctrlH, ltm.advanceWidth + S.sp4 + S.sp1); radius: S.radius
                 color: on ? S.accent : (cm.pressed ? S.btnPress : (cm.containsMouse ? S.btnHover : S.btn))     // S3e: the button look
+                TextMetrics { id: ltm; font.pixelSize: S.fs; font.bold: true; text: cell.modelData.n }      // room for the bold name, so picking one moves nothing
                 Text { id: lt; anchors.centerIn: parent; text: parent.modelData.n; color: parent.on ? S.bg : S.text; font.pixelSize: S.fs; font.bold: parent.on }
                 MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; onClicked: ch.picked(parent.modelData.k) }
                 UiKey { id: ckey; roving: true; stop: cell.on || (!ch.any && cell.index === 0); onGo: (by) => ch.goTo(cell.index + by); onEdge: (by) => ch.goTo(by < 0 ? 0 : -1); name: parent.modelData.n; on: parent.on ? "yes" : "no"; role: Accessible.RadioButton; onPress: ch.picked(parent.modelData.k) }

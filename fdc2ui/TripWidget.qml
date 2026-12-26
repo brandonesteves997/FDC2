@@ -1,4 +1,5 @@
 import QtQuick
+import "Fonts.js" as Fonts
 
 // Trip info: distance, time, average and top speed, fuel and range, in nine styles (PartKit.js "obc"). Over the CAN bus the
 // car's own trip computer gives average speed, fuel used and range; the rest FDC2 works out (Trip, tripstate.h).
@@ -65,7 +66,7 @@ KitWidget {
             readonly property real nameW: rd.stack ? Math.min(width - is_ * 1.3, nm.implicitWidth) : wide ? width * 0.26 : width * (rd.ic ? 0.36 : 0.44)
             readonly property real nx: !rd.stack ? 0 : w.across === Text.AlignLeft ? 0 : w.across === Text.AlignRight ? width - nameW - is_ * 1.3 : (width - (rd.lab ? nameW : 0) - is_ * (rd.lab ? 1.3 : 1)) / 2
             MenuIcon { visible: rd.ic && !box.wide; name: w.icons[rd.part] || ""; color: w.accent; width: box.is_; height: box.is_; x: box.nx; y: (box.lh - height) / 2; lineW: 1.7 }
-            Text {
+            Text { font.family: Fonts.of(parent) || Qt.application.font.family;
                 id: nm
                 visible: rd.lab
                 x: box.wide ? parent.width - width : box.nx + box.is_ * 1.3; width: box.nameW; height: box.wide ? parent.height * 0.4 : box.lh; y: box.wide ? parent.height * 0.12 : 0
@@ -80,11 +81,11 @@ KitWidget {
                           side: rd.stack ? (w.across === Text.AlignHCenter ? Text.AlignRight : w.across) : !rd.lab && !box.wide ? Text.AlignLeft : Text.AlignRight
                           // centred: the number and its unit together
                           x: rd.stack && w.across === Text.AlignHCenter ? -(parent.width - parent.uw - used) / 2 : 0 }
-                Text { visible: parent.uw > 0; text: rd.v[1]; color: w.dimText; height: parent.height * 0.92
+                Text { font.family: Fonts.of(parent) || Qt.application.font.family; visible: parent.uw > 0; text: rd.v[1]; color: w.dimText; height: parent.height * 0.92
                        x: fig.side === Text.AlignLeft ? Math.min(fig.used + parent.height * 0.12, parent.width - parent.uw) : fig.x + fig.width + parent.height * 0.1
                        width: parent.uw; font.pixelSize: Math.max(5, parent.height * 0.4); fontSizeMode: Text.HorizontalFit; minimumPixelSize: 4; verticalAlignment: Text.AlignBottom }
             }
-            Text { visible: box.wide && w.g("units"); x: parent.width - width; width: parent.width * 0.26; y: parent.height * 0.52; height: parent.height * 0.36; text: rd.v[1]; color: w.dimText; font.pixelSize: Math.max(5, parent.height * 0.26); fontSizeMode: Text.HorizontalFit; minimumPixelSize: 4 }
+            Text { font.family: Fonts.of(parent) || Qt.application.font.family; visible: box.wide && w.g("units"); x: parent.width - width; width: parent.width * 0.26; y: parent.height * 0.52; height: parent.height * 0.36; text: rd.v[1]; color: w.dimText; font.pixelSize: Math.max(5, parent.height * 0.26); fontSizeMode: Text.HorizontalFit; minimumPixelSize: 4 }
         }
     }
     Reading { id: rDist; kw: w; part: "dist" }

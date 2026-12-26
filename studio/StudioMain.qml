@@ -136,6 +136,7 @@ Window {
     }
     function closeTestDrive(itemId) {
         testDrive = false
+        Drive.reset(); Drive.mockCarPlay(false)          // the car stands still again, no lamp or app left on in the editor
         if (itemId !== "") selId = itemId
     }
     // S3: export only after the standards checks have run on the theme as it is now
@@ -157,7 +158,7 @@ Window {
             if (ids.length > 0) Qt.callLater(function () { win.selId = ids[ids.length - 1]; if (ids.length > 1) win.selIds = ids })
             return
         }
-        var n = M.newItemProps(p), r = M.defaultRect(n.style === "shift" ? "line" : p.type, win.pxW / win.pxH)     // S3k: the shift light strip starts as a thin strip
+        var n = M.newItemProps(p), r = M.defaultRect(n.style === "shift" ? "line" : p.type, win.pxW / win.pxH, p.id)     // S3k: the shift light strip starts as a thin strip
         if (p.type === "picture" && p.file) {               // S3g: the picture goes into the theme first
             var pic = Studio.useAsset("picture", p.file, "")
             if (pic === "") return
@@ -166,13 +167,15 @@ Window {
         if (cx >= 0) {
             r.x = Math.max(0, Math.min(1 - r.w, cx - r.w / 2))
             r.y = Math.max(0, Math.min(1 - r.h, cy - r.h / 2))
-        }
+        } else r = M.freeSpot(r, win.shapes)
         Layouts.setSnap(false)
         var id = Layouts.placeWidget(n.type, r.x, r.y, r.w, r.h, n.shape, n.bare, n.style, n.clip, n.fade)
         if (id !== "" && Object.keys(n.cluster).length > 0) Layouts.updateWidget(id, { cluster: n.cluster })
         if (id !== "" && n.fx) Layouts.updateWidget(id, { fx: n.fx })
         if (id !== "" && n.txt) Layouts.updateWidget(id, { txt: n.txt })          // S3k
+        if (id !== "" && n.lim) Layouts.updateWidget(id, { lim: n.lim })
         Layouts.setSnap(true)
+        if (id !== "" && n.type === "scene") for (var back = 0; back < win.shapes.length + 1; ++back) Layouts.moveLayer(id, -1)             // a scene goes behind what is already there
         if (id !== "") selId = id
     }
     // a ready-made design: onto the selected gauge, or as a new RPM gauge
@@ -196,6 +199,7 @@ Window {
     Shortcut { sequence: "Esc"; onActivated: { if (screenMenu.visible) screenMenu.visible = false; else if (overlay.rotKeyOn()) overlay.cancelRotKey(); else if (inspector.pathOnScreen) pathLayer.stepBack(); else if (inspector.ptsOnScreen) inspector.ptsOnScreen = false; else if (inspector.tiltOnScreen) inspector.tiltOnScreen = false; else if (inspector.partsOnScreen) inspector.partsOnScreen = false; else win.selId = "" } }
     // S3e: item keys (Help > Keyboard). They stay off while a text box has the cursor, so typing is never taken.
     readonly property bool typing: activeFocusItem !== null && activeFocusItem !== undefined && ("cursorPosition" in activeFocusItem)
+    readonly property bool mine: Studio.hasDoc && Studio.previewPath === ""      // the open theme is the one on show (not a Library preview)
     readonly property bool itemKeys: Studio.hasDoc && Studio.previewPath === "" && !win.testDrive && !win.typing
     Shortcut { sequences: ["Delete", "Backspace"]; enabled: win.itemKeys && win.selId !== "" && !inspector.pathOnScreen; onActivated: inspector.removeItem() }
     Shortcut { sequences: [StandardKey.Copy]; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.copyItem() }
@@ -252,7 +256,7 @@ Window {
                 id: editSeg
                 options: [{ k: "edit", n: "Edit" }, { k: "test", n: "Test Drive" }]
                 current: win.testDrive ? "test" : "edit"
-                enabled: Studio.hasDoc
+                enabled: win.mine
                 tip: H.tip("testdrive")
                 onPicked: (k) => { if (k === "test") win.openTestDrive(false); else win.closeTestDrive("") }
             }
@@ -264,7 +268,7 @@ Window {
                 id: modeSeg
                 options: [{ k: "head_unit", n: "Head unit" }, { k: "cluster", n: "Cluster" }]
                 current: Studio.hasDoc ? Studio.themeMode : ""
-                enabled: Studio.hasDoc
+                enabled: win.mine
                 warnKey: Studio.hasDoc && Studio.themeMode === "cluster" && Studio.clusterMissing.length > 0 ? "cluster" : ""
                 tip: H.tip("mode")
                 onPicked: (k) => Studio.setThemeMode(k)
@@ -274,7 +278,7 @@ Window {
                 id: daySeg
                 options: [{ k: "day", n: "Day" }, { k: "night", n: "Night" }]
                 current: Studio.nightView ? "night" : "day"
-                enabled: Studio.hasDoc && !win.testDrive
+                enabled: win.mine && !win.testDrive
                 tip: H.tip("daynight")
                 onPicked: (k) => Studio.setNightView(k === "night")
             }
@@ -292,9 +296,9 @@ Window {
             BarButton { id: snapBtn; label: "Snap"; enabled: !win.testDrive; active: win.snapOn; tip: H.tip("snap"); onClicked: win.snapOn = !win.snapOn }
             BarButton { id: zonesBtn; label: "Zones"; enabled: !win.testDrive; active: win.zonesOn; tip: H.tip("zones"); onClicked: win.zonesOn = !win.zonesOn }
             Sep {}
-            BarButton { id: undoBtn; label: "Undo"; enabled: Studio.canUndo; tip: H.tip("undo"); onClicked: Studio.undo() }
-            BarButton { label: "Redo"; enabled: Studio.canRedo; tip: H.tip("undo"); onClicked: Studio.redo() }
-            BarButton { id: saveBtn; label: "Save"; enabled: Studio.hasDoc; active: Studio.dirty; tip: H.tip("save"); onClicked: win.doSave("") }
+            BarButton { id: undoBtn; label: "Undo"; enabled: win.mine && Studio.canUndo; tip: H.tip("undo"); onClicked: Studio.undo() }
+            BarButton { label: "Redo"; enabled: win.mine && Studio.canRedo; tip: H.tip("undo"); onClicked: Studio.redo() }
+            BarButton { id: saveBtn; label: "Save"; enabled: win.mine; active: Studio.dirty; tip: H.tip("save"); onClicked: win.doSave("") }
             BarButton { id: helpBtn; label: "?"; tip: H.tip("help"); onClicked: win.tab = "help" }
         }
     }
@@ -453,6 +457,7 @@ Window {
                             hint: modelData.problem !== "" ? modelData.problem
                                   : lit ? "Showing now. Click again to open it, copy it, rename it or delete it"
                                   : modelData.designedFor + "\nSaved " + modelData.modified
+                            shot: modelData.shot || ""
                             marked: modelData.file === Studio.docPath
                             warn: modelData.problem !== ""
                             arrow: modelData.file !== Studio.docPath
@@ -499,6 +504,9 @@ Window {
                     visible: panel.page === "newtheme"
                     property string size: "14"                 // S3: or "custom" (then the box below)
                     property string res: "3840x1100"
+                    property bool resPicked: false              // picked by hand: a new size leaves it alone
+                    // the resolution most screens of that size have
+                    function usualFor(d) { return d < 7 ? "1024x600" : d <= 10.1 ? "1280x720" : d < 11 || Math.abs(d - 12.3) < 0.1 ? "1920x720" : d === 14 ? "3840x1100" : "1920x1080" }
                     property string colours: "ember"
                     readonly property var sizes: ["5", "5.5", "6", "7", "8", "9", "10.1", "10.25", "11.6", "12.3", "13.3", "14", "15.6", "17.3",
                                                   "19", "21.5", "24", "27", "32", "40"]
@@ -514,14 +522,14 @@ Window {
                         label: "Screen size"
                         options: nt.sizes.map(function (z) { return { k: z, n: z + " inch" } }).concat([{ k: "custom", n: "Custom size…" }])
                         current: nt.size
-                        onPicked: (k) => nt.size = k
+                        onPicked: (k) => { nt.size = k; if (!nt.resPicked && k !== "custom") nt.res = nt.usualFor(Number(k)) }
                     }
                     UiField { tip: H.tip("newtheme"); id: ntD; visible: nt.size === "custom"; width: parent.width; label: "Diagonal"; suffix: "inch"; numeric: true; placeholder: "10.1" }
                     UiDropdown { tip: H.tip("newtheme");
                         label: "Resolution"
                         options: nt.resList.map(function (r) { return { k: r, n: r.replace("x", " x ") } }).concat([{ k: "custom", n: "Custom resolution…" }])
                         current: nt.res
-                        onPicked: (k) => nt.res = k
+                        onPicked: (k) => { nt.res = k; nt.resPicked = true }
                     }
                     Row {
                         visible: nt.res === "custom"
@@ -1087,7 +1095,7 @@ Window {
                     readonly property real sy: canvasScreen.freeY * k
                     readonly property real sw: canvasScreen.freeW * k
                     readonly property real sh: canvasScreen.freeH * k
-                    readonly property real minF: 0.06                    // smallest item size the head unit allows (fraction)
+                    readonly property real minF: 0.03                    // smallest item size the head unit allows (fraction)
                     property var drag: null                              // { id, mode, x0, y0, r0, b0, ink, rot0, cx, cy, l0 }
                     onDragChanged: {
                         Studio.interacting = drag !== null               // moving widgets pause while dragging
@@ -1102,7 +1110,13 @@ Window {
                     property string hoverId: ""
                     property var inks: ({})                              // id -> [x0, y0, x1, y1]: where it draws, as fractions of its box
 
-                    function inkOf(id) { var i = inks[id]; return i ? i : [0, 0, 1, 1] }
+                    function inkOf(id) {
+                        var i = inks[id] || [0, 0, 1, 1], o = win.shapeById(id)
+                        if (!o || Tilt.quad(o) !== null) return i
+                        var fx = o.id === win.selId && inspector.tryProps && inspector.tryProps.fx ? inspector.tryProps.fx : o.fx
+                        var a = Tilt.angles({ type: o.type, cluster: o.cluster, fx: fx }), r = a[0] !== 0 || a[1] !== 0 ? rectOf(id) : null
+                        return r === null ? i : Tilt.leanBox(i, Math.max(1, r.w * sw), Math.max(1, r.h * sh), a[0], a[1])       // leaning: the box follows
+                    }
                     function rotOf(id) {
                         if (live !== null && drag !== null && drag.id === id && live.rot !== undefined) return live.rot
                         var o = win.shapeById(id)
@@ -1386,7 +1400,7 @@ Window {
                         x: -30000; y: 0
                         readonly property var src: win.selId !== "" ? win.shapeById(win.selId) : null
                         readonly property bool pieces: src !== null && (inspector.curTab === "style" && inspector.gauge || inspector.curTab === "layout" && (inspector.textParts || inspector.hasParts || ["volume", "lamps", "controls"].indexOf(src.type) >= 0 || inspector.kit))
-                        readonly property bool drawnBox: src !== null && src.bare === true && Tilt.quad(src) === null && ["zcar", "carplay", "camera", "shape"].indexOf(src.type) < 0
+                        readonly property bool drawnBox: src !== null && src.bare === true && Tilt.quad(src) === null && ["zcar", "carplay", "camera", "shape", "lamps"].indexOf(src.type) < 0
                         readonly property bool wanted: drawnBox || pieces
                         onPiecesChanged: partsRead.restart()
                         // where the item's pieces are, for Move the parts: read from this copy once it has laid itself out
@@ -1451,7 +1465,10 @@ Window {
                             x: overlay.sx + modelData.x * overlay.sw; y: overlay.sy + modelData.y * overlay.sh
                             width: modelData.w * overlay.sw; height: modelData.h * overlay.sh
                             color: "transparent"; border.color: S.zoneLine; border.width: 1
-                            Text { x: 4; y: 2; width: parent.width - 8; elide: Text.ElideRight; color: S.zoneText; font.pixelSize: S.fsSmall
+                            Text { x: 4; width: parent.width - 8; elide: Text.ElideRight; color: S.zoneText; font.pixelSize: S.fsSmall
+                                   // the sides and the centre share corners with the rows: their names go along the bottom
+                                   y: parent.modelData.g === "Centre" || /side/.test(parent.modelData.g) ? parent.height - height - 2 : 2
+                                   horizontalAlignment: parent.modelData.g === "Centre" ? Text.AlignHCenter : Text.AlignLeft
                                    text: parent.modelData.g + " " + parent.modelData.n.toLowerCase() }
                         }
                     }
@@ -2352,6 +2369,7 @@ Window {
         property real inset: 12
         property bool warn: false
         property bool lit: false                 // being previewed (Library)
+        property string shot: ""                 // a picture in front of the words (Library)
         property string tip: ""
         signal clicked()
         signal doubleClicked()
@@ -2375,12 +2393,14 @@ Window {
             border.color: mr.marked ? S.accent : (mr.lit ? S.warn : S.line); border.width: mr.marked || mr.lit ? 2 : 1
             Column {
                 id: words
-                x: 12; width: parent.width - 48; anchors.verticalCenter: parent.verticalCenter
+                x: mr.shot !== "" ? 98 : 12; width: parent.width - 36 - x; anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
                 Text { width: parent.width; elide: Text.ElideRight; text: mr.label; color: mr.accent ? S.accentHi : S.text; font.pixelSize: S.fs; font.bold: true }
                 Text { visible: mr.hint !== ""; width: parent.width; wrapMode: Text.WordWrap; text: mr.hint
                        color: mr.warn ? S.warn : S.dim; font.pixelSize: S.fsSmall }
             }
+            Rectangle { visible: mr.shot !== ""; x: 8; anchors.verticalCenter: parent.verticalCenter; width: 80; height: 48; radius: 3; color: S.bg; clip: true
+                        Image { anchors.fill: parent; source: mr.shot; fillMode: Image.PreserveAspectFit; asynchronous: true; mipmap: true } }
             Text { visible: mr.arrow; anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
                    text: "›"; color: S.text; font.pixelSize: S.fsLarge }
             Text { visible: mr.marked; anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter

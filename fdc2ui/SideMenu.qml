@@ -45,7 +45,11 @@ Item {
                                      phone: "Phone", settings: "Settings", data: "Car data", reads: "What it can read", codes: "Fault codes",
                                      installer: "Screen fitting", find: "Find" })
     function title() {
-        if (page.indexOf("br|") === 0) { var p = page.split("/"); return p[p.length - 1] || "Browse" }
+        if (page.indexOf("br|") === 0) {
+            var sp = Packages.storagePlaces()                          // a whole storage goes by its name ("Internal storage", not "0")
+            for (var i = 0; i < sp.length; ++i) if (sp[i].path === page.substring(3)) return sp[i].name
+            var p = page.split("/"); return p[p.length - 1] || "Browse"
+        }
         return titles[page] || ""
     }
     function open() { stack = ["root"]; askId = ""; dragOff = 0; shown = true; enter() }
@@ -119,12 +123,12 @@ Item {
                 r.push(act_("rescan", "Look again", "search"))
                 var sp = Packages.storagePlaces()
                 r.push(head("Browse"))
-                for (i = 0; i < sp.length; ++i) r.push(nav("br|" + sp[i].path, sp[i].name, "layout"))
+                for (i = 0; i < sp.length; ++i) r.push(nav("br|" + sp[i].path, sp[i].name, "folder"))
             }
         } else if (p.indexOf("br|") === 0) {
             var bl = Packages.browse(p.substring(3)), nf = 0
             for (i = 0; i < bl.length; ++i) {
-                if (bl[i].dir) r.push(nav("br|" + bl[i].path, bl[i].name, "layout"))
+                if (bl[i].dir) r.push(nav("br|" + bl[i].path, bl[i].name, "folder"))
                 else { r.push(act_("f|" + bl[i].path, bl[i].name, "plus")); ++nf }
             }
             if (nf === 0) r.unshift(note("n3", bl.length === 0 ? "This folder is empty." : "No theme files in this folder."))
@@ -506,7 +510,7 @@ Item {
         x: sm.sheet ? 0 : sm.onRight ? sm.width - width + off : -off
         y: sm.sheet ? sm.height - height + off : 0
         visible: sm.sheet ? y < sm.height : (x < sm.width && x > -width)
-        color: Theme.panel
+        color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 1)       // solid: gauges and app names showed through the words
         Behavior on shut { NumberAnimation { duration: panel.ms; easing.type: Easing.OutCubic } }
         MouseArea { anchors.fill: parent }       // taps on the menu stay in it
 
@@ -597,7 +601,7 @@ Item {
             readonly property bool live: !sm.preview && (obd ? typeof Obd !== "undefined" && Obd.connected : !Vehicle.canStale && !sm.onAndroid)
             readonly property bool overCar: obd && live && Obd.load > 100
             readonly property bool over: overCar || Load.screen > 100
-            visible: live && sm.page !== "find" && (Config.menuConnection || Config.menuLoad)
+            visible: !sm.preview && sm.page !== "find" && (Config.menuConnection || Config.menuLoad && live)
             anchors.bottom: parent.bottom; width: parent.width
             height: footCol.height + sm.u * 0.036
             color: Qt.darker(Theme.panel, 1.15)
@@ -608,12 +612,12 @@ Item {
                 id: footCol
                 x: sm.u * 0.028; y: sm.u * 0.018; width: parent.width - 2 * x; spacing: sm.u * 0.006
                 Text { id: footType; visible: Config.menuConnection; width: parent.width; elide: Text.ElideRight; color: Theme.text
-                       font.pixelSize: Math.max(13, sm.u * 0.03); text: !foot.obd ? "CAN bus connected" : Obd.kind === "" ? "OBD connected. Timing your car…" : "OBD connected. Your car: " + Speeds.NAMES[Obd.kind] }
+                       font.pixelSize: Math.max(13, sm.u * 0.03); text: !foot.live ? (foot.obd ? "OBD, not connected" : "CAN bus, not connected") : !foot.obd ? "CAN bus connected" : Obd.kind === "" ? "OBD connected. Timing your car…" : "OBD connected. Your car: " + Speeds.NAMES[Obd.kind] }
                 Text {
                     id: footInfo
                     readonly property string best: Speeds.limitText(foot.obd ? Obd.kind : "can")
                     readonly property bool known: !foot.obd || Obd.kind !== ""
-                    visible: Config.menuLoad && known
+                    visible: Config.menuLoad && known && foot.live
                     width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: Math.max(12, sm.u * 0.026)
                     color: foot.over ? Theme.warning : Theme.dimText
                     text: !foot.over ? "Best with up to " + best + "."

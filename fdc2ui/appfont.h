@@ -10,6 +10,8 @@ inline void fdc2InstallAppFont(QGuiApplication &app)
 {
     const int id = QFontDatabase::addApplicationFont(QStringLiteral(":/fdc2fonts/fonts/DejaVuSans.ttf"));
     QFontDatabase::addApplicationFont(QStringLiteral(":/fdc2fonts/fonts/DejaVuSans-Bold.ttf"));
+    for (const char *n : { "BodoniModa", "ChakraPetch", "Cinzel", "Michroma", "Saira" })      // the lettering an item can choose (Fonts.js)
+        QFontDatabase::addApplicationFont(QStringLiteral(":/fdc2fonts/fonts/%1.ttf").arg(QLatin1String(n)));
     const QStringList fam = id >= 0 ? QFontDatabase::applicationFontFamilies(id) : QStringList();
     if (fam.isEmpty())
         return;                                   // keep the system font if the file could not be read

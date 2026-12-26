@@ -18,10 +18,10 @@ Item {
     property real since: 0
     Connections { target: Studio; enabled: bubble.visible; function onPointerDown() { tp.hide() } }
     // once one tip has been up, the next control's comes straight away
-    function begin() { if (since === 0) since = Date.now(); if (Studio.lastPress() >= since) return; wait.interval = Date.now() - S.lastTip < 400 ? 30 : 550; wait.restart() }
+    function begin() { if (since === 0) since = Date.now(); if (Studio.lastPress() >= since - 400) return; wait.interval = Date.now() - S.lastTip < 400 ? 30 : 550; wait.restart() }
     // "... Key: F" or "... (Ctrl+Z)" at the end shows as a key cap
     readonly property var cap: text.match(/^([\s\S]*?)\s*(?:Key: ([^.]+)\.?|\(((?:Ctrl|Shift|Alt)\+[^)]+)\)\.?)\s*$/)
-    Timer { id: wait; interval: 550; onTriggered: { if (tp.hovered && hh.hovered && tp.visible && Studio.lastPress() < tp.since) bubble.place() } }
+    Timer { id: wait; interval: 550; onTriggered: { if (tp.hovered && hh.hovered && tp.visible && Studio.lastPress() < tp.since - 400) bubble.place() } }
     onHoveredChanged: { if (hovered && hh.hovered && text !== "") begin(); else if (!hovered) hide() }
     // S3g: a tip never lingers: it goes when the mouse leaves, when its control is hidden, rebuilt or removed,
     // when the window loses focus, and in any case after a few seconds

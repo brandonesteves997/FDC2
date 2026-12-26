@@ -116,6 +116,7 @@ StudioBackend::StudioBackend(FDC2Core &core, const QString &studioDataDir, const
         }
     }
     QDir().mkpath(m_studioDir + "/autosave");
+    m_core.config().setReverseCamera(true);         // Test Drive in reverse shows the parking sensors and the camera view, as its tip says
     loadCustomShapes();                                   // S3e
     rescanAssets();
     m_core.vehicles().setFollowTheme(false);             // S3e: the Studio shows the car picked in File > Car, not a saved copy
@@ -992,6 +993,16 @@ void StudioBackend::refresh()
             const QVariantMap p = m_core.profiles().get(d.manifest.value("designed_for").toString());
             m["designedFor"] = p.isEmpty() ? d.manifest.value("designed_for").toString() : p.value("name").toString();
             m["problem"] = QString();
+            const QString shots = m_studioDir + "/autosave/library", key = shots + "/" + fi.completeBaseName() + "_" + QString::number(fi.lastModified().toSecsSinceEpoch()) + ".png";
+            if (!QFileInfo::exists(key)) {                  // its own picture, made small once
+                for (auto it = d.files.constBegin(); it != d.files.constEnd(); ++it)
+                    if (it.key().startsWith(QLatin1String("preview_"))) {
+                        const QImage img = QImage::fromData(it.value());
+                        if (!img.isNull()) { QDir().mkpath(shots); img.scaledToHeight(96, Qt::SmoothTransformation).save(key); }
+                        break;
+                    }
+            }
+            if (QFileInfo::exists(key)) { m["shot"] = QUrl::fromLocalFile(key).toString(); }
         } else {
             m["name"] = fi.completeBaseName();
             m["designedFor"] = QString();
@@ -1045,7 +1056,7 @@ void StudioBackend::refresh()
                 m_usb << QVariantMap{ { "path", fi.absoluteFilePath() }, { "label", QString(fi.fileName() + " (" + fi.absoluteFilePath() + ")") } };
 
     m_autosaveTime.clear();
-    if (QFileInfo::exists(autosaveFile()))
+    if (!m_autosavedHere && QFileInfo::exists(autosaveFile()))      // the copy of the theme being worked on now is not lost work
         m_autosaveTime = QFileInfo(autosaveFile()).lastModified().toString("d MMM HH:mm");
     emit filesChanged();
 }
@@ -1440,6 +1451,7 @@ void StudioBackend::autosave()
     QString err;
     if (ThemePackage::write(autosaveFile(), withCar(d), &err)) {
         m_autosaved = m_doc;
+        m_autosavedHere = true;
         qInfo("Studio: autosaved %s", qPrintable(docName()));
     } else {
         qWarning("Studio: autosave failed: %s", qPrintable(err));
@@ -1450,6 +1462,7 @@ void StudioBackend::clearAutosave()
 {
     QFile::remove(autosaveFile());
     m_autosaved = ThemeDoc();
+    m_autosavedHere = false;
 }
 
 void StudioBackend::restoreAutosave()
@@ -1693,7 +1706,11 @@ void StudioBackend::setNightView(bool on)
     m_nightView = on;
     showOnCanvas();
     emit docChanged();
-    setStatus(on ? QStringLiteral("Night view: colour changes now go to the night palette")
+    // most themes' night colours start as a copy of the day's (only the gauge backlight turns amber): say so, or Night looks broken
+    QJsonObject dayC = m_doc.palettes.value("day").toObject().value("colours").toObject(), nightC = m_doc.palettes.value("night").toObject().value("colours").toObject();
+    dayC.remove("backlight"); nightC.remove("backlight");
+    setStatus(on && dayC == nightC ? QStringLiteral("Night view: this theme's night colours are the same as its day ones so far. Change a colour now to make them different")
+              : on ? QStringLiteral("Night view: colour changes now go to the night palette")
                  : QStringLiteral("Day view: colour changes go to the day palette"));
 }
 

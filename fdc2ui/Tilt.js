@@ -96,3 +96,12 @@ function matrix(Qt, w, h, lr, ud) {
     var from = Qt.matrix4x4(1, 0, 0, -cx, 0, 1, 0, -cy, 0, 0, 1, 0, 0, 0, 0, 1)
     return to.times(m).times(from)
 }
+
+// where a part [x0, y0, x1, y1] (shares of a w x h item) lands once the item leans: the box round it, in the same shares
+function leanBox(p, w, h, lr, ud) {
+    var a = lr * Math.PI / 180, b = ud * Math.PI / 180, d = 2.5 * Math.max(w, h), ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), o = [1e9, 1e9, -1e9, -1e9]
+    ;[[p[0], p[1]], [p[2], p[1]], [p[2], p[3]], [p[0], p[3]]].forEach(function (q) {
+        var x = (q[0] - 0.5) * w, y = (q[1] - 0.5) * h, z = 1 + (x * sa - y * sb * ca) / d, X = (x * ca + y * sa * sb) / z / w + 0.5, Y = y * cb / z / h + 0.5
+        o = [Math.min(o[0], X), Math.min(o[1], Y), Math.max(o[2], X), Math.max(o[3], Y)] })
+    return o
+}

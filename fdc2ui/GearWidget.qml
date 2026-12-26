@@ -1,4 +1,5 @@
 import QtQuick
+import "Fonts.js" as Fonts
 
 // The gear, in nine styles (PartKit.js "gear"). No car here reports it: Trip (tripstate.h) works it out from the revs and the
 // speed, with each car's own gearing once it has been driven a little.
@@ -33,7 +34,7 @@ KitWidget {
         readonly property real d: Math.min(width, height)
         Canvas {
             anchors.centerIn: parent; width: gate.d; height: gate.d
-            readonly property string key: [w.gear, w.n, w.g("knob"), w.g("neutral"), w.colourKey, w.hot, width].join("|")
+            readonly property string key: [w.gear, w.n, w.g("knob"), w.g("neutral"), w.colourKey, Fonts.of(w.parent), w.hot, width].join("|")
             onKeyChanged: requestPaint()
             onPaint: {
                 var c = getContext("2d"), S = width, knob = w.g("knob"), i; c.reset(); if (S < 12) return
@@ -55,7 +56,7 @@ KitWidget {
                     c.beginPath(); c.moveTo(X(0), mid); c.lineTo(X(cols - 1), mid); c.stroke()
                     for (var j in pos) if (j !== "N") { c.beginPath(); c.moveTo(X(pos[j][0]), mid); c.lineTo(X(pos[j][0]), pos[j][1]); c.stroke() }
                 })
-                c.textAlign = "center"; c.textBaseline = "middle"; c.font = "bold " + Math.round(fs) + "px sans-serif"
+                c.textAlign = "center"; c.textBaseline = "middle"; c.font = "bold " + Math.round(fs) + "px \"" + (Fonts.of(w.parent) || "sans-serif") + "\""
                 for (var q in pos) if (q !== "N") { c.fillStyle = "" + (q === w.gear ? w.ink : w.dimText); c.fillText(q, X(pos[q][0]), pos[q][1] + (pos[q][1] < mid ? -fs * 0.95 : fs * 1.0)) }
                 var at = pos[w.gear]
                 if (at) { c.shadowColor = "" + w.accent; c.shadowBlur = L * 0.05; c.fillStyle = "" + (w.gear === "R" || w.hot ? w.redZone : w.accent); c.beginPath(); c.arc(X(at[0]), at[1], L * 0.062, 0, 6.2832); c.fill() }

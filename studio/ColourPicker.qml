@@ -113,7 +113,12 @@ Column {
         Text { anchors.verticalCenter: parent.verticalCenter; visible: cp.alphaOn; text: Math.round(cp.a * 100) + " %"; color: S.dim; font.pixelSize: S.fs }
         UiButton {
             visible: typeof Studio !== "undefined"
-            icon: "\u2316"; width: S.ctrlH
+            width: S.ctrlH; Accessible.name: "Pick a colour off the screen"
+            // the sight, drawn: not every computer has a letter for it
+            Item { anchors.centerIn: parent; width: 16; height: 16; readonly property color c: cp.waiting ? S.bg : S.text
+                   Rectangle { anchors.centerIn: parent; width: 10; height: 10; radius: 5; color: "transparent"; border.color: parent.c; border.width: 1.5 }
+                   Repeater { model: 4; Rectangle { required property int index; color: parent.c; width: index < 2 ? 5 : 1.5; height: index < 2 ? 1.5 : 5
+                              x: index === 0 ? 0 : index === 1 ? 11 : 7.25; y: index === 2 ? 0 : index === 3 ? 11 : 7.25 } } }
             tip: H.tip("pipette")
             active: cp.waiting
             onClicked: { cp.waiting = true; Studio.startPipette(cp) }

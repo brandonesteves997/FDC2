@@ -202,13 +202,16 @@ Item {
         // With reverse_camera_enabled the camera replaces the viewport while in reverse
         CameraView {
             anchors.fill: parent
+            words: false                    // the picture says it; the heading sat under the menu button
             visible: !Layouts.editing && ((Vehicle.reverse && Config.reverseCameraEnabled) || Config.cameraManual)
         }
         // PDC bars: always shown in reverse (over the camera or the viewport)
         PdcPanel {
             visible: Vehicle.reverse && !Layouts.editing
-            anchors.fill: parent
-            anchors.margins: Config.reverseCameraEnabled ? parent.width * 0.2 : parent.width * 0.04
+            // over the camera: at the top, clear of the guide lines
+            readonly property bool over: Config.reverseCameraEnabled
+            x: parent.width * (over ? 0.3 : 0.04); width: parent.width * (over ? 0.4 : 0.92)
+            y: over ? parent.height * 0.05 : parent.width * 0.04; height: over ? parent.height * 0.26 : parent.height - 2 * y
         }
     }
 
@@ -254,7 +257,9 @@ Item {
                 y: at.y * stage.height
                 width: at.w * stage.width
                 height: at.h * stage.height
-                z: d.z
+                // a code widget still waiting for "Allow it" comes to the front: under other items the button could not be pressed
+                readonly property bool asks: d.type === "custom" && typeof Studio === "undefined" && CodeWidgets.stamp >= 0 && CodeWidgets.info((d.cluster || {}).wid || "").allowed === false
+                z: d.z + (asks ? 1000 : 0)
             }
         }
     }

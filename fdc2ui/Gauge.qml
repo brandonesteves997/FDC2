@@ -2,6 +2,7 @@ import QtQuick
 import "FaceFx.js" as FX
 import "GaugeLayers.js" as GL
 import "GaugeStyles.js" as GS
+import "Fonts.js" as Fonts
 import "PathShape.js" as PS
 import "Speeds.js" as Speeds
 
@@ -13,7 +14,7 @@ import "Speeds.js" as Speeds
 WidgetBase {
     id: g
     // every colour the gauge draws with, in one string: each canvas below redraws when any of them changes
-    readonly property string gaugeColourKey: ["" + patDefault, "" + patColor, "" + artNumColour, "" + artFrom, "" + artTo, "" + markColor, "" + segRed, "" + patColor2, "" + patSun, "" + glowColor, "" + mainColor, "" + needleColor, "" + tickColor, "" + hubColor, "" + labelColor, "" + valueColor, "" + shLow, "" + shMidC, "" + shHighC, "" + shFlashC, "" + accent, "" + needle, "" + dialText, "" + textColor, "" + dimText, "" + dimColor, "" + redZone, "" + warningZone, "" + scaleMarks, "" + infill, "" + needleHub, "" + gaugeLabels, "" + warnColor, fitKey].join("|")
+    readonly property string gaugeColourKey: [fam, "" + patDefault, "" + patColor, "" + artNumColour, "" + artFrom, "" + artTo, "" + markColor, "" + segRed, "" + patColor2, "" + patSun, "" + glowColor, "" + mainColor, "" + needleColor, "" + tickColor, "" + hubColor, "" + labelColor, "" + valueColor, "" + shLow, "" + shMidC, "" + shHighC, "" + shFlashC, "" + accent, "" + needle, "" + dialText, "" + textColor, "" + dimText, "" + dimColor, "" + redZone, "" + warningZone, "" + scaleMarks, "" + infill, "" + needleHub, "" + gaugeLabels, "" + warnColor, fitKey].join("|")
 
     readonly property var specs: ({
         "rpm":      { label: "RPM",      unit: "rpm", min: 0,  max: 7200, red: 6500, low: -1,   dec: 0, stale: "none" },
@@ -72,11 +73,15 @@ WidgetBase {
         return { label: b.label, unit: b.unit, dec: b.dec, stale: b.stale,
                  min: n(c.min, b.min), max: n(c.max, b.max), red: n(c.danger, b.red), low: n(c.low, b.low) }
     }
+    // lim.even: a rev counter that ends on a whole thousand and is numbered 1, 2, 3... (7200 split in seven read 1, 2.1, 3.1).
+    // New rev counters have it; ones made before keep their scale
+    readonly property bool evenRpm: lim.even === true && cfg.type === "rpm" && lim.max === undefined
+    function wholeRpm(top, red) { var w = Math.round(top / 1000) * 1000; return w < red + 250 ? w + 1000 : w }
     function lv(k, d) { return (lim[k] !== undefined && lim[k] !== null) ? lim[k] : d }
     readonly property var spec: ({
         label: specBase.label, unit: specBase.unit, dec: specBase.dec, stale: specBase.stale,
         min: lv("min", specBase.min),
-        max: lv("max", (cfg.type === "speed" && Config.speedUnit === "kmh" && !carRange) ? 260 : specBase.max),
+        max: lv("max", (cfg.type === "speed" && Config.speedUnit === "kmh" && !carRange) ? 260 : evenRpm ? wholeRpm(specBase.max, lv("red", specBase.red)) : specBase.max),
         red: lv("red", specBase.red),
         low: lv("low", specBase.low),
         shift: lv("shift", -1)
@@ -487,7 +492,7 @@ WidgetBase {
     readonly property real markV: lv("mark", -1)
     readonly property color markColor: lim.markCol ? lim.markCol : "#33c8ff"
     readonly property real markFrac: markV < 0 ? -1 : Math.max(0, Math.min(1, (markV - spec.min) / (maxV - spec.min)))
-    function nLab(d) { return lv("divs", d) > 0 ? Math.round(lv("divs", d)) : d }
+    function nLab(d) { return lv("divs", 0) > 0 ? Math.round(lv("divs", d)) : evenRpm && spec.min === 0 && d > 2 ? Math.round(maxV / 1000) : d }
     readonly property string style: cfg.style || "digital"
     // S3g: pictures for this one gauge (Style tab > Pictures) come first: item_<id>, item_<id>_ring, item_<id>_pattern
     readonly property string artKey: { var k = ("" + (cfg.artId || cfg.id || "")).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40)
@@ -507,8 +512,8 @@ WidgetBase {
     readonly property string picKey: JSON.stringify(pics)
     // S3g: dial layout (plain round dial): numbers inside or outside the ticks; where the drawn needle starts and ends
     readonly property bool numOut: (cl.numpos || "") === "outside"
-    readonly property bool numsIn: (pScale === "numbers" || pScale === "wedge") && !numOut && dialSrc === ""
-    readonly property real dialTextW: numsIn ? 0.3 : ((pScale === "numbers" || pScale === "wedge") && dialSrc === "" ? 0.4 : 0.5)
+    readonly property bool numsIn: (pScale === "numbers" || pScale === "wedge" || madeScale) && !numOut && dialSrc === ""
+    readonly property real dialTextW: numsIn ? 0.3 : ((pScale === "numbers" || pScale === "wedge" || madeScale) && dialSrc === "" ? 0.4 : 0.5)
     // S3g: segmented ring / bar: how many segments (0 = one continuous band on the ring), the gap between them,
     // the band's thickness, and the colour of the segments in the red zone
     readonly property int segN: Math.max(0, Math.min(120, Math.round(num(cl.seg_n, 0))))
@@ -519,6 +524,7 @@ WidgetBase {
     readonly property real needleOut: cl.needle_out !== undefined && cl.needle_out !== "" ? Math.max(0.05, Math.min(0.5, Number(cl.needle_out))) : 0.36
     readonly property bool useKmh: cfg.type === "speed" && Config.speedUnit === "kmh"
     readonly property string unitText: useKmh ? "km/h" : spec.unit
+    readonly property string labUnit: unitText.toLowerCase() === ("" + spec.label).toLowerCase() ? "" : unitText      // behind the name: "RPM", not "RPM rpm"
     readonly property real maxV: Math.max(spec.min + 1, spec.max)
 
     // Stale data is shown as "--" (never a believable-looking old value)
@@ -527,7 +533,8 @@ WidgetBase {
     readonly property bool stale: testing ? false : noData ? true
                                   : (spec.stale === "can" ? Vehicle.canStale
                                   : (spec.stale === "ibus" ? Vehicle.ibusStale
-                                  : (spec.stale === "boost" ? (!Vehicle.boostFitted || Vehicle.canStale) : false)))
+                                  : (spec.stale === "boost" ? (!Vehicle.boostFitted || Vehicle.canStale)
+                                  : typeof Studio === "undefined" && Vehicle.canStale)))        // revs, speed, throttle: dashes in the car too (the Studio shows them at rest)
     // a Read speed slower than its standard (Data tab): the reading is taken that often. Over OBD the car is simply asked
     // less; here it means less to draw
     readonly property string readSlow: { var o = cl.read || "", s = Speeds.standard(cfg, Vehicle, []); return Speeds.SPEEDS.indexOf(o) > Speeds.SPEEDS.indexOf(s) && Vehicle.source !== "obd" ? o : "" }
@@ -571,6 +578,10 @@ WidgetBase {
     readonly property real frac: stale ? 0 : Math.max(0, Math.min(1, (value - spec.min) / (maxV - spec.min)))
     // ---- cluster designer parts (theme block "cluster"; missing = the built-in look)
     readonly property var cl: cfg.cluster || ({})      // this widget's own gauge design (set in its Edit page); empty = built-in look
+    readonly property bool overMade: cfg.bare === false && !!cfg.fx && (cfg.fx.mat || "") !== "" && Config.shaderMask      // its card is made of a material: that is the face
+    readonly property bool madeScale: pScale === "fine" || pScale === "baton"
+    readonly property string fam: Fonts.of(g.parent) || Qt.application.font.family      // the item's own lettering
+    readonly property bool solidNeedle: ["sword", "leaf", "open", "tail"].indexOf(pNeedle) >= 0
     readonly property string pNeedle: cl.needle || "line"
     readonly property string pScale: cl.scale || "ticks"
     readonly property string pGlow: cl.glow || "off"
@@ -614,7 +625,11 @@ WidgetBase {
     readonly property real dA0: pDialForm === "half" ? -90 : (pDialForm === "quarter" ? -45 : -135)
     readonly property real dSpan: pDialForm === "half" ? 180 : (pDialForm === "quarter" ? 90 : 270)
     readonly property int dTicks: pDialForm === "half" ? 19 : (pDialForm === "quarter" ? 10 : 28)
-    readonly property int dNums: nLab(pDialForm === "half" ? 4 : (pDialForm === "quarter" ? 2 : 6))
+    // the made scales pick steps that come out round (40, 70, 100, 130), unless the Data tab says how many
+    readonly property int roundSteps: { var sp = maxV - spec.min, best = 0
+        ;[8, 7, 6, 5, 4, 3, 10, 9].forEach(function (n) { if (best > 0) return; var st = sp / n, m = st / Math.pow(10, Math.floor(Math.log(st) / Math.LN10 + 1e-9)); if ([1, 2, 2.5, 3, 5].some(function (x) { return Math.abs(m - x) < 1e-6 }) && Math.abs(st - Math.round(st * 10) / 10) < 1e-6) best = n })
+        return best > 0 ? best : 6 }
+    readonly property int dNums: madeScale && lv("divs", 0) <= 0 ? (evenRpm && spec.min === 0 ? nLab(6) : roundSteps) : nLab(pDialForm === "half" ? 4 : (pDialForm === "quarter" ? 2 : 6))
     readonly property bool rpmMir: cfg.type === "rpm" && cl.wingdir !== "ltr"       // wings made before 25 December 2026 run the rpm right to left
     readonly property bool glowOn: pGlow !== "off"
     // S3k: the glow has its own colour (item colour "glow", the needle / bar colour as standard); warnings still take it over
@@ -823,8 +838,21 @@ WidgetBase {
     readonly property real tgt: boosting ? boostV : (demoing ? demoV : frac)
     property real dfrac: 0
     Binding on dfrac { value: Math.max(0, Math.min(1, g.tgt)) }
+    // Every new reading starts the easing again. On a screen too slow to draw in between, it never got past its first step and
+    // the needle stood still while the number changed: when it has not moved for a while, it goes straight to the reading.
+    property bool jump: false
+    property real lateFrom: 0
+    property real movedAt: 0
+    onDfracChanged: { movedAt = Date.now(); if (Math.abs(Math.max(0, Math.min(1, tgt)) - dfrac) < 0.003) lateFrom = 0 }
+    onTgtChanged: {
+        if (boosting || pEase === "none") return
+        var want = Math.max(0, Math.min(1, tgt)), now = Date.now()
+        if (Math.abs(want - dfrac) < 0.003) { lateFrom = 0; return }
+        if (lateFrom === 0) { lateFrom = now; return }
+        if (now - Math.max(lateFrom, movedAt) > 160) { jump = true; dfrac = want; jump = false; lateFrom = 0 }
+    }
     Behavior on dfrac {
-        enabled: !g.boosting && g.pEase !== "none"
+        enabled: !g.boosting && !g.jump && g.pEase !== "none"
         NumberAnimation {
             duration: g.pEase === "snappy" ? 90 : (g.pEase === "floaty" ? 650 : (g.pEase === "bounce" ? 520 : 240))
             easing.type: g.pEase === "snappy" ? Easing.OutQuad : (g.pEase === "floaty" ? Easing.InOutSine
@@ -1581,7 +1609,7 @@ WidgetBase {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 height: parent.height * 0.26
                 horizontalAlignment: Text.AlignHCenter
-                text: g.labelOut + "  " + g.unitText
+                text: g.labelOut + "  " + g.labUnit
                 color: g.labelColor
             }
         }
@@ -1630,7 +1658,7 @@ WidgetBase {
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
                 width: parent.width * 0.4; height: parent.height * 0.17
                 horizontalAlignment: Text.AlignHCenter
-                text: g.labelOut + "  " + g.unitText
+                text: g.labelOut + "  " + g.labUnit
                 color: g.labelColor
             }
         }
@@ -1662,7 +1690,7 @@ WidgetBase {
                 font.pixelSize: baRoot.up ? Math.max(8, height) : baRoot.linePx
                 verticalAlignment: Text.AlignVCenter
                 horizontalAlignment: baRoot.up ? Text.AlignHCenter : Text.AlignLeft
-                text: baRoot.up ? g.labelOut + " " + g.unitText : g.labelOut
+                text: baRoot.up ? g.labelOut + " " + g.labUnit : g.labelOut
                 color: g.labelColor
             }
             FitText {
@@ -1839,7 +1867,7 @@ WidgetBase {
                             // S3u: each number sits on its own mark; lying down, the end ones line up with the bar's ends
                             // (instead of being pushed in onto their neighbours) and the size leaves a gap between them all
                             var fs = Math.max(6, Math.min(T * 0.5, B.up ? L / (nn + 1) / 1.2 : Math.max(1, L / nn - T * 0.3) / (1.7 * cw)))
-                            c.font = "bold " + Math.round(fs) + "px sans-serif"; c.textBaseline = "middle"
+                            c.font = "bold " + Math.round(fs) + "px \"" + g.fam + "\""; c.textBaseline = "middle"
                             c.fillStyle = "" + Theme.bg
                             for (var k = 0; k <= nn; ++k) {
                                 var v = g.spec.min + (g.maxV - g.spec.min) * k / nn
@@ -1918,7 +1946,7 @@ WidgetBase {
                     onColourKeyNowChanged: requestPaint()
                     id: pcv3
                     anchors.fill: parent
-                    visible: g.dialSrc === "" && g.lit3d && !faceGradCv.visible
+                    visible: g.dialSrc === "" && g.lit3d && !faceGradCv.visible && !g.overMade
                     onPaint: {
                         var c = getContext("2d"); c.reset()
                         var w = width, r = w * 0.5
@@ -2017,7 +2045,7 @@ WidgetBase {
                 }
 
                 Repeater {
-                    model: (g.dialSrc === "" && g.pScale !== "none") ? g.dTicks : 0   // wedge keeps small ticks
+                    model: (g.dialSrc === "" && g.pScale !== "none" && !g.madeScale) ? g.dTicks : 0   // wedge keeps small ticks
                     delegate: Rectangle {
                         id: tk
                         required property int index
@@ -2039,6 +2067,33 @@ WidgetBase {
                             origin.x: tk.width / 2
                             origin.y: face.height / 2 - tk.y
                             angle: g.dA0 + g.dSpan * tk.pos
+                        }
+                    }
+                }
+                Canvas {                      // "Instrument marks" and "Raised batons": a printed scale, a mark for every step and finer ones between
+                    readonly property string key: [g.gaugeColourKey, g.pScale, g.dNums, g.dA0, g.dSpan, g.spec.min, g.maxV, g.spec.red, g.numOut, g.mirrorX, g.mirrorY, width].join("|")
+                    anchors.fill: parent; visible: g.dialSrc === "" && g.madeScale
+                    onKeyChanged: requestPaint(); onVisibleChanged: requestPaint(); Component.onCompleted: requestPaint()
+                    onPaint: {
+                        var c = getContext("2d"); c.reset(); if (!visible || width < 12) return
+                        var w = width, n = g.dNums, D = Math.PI / 180, sub = w < 130 ? 2 : (n > 9 ? 4 : 5), bat = g.pScale === "baton", ro = w * (g.numOut ? 0.385 : 0.49), redAt = g.spec.red >= 0 ? (g.spec.red - g.spec.min) / (g.maxV - g.spec.min) : 2
+                        function box(a, r0, r1, t, col) { c.save(); c.translate(w / 2, w / 2); c.rotate(a); c.fillStyle = "" + col; c.fillRect(-t / 2, -r0, t, r0 - r1); c.restore() }
+                        if (redAt < 1) { c.strokeStyle = "" + g.redZone; c.lineWidth = w * 0.014; c.beginPath(); c.arc(w / 2, w / 2, ro - c.lineWidth / 2, (g.dA0 + g.dSpan * redAt - 90) * D, (g.dA0 + g.dSpan - 90) * D, g.dSpan < 0); c.stroke() }
+                        for (var i = 0; i <= n * sub; ++i) {
+                            var f = i / (n * sub), a = (g.dA0 + g.dSpan * f) * D, big = i % sub === 0, col = f >= redAt - 1e-6 ? g.redZone : g.tickColor
+                            if (!big) { box(a, ro, ro - w * 0.026, Math.max(1, w * 0.0045), col); continue }
+                            if (!bat) { box(a, ro, ro - w * 0.05, Math.max(1.4, w * 0.011), col); continue }
+                            var t = Math.max(2.5, w * 0.021), L = w * 0.066
+                            c.save(); c.translate(w * 0.004, w * 0.006); box(a, ro, ro - L, t, "#8C000000"); c.restore()
+                            c.save(); c.translate(w / 2, w / 2); c.rotate(a); var up = Math.cos(a + 0.6) > 0
+                            c.fillStyle = "" + Qt.lighter(col, up ? 1.5 : 0.9); c.fillRect(-t / 2, -ro, t / 2, L); c.fillStyle = "" + Qt.darker(col, up ? 1.5 : 1.05); c.fillRect(0, -ro, t / 2, L); c.restore()
+                        }
+                        c.font = "bold " + Math.round(Math.max(6, w * (n > 9 ? 0.07 : 0.088))) + "px \"" + g.fam + "\""; c.textAlign = "center"; c.textBaseline = "middle"
+                        for (i = 0; i <= n; ++i) {
+                            var v = g.spec.min + i * (g.maxV - g.spec.min) / n, b = (g.dA0 + g.dSpan * i / n) * D, rr = g.numOut ? w * 0.44 : w * (bat ? 0.355 : 0.37), s = g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v)
+                            c.save(); c.translate(w / 2 + Math.sin(b) * rr, w / 2 - Math.cos(b) * rr); c.scale(g.mirrorX, g.mirrorY)
+                            if (bat) { c.fillStyle = "rgba(0,0,0,0.55)"; c.fillText(s, w * 0.004, w * 0.006) }
+                            c.fillStyle = "" + (i / n >= redAt - 1e-6 ? g.redZone : g.labelColor); c.fillText(s, 0, 0); c.restore()
                         }
                     }
                 }
@@ -2087,7 +2142,7 @@ WidgetBase {
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         font.pixelSize: Math.max(6, face.width * (g.pScale === "wedge" ? 0.1 : 0.07))
-                        font.bold: g.pScale === "wedge"
+                        font.bold: g.pScale === "wedge"; font.family: g.fam
                         text: g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v)
                         color: g.labelColor
                     }
@@ -2160,7 +2215,7 @@ WidgetBase {
                             c.lineCap = k === "bar" ? "butt" : "round"
                             c.beginPath(); c.moveTo(cx, cy + tail); c.lineTo(cx, cy - L); c.stroke()
                         }
-                        if (g.lit3d) {                                  // drop shadow under the needle
+                        if (g.lit3d && !g.solidNeedle) {                 // drop shadow under the needle
                             c.save(); c.translate(w * 0.012, w * 0.018)
                             c.strokeStyle = Qt.rgba(0, 0, 0, g.rich ? 0.5 : 0.3); c.lineWidth = lw * 1.3; c.lineCap = "round"
                             c.beginPath(); c.moveTo(cx, cy + tail); c.lineTo(cx, cy - L); c.stroke()
@@ -2182,6 +2237,14 @@ WidgetBase {
                             c.fillStyle = c.strokeStyle
                             c.beginPath(); c.moveTo(cx, cy - L); c.lineTo(cx - w * 0.04, cy - L * 0.74); c.lineTo(cx + w * 0.04, cy - L * 0.74)
                             c.closePath(); c.fill()
+                        } else if (g.solidNeedle) {                  // made ones: two facets, lit from the left, with a shadow
+                            var ty = g.needleIn > 0 ? -w * g.needleIn : k === "tail" ? w * 0.13 : w * 0.05, y1 = cy - L, y0 = cy + ty, hw = w * (k === "sword" ? 0.021 : k === "leaf" ? 0.026 : k === "open" ? 0.024 : 0.017)
+                            var pts = k === "sword" ? [[0.5, y0], [1, cy - L * 0.72], [0, y1]] : k === "leaf" ? [[0.35, y0], [0.35, cy - L * 0.1], [1, cy - L * 0.55], [0, y1]]
+                                    : k === "tail" ? [[2.0, y0], [1.6, cy + w * 0.055], [1, cy + w * 0.035], [0.22, y1]] : [[1, y0], [1, cy - L * 0.80], [0, y1]]
+                            function side(s, dx, dy) { c.beginPath(); c.moveTo(cx + dx, y0 + dy); pts.forEach(function (q) { c.lineTo(cx + dx + s * q[0] * hw, q[1] + dy) }); c.closePath() }
+                            c.fillStyle = "rgba(0,0,0,0.20)"; for (var sh = 1; sh <= 3; ++sh) { side(-1, w * 0.006 * sh, w * 0.008 * sh); c.fill(); side(1, w * 0.006 * sh, w * 0.008 * sh); c.fill() }
+                            c.fillStyle = "" + Qt.lighter(col, 1.45); side(-1, 0, 0); c.fill(); c.fillStyle = "" + Qt.darker(col, 1.45); side(1, 0, 0); c.fill()
+                            if (k === "open") { c.globalCompositeOperation = "destination-out"; c.fillStyle = "#000000"; c.beginPath(); c.moveTo(cx - hw * 0.45, cy - L * 0.25); c.lineTo(cx + hw * 0.45, cy - L * 0.25); c.lineTo(cx + hw * 0.45, cy - L * 0.74); c.lineTo(cx, cy - L * 0.84); c.lineTo(cx - hw * 0.45, cy - L * 0.74); c.closePath(); c.fill(); c.globalCompositeOperation = "source-over" }
                         } else if (k === "glow") {
                             body(lw * 2.2, 0.35)
                             body(lw, 1)
@@ -2190,7 +2253,7 @@ WidgetBase {
                         } else {
                             body(lw, 1)
                         }
-                        if (g.rich && k !== "glow") {                   // specular highlight along the needle
+                        if (g.rich && k !== "glow" && !g.solidNeedle) { // specular highlight along the needle
                             c.strokeStyle = Qt.rgba(1, 1, 1, 0.35); c.lineWidth = Math.max(1, lw * 0.3); c.lineCap = "round"
                             c.beginPath(); c.moveTo(cx - lw * 0.15, cy + (g.needleIn > 0 ? tail : 0)); c.lineTo(cx - lw * 0.15, cy - L * 0.95); c.stroke()
                         }
@@ -2229,7 +2292,7 @@ WidgetBase {
                     readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
                     onColourKeyNowChanged: requestPaint()
                     id: pcv7
-                    visible: g.needleSrc === "" && g.lit3d && g.pDialForm !== "marker"
+                    visible: g.needleSrc === "" && (g.lit3d || g.solidNeedle) && g.pDialForm !== "marker"
                     anchors.centerIn: parent
                     width: face.width * 0.1; height: width
                     onPaint: {
@@ -2246,7 +2309,7 @@ WidgetBase {
                     Connections { target: g; function onHubColorChanged() { pcv7.requestPaint() } }
                 }
                 Rectangle {
-                    visible: g.needleSrc === "" && !g.lit3d && g.pDialForm !== "marker"
+                    visible: g.needleSrc === "" && !g.lit3d && !g.solidNeedle && g.pDialForm !== "marker"
                     width: face.width * 0.09
                     height: width
                     radius: width / 2
@@ -2276,7 +2339,7 @@ WidgetBase {
                     x: face.width * (0.5 - g.dialTextW / 2); y: face.height * 0.78
                     width: face.width * g.dialTextW; height: face.height * 0.09
                     horizontalAlignment: Text.AlignHCenter
-                    text: g.labelOut + " " + g.unitText
+                    text: g.labelOut + " " + g.labUnit
                     color: g.labelColor
                 }
                 Canvas {                      // glass glare across the top of the dial (depth rich)
@@ -2417,7 +2480,7 @@ WidgetBase {
                 x: (arcRoot.width - arcRoot.d) / 2 + arcRoot.d * 0.25; y: (arcRoot.height - arcRoot.d) / 2 + arcRoot.d * 0.58
                 width: arcRoot.d * 0.5; height: arcRoot.d * 0.1
                 horizontalAlignment: Text.AlignHCenter
-                text: g.labelOut + "  " + g.unitText
+                text: g.labelOut + "  " + g.labUnit
                 color: g.labelColor
             }
         }
@@ -2536,7 +2599,7 @@ WidgetBase {
                 x: mnRoot.mid ? parent.width * 0.2 : mnRoot.inX; y: mnRoot.mid ? parent.height * 0.1 : g.pMin === "frame" ? parent.height * 0.09 : 0
                 width: parent.width * 0.6; height: parent.height * (mnRoot.mid ? 0.17 : 0.22)
                 horizontalAlignment: mnRoot.mid ? Text.AlignHCenter : Text.AlignLeft
-                text: g.labelOut + "  " + g.unitText
+                text: g.labelOut + "  " + g.labUnit
                 color: g.labelColor
             }
             FitText {
@@ -2624,7 +2687,7 @@ WidgetBase {
                         c.save(); c.beginPath(); c.rect(0, top, w, th); c.clip()
                         c.fillStyle = Qt.rgba(g.dimColor.r, g.dimColor.g, g.dimColor.b, 0.35); c.fillRect(0, top, w, th)
                         if (g.spec.red >= 0) { var rx = w / 2 + (g.spec.red - v) / view * w; if (rx < w) { c.fillStyle = Qt.rgba(g.redZone.r, g.redZone.g, g.redZone.b, 0.45); c.fillRect(Math.max(0, rx), top, w - Math.max(0, rx), th) } }
-                        c.font = Math.round(Math.max(7, th * 0.44)) + "px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"
+                        c.font = Math.round(Math.max(7, th * 0.44)) + "px \"" + g.fam + "\""; c.textAlign = "center"; c.textBaseline = "middle"
                         for (var u = Math.ceil((v - view / 2) / st) * st; u <= v + view / 2 + st; u += st) {
                             if (u < g.spec.min - 1e-6 || u > g.maxV + 1e-6) continue
                             var tx = w / 2 + (u - v) / view * w
@@ -2716,7 +2779,7 @@ WidgetBase {
                     }
                     c.stroke()
                     c.fillStyle = "" + g.labelColor
-                    c.font = Math.max(7, Math.round(R * 0.1)) + "px sans-serif"
+                    c.font = Math.max(7, Math.round(R * 0.1)) + "px \"" + g.fam + "\""
                     c.textAlign = "center"; c.textBaseline = "middle"
                     for (k = 0; k <= g.nLab(6); ++k) {
                         var ua = k / g.nLab(6), a2 = ang(ua), v = g.spec.min + (g.maxV - g.spec.min) * ua
@@ -2762,7 +2825,7 @@ WidgetBase {
                 x: (wRoot.width - width) / 2; y: wRoot.height * 0.97 - wRoot.wR * 0.3
                 width: wRoot.wR * 1.2; height: wRoot.wR * 0.16
                 horizontalAlignment: Text.AlignHCenter
-                text: g.labelOut + "  " + g.unitText
+                text: g.labelOut + "  " + g.labUnit
                 color: g.labelColor
             }
         }
@@ -2909,7 +2972,7 @@ WidgetBase {
                     }
                     c.fillStyle = "" + g.labelColor
                     var nfs = Math.max(7, Math.round(h * 0.08))
-                    c.font = nfs + "px sans-serif"
+                    c.font = nfs + "px \"" + g.fam + "\""
                     c.textAlign = "center"; c.textBaseline = "middle"
                     // S3u: each number stands off the path on its outer side (up and to the left on the slope, above the
                     // flat part), clear of the bar, and is kept inside the item
@@ -2961,7 +3024,7 @@ WidgetBase {
                 x: stRoot.width * 0.5; y: stRoot.height * 0.78
                 width: stRoot.width * 0.4; height: stRoot.height * 0.12
                 horizontalAlignment: Text.AlignRight
-                text: g.labelOut + "  " + g.unitText
+                text: g.labelOut + "  " + g.labUnit
                 color: g.labelColor
             }
         }
@@ -3038,7 +3101,7 @@ WidgetBase {
                 x: tRoot.width * 0.3; y: tRoot.height * 0.6
                 width: tRoot.width * 0.4; height: tRoot.height * 0.1
                 horizontalAlignment: Text.AlignHCenter
-                text: g.labelOut + "  " + g.unitText
+                text: g.labelOut + "  " + g.labUnit
                 color: g.labelColor
             }
         }
@@ -3080,7 +3143,7 @@ WidgetBase {
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: parent.height * 0.06 }
                     height: parent.height * 0.2
                     horizontalAlignment: Text.AlignHCenter
-                    text: g.labelOut + "  " + g.unitText
+                    text: g.labelOut + "  " + g.labUnit
                     color: g.labelColor
                 }
             }
@@ -3125,7 +3188,7 @@ WidgetBase {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 height: parent.height * 0.26
                 horizontalAlignment: Text.AlignHCenter
-                text: g.labelOut + "  " + g.unitText
+                text: g.labelOut + "  " + g.labUnit
                 color: g.labelColor
             }
         }
@@ -3167,7 +3230,7 @@ WidgetBase {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 height: parent.height * 0.24
                 horizontalAlignment: Text.AlignHCenter
-                text: g.labelOut + "  " + g.unitText
+                text: g.labelOut + "  " + g.labUnit
                 color: g.labelColor
             }
         }
@@ -3196,7 +3259,7 @@ WidgetBase {
                     if (neg) n += 1
                     var th = Math.min(height * 0.94, width * 0.94 / (n * 0.68)) * Math.min(1.6, g.tScale), tw = th * 0.62, gap = th * 0.06, tot = n * (tw + gap) - gap
                     c.save(); c.translate(width / 2 + g.valDx, height / 2 + g.valDy); c.scale(g.mirrorX, g.mirrorY)
-                    c.font = "bold " + Math.round(th * 0.78) + "px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"
+                    c.font = "bold " + Math.round(th * 0.78) + "px \"" + g.fam + "\""; c.textAlign = "center"; c.textBaseline = "middle"
                     var dc = g.dimColor, carry = av - Math.floor(av)
                     for (var k = 0; k < n; ++k) {                        // from the right: units, tens ...
                         var x = tot / 2 - (k + 1) * tw - k * gap, rr = th * 0.09
@@ -3229,7 +3292,7 @@ WidgetBase {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 height: parent.height * 0.24
                 horizontalAlignment: Text.AlignHCenter
-                text: g.labelOut + "  " + g.unitText
+                text: g.labelOut + "  " + g.labUnit
                 color: g.labelColor
             }
         }
@@ -3260,7 +3323,7 @@ WidgetBase {
             FitText {
                 isLabel: true; visible: g.tLab; scale: g.tScale; offX: g.tDx * g.width; offY: g.tDy * g.height
                 x: dfRoot.stripe ? parent.height * 0.2 : parent.width * 0.06; width: parent.width - x - (dfRoot.stripe ? 0 : parent.width * 0.06); y: parent.height * 0.68; height: parent.height * 0.2
-                horizontalAlignment: dfRoot.stripe ? Text.AlignLeft : Text.AlignHCenter; text: g.labelOut + "  " + g.unitText; color: g.labelColor
+                horizontalAlignment: dfRoot.stripe ? Text.AlignLeft : Text.AlignHCenter; text: g.labelOut + "  " + g.labUnit; color: g.labelColor
             }
         }
     }
@@ -3289,7 +3352,7 @@ WidgetBase {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 height: parent.height * 0.26
                 horizontalAlignment: Text.AlignHCenter
-                text: g.labelOut + "  " + g.unitText
+                text: g.labelOut + "  " + g.labUnit
                 color: g.labelColor
             }
         }
@@ -3502,7 +3565,7 @@ WidgetBase {
                     if (w < 16) return
                     var far = ["cockpit", "classic"].indexOf(aRoot.facePack) >= 0
                     var r = w * ((far ? 0.346 : 0.3) + g.artNumDist * 0.12), fs = Math.max(6, w * 0.046 * g.artNumSize)
-                    c.font = (aRoot.facePack === "jdm" ? "italic " : "") + "bold " + Math.round(fs) + "px sans-serif"
+                    c.font = (aRoot.facePack === "jdm" ? "italic " : "") + "bold " + Math.round(fs) + "px \"" + g.fam + "\""
                     c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "" + g.artNumColour
                     for (var i = 0; i <= n; ++i) {
                         var a = (-225 + 270 * i / n) * Math.PI / 180
@@ -3574,7 +3637,7 @@ WidgetBase {
                 x: (aRoot.width - aRoot.d) / 2 + aRoot.d * 0.3; y: (aRoot.height - aRoot.d) / 2 + aRoot.d * 0.78
                 width: aRoot.d * 0.4; height: aRoot.d * 0.07
                 horizontalAlignment: Text.AlignHCenter
-                text: g.labelOut + "  " + g.unitText
+                text: g.labelOut + "  " + g.labUnit
                 color: aRoot.facePack === "classic" ? "#555" : g.labelColor
             }
         }
@@ -3630,7 +3693,7 @@ WidgetBase {
                             c.strokeStyle = vRoot.rc(g.redZone, 1); c.lineWidth = R * 0.03
                             c.beginPath(); c.arc(cx, cy, R * 0.885, vRoot.ang(vRoot.redF), vRoot.ang(1)); c.stroke()
                         }
-                        c.fillStyle = vRoot.rc(g.dialText, 1); c.font = "bold " + Math.round(R * 0.115) + "px sans-serif"
+                        c.fillStyle = vRoot.rc(g.dialText, 1); c.font = "bold " + Math.round(R * 0.115) + "px \"" + g.fam + "\""
                         for (i = 0; i <= n; ++i) { a = vRoot.ang(i / n); g.readableText(c, vRoot.lab(i, n), cx + R * 0.58 * Math.cos(a), cy + R * 0.58 * Math.sin(a)) }
                     } else if (k === "vecferrari") {
                         c.fillStyle = Qt.darker(Theme.bg, 1.6); c.beginPath(); c.arc(cx, cy, R * 0.99, 0, 2 * Math.PI); c.fill()
@@ -3651,7 +3714,7 @@ WidgetBase {
                             c.strokeStyle = vRoot.rc(g.scaleMarks, 1); c.lineWidth = R * (mj ? 0.016 : 0.007)
                             c.beginPath(); c.moveTo(cx + r0 * Math.cos(a), cy + r0 * Math.sin(a)); c.lineTo(cx + r1 * Math.cos(a), cy + r1 * Math.sin(a)); c.stroke()
                         }
-                        c.fillStyle = vRoot.rc(g.infill, 1); c.font = "bold " + Math.round(R * 0.15) + "px sans-serif"
+                        c.fillStyle = vRoot.rc(g.infill, 1); c.font = "bold " + Math.round(R * 0.15) + "px \"" + g.fam + "\""
                         for (i = 0; i <= n; ++i) { a = vRoot.ang(i / n); g.readableText(c, vRoot.lab(i, n), cx + R * 0.6 * Math.cos(a), cy + R * 0.6 * Math.sin(a)) }
                     } else if (k === "veclambo") {
                         c.fillStyle = Qt.darker(Theme.bg, 1.5); c.beginPath()
@@ -3671,7 +3734,7 @@ WidgetBase {
                             c.lineTo(cx + R * 0.90 * Math.cos(a0 + sk), cy + R * 0.90 * Math.sin(a0 + sk))
                             c.closePath(); c.fill()
                         }
-                        c.fillStyle = vRoot.rc(g.gaugeLabels, 1); c.font = "bold " + Math.round(R * 0.095) + "px sans-serif"
+                        c.fillStyle = vRoot.rc(g.gaugeLabels, 1); c.font = "bold " + Math.round(R * 0.095) + "px \"" + g.fam + "\""
                         for (i = 0; i <= n; ++i) { a = vRoot.ang(i / n); g.readableText(c, vRoot.lab(i, n), cx + R * 0.62 * Math.cos(a), cy + R * 0.62 * Math.sin(a)) }
                     } else {                                                   // vecbmw: thin progressive arc
                         c.strokeStyle = vRoot.rc(g.dimColor, 1); c.lineWidth = R * 0.05; c.lineCap = "round"
@@ -3687,7 +3750,7 @@ WidgetBase {
                             c.strokeStyle = vRoot.rc(g.scaleMarks, 0.9); c.lineWidth = R * (m4 ? 0.012 : 0.005)
                             c.beginPath(); c.moveTo(cx + r0 * Math.cos(a), cy + r0 * Math.sin(a)); c.lineTo(cx + r1 * Math.cos(a), cy + r1 * Math.sin(a)); c.stroke()
                         }
-                        c.fillStyle = vRoot.rc(g.gaugeLabels, 1); c.font = Math.round(R * 0.085) + "px sans-serif"
+                        c.fillStyle = vRoot.rc(g.gaugeLabels, 1); c.font = Math.round(R * 0.085) + "px \"" + g.fam + "\""
                         for (i = 0; i <= n; ++i) { a = vRoot.ang(i / n); g.readableText(c, vRoot.lab(i, n), cx + R * 0.60 * Math.cos(a), cy + R * 0.60 * Math.sin(a)) }
                     }
                 }
@@ -3794,7 +3857,7 @@ WidgetBase {
                 y: (vRoot.height - vRoot.d) / 2 + vRoot.d * (vRoot.needleStyle ? 0.78 : 0.62)
                 width: vRoot.d * 0.4; height: vRoot.d * 0.07
                 horizontalAlignment: Text.AlignHCenter
-                text: g.labelOut + "  " + g.unitText
+                text: g.labelOut + "  " + g.labUnit
                 color: g.labelColor
             }
         }
@@ -3843,7 +3906,7 @@ WidgetBase {
                     c.scale(k, k)
                     c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "" + g.artNumColour
                     if (g.artShape === "vbar") {
-                        c.font = "italic bold " + Math.round(33 * g.artNumSize) + "px sans-serif"
+                        c.font = "italic bold " + Math.round(33 * g.artNumSize) + "px \"" + g.fam + "\""
                         for (i = 0; i <= n; ++i) g.readableText(c, g.scaleLabel(i, n), sh.iw * 0.2 + g.artNumDist * 40, sh.ih * (0.916 - 0.84 * i / n))
                         return
                     }
@@ -3851,7 +3914,7 @@ WidgetBase {
                     if (g.artShape === "wing") { cx = 400; cy = 485; r = 391; st = sh.ang[2]; sw = sh.ang[3]; if (sRoot.mirror) { st = st + sw; sw = -sw } }
                     else if (g.artShape === "prog" || g.artShape === "dots") { cx = sh.ang[0]; cy = sh.ang[1]; r = 395 }
                     r += g.artNumDist * 60
-                    c.font = (g.artShape === "wing" ? "italic " : "") + "bold " + Math.round(35 * g.artNumSize) + "px sans-serif"
+                    c.font = (g.artShape === "wing" ? "italic " : "") + "bold " + Math.round(35 * g.artNumSize) + "px \"" + g.fam + "\""
                     for (i = 0; i <= n; ++i) {
                         a = (st + sw * i / n) * Math.PI / 180
                         g.readableText(c, g.scaleLabel(i, n), cx + r * Math.cos(a), cy + r * Math.sin(a))
@@ -3916,7 +3979,7 @@ WidgetBase {
                 width: g.artShape === "vbar" ? Math.max(faceImg.width * sRoot.sh.lb[2], sRoot.width - x - 2) : faceImg.width * sRoot.sh.lb[2]
                 height: faceImg.height * sRoot.sh.lb[3]
                 horizontalAlignment: g.artShape === "vbar" ? Text.AlignLeft : Text.AlignHCenter
-                text: g.labelOut + "  " + g.unitText
+                text: g.labelOut + "  " + g.labUnit
                 color: g.labelColor
             }
         }

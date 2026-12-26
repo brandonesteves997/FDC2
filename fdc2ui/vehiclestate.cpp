@@ -291,6 +291,10 @@ void VehicleState::setDemo(bool on)
     if (on == m_demo)
         return;
     m_demo = on;
+    if (!on && (m_obcSpeed + m_obcCons + m_obcRange) != QString()) {        // the demo's averages go with it; the car sends its own again
+        m_obcSpeed.clear(); m_obcCons.clear(); m_obcRange.clear();
+        emit changed();
+    }
     updateAvail();
 }
 

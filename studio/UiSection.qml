@@ -17,7 +17,7 @@ Item {
     width: parent ? parent.width : 300
     height: open ? head.height + body.height + S.sp4 : head.height + S.sp2
     Rectangle { visible: sec.open; x: 8; width: parent.width - 16; height: head.height + body.height; radius: S.radius; color: S.panel2; border.color: S.accent }
-    UiFoldRow { id: head; x: 8; width: parent.width - 16; label: sec.title; value: sec.note; tip: sec.tip; open: sec.open; canBeOn: sec.canBeOn; onPressed: sec.open = !sec.open }
+    UiFoldRow { id: head; x: 8; width: parent.width - 16; label: sec.title; value: sec.note; tip: sec.tip; open: sec.open; canBeOn: sec.canBeOn; onPressed: { sec.open = !sec.open; if (sec.open) head.reveal(sec) } }
     Column {
         id: body
         visible: sec.open

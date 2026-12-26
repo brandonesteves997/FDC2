@@ -14,6 +14,7 @@ Item {
     property string current: ""
     property string trying: ""
     property int columns: 3
+    property bool lift: false                 // a lighter backing, for a dark card whose outline has to be seen
     property real tileAspect: 0.62            // picture height / width
     signal picked(string k)
     // room for a second line under every tile as soon as one name needs it
@@ -59,7 +60,7 @@ Item {
                 border.color: tryNow ? S.warn : (now ? S.accent : S.line); border.width: now || tryNow ? 2 : 1
                 Rectangle {
                     x: 4; y: 4; width: parent.width - 8; height: parent.height - tl.capH - 4; radius: 3
-                    color: Theme.bg; clip: true
+                    color: tl.lift ? Qt.tint(Theme.bg, Qt.rgba(0.5, 0.55, 0.62, 0.45)) : Theme.bg; clip: true
                     Loader {
                         // aspect: the shape it is drawn for, when it should not be stretched over the tile
                         readonly property real asp: tile.modelData.aspect || 0
@@ -130,8 +131,7 @@ Item {
                     verticalAlignment: Text.AlignVCenter; fontSizeMode: Text.Fit; minimumPixelSize: 10
                     text: tile.modelData.n; color: S.text; font.pixelSize: S.fsSmall; font.bold: tile.now
                 }
-                Rectangle { visible: tile.now; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: -4; width: 18; height: 18; radius: 9; color: S.accent
-                            Text { anchors.centerIn: parent; text: "✓"; color: S.bg; font.pixelSize: 12; font.bold: true } }
+                UiTick { visible: tile.now }
                 MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: { peekIn.stop(); tl.pointed = null; tl.peekAt(null); tl.picked(tile.modelData.k) }
                             onContainsMouseChanged: { if (containsMouse) { tl.pointed = tile.modelData; peekIn.restart() } else if (tl.pointed === tile.modelData) { tl.pointed = null; peekIn.stop(); tl.peekAt(null) } } }
                 UiKey { id: ckey; roving: true; stop: tile.now || (!tl.any && tile.index === 0); onGo: (by) => tl.goTo(tile.index + by); onEdge: (by) => tl.goTo(by < 0 ? 0 : -1); name: tile.modelData.n; on: tile.now ? "yes" : "no"; role: Accessible.RadioButton; onPress: tl.picked(tile.modelData.k) }

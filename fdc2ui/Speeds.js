@@ -36,6 +36,9 @@ function reads(o, codeReads) {
     if (t === "obc") return ["obc", "speed"]
     if (t === "lamps") return ["lamps"]
     if (t === "custom") return codeReads || []
+    if (t === "scene") return c.sc_by === "steady" ? [] : [c.sc_by === "revs" ? "rpm" : "speed"]
+    if (t === "cog") return c.cg_by === "steady" || c.cg_by === "still" ? [] : [c.cg_by === "speed" ? "speed" : "rpm"]
+    if (t === "label") return []
     if (t === "controls") return c.group === "roof" ? ["roof"] : (c.group === "window" ? ["windows"] : [])
     if (["dtc", "shape", "picture", "line", "carplay", "volume", "music", "visual", "clock", "laptimer", "camera", "roof", "saved", ""].indexOf(t || "") >= 0) return []
     if (c.csw === true && c.cswsrc && c.cswsrc !== t) return [t, c.cswsrc]          // a gauge whose colours follow another reading needs both
@@ -45,7 +48,7 @@ function reads(o, codeReads) {
 function standard(o, veh, codeReads) {
     var t = o.type, r = reads(o, codeReads), best = -1
     if (r.length === 0) return ""
-    if (t === "gear" || t === "zcar" || t === "gforce" || t === "obc") return "medium"      // worked out and smoothed: no needle to follow
+    if (t === "gear" || t === "zcar" || t === "gforce" || t === "obc" || t === "scene" || t === "cog") return "medium"      // worked out and smoothed: no needle to follow
     for (var i = 0; i < r.length; ++i) { var s = veh ? veh.readSpeed(r[i]) : 1; if (s >= 0 && (best < 0 || s < best)) best = s }
     return best < 0 ? (t === "lamps" || t === "controls" ? "slow" : "medium") : SPEEDS[best]
 }
@@ -60,6 +63,8 @@ function looks(o) {
     var c = o.cluster || {}, f = o.fx || {}, n = 0.5, k
     if (o.type === "zcar") n += 30
     else if (o.type === "visual") n += 20
+    else if (o.type === "scene") n += 24
+    else if (o.type === "cog") n += 1.5
     else if (o.type === "carplay") n += 10
     else if (o.type === "custom") n += 6
     else if (o.type === "music") n += (o.cluster || {}).pl_only ? 0.4 : 4           // one part of a split player is a tenth of it

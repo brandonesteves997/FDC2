@@ -17,7 +17,7 @@ Item {
     readonly property string look: JSON.stringify([form, cl.gp_w, cl.gp_tick, cl.gp_num, cl.gp_turn, cl.gp_skip, cl.gp_from, cl.gp_track, cl.gp_ends, cl.gp_head, cl.gp_hub, cl.gp_fill, cl.gp_numsz, cl.gp_side])
     // how many steps the scale has: as many as there is room for, unless the Data tab says
     readonly property int steps: {
-        var d = g.lv("divs", 0); if (d > 0) return Math.round(d)
+        var d = g.lv("divs", 0); if (d > 0) return Math.round(d); if (g.evenRpm) return g.nLab(6)
         var L = geos.length ? geos[0].len : 1, fs = Math.max(7, m * 0.08), span = g.maxV - g.spec.min, room = Math.max(2, Math.floor(L / (fs * 3.2))), best = 0
         ;[1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000].forEach(function (s) { var n = span / s; if (n <= Math.min(12, room) && n > best && Math.abs(n - Math.round(n)) < 0.001) best = Math.round(n) })
         return best > 1 ? best : Math.max(2, Math.min(6, room))
@@ -46,7 +46,7 @@ Item {
                 }
                 // the scale: its numbers go outside when they all fit there, else inside (unless one is picked)
                 var n = r.steps, fs = Math.max(7, r.m * 0.08 * g.num(cl.gp_numsz, 1)), u, p, j, turn = cl.gp_turn === true, box = c, hasT = cl.gp_tick !== "off"
-                c.font = (cl.gp_num === "on" ? "bold " : "") + Math.round(fs) + "px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"
+                c.font = (cl.gp_num === "on" ? "bold " : "") + Math.round(fs) + "px \"" + g.fam + "\""; c.textAlign = "center"; c.textBaseline = "middle"
                 function off(p, d) { return [p[0] + p[3] * side * d, p[1] - p[2] * side * d] }        // d pixels to the outside
                 function rim(u, s) { return lw * o.w(u) * (0.5 + s * r.grow * 0.5) }                 // how far the band reaches: s 1 = outside, -1 = inside
                 function label(j, s, tk) {                                                            // number j on side s: its text and its box
@@ -133,6 +133,6 @@ Item {
         x: r.row ? 0 : r.width * r.lbox[0]; y: r.height * (r.row ? r.box[1] : r.lbox[1]); width: r.row ? Math.min(r.width, lm.advanceWidth * r.rowPx / 100 + 2) : r.width * r.lbox[2]; height: r.height * (r.row ? r.box[3] : r.lbox[3])
         font.pixelSize: r.row ? r.rowPx : Math.max(8, height)
         verticalAlignment: Text.AlignVCenter
-        horizontalAlignment: r.row ? Text.AlignLeft : Text.AlignHCenter; text: r.row ? g.labelOut : g.labelOut + "  " + g.unitText; color: g.labelColor
+        horizontalAlignment: r.row ? Text.AlignLeft : Text.AlignHCenter; text: r.row ? g.labelOut : g.labelOut + "  " + g.labUnit; color: g.labelColor
     }
 }

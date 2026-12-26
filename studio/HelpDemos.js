@@ -522,3 +522,11 @@ demos["spacing"] = { where: "canvas", demo: {
                  c: { kind: "card", x: 200, y: 50, w: 40, h: 36, text: "3" }, l: { kind: "label", x: 100, y: 132, text: "drag 3", o: 1 } }),
     steps: [ [900, { c: { x: 160 }, l: { text: "20 px  =  20 px (pink): snaps" } }], [900, {}], [600, { c: { x: 200 }, l: { text: "drag 3" } }] ] } }
 demos["readspeed"] = { where: "right.tabs" }
+demos["material"] = { where: "right" }
+demos["cardrim"] = { where: "right" }
+demos["cardfix"] = { where: "right" }
+demos["cardlight"] = { where: "right" }
+demos["scene"] = { where: "right" }
+demos["cog"] = { where: "right" }
+demos["words"] = { where: "right" }
+demos["lettering"] = { where: "right" }

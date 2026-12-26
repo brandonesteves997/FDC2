@@ -35,7 +35,7 @@ Rectangle {
                color: b.danger ? S.danger : ((b.primary || b.active) && b.enabled ? S.bg : S.text); font.pixelSize: S.fs }
         Text { visible: b.label !== ""; anchors.verticalCenter: parent.verticalCenter; text: b.label
                width: Math.min(implicitWidth, b.maxW - S.sp4); elide: Text.ElideRight
-               color: b.danger ? S.danger : ((b.primary || b.active || b.warn) && b.enabled ? S.bg : S.text); font.pixelSize: S.fs; font.bold: b.primary || b.active }
+               color: b.danger ? S.danger : ((b.primary || b.active || b.warn) && b.enabled ? S.bg : S.text); font.pixelSize: S.fs; font.bold: b.primary }      // (not when on: the wider letters moved its neighbours)
     }
     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; onClicked: b.clicked() }
     UiKey { name: b.label !== "" ? b.label.replace("  ▾", "").replace("▶ ", "").replace(/^\?$/, "Help") : b.tip; on: b.active ? "yes" : ""; onPress: b.clicked() }

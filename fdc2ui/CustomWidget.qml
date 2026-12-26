@@ -17,9 +17,14 @@ WidgetBase {
         look: ({ accent: cw.accent, needle: cw.needle, numbers: cw.dialText, text: cw.textColor, dimText: cw.dimText, track: cw.dimColor,
                  danger: cw.redZone, warning: cw.warningZone, night: Theme.night, still: Config.reduceMotion })
     }
+    Rectangle {                                  // so the words can be read over a picture
+        visible: ask.visible; anchors.centerIn: ask; width: Math.min(cw.width, ask.width + cw.u * 0.08); height: Math.min(cw.height, ask.height + cw.u * 0.08)
+        radius: Math.min(16, cw.u * 0.03); color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.94); border.color: Theme.cardBorder
+    }
     Column {
+        id: ask
         visible: view.state !== "ok"
-        anchors.centerIn: parent; width: parent.width * 0.9; spacing: cw.u * 0.05
+        anchors.centerIn: parent; width: Math.min(parent.width * 0.9, Math.max(260, cw.u * 0.9)); spacing: cw.u * 0.05
         Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; font.bold: true
                font.pixelSize: Math.max(8, Math.min(26, cw.u * 0.11)); color: cw.textColor; text: cw.about.name || cw.wid || "Widget" }
         Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
@@ -29,7 +34,7 @@ WidgetBase {
         ActionButton {
             visible: view.state === "blocked" && cw.live
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Math.min(parent.width, Math.max(140, cw.u * 0.6)); height: Math.max(48, cw.u * 0.16)
+            width: Math.min(parent.width, Math.max(140, Math.min(300, cw.u * 0.6))); height: Math.max(48, Math.min(76, cw.u * 0.16))
             label: "Allow it"; highlight: true
             onClicked: CodeWidgets.allow(cw.wid)
         }

@@ -1,4 +1,5 @@
 import QtQuick
+import "Fonts.js" as Fonts
 import FDC2Vis
 import "PlayerDefaults.js" as PL
 
@@ -67,7 +68,7 @@ WidgetBase {
         property bool runs: false
         property bool whole: false               // never cut: made smaller instead (the times)
         clip: runs && t.implicitWidth > width
-        Text {
+        Text { font.family: Fonts.of(parent) || Qt.application.font.family;
             id: t
             readonly property bool long_: line.runs && implicitWidth > line.width && !Config.reduceMotion
             width: long_ ? implicitWidth : line.width; height: line.height
@@ -258,7 +259,7 @@ WidgetBase {
     // ---- the words
     Line { part: "title"; strong: true; ink: w.overCover(w.dialText, w.namesOnCover); runs: w.g("scroll"); opacity: w.dimmed ? 0.6 : 1; text: w.empty ? (w.blocked ? "Music player" : "Nothing playing") : Music.title }
     Line { part: "artist"; ink: w.softer(w.namesOnCover); runs: w.g("scroll"); opacity: w.dimmed ? 0.6 : 1
-           text: w.empty ? (w.blocked ? "Allow Notification access" : "")
+           text: w.empty ? (w.blocked ? "Not allowed yet" : "")
                  : w.g("line2") === "album" && Music.album !== "" ? Music.album : w.g("line2") === "both" && Music.album !== "" ? Music.artist + ", " + Music.album : Music.artist }
     Line { part: "now"; whole: true; ink: w.soft; side: PL.only(w.cl) !== "" ? w.across : Text.AlignLeft; visible: w.has(part) && !w.empty; opacity: w.dimmed ? 0.6 : 1; text: w.clock(w.at) }
     Line { part: "total"; whole: true; ink: w.soft; side: PL.only(w.cl) !== "" ? w.across : Text.AlignRight; visible: w.has(part) && !w.empty; opacity: w.dimmed ? 0.6 : 1
@@ -274,7 +275,7 @@ WidgetBase {
                     readonly property var a: w.canOpen ? Apps.appByPkg(Music.pkg) : null
                     source: a && a.icon ? a.icon : ""; visible: source != "" }
             MenuIcon { visible: !ic.visible; height: parent.height; width: height; name: "note"; color: w.soft }
-            Text { height: parent.height; verticalAlignment: Text.AlignVCenter; font.pixelSize: Math.max(8, height * 0.72); color: w.soft; text: Music.app
+            Text { font.family: Fonts.of(parent) || Qt.application.font.family; height: parent.height; verticalAlignment: Text.AlignVCenter; font.pixelSize: Math.max(8, height * 0.72); color: w.soft; text: Music.app
                    elide: Text.ElideRight; width: Math.min(implicitWidth, w.width * PL.place(w.cl, "app")[2] - height * 1.35) }
         }
     }
@@ -290,7 +291,7 @@ WidgetBase {
         KeyButton {
             anchors.centerIn: parent
             width: b.open ? parent.width : Math.min(parent.width, parent.height); height: b.open ? parent.height : width
-            icon: b.open ? "" : b.icon; label: b.open ? "Open music" : ""; name: b.name
+            icon: b.open ? "" : b.icon; label: b.open ? (w.blocked ? "Allow" : "Open music") : ""; name: b.name
             look: b.main || b.open ? w.g("play") : w.g("look"); iconK: look === "plain" ? 0.86 : 0.52
             fill: b.main || b.open ? w.tone : w.dimColor; accent: w.tone; corner: 1
             ink: (b.main || b.open) && w.g("play") === "fill" ? w.on(w.tone) : w.overCover(w.textColor, w.onCover)
@@ -306,7 +307,7 @@ WidgetBase {
         r: { var p = PL.place(w.cl, "play"); if (!open || PL.only(w.cl) !== "") return p
              var a = PL.place(w.cl, "prev"), c = PL.place(w.cl, "next"), x0 = Math.min(p[0], w.has("prev") ? a[0] : 1), x1 = Math.max(p[0] + p[2], w.has("next") ? c[0] + c[2] : 0)
              return [x0, p[1] + p[3] * 0.12, x1 - x0, p[3] * 0.76] }
-        icon: Music.playing ? "mpause" : "mplay"; name: open ? "Open music" : Music.playing ? "Pause" : "Play"
+        icon: Music.playing ? "mpause" : "mplay"; name: open ? (w.blocked ? "Allow FDC2 to see what is playing" : "Open music") : Music.playing ? "Pause" : "Play"
         onPressed1: open ? w.openApp() : Music.toggle()
     }
 }

@@ -1,4 +1,5 @@
 import QtQuick
+import "Fonts.js" as Fonts
 
 // Fault codes: the engine light's stored codes and what each means, in nine styles (PartKit.js "dtc"). Vehicle.dtcs is read by
 // the OBD adapter. Clearing turns the engine light off, so it always asks first.
@@ -61,7 +62,7 @@ KitWidget {
                 y: index * list.rh; width: list.width; height: list.rh
                 Rectangle { visible: list.rb === "tile" || (list.rb === "stripe" && cr.index % 2 === 0); anchors.fill: parent; anchors.bottomMargin: list.rb === "tile" ? parent.height * 0.1 : 0; radius: height * 0.18; color: w.fade(w.dimColor, 0.6) }
                 KitText { x: list.rb !== "none" ? parent.width * 0.025 : 0; width: list.mean ? parent.width * 0.24 : parent.width - 2 * x; height: parent.height; text: cr.c.code; look: w.digits; back: w.dimColor; ink: w.accent; ghost: w.unlit; glow: w.glowK; side: list.mean ? Text.AlignLeft : w.across; fill: 0.66 }
-                Text { visible: list.mean; x: parent.width * 0.3; width: parent.width * 0.69; height: parent.height; text: cr.c.text; color: w.dimText; wrapMode: Text.WordWrap; elide: Text.ElideRight; maximumLineCount: 2
+                Text { font.family: Fonts.of(parent) || Qt.application.font.family; visible: list.mean; x: parent.width * 0.3; width: parent.width * 0.69; height: parent.height; text: cr.c.text; color: w.dimText; wrapMode: Text.WordWrap; elide: Text.ElideRight; maximumLineCount: 2
                        font.pixelSize: Math.max(6, Math.min(parent.height * 0.46, width * 0.075)); fontSizeMode: Text.Fit; minimumPixelSize: Math.max(5, Math.round(parent.height * 0.26)); verticalAlignment: Text.AlignVCenter }
             }
         }

@@ -87,3 +87,13 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 59. An option is shown as a picture of the item itself wherever a picture can show the difference, Off included. Pointing at one shows it
     big in the preview; only a click uses it. Words are for what a still picture cannot show.
 60. Long tabs are split by headings. An effect that is on has a green dot on its row; what is off or standard is grey.
+61. A button that does nothing at the moment stays in its place, greyed. Only a setting the chosen style never uses is left out. Nothing jumps about.
+62. Opening a group brings its settings into view. A new part goes to a free spot, on the usual resolution for that screen size.
+63. A question that has to be answered ("Allow it") comes to the front on a solid panel, whatever lies over its part.
+64. A gauge with nothing to read shows "--", never a 0 that looks real. A rev counter ends on a whole thousand.
+65. A name is not said twice: "RPM", not "RPM rpm". A glow lies exactly behind its own letters.
+66. Realistic looks (materials, rims, screws, scenes, cogs) are drawn live by the shaders from settings and colours. No picture or code ships for them, and nothing needs "Allow it".
+67. A material takes the place of the flat Card effect and Gradient, and picking one of those takes the material off: never two settings where one does nothing.
+68. New parts start in a look that already works, and a moving scene goes behind everything that is there.
+69. On a screen that cannot keep up, a scene draws itself smaller; it never slows the gauges down.
+70. A needle or bar is never left behind its reading: when the screen is too slow to ease it along, it jumps to the value.

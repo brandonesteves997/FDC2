@@ -3,6 +3,9 @@ import QtQuick.Window
 import "Tilt.js" as Tilt
 import "Speeds.js" as Speeds
 import "PartKit.js" as Kit
+import "Materials.js" as Mat
+import "Fonts.js" as Fonts
+import "Scenes.js" as Scenes
 
 // One cell of a region: draws the card and loads the right widget for cfg.type.
 // In Edit Layout mode a layer on top blocks the widget: TAP the card to choose
@@ -13,11 +16,17 @@ Item {
     readonly property Item content: contentLoader.item          // the Studio reads where its pieces are (partRects)
     property var editor: null                  // edit controller from Main.qml
     readonly property bool editing: Layouts.editing && editor !== null
-    readonly property bool isGauge: ["clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "music", "gforce", "visual", "custom", "controls", "laptimer", "gear", "dtc", "shape", "camera", "picture", "line"].indexOf(cfg.type) < 0
+    readonly property bool isGauge: ["clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "music", "gforce", "visual", "custom", "controls", "laptimer", "gear", "dtc", "shape", "camera", "picture", "line", "scene", "cog", "label"].indexOf(cfg.type) < 0
     // S3: fx = { rot: degrees, edge: { h, v } or { split: true, l, r, t, b } (soft-edge distance, 1 = standard),
     //            card: card effect (see ShapeCard.fx) }
     readonly property var fx: cfg.fx || ({})
-    readonly property string cardFx: fx.card || ""
+    readonly property string cardFx: fx.card || (matOn && !Config.shaderMask ? Mat.plainFx(fx.mat) : "")
+    // what the card is made of (fx.mat, fx.rim, fx.frame ...; Materials.js, MaterialCard.qml): it takes the place of the flat fill
+    readonly property var matDef: Mat.get(fx.mat || "")
+    readonly property bool matOn: !bare && (matDef !== null || (fx.rim || "") !== "" || fx.frame === true)
+    readonly property bool matShown: matOn && Config.shaderMask
+    readonly property string itemFont: Fonts.family(gcl.font || "")          // the item's lettering (FitText, KitText and the gauges ask for it)
+    function ownCol(k, d) { var c = ownCard ? cfg.cols || ({}) : ({}); return c[k] !== undefined ? c[k] : d }
     // S3: the card's own layers (pattern, screen effect, finish, glow and its direction), inside the card shape
     // S3g: plus the card's own pattern size and strength, glass reflection, edge shading and moving light sweep
     readonly property var cardLayers: ({ pat: fx.cpat || "", tex: fx.ctex || "", fin: fx.cfin || "", glow: fx.cglow || "", glowdir: fx.cglowdir || "",
@@ -144,7 +153,7 @@ Item {
     readonly property real cr: Math.min(m * 0.5, m * 0.06 * rad)
 
     Rectangle {                                // soft shadow (light themes)
-        visible: !host.bare && host.shape === "" && Theme.shadow.a > 0
+        visible: !host.bare && !host.matShown && host.shape === "" && Theme.shadow.a > 0
         y: host.m * 0.03
         width: host.width; height: host.height
         radius: host.cr
@@ -205,7 +214,7 @@ Item {
     // a gauge's colour sweep can take in its card: the outline whole, the fill as a wash
     readonly property string inkLine: isGauge && contentLoader.item && contentLoader.item.cardLineInk ? contentLoader.item.cardLineInk : ""
     readonly property string inkFill: isGauge && contentLoader.item && contentLoader.item.cardFillInk ? contentLoader.item.cardFillInk : ""
-    readonly property color cardOwn: ownCard && cfg.cols.card !== undefined ? cfg.cols.card : Theme.card
+    readonly property color cardOwn: ownCard && (cfg.cols || ({})).card !== undefined ? cfg.cols.card : matDef ? matDef.col : Theme.card
     readonly property color cardFill: { if (inkFill === "") return cardOwn; var a = Qt.lighter(inkFill, 1.0), b = cardOwn; return Qt.rgba(b.r * 0.6 + a.r * 0.4, b.g * 0.6 + a.g * 0.4, b.b * 0.6 + a.b * 0.4, Math.max(b.a, 0.5)) }
     readonly property color cardLine: inkLine !== "" ? inkLine : ownCard && cfg.cols.cardBorder !== undefined ? cfg.cols.cardBorder : Theme.cardBorder
     // the card and the content live in one layer so the edge fade dissolves BOTH into whatever is behind the tile
@@ -227,21 +236,37 @@ Item {
         layer.smooth: true
         readonly property real tiltPad: Math.max(4, Math.min(width, height) * 0.12)
         layer.sourceRect: Qt.rect(-tiltPad, -tiltPad, width + 2 * tiltPad, height + 2 * tiltPad)
+    ShapeCard {                                // the outline of a card made of a material: the shader reads it
+        id: matShape
+        visible: false; anchors.fill: parent; alphaMask: true; cornerScale: host.rad
+        shape: host.shape === "" ? "rect" : host.shape
+        adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+    }
+    Loader {
+        anchors.fill: parent; active: host.matShown
+        sourceComponent: MaterialCard {
+            mask: matShape; fx: host.fx; col: host.cardFill
+            rimCol: host.ownCol("matRim", "#C9CED6"); fixCol: host.ownCol("matFix", "#B9BEC6"); threadCol: host.ownCol("matThread", Theme.accent)
+            sway: host.fx.lamp_move === true && !Config.reduceMotion && host.cfg.id !== "tile" ? Math.round(Vehicle.gLat * 70) : 0
+            Behavior on sway { NumberAnimation { duration: 260 } }
+        }
+    }
     ShapeCard {                                // OEM-style card shapes (slant, pod, pill, notch ...)
         cornerScale: host.rad
         adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
-        visible: !host.bare && (host.shape !== "" || host.cardFx !== "" || host.hasCardLayers || host.fx.grad !== undefined || host.fx.cardpic !== undefined)
-        fx: host.cardFx
-        grad: host.fx.grad || null                // S3g: the card's own gradient (Card tab)
+        visible: !host.bare && (host.matShown ? host.hasCardLayers || host.fx.cardpic !== undefined
+                                               : host.shape !== "" || host.cardFx !== "" || host.hasCardLayers || host.fx.grad !== undefined || host.fx.cardpic !== undefined)
+        fx: host.matShown ? "" : host.cardFx
+        grad: host.matShown ? null : host.fx.grad || null                // S3g: the card's own gradient (Card tab)
         pic: host.fx.cardpic || null              // S3g: the card's own picture (Card tab)
         layers: host.cardLayers
         anchors.fill: parent
         shape: host.shape
-        fill: host.cardFill
-        stroke: Theme.outlines ? host.cardLine : "transparent"
+        fill: host.matShown ? "transparent" : host.cardFill             // over a material only its effects are drawn
+        stroke: Theme.outlines && !host.matShown ? host.cardLine : "transparent"
     }
     Rectangle {
-        visible: !host.bare && host.shape === "" && host.cardFx === "" && !host.hasCardLayers
+        visible: !host.bare && !host.matShown && host.shape === "" && host.cardFx === "" && !host.hasCardLayers
         anchors.fill: parent
         radius: host.cr
         color: host.cardFill
@@ -263,7 +288,7 @@ Item {
 
     Loader {
         id: contentLoader
-        readonly property real pad: host.bare ? host.m * 0.01 : host.m * (0.04 + 0.012 * host.rad)
+        readonly property real pad: host.bare ? (host.cfg.type === "custom" || host.cfg.type === "scene" ? 0 : host.m * 0.01) : host.m * (0.04 + 0.012 * host.rad)
         anchors.fill: parent
         // win [x, y, w, h]: this item is one piece of a bigger one (Split into separate items): the whole is laid out round it
         readonly property var win: host.gcl.win && host.gcl.win.length === 4 ? host.gcl.win : null
@@ -295,6 +320,9 @@ Item {
             case "custom": return customC                 // a widget someone wrote (CustomWidget.qml)
             case "camera": return cameraC                 // S3: the rear camera picture, always on
             case "picture": return pictureC               // S3g: a picture from the theme
+            case "scene": return sceneC                   // a moving scene (SceneView.qml)
+            case "cog": return cogC                       // a cog wheel (CogWidget.qml)
+            case "label": return labelC                   // words (LabelWidget.qml)
             case "line": return lineC                     // S3g: a straight line
             default: return gaugeC
             }
@@ -438,6 +466,13 @@ Item {
     Component { id: gforceC; GForce { anchors.fill: parent; cfg: host.cfg } }
     Component { id: visualC; Visualiser { anchors.fill: parent; cfg: host.cfg } }
     Component { id: customC; CustomWidget { anchors.fill: parent; cfg: host.cfg; live: host.realStage } }
+    Component { id: sceneC; SceneView {
+        anchors.fill: parent; cfg: host.cfg; visible: Config.shaderMask
+        colA: host.ownCol("scSky", Scenes.get(host.gcl.sc || "city").a); colB: host.ownCol("scGlow", Scenes.get(host.gcl.sc || "city").b); colC: host.ownCol("scLight", Scenes.get(host.gcl.sc || "city").c)
+        speed: host.cfg.id === "tile" ? 40 : Vehicle.speedMph; revs: Vehicle.rpm / 7000; steer: Math.max(-1, Math.min(1, Vehicle.gLat * 1.6))
+        still: Config.reduceMotion; fps: host.cfg.id === "tile" ? 8 : 30; detail: host.cfg.id === "tile" ? 1 : 0.62 } }
+    Component { id: cogC; CogWidget { anchors.fill: parent; cfg: host.cfg } }
+    Component { id: labelC; LabelWidget { anchors.fill: parent; cfg: host.cfg } }
     Component { id: infoC; InfoText { anchors.fill: parent; cfg: host.cfg } }
     Component { id: clockC; ClockWidget { anchors.fill: parent; cfg: host.cfg } }
     Component { id: tripC; TripWidget { anchors.fill: parent; cfg: host.cfg } }
