@@ -54,13 +54,19 @@ Var LibStd
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE LibLeave
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\fdc2-studio.exe"
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_FUNCTION StartStudio
 !define MUI_FINISHPAGE_RUN_TEXT "Start ${APPNAME}"
 !insertmacro MUI_PAGE_FINISH
 
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
+
+; started through Explorer, so it runs as the person and not as the administrator (Windows blocks drag and drop into an administrator's window)
+Function StartStudio
+  Exec '"$WINDIR\explorer.exe" "$INSTDIR\fdc2-studio.exe"'
+FunctionEnd
 
 ; The uninstaller deletes the whole install folder, so the folder must be one the installer made for this program.
 Function DirLeave
@@ -112,6 +118,11 @@ Section "${APPNAME} (required)" SecMain
   SetOutPath "$INSTDIR"
   File /r /x python "${STAGE}\*.*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
+  ; the December test version had another program name: its file and its shortcuts would start the old Studio
+  Delete "$INSTDIR\e85-studio.exe"
+  Delete "$SMPROGRAMS\E85 Studio\*.lnk"
+  RMDir "$SMPROGRAMS\E85 Studio"
+  Delete "$DESKTOP\E85 Studio.lnk"
 
   ; the Visual C++ runtime the Qt files need (Qt's own copy of Microsoft's installer): quiet, and skipped by Windows if present
   IfFileExists "$INSTDIR\vc_redist.x64.exe" 0 +3

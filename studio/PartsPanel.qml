@@ -85,7 +85,8 @@ Rectangle {
             suffix: "   "                    // room for the clear button
             placeholder: "Search: rpm, arc, retro, lamps…"
             tip: H.tip("search")
-            onEdited: pp.query = text.trim()
+            onEdited: { if (text.trim() === "") { typing.stop(); pp.query = "" } else typing.restart() }
+            Timer { id: typing; interval: 350; onTriggered: pp.query = qf.text.trim() }        // once you stop typing: every letter drew a whole new list
             Text { visible: qf.text !== ""; anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter
                    text: "✕"; color: S.dim; font.pixelSize: S.fs
                    MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: { qf.text = ""; pp.query = "" } } }
@@ -165,14 +166,14 @@ Rectangle {
                         sourceSize.width: width; sourceSize.height: height
                         fillMode: Image.PreserveAspectFit; asynchronous: true
                     }
-                    WidgetHost {                     // the real widget drawing, with this card's settings
+                    Loader {                         // the real widget drawing, with this card's settings
                         visible: card.modelData.type !== "picture" && card.modelData.type !== "saved"
                         anchors.centerIn: parent
                         readonly property real asp: pp.shapeOf(card.modelData)      // the shape it is added in
                         width: Math.min(parent.width - 8, (parent.height - 8) * asp)
                         height: width / asp
-                        cfg: card.modelData.type === "saved" ? ({ type: "shape", bare: true }) : pp.previewCfg(card.modelData)
-                        enabled: false
+                        asynchronous: true; active: visible       // one by one while the page is already usable
+                        source: "TileHost.qml"; onLoaded: item.cfg = Qt.binding(function () { return card.modelData ? pp.previewCfg(card.modelData) : ({}) })
                     }
                 }
                 Text { x: 8; y: parent.height - card.under + 3; width: parent.width - 16; elide: Text.ElideRight

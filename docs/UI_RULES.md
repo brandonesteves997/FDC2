@@ -102,3 +102,6 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 73. Every item can move with the car (Moves.js), set in one place: Move and size > Movement. It holds still with Reduce motion on.
 74. Anything a person can make has a folder of its own with a README on making it, and shows beside the built-in ones where it is used. A theme carries what it uses.
 75. A code widget that only came with a theme stays with that theme; it is not offered as a part.
+76. A model that is a character, not a car, can hold still: Model widget, Style > Whole scene > Keep the view still. Off by default.
+77. A long page is usable straight away: pictures of parts and choices load one by one, and a search waits until the typing stops.
+78. A model can be painted, wet, polished or neon, and its soft parts (hair, tongues, scarves) really bend and flap; all of it is set in the model's own files (README in the model folder), so a theme carries it.

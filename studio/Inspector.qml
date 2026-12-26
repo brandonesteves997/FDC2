@@ -3118,6 +3118,20 @@ Rectangle {
                            onReleased: (v) => { var x = Math.round(v * 40) / 20; ins.tryProps = null; ins.setCl("zc_intensity", Math.abs(x - 1) < 0.01 ? "" : x) } }
                 Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
                        text: "Where everything sits (the whole scene and each part): Move and size tab > Model scene." }       // S3v
+                UiSwitch { label: "Keep the view still"; hint: "The view and the model stay put; only its parts move"; tip: H.tip("zc_fixed"); checked: ins.cl().zc_fixed === true; onToggled: (on) => ins.setCl("zc_fixed", on ? true : "") }
+                UiChoice { visible: ins.cl().zc_fixed === true; label: "Seen from"; tip: H.tip("zc_fixed"); options: [{ k: "", n: "Behind" }, { k: "front", n: "In front" }]
+                           current: ins.cl().zc_front === true ? "front" : ""; onPicked: (k) => ins.setCl("zc_front", k === "front" ? true : "") }
+                UiSlider { visible: ins.cl().zc_fixed === true; from: 0; to: 60; stepBy: 1; std: 17; label: "Height of the view"; tip: H.tip("zc_fixed")
+                           readonly property real cur: ins.cl().zc_height !== undefined && ins.cl().zc_height !== "" ? Number(ins.cl().zc_height) : 17
+                           value: cur / 60; valueText: Math.round(cur) + " °"
+                           onMoved: (v) => ins.tryProps = { cluster: M.with1(ins.cl(), "zc_height", Math.round(v * 60)) }
+                           onReleased: (v) => { ins.tryProps = null; ins.setCl("zc_height", Math.round(v * 60) === 17 ? "" : Math.round(v * 60)) } }
+                UiSlider { from: -100; to: 100; stepBy: 5; std: 0; label: "Curve in the road"; tip: H.tip("zc_bend")
+                           readonly property real cur: Number(ins.cl().zc_bend || 0)
+                           function at(v) { return Math.round((v * 2 - 1) * 20) / 20 }
+                           value: (cur + 1) / 2; valueText: Math.round(cur * 100) + " %"
+                           onMoved: (v) => ins.tryProps = { cluster: M.with1(ins.cl(), "zc_bend", at(v)) }
+                           onReleased: (v) => { ins.tryProps = null; ins.setCl("zc_bend", at(v) === 0 ? "" : at(v)) } }
             }
             // one section for each of Model, Ground, Edging, Prop 1, Prop 2, FX 1 and FX 2; each can be stacked up to 5 times
             Repeater {
@@ -3374,7 +3388,7 @@ Rectangle {
                 tip: H.tip("cardrim")
                 shown: ins.isTab("shape") && ins.cardOn; canBeOn: true
                 readonly property string now: ins.fxOf(ins.item).rim || ""
-                note: M.nameIn(Mat.rims, now, "No rim") + (ins.fxOf(ins.item).frame === true && now !== "" ? ", open in the middle" : "")
+                note: (now === "" ? "None" : M.nameIn(Mat.rims, now, "")) + (ins.fxOf(ins.item).frame === true && now !== "" ? ", open in the middle" : "")
                 UiTiles { tip: H.tip("cardrim"); columns: 3; lift: true
                           options: !(ins.curTab === "shape" && rimSec.open) ? [] : Mat.rims.map(function (m) { var f = M.with1(ins.baseCfg.fx || ({}), "rim", m.k); if (m.k === "") f = M.with1(f, "frame", ""); return { k: m.k, n: m.n, cfg: ins.cfgWith({ fx: f }) } })
                           current: rimSec.now; onPicked: (k) => ins.put({ fx: k === "" ? M.with1(M.with1(ins.fxOf(ins.item), "rim", ""), "frame", "") : M.with1(ins.fxOf(ins.item), "rim", k) }) }

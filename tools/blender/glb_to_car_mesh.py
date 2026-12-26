@@ -28,7 +28,8 @@ Ranges, motion and the default place come from <name>.behaviour.json beside the 
 from and to are in the value's own units (mph, rpm, bar, degrees C, per cent; 0..1 for the rest); amount is how
 far lift, slide and push go at full, in metres (standard 1).
 
-Each .bin: uint32 vertices, uint32 indices, then float32 position+normal per vertex, then uint32 indices.
+Each .bin: uint32 vertices, uint32 indices, then float32 position+normal per vertex, then uint32 indices, then (only a
+part painted with a colour attribute) four bytes of colour per vertex.
 Parts are named <group>_<material>.bin: a model has body_, roof_ and wheel<corner>_ groups, scenery has part_, and
 every tied part is its own tie<n>_ group.
 """
@@ -57,7 +58,7 @@ g = json.loads(b[20:20 + n]); blob = b[28 + n:]
 
 def acc(i):
     a = g['accessors'][i]; v = g['bufferViews'][a['bufferView']]
-    dt = np.dtype({5121: 'u1', 5123: '<u2', 5125: '<u4', 5126: '<f4'}[a['componentType']]); k = {'SCALAR': 1, 'VEC3': 3}[a['type']]
+    dt = np.dtype({5121: 'u1', 5123: '<u2', 5125: '<u4', 5126: '<f4'}[a['componentType']]); k = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4}[a['type']]
     off = v.get('byteOffset', 0) + a.get('byteOffset', 0); stride = v.get('byteStride', dt.itemsize * k)
     idx = off + np.arange(a['count'])[:, None] * stride + np.arange(dt.itemsize * k)
     return np.frombuffer(blob, 'u1')[idx].view(dt).reshape(a['count'], k)
@@ -136,6 +137,7 @@ def vec(text, what):
         sys.exit(what + ' needs three numbers, like 0,0.5,0')
 
 behaviour = read_behaviour()
+paint = {}                                         # painted colours, by the mesh's own array of points
 meshes = []
 moves = {}                                          # Move_yaw, Move_tilt, Move_pitch [_<percent>]: the whole model moves
 markers = {}                                        # Scroll_, Drive_, Anchor, Motion_, Sweep_from, Sweep_to: Empties, not drawn
@@ -175,6 +177,11 @@ def walk(i, P):
             N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
             F = acc(pr['indices']).astype(np.int64).reshape(-1, 3)
             if np.linalg.det(A) < 0: F = F[:, ::-1]
+            if 'COLOR_0' in pr['attributes']:         # painted in Blender (a colour attribute): it darkens and tints the material's own colour
+                C = acc(pr['attributes']['COLOR_0'])
+                C = C.astype(float) / (np.iinfo(C.dtype).max if C.dtype.kind == 'u' else 1)
+                paint[id(V)] = np.clip(np.hstack([C, np.ones((len(C), 4))])[:, :4] if C.shape[1] < 4 else C, 0, 1)
+            if id(V) in paint: N = np.hstack([N, paint[id(V)]])
             meshes.append((nd.get('name', ''), matname(pr), V, N, F))
     for c in nd.get('children', []): walk(c, M)
 for r in g['scenes'][g.get('scene', 0)]['nodes']: walk(r, np.eye(4))
@@ -221,11 +228,14 @@ if kind == 'model':
     parts = {}
     if os.path.exists(bfile):
         beh = json.load(open(bfile))
-        for i, p in enumerate(beh['parts']):
+        for i, p in enumerate(beh.get('parts', [])):
             if p.get('parent') and p['parent'] not in parts: sys.exit('List the parent of "%s" before it' % p['name'])
             p['group'] = 'p%d' % i; parts[p['name']] = p
+            if p.get('bend'):                        # a bending part: its length is how far it runs back from its pivot
+                Q = [m[2] for m in meshes if m[0].split('.')[0] == 'Part_' + p['name']]
+                if Q: p['bend']['length'] = round(float(p['pivot'][2] - np.vstack(Q)[:, 2].min()), 3)
         info['colours'] = beh.pop('colours', {})
-        info['behaviour'] = beh
+        info['behaviour'] = beh = {k: v for k, v in beh.items() if k not in ('ranges', 'place', 'alpha', 'rough', 'metal', 'glow')}
     for nm, mat, V, N, F in meshes:
         if nm.startswith('Logo_'): continue          # textured roundels: not used
         if nm.startswith('Part_'):
@@ -333,7 +343,7 @@ if kind == 'model' and ('scroll' in markers or 'drive' in markers):
 
 # what is the same for every kind: the ranges, fixed colours and opacities, and the default place
 if behaviour.get('ranges'): info['ranges'] = behaviour['ranges']
-for k in ('colours', 'alpha'):
+for k in ('colours', 'alpha', 'rough', 'metal', 'glow'):
     if isinstance(behaviour.get(k), dict): info[k] = behaviour[k]
 pl = {'pos': [0, 0, 0], 'rot': [0, 0, 0], 'scale': 1}
 if 'anchor' in markers:
@@ -353,8 +363,10 @@ os.makedirs(dst, exist_ok=True)
 for key, parts in sorted(groups.items()):
     base = 0; vs = []; fs = []
     for V, N, F in parts:
+        if N.shape[1] == 3: N = np.hstack([N, np.ones((len(N), 4))])
         vs.append(np.hstack([V, N])); fs.append(F + base); base += len(V)
-    V = np.vstack(vs).astype('<f4'); F = np.vstack(fs).astype('<u4')
-    open(os.path.join(dst, key + '.bin'), 'wb').write(struct.pack('<II', len(V), F.size) + V.tobytes() + F.tobytes())
+    V = np.vstack(vs); F = np.vstack(fs).astype('<u4')
+    open(os.path.join(dst, key + '.bin'), 'wb').write(struct.pack('<II', len(V), F.size) + V[:, :6].astype('<f4').tobytes() + F.tobytes()
+         + (np.round(V[:, 6:] * 255).astype('u1').tobytes() if any(N.shape[1] > 3 for _, N, _ in parts) else b''))
     print(key, len(F))
 json.dump(info, open(os.path.join(dst, 'model.json'), 'w'), indent=2)

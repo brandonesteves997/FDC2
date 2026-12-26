@@ -111,6 +111,7 @@ function get(cl, ov, k) {
         if (what === "") return s.def
         if (what === "look") return oldWire(cl, ov) ? "outline" : "solid"
         if (what === "more") return false
+        if (what === "wander") return 0                         // a model that weaves on the road by itself: 0 .. 1
         if (what.indexOf("col_") === 0) return ""               // a colour of its own for one material of a model: empty = the model's / the theme's
         if (what === "on" && parts[0] !== s.k) return true      // a stacked copy is on while it exists
         if (what === "on") { var o = s.old ? raw(cl, ov, s.old) : undefined; return o !== undefined ? o === true : s.onDef === true }

@@ -149,7 +149,7 @@ FOR AN AGENT OR HELPER: EXACT RULES
                Textures, animations, cameras and lights in the file are ignored.
   Units, axes  metres. In the .glb: +Y up, the front facing +Z, the model's left at +X (Blender: front -Y, left +X,
                up +Z, exported with +Y Up). Stands on height 0, centred front-to-back and side-to-side on the origin.
-  Size         real size; the Z4 is 4.1 m long, 1.8 m wide, 1.3 m high. Keep under 100,000 triangles.
+  Size         real size; the Z4 is 4.1 m long, 1.8 m wide, 1.3 m high. Keep under 100,000 triangles (a single hero model can have up to 150,000).
   Names        Tyre_FL Tyre_FR Tyre_RL Tyre_RR (all four or none), Rim_<corner>, Brake_<corner>,
                Roof_Fabric..., Door_Glass..., Tie_<value>_<action>[+<value>_<action>...] (see TIE A PART), Anchor (see DEFAULT PLACE), Move_yaw / Move_tilt /
                Move_pitch [_<percent>] (markers, see MOVE THE WHOLE MODEL), Logo_... (left out).
@@ -208,10 +208,36 @@ THE BEHAVIOUR FILE (axes of the .glb: +Y up, front +Z, left +X; angles in degree
               glow true          lights with the value (parts only)
               show true          seen only past half (parts only)
               grow [at0, atFull] size (parts only)
-  In rules, speed is 0 to full at 120 mph. In states, "from" and "full" are plain mph.
+              keys [[0, [x, y, z]], [0.5, [x, y, z]], [1, [x, y, z]]]   poses along the way instead of one turn
+              from, to           where the value starts and finishes, in its own units (rpm, mph ...)
+  In rules, speed is 0 to full at 120 mph unless from and to are given. In states, "from" and "full" are plain mph.
 
 Iron Man: stand from 0, run from 5, fly from 15; lean into bends; head turns with steer; barrel roll on dsc
   (still flying); reactor glows with running; palm jets grow with throttle; back flaps open on brake;
   shoulder pods show in sport.
 
-Limits: states change with speed only; parts turn, grow, glow, show and spin but do not slide.
+BENDING PARTS: TONGUES, TAILS, HAIR, SCARVES, FLAGS
+One Part_ that bends smoothly along its length, gets longer with a value and flaps like a flag. Model it straight, running
+backwards (+Y in Blender) from its pivot, with plenty of loops along it. Then give its entry in "parts" a "bend":
+  { "name": "tongue", "pivot": [0, 0.8, -0.1], "bend": {
+      "follows": "rpm", "from": 700, "to": 6500      the value that drives it
+      "grow": [0.35, 1]                              how long it is at each end, 1 = as modelled
+      "shape": [ { "at": 0,   "up": [0, 0, 0],     "side": [0, 0] },      how it hangs along the way: degrees up and
+                 { "at": 0.7, "up": [0, -40, -80], "side": [0, 0] } ],     sideways, evenly from root to tip. side 180
+                                                                          points it forwards (Blender -Y)
+      "sway": 3                                      a lazy sway when nothing else happens (degrees)
+      "flap": { "from": 0.8, "to": 1,                flaps from 80 % to 100 % of the range
+                "side": 38, "up": 30, "twist": 45,   how far (degrees)
+                "fling": 50,                         big throws from side to side
+                "waves": 1.1, "rate": [3, 5.5] } } } waves along it, and how fast (a second)
+
+PAINT, SHINE AND NEON
+  Painted colours  paint the mesh in Blender with a colour attribute (Vertex Paint) and leave "Colour attributes" on in the
+                   glTF export. The paint is multiplied by the material's colour, so give that material "#ffffff" in "colours".
+                   Shade the corners and folds darker: it makes a model look far more detailed.
+  "rough"          { "skin": 0.3 }  0 = wet or polished, 1 = dull       (also in ground, edging, prop and fx)
+  "metal"          { "brass": 0.6 }
+  "alpha"          { "beam": 0.9 }   see-through; with painted colours the paint's own alpha fades it (headlight beams)
+  "glow"           { "neonpink": 1 }  always lit, like a neon tube
+
+Limits: states change with speed only; parts turn, grow, glow, show, spin and bend but do not slide.

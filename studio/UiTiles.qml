@@ -68,6 +68,7 @@ Item {
                         readonly property real fh: parent.height - 2 * S.sp1
                         width: asp > 0 ? Math.min(fw, fh * asp) : fw; height: asp > 0 ? width / asp : fh; anchors.centerIn: parent
                         active: tile.modelData.cfg !== undefined
+                        asynchronous: true
                         source: "TileHost.qml"      // by its file name: written in here, every picture list would count as thousands more objects in the whole Studio
                         onLoaded: item.cfg = Qt.binding(function () { return tile.modelData ? tile.modelData.cfg || ({}) : ({}) })
                     }

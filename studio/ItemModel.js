@@ -457,7 +457,7 @@ function itemName(o) {
     if (o.type === "shape") return nameIn(shapeList, o.shape || "", "Shape") + " shape"
     if (o.type === "picture") return "Picture" + (cl.pic ? ": " + cl.pic : "")       // S3g
     if (o.type === "line") return "Line"
-    if (o.type === "scene") return "Scene: " + Scenes.get(cl.sc || "city").n
+    if (o.type === "scene") return "Scene: " + (cl.sc === "own" ? (cl.sc_own || {}).name || "Your own" : Scenes.get(cl.sc || "city").n)
     if (o.type === "cog") return Cogs.get(cl.cg_style || "spoke").n + (["Balance wheel", "Turbine", "Brake disc", "Ring gear"].indexOf(Cogs.get(cl.cg_style || "spoke").n) >= 0 ? "" : " cog")
     if (o.type === "label") return "Words: " + (cl.lb_text || "Label")
     if (o.type === "custom" && cl.wid) return ("" + cl.wid).charAt(0).toUpperCase() + ("" + cl.wid).slice(1)

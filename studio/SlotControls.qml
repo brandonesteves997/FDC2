@@ -40,6 +40,11 @@ Column {
                  current: sc.insp.zcGet(sc.key); onPicked: (k) => sc.insp.zcPick(sc.key, k) }
     UiChoice { visible: sc.isOn; tip: H.tip("zclook"); label: "Look"; options: Z.looks
                current: sc.insp.zcGet(sc.key + "_look"); onPicked: (k) => sc.insp.zcSet1(sc.key + "_look", k) }
+    UiSlider { visible: sc.isOn && sc.isModel; from: 0; to: 100; stepBy: 5; std: 0; label: "Weaves on the road"; tip: H.tip("zc_wander")
+               value: Number(sc.insp.zcGet(sc.key + "_wander")) || 0; valueText: Math.round(value * 100) + " %"
+               function at(v) { return Math.round(v * 20) / 20 }
+               onMoved: (v) => sc.insp.tryProps = { cluster: M.with1(sc.insp.cl(), "zc_" + sc.key + "_wander", at(v)) }
+               onReleased: (v) => { sc.insp.tryProps = null; sc.insp.zcSet1(sc.key + "_wander", at(v) === 0 ? "" : at(v)) } }
     UiChoice { visible: sc.isOn && sc.slot.side === true; tip: H.tip("zcside"); label: "Side"; options: Z.sideList
                current: sc.insp.zcGet(sc.key + "_side"); onPicked: (k) => sc.insp.zcSet1(sc.key + "_side", k === "both" ? "" : k) }
     UiSwitch { visible: sc.isOn && sc.isProp; label: "Repeat along the road"; tip: H.tip("zcrepeat")

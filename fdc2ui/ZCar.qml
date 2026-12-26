@@ -19,6 +19,12 @@ WidgetBase {
     property real fold: Vehicle.top === 1 ? 1 : 0   // 0 roof up .. 1 stowed
     property real held: 0               // ticks left before the camera takes over again
     property bool camLock: false        // the view stays where it was left until a double-tap (press and hold 3 s)
+    readonly property bool fixedView: (cfg && cfg.cluster || ({})).zc_fixed === true     // the view and the model hold still, whatever the car does; only the model's own parts move
+    readonly property bool frontView: fixedView && (cfg.cluster || ({})).zc_front === true       // seen from in front: the road runs away behind the model
+    readonly property real stillPitch: ((cfg && cfg.cluster || ({})).zc_height !== undefined && (cfg.cluster).zc_height !== "" ? Number(cfg.cluster.zc_height) : 17) * Math.PI / 180
+    readonly property real stillYaw: frontView ? 0 : Math.PI
+    readonly property real roadBend: Number((cfg && cfg.cluster || ({})).zc_bend || 0)            // the road curves all the time: -1 left .. 1 right
+    onFixedViewChanged: if (fixedView) { yaw = stillYaw; pitch = stillPitch } else held = 0
     property real holdK: 0              // 0 .. 1 while a finger is held still on the scene (locks at 1)
     property var smoke: []
     property real t: 0                  // animation clock
@@ -210,6 +216,7 @@ WidgetBase {
             on: base === "model" ? item !== null && zget("model_on") === true : zget(key + "_on") === true,     // S3u: the model can be off
             look: Z.lookIndex(zget(key + "_look")),
             side: zget(key + "_side"),
+            wander: base === "model" ? Number(zget(key + "_wander")) || 0 : 0,
             left: zget(key + "_left") === true, right: zget(key + "_right") === true,
             repeat: rep !== "" ? rep === true : !(item && item.repeat === false),
             spacing: sp !== "" ? Number(sp) : (item && item.spacing !== undefined ? Number(item.spacing)
@@ -231,7 +238,7 @@ WidgetBase {
     readonly property real rearGlow: Math.max(hb, Math.min(1, (bkI * 1.8 + bkHeat * 0.5) * (0.4 - 0.2 * bkSharp)))
     // S3: a still preview (cfg.still: the Studio's gallery and tiles) is drawn once, not 30 times a second
     readonly property bool still: cfg && cfg.still === true
-    Component.onCompleted: if (still) stillPaint.start()
+    Component.onCompleted: { if (fixedView) { yaw = stillYaw; pitch = stillPitch } if (still) stillPaint.start() }
     Timer { id: stillPaint; interval: 60; onTriggered: cv.requestPaint() }
     Timer {
         // pauses while something is dragged on the Studio's canvas, so the drag stays smooth
@@ -275,7 +282,7 @@ WidgetBase {
             var want = zc.turn * Math.min(pace, 1) * 0.18
             if (Vehicle.dscActive)
                 want += zc.turn * pace * (0.5 + Vehicle.rpm / 7000) * (0.7 + Vehicle.throttle / 200) * 1.1
-            want = Math.max(-0.95, Math.min(0.95, want * zc.kI))
+            want = zc.fixedView ? 0 : Math.max(-0.95, Math.min(0.95, want * zc.kI))
             zc.slideV = zc.slideV * 0.82 + (want - zc.slide) * 0.055   // springy: overshoots, then catches
             zc.slide += zc.slideV
             // roof: about 6 s either way
@@ -284,6 +291,7 @@ WidgetBase {
             // camera
             if (zc.camLock) {}
             else if (zc.held > 0) zc.held--
+            else if (zc.fixedView) { zc.yaw += Math.atan2(Math.sin(zc.stillYaw - zc.yaw), Math.cos(zc.stillYaw - zc.yaw)) * 0.2; zc.pitch += (zc.stillPitch - zc.pitch) * 0.2 }
             else {
                 var moving = v > 3
                 var roofBusy = Vehicle.top >= 2
@@ -374,7 +382,7 @@ WidgetBase {
             })
 
             // ------------------------------------------------------------ hologram stage: ground ring and corner markers (they stay put while the car slides)
-            if (!zc.modelOn) return                     // S3u: no model: no ring or markers round where it would be
+            if (!zc.modelOn || zc.fixedView) return                     // S3u: no model: no ring or markers round where it would be
             var gr = []
             for (i = 0; i <= 40; i++) gr.push([1.3 * Math.cos(i * Math.PI / 20), 0.005, 0.05 + 2.55 * Math.sin(i * Math.PI / 20)])
             L(gr, .35, 1.2, col)

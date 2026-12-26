@@ -4,6 +4,7 @@
 #include <QFileInfo>
 #include <QHash>
 #include <QMetaObject>
+#include <QQuaternion>
 #include <QVector3D>
 #include <QtMath>
 #include <cstring>
@@ -14,6 +15,7 @@ struct Built {
     QByteArray vertices, indices;
     QVector3D lo, hi;
     bool lines = false;
+    bool painted = false;                 // a colour per point (painted in Blender), after the normal: 10 floats a point, not 6
     bool ok = false;
 };
 
@@ -23,8 +25,8 @@ QHash<QString, Built> &cache()
     return c;
 }
 
-// the file as it is: float32 position + normal per vertex, uint32 triangle indices
-bool readPart(const QString &part, QByteArray &verts, QByteArray &idx, quint32 &nv, quint32 &ni)
+// the file as it is: float32 position + normal per vertex, uint32 triangle indices, then (a painted part) four bytes of colour per vertex
+bool readPart(const QString &part, QByteArray &verts, QByteArray &idx, QByteArray &paint, quint32 &nv, quint32 &ni)
 {
     // a whole path (/data/... or, on Windows, C:/...), else the name of a built-in part
     QFile f(QFileInfo(part).isAbsolute() ? part : QStringLiteral(":/fdc2car/car3d/%1.bin").arg(part));
@@ -38,21 +40,23 @@ bool readPart(const QString &part, QByteArray &verts, QByteArray &idx, quint32 &
     std::memcpy(&nv, all.constData(), 4);
     std::memcpy(&ni, all.constData() + 4, 4);
     const qint64 stride = 6 * sizeof(float);
-    if (all.size() != 8 + qint64(nv) * stride + qint64(ni) * 4 || ni % 3) {
+    const qint64 plain = 8 + qint64(nv) * stride + qint64(ni) * 4;
+    if ((all.size() != plain && all.size() != plain + qint64(nv) * 4) || ni % 3) {
         qWarning("CarMesh: '%s' is damaged", qPrintable(part));
         return false;
     }
     verts = all.mid(8, nv * stride);
-    idx = all.mid(8 + nv * stride);
+    idx = all.mid(8 + nv * stride, qint64(ni) * 4);
+    paint = all.mid(plain);
     return true;
 }
 
 Built buildPart(const QString &part, int style, qreal crease)
 {
     Built b;
-    QByteArray verts, idx;
+    QByteArray verts, idx, paint;
     quint32 nv = 0, ni = 0;
-    if (!readPart(part, verts, idx, nv, ni))
+    if (!readPart(part, verts, idx, paint, nv, ni))
         return b;
     const float *V = reinterpret_cast<const float *>(verts.constData());
     const quint32 *I = reinterpret_cast<const quint32 *>(idx.constData());
@@ -68,7 +72,19 @@ Built buildPart(const QString &part, int style, qreal crease)
         }
     }
     if (style == 0) {
-        b.vertices = verts;
+        if (paint.isEmpty()) {
+            b.vertices = verts;
+        } else {
+            b.painted = true;
+            b.vertices.resize(qsizetype(nv) * 10 * qsizetype(sizeof(float)));
+            float *o = reinterpret_cast<float *>(b.vertices.data());
+            const uchar *c = reinterpret_cast<const uchar *>(paint.constData());
+            for (quint32 i = 0; i < nv; ++i, o += 10, c += 4) {
+                std::memcpy(o, V + i * 6, 6 * sizeof(float));
+                for (int k = 0; k < 4; ++k)
+                    o[6 + k] = c[k] / 255.f;
+            }
+        }
         b.indices = idx;
         b.ok = true;
         return b;
@@ -208,7 +224,9 @@ void CarMesh::build()
         update();
         return;
     }
-    const int stride = 6 * sizeof(float);
+    const int floats = b.painted ? 10 : 6;
+    const int stride = floats * int(sizeof(float));
+    m_bendReady = !m_placed;
     if (m_placed) {                                   // laid along the road: move and bend every point (see carmesh.h)
         QByteArray v = b.vertices;
         float *p = reinterpret_cast<float *>(v.data());
@@ -216,9 +234,9 @@ void CarMesh::build()
         QVector3D lo(1e9f, 1e9f, 1e9f), hi(-1e9f, -1e9f, -1e9f);
         const float sx = m_mirrorX ? -1.f : 1.f;
         for (int i = 0; i < n; ++i) {
-            float *q = p + i * 6;
+            float *q = p + i * floats;
             const float z = float(m_originZ) + q[2];
-            const float x = float(m_originX) + sx * q[0] + (z > 0 ? float(m_bend) * z * z : 0.f);
+            const float x = float(m_originX) + sx * q[0] + ((m_bendBack ? z < 0 : z > 0) ? float(m_bend) * z * z : 0.f);
             q[0] = x; q[2] = z; q[3] *= sx;
             const QVector3D pt(q[0], q[1], q[2]);
             for (int k = 0; k < 3; ++k) { lo[k] = qMin(lo[k], pt[k]); hi[k] = qMax(hi[k], pt[k]); }
@@ -229,6 +247,8 @@ void CarMesh::build()
         setPrimitiveType(b.lines ? QQuick3DGeometry::PrimitiveType::Lines : QQuick3DGeometry::PrimitiveType::Triangles);
         addAttribute(QQuick3DGeometry::Attribute::PositionSemantic, 0, QQuick3DGeometry::Attribute::F32Type);
         addAttribute(QQuick3DGeometry::Attribute::NormalSemantic, 3 * sizeof(float), QQuick3DGeometry::Attribute::F32Type);
+        if (b.painted)
+            addAttribute(QQuick3DGeometry::Attribute::ColorSemantic, 6 * sizeof(float), QQuick3DGeometry::Attribute::F32Type);
         addAttribute(QQuick3DGeometry::Attribute::IndexSemantic, 0, QQuick3DGeometry::Attribute::U32Type);
         setBounds(lo, hi);
         update();
@@ -240,7 +260,65 @@ void CarMesh::build()
     setPrimitiveType(b.lines ? QQuick3DGeometry::PrimitiveType::Lines : QQuick3DGeometry::PrimitiveType::Triangles);
     addAttribute(QQuick3DGeometry::Attribute::PositionSemantic, 0, QQuick3DGeometry::Attribute::F32Type);
     addAttribute(QQuick3DGeometry::Attribute::NormalSemantic, 3 * sizeof(float), QQuick3DGeometry::Attribute::F32Type);
+    if (b.painted)
+        addAttribute(QQuick3DGeometry::Attribute::ColorSemantic, 6 * sizeof(float), QQuick3DGeometry::Attribute::F32Type);
     addAttribute(QQuick3DGeometry::Attribute::IndexSemantic, 0, QQuick3DGeometry::Attribute::U32Type);
     setBounds(b.lo, b.hi);
+    if (!m_spine.isEmpty())
+        bendNow();
     update();
+}
+
+void CarMesh::setSpine(const QVariantList &s)
+{
+    if (s.isEmpty() && m_spine.isEmpty())
+        return;
+    m_spine = s;
+    emit spineChanged();
+    if (m_bendReady && !m_pending) {
+        bendNow();
+        update();
+    }
+}
+
+// every point keeps its place across the part and is carried to where the spine is now at its distance along the part
+void CarMesh::bendNow()
+{
+    const int frames = int(m_spine.size() / 7);
+    const auto it = cache().constFind(m_part + QLatin1Char('|') + QString::number(m_style) + QLatin1Char('|') + QString::number(m_style == 1 ? m_crease : 0));
+    if (frames < 2 || it == cache().constEnd() || !it->ok)
+        return;
+    QVector<QVector3D> at(frames);
+    QVector<QQuaternion> turn(frames);
+    for (int i = 0; i < frames; ++i) {
+        float v[7];
+        for (int k = 0; k < 7; ++k)
+            v[k] = m_spine[i * 7 + k].toFloat();
+        at[i] = QVector3D(v[0], v[1], v[2]);
+        turn[i] = QQuaternion(v[3], v[4], v[5], v[6]);
+        if (i && QQuaternion::dotProduct(turn[i], turn[i - 1]) < 0)
+            turn[i] = -turn[i];
+    }
+    const int floats = it->painted ? 10 : 6;
+    QByteArray out = it->vertices;
+    float *q = reinterpret_cast<float *>(out.data());
+    const int n = int(out.size() / (floats * qsizetype(sizeof(float))));
+    const float len = qMax(0.001f, -it->lo.z());
+    QVector3D lo(1e9f, 1e9f, 1e9f), hi(-1e9f, -1e9f, -1e9f);
+    for (int i = 0; i < n; ++i, q += floats) {
+        const float s = qBound(0.f, -q[2] / len, 1.f) * (frames - 1);
+        const int a = qMin(int(s), frames - 2);
+        const float f = s - a;
+        const QQuaternion r = (turn[a] * (1 - f) + turn[a + 1] * f).normalized();
+        const QVector3D p = at[a] * (1 - f) + at[a + 1] * f + r.rotatedVector(QVector3D(q[0], q[1], qMax(0.f, q[2])));
+        const QVector3D m = r.rotatedVector(QVector3D(q[3], q[4], q[5]));
+        for (int k = 0; k < 3; ++k) {
+            q[k] = p[k];
+            q[3 + k] = m[k];
+            lo[k] = qMin(lo[k], p[k]);
+            hi[k] = qMax(hi[k], p[k]);
+        }
+    }
+    setVertexData(out);
+    setBounds(lo, hi);
 }

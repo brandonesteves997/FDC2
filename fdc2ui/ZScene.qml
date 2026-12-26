@@ -20,9 +20,24 @@ View3D {
     // where the road goes: straight behind the car, bending ahead of it with the steering (as the old drawn road)
     // On a straight road nothing bends: ground and edging pieces are then moved as a whole instead of having every
     // point re-placed each frame (much less work, and most driving is straight)
-    readonly property bool straight: Math.abs(car.turn) < 0.003
-    function bendX(z) { return z > 0 ? -car.turn * z * z * 0.035 : 0 }
-    function bendA(z) { return z > 0 ? Math.atan(-car.turn * 0.07 * z) * 180 / Math.PI : 0 }
+    // The road can also curve all the time (car.roadBend), and seen from the front it runs away behind the model.
+    readonly property bool back: car.frontView
+    readonly property real roadTurn: car.turn + car.roadBend
+    readonly property real roadFrom: back ? -30 : -4          // where the first piece is laid, and how much road there is
+    readonly property real reach: back ? 33 : 22
+    readonly property bool straight: Math.abs(roadTurn) < 0.003
+    function bendX(z) { return (back ? z < 0 : z > 0) ? -roadTurn * z * z * 0.035 : 0 }
+    function bendA(z) { return (back ? z < 0 : z > 0) ? Math.atan(-roadTurn * 0.07 * z) * 180 / Math.PI : 0 }
+    // A model's place on the road: it follows the road's curve, and one that weaves drifts across and along by itself
+    function onRoad(p, wander, n) {
+        if (!p || (!(wander > 0) && car.roadBend === 0)) return p
+        var t = car.t, k = wander * Math.min(1, Vehicle.speedMph / 25), q = {}
+        for (var i in p) q[i] = p[i]
+        q.z = p.z + k * 1.5 * Math.sin(t * 0.31 + n * 1.7)
+        q.x = p.x + k * 0.45 * Math.sin(t * 0.55 + n * 2.1) - bendX(-q.z)
+        q.ry = p.ry + bendA(-q.z) + k * 4 * Math.cos(t * 0.55 + n * 2.1)
+        return q
+    }
     function tail(name) { return name.slice(name.indexOf("_") + 1, -4) }     // body_paint.bin -> paint
     function sidesOf(left, right) { var a = []; if (left) a.push(1); if (right) a.push(-1); return a }     // 1 left, -1 right
     function sides(s) { return s === "left" ? [1] : (s === "right" ? [-1] : [1, -1]) }
@@ -114,9 +129,10 @@ View3D {
         property real originX: 0
         property real originZ: 0
         property bool mirrorX: false
-        geometry: CarMesh { part: pt.file; style: pt.look; crease: 30
+        property var spine: []                    // a bending part: where its middle line goes now (ZcBehaviour.js)
+        geometry: CarMesh { part: pt.file; style: pt.look; crease: 30; spine: pt.spine
                             placed: pt.placed; originX: pt.originX; originZ: pt.originZ; mirrorX: pt.mirrorX
-                            bend: pt.placed && !view.straight ? -view.car.turn * 0.035 : 0 }
+                            bend: pt.placed && !view.straight ? -view.roadTurn * 0.035 : 0; bendBack: view.back }
         PrincipledMaterial {
             id: solidMat
             baseColor: pt.solidColor
@@ -152,9 +168,10 @@ View3D {
                   : key === "lamp" ? view.car.carHeadlights : key === "highlight" ? view.car.carHighlight
                   : ((info.colours || {})[key] || view.sceneryColours[key] || view.car.roadMarks)
         readonly property color baseLine: key === "stripe" ? view.car.carPaint : key === "highlight" ? view.car.carHighlight : view.car.roadMarks
-        rough: 0.8
+        rough: (info.rough || {})[key] !== undefined ? Number(info.rough[key]) : 0.8
+        metal: (info.metal || {})[key] !== undefined ? Number(info.metal[key]) : 0
         alpha: (info.alpha || {})[key] !== undefined ? Number(info.alpha[key]) : 1
-        glow: driveGlow >= 0 ? driveGlow : (key === "lamp" && view.car.headOn ? 1 : 0)
+        glow: driveGlow >= 0 ? driveGlow : (info.glow || {})[key] !== undefined ? Number(info.glow[key]) : (key === "lamp" && view.car.headOn ? 1 : 0)      // model.json "glow": always lit (neon)
         glowColor: key === "lamp" ? view.car.carHeadlights : baseSolid
     }
 
@@ -239,14 +256,14 @@ View3D {
         property real side: 0
         readonly property real len: Math.max(0.2, Number(st.info ? st.info.length : 2) || 2)
         Repeater3D {
-            model: st.info ? Math.ceil(22 / st.len) + 1 : 0
+            model: st.info ? Math.ceil(view.reach / st.len) + 1 : 0
             delegate: Component {
                 Scenery {
                     // each piece is laid at its distance down the road and every point bent with the road there, so
                     // neighbouring pieces share their ends exactly however sharp the bend (see CarMesh)
                     info: st.info; look: st.look
                     placed: true
-                    readonly property real at: -4 + index * st.len - ((view.scrollOf(st.info) % st.len) + st.len) % st.len
+                    readonly property real at: view.roadFrom + index * st.len - ((view.scrollOf(st.info) % st.len) + st.len) % st.len
                     z: view.straight ? at : 0                   // straight: move the piece; bending: place its points
                     originZ: view.straight ? 0 : at
                     originX: st.side * view.half
@@ -268,10 +285,10 @@ View3D {
         readonly property real gap: Math.max(1, pr.spacing)
         readonly property real out: Number(pr.info && pr.info.offset !== undefined ? pr.info.offset : 1)
         Repeater3D {
-            model: pr.info ? (pr.repeat ? Math.ceil(22 / pr.gap) + 1 : 1) : 0
+            model: pr.info ? (pr.repeat ? Math.ceil(view.reach / pr.gap) + 1 : 1) : 0
             delegate: Component {
                 Node {
-                    readonly property real pz: pr.repeat ? -4 + index * pr.gap - ((view.scrollOf(pr.info) % pr.gap) + pr.gap) % pr.gap : 0
+                    readonly property real pz: pr.repeat ? view.roadFrom + index * pr.gap - ((view.scrollOf(pr.info) % pr.gap) + pr.gap) % pr.gap : 0
                     position: Qt.vector3d(pr.side * (view.half + pr.out) + view.bendX(pz), 0, pz)
                     eulerRotation.y: view.bendA(pz)
                     Node {
@@ -343,11 +360,11 @@ View3D {
         readonly property color baseLine: cols[key] || view.car[lk[1]]
         solidColor: tieTint >= 0 ? Qt.tint(baseSolid, Qt.rgba(view.car.carHighlight.r, view.car.carHighlight.g, view.car.carHighlight.b, tieTint)) : baseSolid
         lineColor: tieTint >= 0 ? Qt.tint(baseLine, Qt.rgba(view.car.carHighlight.r, view.car.carHighlight.g, view.car.carHighlight.b, tieTint)) : baseLine
-        metal: lk[2]
-        rough: lk[3]
-        alpha: key === "glass" ? 0.35 : key === "headlights" ? 0.55 : 1
-        glow: tieGlow >= 0 ? tieGlow : lit ? (key === "headlights" ? 0.45 : 1) : key !== "brakes" ? 0 : group[5] === "f" ? view.car.frontGlow : view.car.rearGlow
-        glowColor: key === "brakes" ? view.car.carTaillights : view.car[lk[0]]
+        metal: (item.metal || {})[key] !== undefined ? Number(item.metal[key]) : lk[2]
+        rough: (item.rough || {})[key] !== undefined ? Number(item.rough[key]) : lk[3]       // wet skin, polished brass: model.json "rough" and "metal"
+        alpha: (item.alpha || {})[key] !== undefined ? Number(item.alpha[key]) : key === "glass" ? 0.35 : key === "headlights" ? 0.55 : 1
+        glow: tieGlow >= 0 ? tieGlow : (item.glow || {})[key] !== undefined && !lit ? Number(item.glow[key]) : lit ? (key === "headlights" ? 0.45 : 1) : key !== "brakes" ? 0 : group[5] === "f" ? view.car.frontGlow : view.car.rearGlow
+        glowColor: key === "brakes" ? view.car.carTaillights : cols[key] || (item.colours || {})[key] || view.car[lk[0]]      // in the part's own colour
     }
     component Group: Repeater3D {
         id: grp
@@ -357,8 +374,9 @@ View3D {
         property var cols: ({})                          // the model's own colours by material
         property real glow: -1                           // tied parts that glow: how brightly
         property real tint: -1                           // tied parts that change colour: how far
+        property var spine: []                           // a bending part
         model: grp.item ? grp.item.parts.filter(p => p.startsWith(name + "_")) : []
-        delegate: Component { ModelPart { item: grp.item; look: grp.look; cols: grp.cols; tieGlow: grp.glow; tieTint: grp.tint } }   // Qt 6.4 needs the explicit Component for an inline component type
+        delegate: Component { ModelPart { item: grp.item; look: grp.look; cols: grp.cols; tieGlow: grp.glow; tieTint: grp.tint; spine: grp.spine } }   // Qt 6.4 needs the explicit Component for an inline component type
     }
     component Wheel: Node {
         id: wheel
@@ -422,7 +440,7 @@ View3D {
                 property var memory: ({})
                 property var frame: []
                 function tick() {
-                    if (spec) frame = Behaviour.step(spec, memory, view.car.vSpeed(), function(n) { return view.car.tieValue(n) }, 0.033)
+                    if (spec) frame = Behaviour.step(spec, memory, view.car.vSpeed(), function(n, r) { return view.car.driveValue(n, r || null) }, 0.033)
                 }
                 onSpecChanged: { memory = ({}); frame = []; tick() }
                 Component.onCompleted: tick()
@@ -436,7 +454,7 @@ View3D {
                             position: f ? Qt.vector3d(f.p[0], f.p[1], f.p[2]) : Qt.vector3d(0, 0, 0)
                             rotation: f ? Qt.quaternion(f.q[0], f.q[1], f.q[2], f.q[3]) : Qt.quaternion(1, 0, 0, 0)
                             scale: f ? Qt.vector3d(f.scale, f.scale, f.scale) : Qt.vector3d(1, 1, 1)
-                            Group { name: modelData.group; item: cm.item; look: cm.look; cols: cm.cols; glow: f ? f.glow : -1 }
+                            Group { name: modelData.group; item: cm.item; look: cm.look; cols: cm.cols; glow: f ? f.glow : -1; spine: f && f.spine ? f.spine : [] }
                         }
                     }
                 }
@@ -592,7 +610,7 @@ View3D {
                 id: mp
                 readonly property var s: view.car.slotState(modelData)
                 visible: mp.s.on                        // S3u: the model can be switched off (props and effects stay)
-                place: mp.s.place
+                place: view.onRoad(mp.s.place, mp.s.wander, index)
                 CarModel { item: mp.s.item; look: mp.s.look; cols: mp.s.cols }
             }
         }
