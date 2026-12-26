@@ -51,7 +51,7 @@ private:
     void bendNow();
     void scheduleBuild();
     void build();
-    QString m_part;
+    QString m_part, m_key;
     int m_style = 0;
     qreal m_crease = 30;
     bool m_pending = false, m_bendReady = false;

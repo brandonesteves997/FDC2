@@ -1,4 +1,4 @@
-FDC2 Studio | MATERIALS | edition 1
+FDC2 Studio | MATERIALS | edition 2
 ===================================
 
 WHAT THIS FOLDER IS
@@ -8,6 +8,19 @@ the built-in ones wherever a material can be chosen. The light, rim, screws and 
 THE QUICK WAY
 - From the Studio: Card tab > Material, set one up, type a name under it and press Save.
 - From a picture: put a PNG or JPG in this folder. That is all; it is a material now.
+- From a texture site: put the zip in this folder just as you downloaded it. Do not extract it.
+
+TEXTURE ZIPS
+A texture zip holds several pictures of one surface: its colour, its bumps, how rough it is, what is metal and how
+high it stands. The Studio finds each one by its name and uses them all, so the light plays on it as it should.
+- Any mix works: JPG, PNG, EXR and TIFF pictures, and Blender (.blend), glTF and USD downloads that have their
+  pictures in the zip. A folder of the same pictures works too. A colour picture is the only one it must have.
+- Take the 1K size. A car screen cannot show more, and bigger ones only make the theme bigger.
+- Free sites whose textures you may use in anything (licence CC0): polyhaven.com, ambientcg.com, texturecan.com.
+  Other sites, such as textures.com, have rules of their own. Read them before you share or sell a theme.
+- In the Studio: Card tab > Material, click its picture. The line under the pictures says what was found in it.
+  Pattern size and Pattern depth change how big it is and how far it stands out.
+- The same zips can go on 3D models: File > Model editor > Colours and textures.
 
 A PICTURE FOR A MATERIAL
 1. Take or draw a square picture of the surface, seen straight on, evenly lit: 512 x 512 is plenty.

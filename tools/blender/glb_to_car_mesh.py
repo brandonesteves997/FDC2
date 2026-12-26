@@ -49,19 +49,107 @@ if kind not in ('model', 'ground', 'edging', 'prop', 'fx'):
     sys.exit('--kind must be model, ground, edging, prop or fx')
 name = arg('--model', os.path.splitext(os.path.basename(src))[0])
 
-b = open(src, 'rb').read()
-if b[:4] != b'glTF':
-    sys.exit('Not a .glb file: export as glTF Binary (.glb) from Blender')
-n = struct.unpack_from('<I', b, 12)[0]
-g = json.loads(b[20:20 + n]); blob = b[28 + n:]
+EDITOR = '--objects' in sys.argv                    # for the Studio's Model editor: every object kept apart (o<n>_...), textures and colours too
+def from_obj(path):
+    """An .obj with its .mtl, as the same thing a .glb gives: objects of [name, material, points, normals, triangles, picture places]"""
+    V = []; T = []; N = []; out = []; mats = {}; ob = mt = ''; cur = {}
+    here = os.path.dirname(path)
+    def num(l): return [float(x) for x in l.split()]
+    def flush():
+        for (o, m), fs in cur.items():
+            key = {}; vs = []; F = []; miss = False
+            for f in fs:
+                ids = []
+                for c in f:
+                    if c not in key: key[c] = len(vs); vs.append(c)
+                    ids.append(key[c])
+                for i in range(1, len(ids) - 1): F.append((ids[0], ids[i], ids[i + 1]))
+            P = np.array([V[c[0]] for c in vs], float); F = np.array(F, np.int64)
+            if not len(F): continue
+            U = np.array([T[c[1]][:2] if c[1] is not None and c[1] < len(T) else (0, 0) for c in vs], float)
+            if all(c[2] is not None and c[2] < len(N) for c in vs): Q = np.array([N[c[2]] for c in vs], float)
+            else:
+                P, U, F = P[F.ravel()], U[F.ravel()], np.arange(F.size).reshape(-1, 3)
+                q = np.cross(P[1::3] - P[::3], P[2::3] - P[::3]); Q = np.repeat(q, 3, 0)
+            Q = Q / np.maximum(np.linalg.norm(Q, axis=1, keepdims=True), 1e-9); out.append((o, m, P, Q, F, U if T else None))
+    for line in open(path, errors='replace'):
+        t = line.split(None, 1)
+        if len(t) < 2: continue
+        k, r = t[0], t[1].strip()
+        if k == 'v': V.append(num(r)[:3])
+        elif k == 'vt': T.append(num(r))
+        elif k == 'vn': N.append(num(r)[:3])
+        elif k in ('o', 'g'): ob = r
+        elif k == 'usemtl': mt = r
+        elif k == 'mtllib':
+            for f in (r, os.path.basename(r)):
+                f = os.path.join(here, f)
+                if os.path.exists(f):
+                    m = None
+                    for l in open(f, errors='replace'):
+                        w = l.split(None, 1)
+                        if len(w) < 2: continue
+                        if w[0] == 'newmtl': m = mats.setdefault(w[1].strip(), {})
+                        elif m is None: continue
+                        elif w[0] == 'Kd': m['colour'] = num(w[1])[:3]
+                        elif w[0] == 'd': m['alpha'] = float(w[1].split()[0])
+                        elif w[0].lower() == 'map_kd': m['map'] = os.path.join(here, os.path.basename(w[1].strip().replace('\\', '/').split('/')[-1]))
+                    break
+        elif k == 'f':
+            f = []
+            for c in r.split():
+                q = (c.split('/') + ['', ''])[:3]; f.append(tuple((int(x) - 1 if int(x) > 0 else int(x) + len(a)) if x else None for x, a in zip(q, (V, T, N))))
+            cur.setdefault((ob, mt), []).append(f)
+    flush()
+    return out, mats
+def from_stl(path):
+    b = open(path, 'rb').read(); n = struct.unpack_from('<I', b, 80)[0] if len(b) > 84 else 0
+    if len(b) == 84 + n * 50: P = np.frombuffer(b, np.dtype([('n', '<f4', 3), ('v', '<f4', (3, 3)), ('a', '<u2')]), n, 84)['v'].reshape(-1, 3).astype(float)
+    else: P = np.array([[float(x) for x in l.split()[1:4]] for l in b.decode('ascii', 'replace').splitlines() if l.strip().startswith('vertex')], float)
+    if not len(P): sys.exit('no triangles found in it')
+    P = P[:, [0, 2, 1]] * [1, 1, -1]                # these are usually drawn with z up
+    q = np.cross(P[1::3] - P[::3], P[2::3] - P[::3]); Q = np.repeat(q, 3, 0); Q /= np.maximum(np.linalg.norm(Q, axis=1, keepdims=True), 1e-9)
+    return [('', '', P, Q, np.arange(len(P)).reshape(-1, 3), None)], {}
+ready = None
+if EDITOR and src.lower().endswith('.zip'):          # as downloaded: the best file inside is used
+    import zipfile
+    box = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), 'unzipped')
+    try: z = zipfile.ZipFile(src)
+    except zipfile.BadZipFile: sys.exit('it is not a zip file, or the download did not finish')
+    for i in z.infolist():
+        if i.is_dir() or i.file_size > 600 * 1024 * 1024 or '..' in i.filename or i.filename.startswith(('/', '\\')): continue
+        z.extract(i, box)
+    found = [os.path.join(r, f) for r, _, fs in os.walk(box) for f in fs]
+    src = next((f for e in ('.glb', '.gltf', '.fbx', '.obj', '.blend', '.dae', '.stl') for f in sorted(found, key=os.path.getsize, reverse=True) if f.lower().endswith(e)), None)
+    if not src: sys.exit('no 3D model found inside the zip (it needs a GLB, GLTF, FBX, OBJ, STL or Blender file)')
+if EDITOR and src.lower().endswith(('.fbx', '.blend', '.dae')): print(src); sys.exit(3)
+buffers = []
+if EDITOR and src.lower().endswith('.obj'): ready = from_obj(src)
+elif EDITOR and src.lower().endswith('.stl'): ready = from_stl(src)
+elif EDITOR and src.lower().endswith('.gltf'):
+    import base64, urllib.parse
+    g = json.load(open(src, encoding='utf-8'))
+    for bf in g.get('buffers', []):
+        u = bf.get('uri', '')
+        buffers.append(base64.b64decode(u.split(',', 1)[1]) if u.startswith('data:') else open(os.path.join(os.path.dirname(src), urllib.parse.unquote(u)), 'rb').read())
+    blob = buffers[0] if buffers else b''
+else:
+    b = open(src, 'rb').read()
+    if b[:4] != b'glTF':
+        sys.exit('Not a .glb file: export as glTF Binary (.glb) from Blender')
+    n = struct.unpack_from('<I', b, 12)[0]
+    g = json.loads(b[20:20 + n]); blob = b[28 + n:]
+if not ready and any(x in g.get('extensionsRequired', []) for x in ('KHR_draco_mesh_compression', 'EXT_meshopt_compression')):
+    sys.exit('this file is squashed (compressed) in a way that cannot be read here: export it again with compression off')
 
 
 def acc(i):
     a = g['accessors'][i]; v = g['bufferViews'][a['bufferView']]
-    dt = np.dtype({5121: 'u1', 5123: '<u2', 5125: '<u4', 5126: '<f4'}[a['componentType']]); k = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4}[a['type']]
+    data = buffers[v.get('buffer', 0)] if buffers else blob
+    dt = np.dtype({5120: 'i1', 5122: '<i2', 5121: 'u1', 5123: '<u2', 5125: '<u4', 5126: '<f4'}[a['componentType']]); k = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']]
     off = v.get('byteOffset', 0) + a.get('byteOffset', 0); stride = v.get('byteStride', dt.itemsize * k)
     idx = off + np.arange(a['count'])[:, None] * stride + np.arange(dt.itemsize * k)
-    return np.frombuffer(blob, 'u1')[idx].view(dt).reshape(a['count'], k)
+    return np.frombuffer(data, 'u1')[idx].view(dt).reshape(a['count'], k)
 
 
 def local(nd):
@@ -75,6 +163,7 @@ def local(nd):
 def matname(pr):
     if 'material' not in pr: return 'trim'
     m = g['materials'][pr['material']].get('name', 'trim')
+    if EDITOR and not re.search('[a-z0-9]', re.sub(r'^MAT_', '', m, flags=re.I), re.I): m = 'material%d' % pr['material']
     m = re.sub(r'^MAT_', '', m, flags=re.I).lower()
     return re.sub(r'[^a-z0-9]', '', m) or 'trim'
 
@@ -137,10 +226,33 @@ def vec(text, what):
         sys.exit(what + ' needs three numbers, like 0,0.5,0')
 
 behaviour = read_behaviour()
+places = {}                                        # where each point sits on its picture, by the mesh's own array of points
+picked = {}                                        # the file's own look for a material: colour, rough, metal, alpha, pictures
 paint = {}                                         # painted colours, by the mesh's own array of points
 meshes = []
 moves = {}                                          # Move_yaw, Move_tilt, Move_pitch [_<percent>]: the whole model moves
 markers = {}                                        # Scroll_, Drive_, Anchor, Motion_, Sweep_from, Sweep_to: Empties, not drawn
+def picture(i):                                     # the bytes of a picture in the file, and its ending
+    im = g['images'][g['textures'][i].get('source', g['textures'][i].get('extensions', {}).get('EXT_texture_webp', {}).get('source', 0))]
+    if 'bufferView' in im:
+        v = g['bufferViews'][im['bufferView']]; d = buffers[v.get('buffer', 0)] if buffers else blob; o = v.get('byteOffset', 0); d = bytes(d[o:o + v['byteLength']])
+    elif im.get('uri', '').startswith('data:'):
+        import base64; d = base64.b64decode(im['uri'].split(',', 1)[1])
+    else:
+        import urllib.parse; f = os.path.join(os.path.dirname(src), urllib.parse.unquote(im.get('uri', '')))
+        if not os.path.exists(f): return None
+        d = open(f, 'rb').read()
+    return d, '.png' if d[:4] == b'\x89PNG' else '.webp' if d[8:12] == b'WEBP' else '.jpg'
+def srgb(c): return '#' + ''.join('%02X' % int(round(255 * min(1, max(0, 12.92 * x if x <= .0031308 else 1.055 * x ** (1 / 2.4) - .055)))) for x in c[:3])
+def remember(pr):
+    if 'material' not in pr: return
+    k = matname(pr)
+    if k in picked: return
+    m = g['materials'][pr['material']]; p = m.get('pbrMetallicRoughness', {}); q = picked[k] = {'colour': srgb(p.get('baseColorFactor', [1, 1, 1])), 'rough': p.get('roughnessFactor', 1.0), 'metal': p.get('metallicFactor', 1.0)}
+    if m.get('alphaMode') == 'BLEND' and len(p.get('baseColorFactor', [])) == 4 and p['baseColorFactor'][3] < .98: q['alpha'] = round(p['baseColorFactor'][3], 3)
+    if max(m.get('emissiveFactor', [0])) > .05 and 'emissiveTexture' not in m: q['glow'] = 1; q['colour'] = srgb(m['emissiveFactor'])
+    for w, t in (('', p.get('baseColorTexture')), ('__n', m.get('normalTexture')), ('__r', p.get('metallicRoughnessTexture'))):
+        if t and t.get('texCoord', 0) == 0: q['pic' + w] = t['index']
 def walk(i, P):
     nd = g['nodes'][i]; M = P @ local(nd)
     nm = nd.get('name', '')
@@ -170,6 +282,13 @@ def walk(i, P):
     if 'mesh' in nd:
         A = M[:3, :3]
         for pr in g['meshes'][nd['mesh']]['primitives']:
+            if EDITOR and pr.get('mode', 4) != 4: continue
+            if EDITOR and ('indices' not in pr or 'NORMAL' not in pr['attributes']):      # plain triangles, or no normals: worked out here
+                P0 = acc(pr['attributes']['POSITION']).astype(float); I0 = acc(pr['indices']).astype(np.int64).ravel() if 'indices' in pr else np.arange(len(P0) // 3 * 3)
+                P0 = P0[I0]; q = np.cross(P0[1::3] - P0[::3], P0[2::3] - P0[::3]); N0 = np.repeat(q, 3, 0) + 1e-12
+                V = P0 @ A.T + M[:3, 3]; N = N0 @ np.linalg.inv(A); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+                if 'TEXCOORD_0' in pr['attributes']: places[id(V)] = acc(pr['attributes']['TEXCOORD_0']).astype(float)[I0]
+                remember(pr); meshes.append((nd.get('name', ''), matname(pr), V, N, np.arange(len(V)).reshape(-1, 3))); continue
             if 'indices' not in pr or 'NORMAL' not in pr['attributes']:
                 continue
             V = acc(pr['attributes']['POSITION']) @ A.T + M[:3, 3]
@@ -182,14 +301,51 @@ def walk(i, P):
                 C = C.astype(float) / (np.iinfo(C.dtype).max if C.dtype.kind == 'u' else 1)
                 paint[id(V)] = np.clip(np.hstack([C, np.ones((len(C), 4))])[:, :4] if C.shape[1] < 4 else C, 0, 1)
             if id(V) in paint: N = np.hstack([N, paint[id(V)]])
+            if EDITOR:
+                remember(pr)
+                if 'TEXCOORD_0' in pr['attributes']:
+                    U = acc(pr['attributes']['TEXCOORD_0']); places[id(V)] = U.astype(float) / (np.iinfo(U.dtype).max if U.dtype.kind == 'u' else 1)
             meshes.append((nd.get('name', ''), matname(pr), V, N, F))
     for c in nd.get('children', []): walk(c, M)
-for r in g['scenes'][g.get('scene', 0)]['nodes']: walk(r, np.eye(4))
+if ready:
+    for nm, mt, V, N, F, U in ready[0]:
+        k = re.sub(r'[^a-z0-9]', '', re.sub(r'^MAT_', '', mt, flags=re.I).lower()) or 'trim'
+        if U is not None: places[id(V)] = np.stack([U[:, 0], 1 - U[:, 1]], 1)
+        meshes.append((nm, k, V, N, F)); m = ready[1].get(mt)
+        if m and k not in picked:
+            picked[k] = {'colour': '#' + ''.join('%02X' % int(255 * min(1, max(0, x))) for x in m.get('colour', [.8, .8, .8])), 'rough': .55, 'metal': 0}
+            if m.get('alpha', 1) < .98: picked[k]['alpha'] = m['alpha']
+            if m.get('map') and os.path.exists(m['map']): picked[k]['file'] = m['map']; picked[k]['colour'] = '#FFFFFF'
+else:
+    for r in g['scenes'][g.get('scene', 0)]['nodes'] if g.get('scenes') else range(len(g.get('nodes', []))): walk(r, np.eye(4))
 if not meshes:
     sys.exit('No meshes found in the file (were Normals ticked on export?)')
 
 info = {'name': name, 'kind': kind}
 groups = {}
+objects = []
+if EDITOR:                                          # the look the file came with, and its pictures
+    os.makedirs(dst, exist_ok=True)
+    KNOWN = ('body', 'paint', 'roof', 'wheels', 'rims', 'tyres', 'brakes', 'glass', 'interior', 'seats', 'trim', 'chrome', 'exhaust', 'mirror', 'headlights', 'taillights', 'indicators', 'indicatorsl', 'indicatorsr', 'reverselamps')
+    look = {k: {} for k in ('colours', 'rough', 'metal', 'alpha', 'glow', 'maps')}
+    for k, q in picked.items():
+        t = 'paint' if k == 'body' else k
+        if t not in KNOWN[1:] or 'pic' in q or 'file' in q: look['colours'][t] = q['colour']; look['rough'][t] = round(q['rough'], 3); look['metal'][t] = round(q['metal'], 3)
+        for a in ('alpha', 'glow'):
+            if a in q: look[a][t] = q[a]
+        e = None
+        if 'file' in q: e = os.path.splitext(q['file'])[1].lower(); d0 = open(q['file'], 'rb').read()
+        elif 'pic' in q:
+            z = picture(q['pic'])
+            if z: d0, e = z
+        if not e: continue
+        open(os.path.join(dst, 'tex_' + t + e), 'wb').write(d0); mp = {'file': 'tex_' + t + e}
+        if 'pic__n' in q or 'pic__r' in q:
+            for w in ('__n', '__r'):
+                z = picture(q['pic' + w]) if 'pic' + w in q else None
+                if z: open(os.path.join(dst, 'tex_' + t + w + z[1]), 'wb').write(z[0]); mp[w[2:]] = 'tex_' + t + w + z[1]
+        look['maps'][t] = mp
+    info['_look'] = look
 if kind == 'model':
     # wheels: all four tyres, or none (a model with no wheels)
     have = [c for c in ('FL', 'FR', 'RL', 'RR') if any(m[0] == 'Tyre_' + c for m in meshes)]
@@ -240,20 +396,25 @@ if kind == 'model':
         if nm.startswith('Logo_'): continue          # textured roundels: not used
         if nm.startswith('Part_'):
             part = parts.get(nm[5:].split('.')[0])
-            if not part: sys.exit('"' + nm + '" is not listed in ' + os.path.basename(bfile))
+            if not part and not EDITOR: sys.exit('"' + nm + '" is not listed in ' + os.path.basename(bfile))
             if mat == 'indicators': mat += 'l' if V[:, 0].mean() > 0 else 'r'
-            groups.setdefault(part['group'] + '_' + ('paint' if mat == 'body' else mat), []).append((V - np.array(part['pivot']), N, F)); continue
+            if part: groups.setdefault(part['group'] + '_' + ('paint' if mat == 'body' else mat), []).append((V - np.array(part['pivot']), N, F, places.get(id(V)))); continue
         if nm.lower().startswith('tie_'):
             t = tieOf[nm.split('.')[0]]
-            groups.setdefault(t['group'] + '_' + ('paint' if mat == 'body' else mat), []).append((V - np.array(t['at']), N, F)); continue
+            groups.setdefault(t['group'] + '_' + ('paint' if mat == 'body' else mat), []).append((V - np.array(t['at']), N, F, places.get(id(V)))); continue
         if centre and nm.startswith(('Rim_', 'Tyre_', 'Brake_')) and nm[-2:] in centre:
-            grp = 'wheel' + nm[-2:].lower(); V = V - centre[nm[-2:]]
+            grp = 'wheel' + nm[-2:].lower(); W = V; V = V - centre[nm[-2:]]
+            if id(W) in places: places[id(V)] = places[id(W)]
         elif nm.startswith(('Roof_Fabric', 'Door_Glass')): grp = 'roof'
+        elif EDITOR:
+            key = nm.split('.')[0] if re.search(r'\.\d+$', nm) and False else nm
+            if key not in objects: objects.append(key)
+            grp = 'o%d' % objects.index(key)
         else: grp = 'body'
         if mat == 'indicators':                    # each side blinks on its own; +x is the left
             mat = 'chrome' if nm.startswith('Badge') else mat + ('l' if V[:, 0].mean() > 0 else 'r')
         if mat == 'body': mat = 'paint'
-        groups.setdefault(grp + '_' + mat, []).append((V, N, F))
+        groups.setdefault(grp + '_' + mat, []).append((V, N, F, places.get(id(V))))
     if centre:
         info['wheels'] = {c.lower(): [round(float(x), 3) for x in centre[c]] for c in centre}
 else:
@@ -334,17 +495,23 @@ else:
     for nm, mat, V, N, F in meshes:
         if nm.lower().startswith('tie_'):
             t = tieOf[nm.split('.')[0]]
-            groups.setdefault(t['group'] + '_' + ('paint' if mat == 'body' else mat), []).append((V + shift - np.array(t['at']), N, F))
+            groups.setdefault(t['group'] + '_' + ('paint' if mat == 'body' else mat), []).append((V + shift - np.array(t['at']), N, F, places.get(id(V))))
         else:
-            groups.setdefault('part_' + mat, []).append((V + shift, N, F))
+            groups.setdefault('part_' + mat, []).append((V + shift, N, F, places.get(id(V))))
 
 if kind == 'model' and ('scroll' in markers or 'drive' in markers):
     sys.exit('Scroll_ and Drive_ are for ground, edging, prop and fx. On a model, name each part Tie_<value>_<action>')
 
+if EDITOR:
+    if objects: info['objects'] = objects
+    look = info.pop('_look')
+    for k, v in look.items():
+        v = {**v, **(info.get(k) or {})}
+        if v: info[k] = v
 # what is the same for every kind: the ranges, fixed colours and opacities, and the default place
 if behaviour.get('ranges'): info['ranges'] = behaviour['ranges']
 for k in ('colours', 'alpha', 'rough', 'metal', 'glow'):
-    if isinstance(behaviour.get(k), dict): info[k] = behaviour[k]
+    if isinstance(behaviour.get(k), dict): info[k] = {**(info.get(k) or {}), **behaviour[k]}
 pl = {'pos': [0, 0, 0], 'rot': [0, 0, 0], 'scale': 1}
 if 'anchor' in markers:
     pl['pos'] = markers['anchor']['pos']; pl['scale'] = markers['anchor']['scale']
@@ -361,12 +528,14 @@ print('default place:', pl)
 
 os.makedirs(dst, exist_ok=True)
 for key, parts in sorted(groups.items()):
-    base = 0; vs = []; fs = []
-    for V, N, F in parts:
+    base = 0; vs = []; fs = []; us = []; mapped = EDITOR and any(U is not None for _, _, _, U in parts)
+    for V, N, F, U in parts:
         if N.shape[1] == 3: N = np.hstack([N, np.ones((len(N), 4))])
         vs.append(np.hstack([V, N])); fs.append(F + base); base += len(V)
+        if mapped: us.append(np.stack([U[:, 0], 1 - U[:, 1]], 1) if U is not None else np.zeros((len(V), 2)))
     V = np.vstack(vs); F = np.vstack(fs).astype('<u4')
     open(os.path.join(dst, key + '.bin'), 'wb').write(struct.pack('<II', len(V), F.size) + V[:, :6].astype('<f4').tobytes() + F.tobytes()
-         + (np.round(V[:, 6:] * 255).astype('u1').tobytes() if any(N.shape[1] > 3 for _, N, _ in parts) else b''))
+         + (np.round(V[:, 6:] * 255).astype('u1').tobytes() if any(N.shape[1] > 3 for _, N, _, _ in parts) else b'')
+         + (np.vstack(us).astype('<f4').tobytes() if mapped else b''))
     print(key, len(F))
 json.dump(info, open(os.path.join(dst, 'model.json'), 'w'), indent=2)

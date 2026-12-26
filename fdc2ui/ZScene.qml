@@ -91,6 +91,14 @@ View3D {
         return sc && sc.value ? car.scrollDist(sc.value, (sc.from !== undefined || sc.to !== undefined) ? sc : null) : car.dist
     }
 
+    function shift(from, to, k) { var c = to ? Qt.lighter(to, 1) : view.car.carHighlight; return Qt.tint(from, Qt.rgba(c.r, c.g, c.b, k)) }      // a colour part of the way to another (the theme's highlight when none is given)
+    // the same for a part whose actions were set in the Model editor ("does")
+    function evalTie(tie, info) {
+        if (!tie.does) return evalDrivers(driversOf(tie), info, tie.name || "")
+        var w = Behaviour.evalDoes(tie.does, function (n, r) { return car.driveValue(n, r) }, function (n, r) { return car.fullSeconds(n, r) })
+        return { scale: Qt.vector3d(w.size[0], w.size[1], w.size[2]), rot: Qt.vector3d(w.rot[0], w.rot[1], w.rot[2]), move: Qt.vector3d(w.move[0], w.move[1], w.move[2]), glow: w.glow, tint: w.tint, tintTo: w.tintCol, visible: w.visible }
+    }
+
     // the model's parts: material -> [solid colour, line colour, metalness, roughness]
     readonly property var modelLooks: ({
         paint: ["solidPaint", "carLines", 0.35, 0.3], roof: ["solidRoof", "carRoof", 0, 0.85],
@@ -130,6 +138,17 @@ View3D {
         property real originZ: 0
         property bool mirrorX: false
         property var spine: []                    // a bending part: where its middle line goes now (ZcBehaviour.js)
+        property string picture: ""               // its texture ("maps" in model.json): <name>.jpg, and with bumps <name>__n.jpg and <name>__r.jpg
+        property bool bumps: false
+        function pic(k) { return pt.picture === "" ? "" : "file:///" + pt.picture.replace(/^\//, "").replace(/\.(\w+)$/, k + ".$1") }
+        Loader3D {                                // only a part that has a texture makes room for one
+            id: maps; active: pt.picture !== ""
+            sourceComponent: Component { Node {
+                readonly property Texture col: Texture { source: pt.pic(""); tilingModeHorizontal: Texture.Repeat; tilingModeVertical: Texture.Repeat; generateMipmaps: true; mipFilter: Texture.Linear }
+                readonly property Texture nor: Texture { source: pt.bumps ? pt.pic("__n") : ""; tilingModeHorizontal: Texture.Repeat; tilingModeVertical: Texture.Repeat; generateMipmaps: true; mipFilter: Texture.Linear }
+                readonly property Texture rgh: Texture { source: pt.bumps ? pt.pic("__r") : ""; tilingModeHorizontal: Texture.Repeat; tilingModeVertical: Texture.Repeat; generateMipmaps: true; mipFilter: Texture.Linear }
+            } }
+        }
         geometry: CarMesh { part: pt.file; style: pt.look; crease: 30; spine: pt.spine
                             placed: pt.placed; originX: pt.originX; originZ: pt.originZ; mirrorX: pt.mirrorX
                             bend: pt.placed && !view.straight ? -view.roadTurn * 0.035 : 0; bendBack: view.back }
@@ -139,6 +158,12 @@ View3D {
             metalness: pt.metal
             roughness: pt.rough
             cullMode: Material.NoCulling
+            baseColorMap: maps.item ? maps.item.col : null
+            normalMap: maps.item && pt.bumps ? maps.item.nor : null
+            roughnessMap: maps.item && pt.bumps ? maps.item.rgh : null
+            roughnessChannel: Material.G
+            metalnessMap: maps.item && pt.bumps ? maps.item.rgh : null
+            metalnessChannel: Material.B
             opacity: pt.alpha
             alphaMode: pt.alpha < 1 ? PrincipledMaterial.Blend : PrincipledMaterial.Default
             emissiveFactor: Qt.vector3d(pt.glowColor.r * pt.glow, pt.glowColor.g * pt.glow, pt.glowColor.b * pt.glow)
@@ -152,6 +177,9 @@ View3D {
         materials: [pt.look === 0 ? solidMat : lineMat]
     }
 
+    // a material's texture: model.json "maps": { "<material>": { "file": "tex_paint.jpg", "bumps": true } }
+    function mapOf(info, key) { var m = info && info.maps ? info.maps[key] : null; return m && m.file ? m : null }
+
     // one part of a scenery item, coloured by its material: MAT_Lines the road lines, MAT_Stripe the edging stripe,
     // MAT_Highlight the theme's highlight colour, MAT_Lamp the headlights; any other name has its own colour (model.json
     // "colours"). model.json "alpha" gives a material an opacity, e.g. { "highlight": 0.35 }.
@@ -161,9 +189,12 @@ View3D {
         property real driveGlow: -1                   // a tie or drive that glows: how brightly (0 .. 1), else -1
         property real driveTint: -1                   // a tie or drive that changes colour: how far to the highlight colour (0 .. 1), else -1
         readonly property string key: view.tail(modelData)
+        readonly property var mp: view.mapOf(info, key)
+        picture: mp ? info.dir + "/" + mp.file : ""; bumps: mp !== null && mp.bumps === true
+        property string tintTo: ""
         file: info.dir + "/" + modelData
-        solidColor: driveTint >= 0 ? Qt.tint(baseSolid, Qt.rgba(view.car.carHighlight.r, view.car.carHighlight.g, view.car.carHighlight.b, driveTint)) : baseSolid
-        lineColor: driveTint >= 0 ? Qt.tint(baseLine, Qt.rgba(view.car.carHighlight.r, view.car.carHighlight.g, view.car.carHighlight.b, driveTint)) : baseLine
+        solidColor: driveTint >= 0 ? view.shift(baseSolid, tintTo, driveTint) : baseSolid
+        lineColor: driveTint >= 0 ? view.shift(baseLine, tintTo, driveTint) : baseLine
         readonly property color baseSolid: key === "lines" ? view.car.roadMarks : key === "stripe" ? view.car.carPaint
                   : key === "lamp" ? view.car.carHeadlights : key === "highlight" ? view.car.carHighlight
                   : ((info.colours || {})[key] || view.sceneryColours[key] || view.car.roadMarks)
@@ -184,9 +215,10 @@ View3D {
         id: tx
         property var tie
         property var info
-        readonly property var st: view.evalDrivers(view.driversOf(tx.tie), tx.info, tx.tie.name || "")
+        readonly property var st: view.evalTie(tx.tie, tx.info)
         readonly property real glow: tx.st.glow
         readonly property real tint: tx.st.tint
+        readonly property string tintTo: tx.st.tintTo || ""
         position: Qt.vector3d(tie.at[0] + tx.st.move.x, tie.at[1] + tx.st.move.y, tie.at[2] + tx.st.move.z)
         visible: tx.st.visible
         scale: tx.st.scale
@@ -238,7 +270,7 @@ View3D {
                         info: sc.info
                         Repeater3D {
                             model: sc.info.parts.filter(p => p.startsWith(stx.tie.group + "_"))
-                            delegate: Component { SPart { info: sc.info; look: sc.look; driveGlow: stx.glow >= 0 ? stx.glow : sc.dglow; driveTint: stx.tint >= 0 ? stx.tint : sc.dtint } }
+                            delegate: Component { SPart { info: sc.info; look: sc.look; driveGlow: stx.glow >= 0 ? stx.glow : sc.dglow; driveTint: stx.tint >= 0 ? stx.tint : sc.dtint; tintTo: stx.tintTo } }
                         }
                     }
                 }
@@ -355,11 +387,14 @@ View3D {
         property real tieGlow: -1                 // a Tie_<value>_glow part: how brightly it glows (0 .. 1)
         property real tieTint: -1                 // a Tie_<value>_colour part: how far it shifts to the highlight colour (0 .. 1)
         file: item.dir + "/" + modelData
+        readonly property var mp: view.mapOf(item, key)
+        picture: mp ? item.dir + "/" + mp.file : ""; bumps: mp !== null && mp.bumps === true
+        property string tintTo: ""
         property var cols: ({})                   // this model's own colours (Studio: Colours under the model), by material
         readonly property color baseSolid: cols[key] || (item.colours || {})[key] || view.car[lk[0]]
         readonly property color baseLine: cols[key] || view.car[lk[1]]
-        solidColor: tieTint >= 0 ? Qt.tint(baseSolid, Qt.rgba(view.car.carHighlight.r, view.car.carHighlight.g, view.car.carHighlight.b, tieTint)) : baseSolid
-        lineColor: tieTint >= 0 ? Qt.tint(baseLine, Qt.rgba(view.car.carHighlight.r, view.car.carHighlight.g, view.car.carHighlight.b, tieTint)) : baseLine
+        solidColor: tieTint >= 0 ? view.shift(baseSolid, tintTo, tieTint) : baseSolid
+        lineColor: tieTint >= 0 ? view.shift(baseLine, tintTo, tieTint) : baseLine
         metal: (item.metal || {})[key] !== undefined ? Number(item.metal[key]) : lk[2]
         rough: (item.rough || {})[key] !== undefined ? Number(item.rough[key]) : lk[3]       // wet skin, polished brass: model.json "rough" and "metal"
         alpha: (item.alpha || {})[key] !== undefined ? Number(item.alpha[key]) : key === "glass" ? 0.35 : key === "headlights" ? 0.55 : 1
@@ -375,8 +410,9 @@ View3D {
         property real glow: -1                           // tied parts that glow: how brightly
         property real tint: -1                           // tied parts that change colour: how far
         property var spine: []                           // a bending part
+        property string tintTo: ""
         model: grp.item ? grp.item.parts.filter(p => p.startsWith(name + "_")) : []
-        delegate: Component { ModelPart { item: grp.item; look: grp.look; cols: grp.cols; tieGlow: grp.glow; tieTint: grp.tint; spine: grp.spine } }   // Qt 6.4 needs the explicit Component for an inline component type
+        delegate: Component { ModelPart { item: grp.item; look: grp.look; cols: grp.cols; tieGlow: grp.glow; tieTint: grp.tint; tintTo: grp.tintTo; spine: grp.spine } }   // Qt 6.4 needs the explicit Component for an inline component type
     }
     component Wheel: Node {
         id: wheel
@@ -399,6 +435,7 @@ View3D {
         property var item
         property int look: 0
         property var cols: ({})                  // this copy's own colours by material
+        property var whole: null
         visible: cm.item !== null && cm.item !== undefined
         z: 1.35
         eulerRotation.y: -view.car.slide * 180 / Math.PI
@@ -414,6 +451,15 @@ View3D {
                                        25 * (mv.tilt || 0) * view.car.leanK)
            Node {
             y: -0.5
+           Node {                           // the whole model's own actions (the Model editor: "whole" in its behaviour), about a point of its own
+            readonly property var w: cm.whole
+            readonly property var at: cm.item && cm.item.behaviour && cm.item.behaviour.whole ? cm.item.behaviour.whole.pivot || [0, 0, 0] : [0, 0, 0]
+            position: w ? Qt.vector3d(at[0] + w.move[0], at[1] + w.move[1], at[2] + w.move[2]) : Qt.vector3d(at[0], at[1], at[2])
+            eulerRotation: w ? Qt.vector3d(w.rot[0], w.rot[1], w.rot[2]) : Qt.vector3d(0, 0, 0)
+            scale: w ? Qt.vector3d(w.size[0], w.size[1], w.size[2]) : Qt.vector3d(1, 1, 1)
+            visible: w ? w.visible : true
+           Node {
+            position: Qt.vector3d(-parent.at[0], -parent.at[1], -parent.at[2])
             Group { name: "body"; item: cm.item; look: cm.look; cols: cm.cols }
             Node {                          // soft top folds down and back
                 visible: view.car.fold < 0.98
@@ -430,7 +476,7 @@ View3D {
                         required property var modelData
                         tie: modelData
                         info: cm.item
-                        Group { name: mtx.tie.group; item: cm.item; look: cm.look; cols: cm.cols; glow: mtx.glow; tint: mtx.tint }
+                        Group { name: mtx.tie.group; item: cm.item; look: cm.look; cols: cm.cols; glow: mtx.glow; tint: mtx.tint; tintTo: mtx.tintTo }
                     }
                 }
             }
@@ -440,9 +486,11 @@ View3D {
                 property var memory: ({})
                 property var frame: []
                 function tick() {
-                    if (spec) frame = Behaviour.step(spec, memory, view.car.vSpeed(), function(n, r) { return view.car.driveValue(n, r || null) }, 0.033)
+                    if (spec) frame = Behaviour.step(spec, memory, view.car.vSpeed(), function(n, r) { return view.car.driveValue(n, r || null) }, 0.033,
+                                                          function(n, r) { return view.car.fullSeconds(n, r || null) })
+                    cm.whole = memory.whole || null
                 }
-                onSpecChanged: { memory = ({}); frame = []; tick() }
+                onSpecChanged: { memory = ({}); frame = []; cm.whole = null; tick() }
                 Component.onCompleted: tick()
                 Timer { interval: 33; repeat: true; running: rig.spec !== null && view.car.visible && !view.car.still; onTriggered: rig.tick() }
                 Repeater3D {
@@ -453,8 +501,8 @@ View3D {
                             visible: f ? f.visible : false
                             position: f ? Qt.vector3d(f.p[0], f.p[1], f.p[2]) : Qt.vector3d(0, 0, 0)
                             rotation: f ? Qt.quaternion(f.q[0], f.q[1], f.q[2], f.q[3]) : Qt.quaternion(1, 0, 0, 0)
-                            scale: f ? Qt.vector3d(f.scale, f.scale, f.scale) : Qt.vector3d(1, 1, 1)
-                            Group { name: modelData.group; item: cm.item; look: cm.look; cols: cm.cols; glow: f ? f.glow : -1; spine: f && f.spine ? f.spine : [] }
+                            scale: f ? Qt.vector3d(f.size[0], f.size[1], f.size[2]) : Qt.vector3d(1, 1, 1)
+                            Group { tint: f ? f.tint : -1; tintTo: f ? f.tintCol : ""; name: modelData.group; item: cm.item; look: cm.look; cols: cm.cols; glow: f ? f.glow : -1; spine: f && f.spine ? f.spine : [] }
                         }
                     }
                 }
@@ -466,6 +514,8 @@ View3D {
                 Wheel { corner: "rl"; item: cm.item; look: cm.look; cols: cm.cols }
                 Wheel { corner: "rr"; item: cm.item; look: cm.look; cols: cm.cols }
             }
+           }
+           }
            }
           }
         }

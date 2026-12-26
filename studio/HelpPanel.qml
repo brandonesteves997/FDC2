@@ -2,6 +2,7 @@ import QtQuick
 import "UiStyle.js" as S
 import "HelpText.js" as H
 import "HelpDemos.js" as D
+import "HelpSettings.js" as HS
 
 // Help tab (S2): every tool in groups. Click one to read what it is for, how to use it and what it shows.
 Rectangle {
@@ -15,7 +16,7 @@ Rectangle {
     // group's heading showed up again further down)
     property string query: ""                   // the search box: only the tools whose name or words match, every group open
     readonly property bool searching: query.trim() !== ""
-    function found(it) { var q = query.trim().toLowerCase().split(/\s+/), t = (it.n + " " + (it.tip || "") + " " + (it.what || "")).toLowerCase(); return q.every(function (w) { return t.indexOf(w) >= 0 }) }
+    function found(it) { var q = query.trim().toLowerCase().split(/\s+/), t = (it.n + " " + (it.tip || "") + " " + (it.what || "") + " " + HS.of(it.id).join(" ")).toLowerCase(); return q.every(function (w) { return t.indexOf(w) >= 0 }) }
     readonly property var items: {
         var order = {}, a = H.items.filter(function (it) { return !hp.searching || hp.found(it) }).map(function (it, i) { return { it: it, i: i } })
         for (var g = 0; g < H.groups.length; ++g) order[H.groups[g].k] = g
@@ -28,7 +29,11 @@ Rectangle {
         find.text = ""; query = ""
         var h = H.byId(id)
         if (h && !groupOpen(h.g)) toggleGroup(h.g)
-        openId = id; for (var i = 0; i < list.count; ++i) if (hp.items[i].id === id) list.positionViewAtIndex(i, ListView.Beginning) }
+        openId = id; goTo.tries = 3; goTo.restart() }
+    // the rows open first, then it goes there (twice: the ones above only get their height once they have been in view)
+    Timer { id: goTo; property int tries: 0; interval: 30
+            onTriggered: { var i = hp.items.findIndex(function (x) { return x.id === hp.openId }); list.forceLayout(); if (i >= 0) list.positionViewAtIndex(i, ListView.Beginning)
+                           if (--tries > 0) restart() } }
 
     Text { id: head; x: 12; y: 12; text: "Help"; color: S.dim; font.pixelSize: S.fsHead; font.bold: true }
     Text { x: 12; y: 30; width: parent.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
@@ -67,9 +72,11 @@ Rectangle {
                 MouseArea { id: em; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: hp.openId = entry.open ? "" : entry.modelData.id }
                 UiKey { name: entry.modelData.n; on: entry.open ? "yes" : "no"; onPress: hp.openId = entry.open ? "" : entry.modelData.id }
             }
-            Rectangle {
-                visible: entry.open && hp.groupOpen(entry.modelData.g)
-                x: 20; width: parent.width - 32; height: body.height + 16; radius: S.radius; color: S.panel2
+            Loader {                                // the words and pictures of an entry are only made while it is open
+                x: 20; width: parent.width - 32; visible: active
+                active: entry.open && hp.groupOpen(entry.modelData.g)
+                sourceComponent: Component { Rectangle {
+                    height: body.height + 16; radius: S.radius; color: S.panel2
                 Column {
                     id: body
                     x: 16; y: 4; width: parent.width - 28; spacing: S.sp2
@@ -92,16 +99,25 @@ Rectangle {
                             Text { width: parent.width; wrapMode: Text.WordWrap; text: parent.modelData.v; color: S.text; font.pixelSize: S.fs; lineHeight: 1.15 }
                         }
                     }
+                    // every setting it covers, by the name on the screen (HelpSettings.js is made from the Studio's own pages)
+                    Column {
+                        readonly property var names: HS.of(entry.modelData.id)
+                        visible: names.length > 1
+                        width: parent.width; spacing: 2
+                        Text { text: "Its settings"; color: S.accent; font.pixelSize: S.fsSmall; font.bold: true }
+                        Text { width: parent.width; wrapMode: Text.WordWrap; text: parent.names.join(", "); color: S.text; font.pixelSize: S.fs; lineHeight: 1.15 }
+                    }
                     // where it is: the Studio in miniature with the tool lit, and a button that lights the real one
                     Column {
-                        visible: entry.open && D.whereFor(entry.modelData.id) !== ""
+                        visible: entry.open && D.whereFor(entry.modelData.id, entry.modelData.g) !== ""
                         width: parent.width; spacing: S.sp1
                         Text { text: "Where it is"; color: S.accent; font.pixelSize: S.fsSmall; font.bold: true }
-                        StudioMap { width: parent.width; height: width * 150 / 300; area: entry.open ? D.whereFor(entry.modelData.id) : "" }
+                        StudioMap { width: parent.width; height: width * 150 / 300; area: entry.open ? D.whereFor(entry.modelData.id, entry.modelData.g) : "" }
                         UiButton { label: "Show me"; tip: H.tip("showme")
-                                   onClicked: hp.showMe(D.whereFor(entry.modelData.id)) }
+                                   onClicked: hp.showMe(D.whereFor(entry.modelData.id, entry.modelData.g)) }
                     }
                 }
+            } }
             }
         }
     }

@@ -18,16 +18,16 @@ Canvas {
     property real lastPad: 1                     // where the card was drawn (the light sweep follows it)
     // S3g: a light sweeping across the card now and then, kept inside its shape (its own small canvas, so the
     // card itself is not redrawn while it moves)
+    readonly property string shimMode: sc.layers && sc.layers.shim ? sc.layers.shim : ""
+    Loader { anchors.fill: parent; active: sc.shimMode !== "" && !sc.mask && !sc.alphaMask; sourceComponent: shimC }      // only a card that has it makes the canvas for it
+    Component { id: shimC
     Canvas {
         id: shimCv
-        anchors.fill: parent
-        readonly property string mode: sc.layers && sc.layers.shim ? sc.layers.shim : ""
-        visible: mode !== "" && sc.visible && !sc.mask && !sc.alphaMask
+        readonly property string mode: sc.shimMode
         property real t: -1
         onTChanged: requestPaint()
-        onVisibleChanged: if (!visible) { t = -1; requestPaint() }
         SequentialAnimation on t {
-            running: shimCv.visible
+            running: sc.visible
             loops: Animation.Infinite
             NumberAnimation { from: 0; to: 1; duration: 1500; easing.type: Easing.InOutSine }
             PropertyAction { value: -1 }
@@ -46,6 +46,7 @@ Canvas {
             c.fillStyle = g; c.fillRect(p, p, w, h)
             c.restore()
         }
+    }
     }
     function glowFor(c, pad, w, h, dirs) {
         var L = layers || ({})
@@ -133,18 +134,18 @@ Canvas {
     // (0 = top to bottom, 90 = left to right). It replaces the card's fill colour.
     property var grad: null
     readonly property bool hasGrad: grad !== null && grad !== undefined && grad.stops !== undefined && grad.stops.length >= 2
-    readonly property string gradKey: JSON.stringify(grad)   // S3g: repaint only when the gradient itself changes
+    readonly property string gradKey: grad ? JSON.stringify(grad) : ""   // S3g: repaint only when the gradient itself changes
     // S3g: a picture filling the card's shape (Card tab > Card picture): { pic: name, s, x, y, r, a }
     property var pic: null
     readonly property string picSrc: pic && pic.url ? pic.url : pic && pic.pic ? (Theme.pictures[pic.pic] || "") : ""
-    readonly property string picKey: JSON.stringify(pic) + "|" + picSrc + "|" + picProbe.status
+    readonly property string picKey: pic ? JSON.stringify(pic) + "|" + picSrc + "|" + (probe.item ? probe.item.status : 0) : ""
     onPicKeyChanged: { if (picSrc !== "" && !isImageLoaded(picSrc)) loadImage(picSrc); requestPaint() }
     onImageLoaded: requestPaint()
-    Image { id: picProbe; visible: false; source: parent.picSrc; asynchronous: false }
+    Loader { id: probe; active: sc.picSrc !== ""; visible: false; sourceComponent: Component { Image { source: sc.picSrc; asynchronous: false } } }
     function picNum(k, d) { var n = Number(pic ? pic[k] : undefined); return pic && pic[k] !== undefined && pic[k] !== "" && isFinite(n) ? n : d }
     function paintPic(c, x, y, w, h) {
         if (picSrc === "" || !isImageLoaded(picSrc) || isImageError(picSrc)) return
-        var pw = Math.max(1, picProbe.implicitWidth), ph = Math.max(1, picProbe.implicitHeight)
+        var pw = Math.max(1, probe.item ? probe.item.implicitWidth : 1), ph = Math.max(1, probe.item ? probe.item.implicitHeight : 1)
         var k = Math.max(w / pw, h / ph) * picNum("s", 1)                 // covers the card at 100 %, keeping its shape
         c.save(); trace(c, x, y, w, h); c.clip()
         c.globalAlpha = picNum("a", 1)

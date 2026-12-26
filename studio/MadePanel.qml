@@ -51,7 +51,7 @@ UiSection {
         onReleased: (x) => { mp.insp.tryProps = null; var v = at(x); mp.insp.setMo(mp.piece, one(Math.abs(v - d) < 0.0001 ? "" : v)) }
     }
     MoSlider { visible: mp.part === "mat" && mp.def !== null && Mat.sized.indexOf(mp.mo.mat) >= 0; label: "Pattern size"; key: "mat_g"; lo: 0.4; hi: 4; d: 1 }
-    MoSlider { visible: mp.part === "mat" && mp.def !== null && Mat.deep.indexOf(mp.mo.mat) >= 0; label: "Pattern depth"; key: "mat_b"; lo: 0; hi: 2; d: 1 }
+    MoSlider { visible: mp.part === "mat" && mp.def !== null && (Mat.deep.indexOf(mp.mo.mat) >= 0 || (mp.mo.mat === "own" && Theme.pictures[(mp.mo.mat_pic || "") + "__n"] !== undefined)); label: "Pattern depth"; key: "mat_b"; lo: 0; hi: 2; d: 1 }
     MoSlider { visible: mp.part === "mat" && mp.def !== null; label: "Shine"; key: "mat_s"; lo: 0; hi: 2; d: 1 }
     MoSlider { visible: mp.part === "mat" && mp.def !== null; label: "Rounded edge"; key: "mat_edge"; lo: 0; hi: 0.2; d: 0.02; dec: 3 }
     MoSlider { visible: mp.part === "mat" && mp.made && !mp.hollow; label: "Shadow behind"; key: "drop"; lo: 0; hi: 1.2; d: ["needle", "ball", "hands"].indexOf(mp.piece) >= 0 ? 0.7 : 0 }

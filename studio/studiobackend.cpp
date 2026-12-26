@@ -1,6 +1,7 @@
 #include <QGuiApplication>
 #include <QCoreApplication>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QTemporaryDir>
@@ -22,6 +23,7 @@
 #include <QImageReader>
 #include <QMap>
 #include <QImage>
+#include <QCursor>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QColor>
@@ -425,6 +427,19 @@ void StudioBackend::rescanAssets()
     }
     scanWidgets();
     emit filesChanged();
+    readTextures();
+}
+
+// The Python that converts a Blender .glb. The Windows installer ships its own (the "python" folder next to the app,
+// with numpy), so nothing else has to be installed; otherwise python3 (Linux) or python (Windows) on the PATH.
+static QString converterPython()
+{
+#ifdef Q_OS_WIN
+    const QString bundled = QCoreApplication::applicationDirPath() + QStringLiteral("/python/python.exe");
+    return QFileInfo::exists(bundled) ? bundled : QStringLiteral("python");
+#else
+    return QStringLiteral("python3");
+#endif
 }
 
 // ---- materials, scenes, lettering and icon sets people make (each folder's README has the rules)
@@ -453,6 +468,18 @@ QVariantList StudioBackend::scanMade(const QString &kind) const
         for (const QFileInfo &fi : dir.entryInfoList(QDir::Files, QDir::Name | QDir::IgnoreCase))        // a picture on its own is a material too
             if (kPicExts.contains(fi.suffix().toLower()) && !taken.contains(fi.fileName()))
                 l << QVariantMap{ { "name", fi.completeBaseName() }, { "file", fi.absoluteFilePath() }, { "pic", fi.absoluteFilePath() }, { "url", fileUrl(fi.absoluteFilePath()) }, { "data", QVariantMap() } };
+        // a texture as it was downloaded: the zip itself, or a folder of its pictures. Made ready once, in the background (readTextures)
+        QFileInfoList sets = dir.entryInfoList({ "*.zip" }, QDir::Files, QDir::Name | QDir::IgnoreCase);
+        sets += dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::IgnoreCase);
+        for (const QFileInfo &fi : sets) {
+            const QString ready = textureDir(fi), pic = ready + "/" + textureSlug(fi) + ".jpg";
+            QVariantMap m{ { "name", textureName(fi) }, { "file", fi.absoluteFilePath() }, { "set", true }, { "data", QVariantMap{ { "shine", 1.6 }, { "pattern_size", 1.6 } } } };
+            QFile why(ready + "/problem.txt");
+            if (QFileInfo::exists(pic)) { m["pic"] = pic; m["url"] = fileUrl(pic); m["maps"] = json(ready + "/maps.json").toVariantMap(); }
+            else if (why.open(QIODevice::ReadOnly)) m["problem"] = QString::fromUtf8(why.readAll());
+            else { m["problem"] = QStringLiteral("getting it ready\u2026"); m["busy"] = true; }
+            l << m;
+        }
     } else if (kind == QLatin1String("scenes")) {
         for (const QFileInfo &fi : dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::IgnoreCase)) {
             const QJsonObject o = json(fi.absoluteFilePath() + "/scene.json");
@@ -493,6 +520,121 @@ QVariantList StudioBackend::scanMade(const QString &kind) const
 }
 
 // Puts one of them into the open theme (its files are copied in, so the theme works anywhere) and says what to set:
+// ---- texture zips: Poly Haven and the like, used as they were downloaded. tools/textures/texture_set.py takes the pictures out;
+// here they become three small ones a card's shader reads: <name>.jpg the colour (with its dark corners baked in), <name>__n.jpg the
+// bumps (red, green) and roughness (blue), <name>__h.jpg metal (red) and height (green). They sit beside the autosave, not in the folder.
+QString StudioBackend::textureSlug(const QFileInfo &fi) { return "mat_" + ThemePackage::slug(textureName(fi)); }
+QString StudioBackend::textureName(const QFileInfo &fi)
+{
+    QString n = fi.isDir() ? fi.fileName() : fi.completeBaseName();
+    static const QRegularExpression tail(QStringLiteral("(?i)([ _.-]+(blend|gltf|mtlx|jpg|jpeg|png|exr|zip|usd|all|\\d+k)|[ _-]*\\(\\d+\\))$"));
+    for (QString was; was != n;) { was = n; n.remove(tail); }
+    n.replace('_', ' ');
+    return n.isEmpty() ? fi.fileName() : n.left(1).toUpper() + n.mid(1, 39);
+}
+QString StudioBackend::textureDir(const QFileInfo &fi) const
+{
+    const qint64 size = fi.isDir() ? 0 : fi.size();
+    return m_studioDir + "/autosave/textures/" + textureSlug(fi) + "_" + QString::number(fi.lastModified().toSecsSinceEpoch()) + "_" + QString::number(size);
+}
+
+static QImage mapOf(const QString &dir, const QString &file, QImage::Format f, int side, QString *bad)
+{
+    if (file.isEmpty()) return {};
+    QImageReader r(dir + "/" + file);
+    r.setAllocationLimit(1024);
+    const QSize full = r.size();
+    if (full.isValid() && qMax(full.width(), full.height()) > side) r.setScaledSize(full.scaled(side, side, Qt::KeepAspectRatio));
+    const QImage i = r.read();
+    if (i.isNull()) { if (bad) *bad = QFileInfo(file).suffix().toUpper() + QStringLiteral(" pictures cannot be read here: download it with JPG or PNG ticked"); return {}; }
+    return i.convertToFormat(f);
+}
+
+bool StudioBackend::packTexture(const QString &from, const QString &to, const QString &slug, const QJsonObject &m, QString *why)
+{
+    QString bad;
+    QImage col = mapOf(from, m.value("colour").toString(), QImage::Format_RGB32, 1024, &bad);
+    if (col.isNull() && !bad.isEmpty()) { *why = bad; return false; }
+    if (col.isNull()) { col = QImage(64, 64, QImage::Format_RGB32); col.fill(QColor(150, 150, 150)); }
+    const QSize s = col.size().scaled(512, 512, Qt::KeepAspectRatio);
+    auto grey = [&](const char *k) { return mapOf(from, m.value(QLatin1String(k)).toString(), QImage::Format_RGB32, 1024, nullptr); };
+    auto fit = [&](const QImage &i, const QSize &z) { return i.isNull() ? i : i.scaled(z, Qt::IgnoreAspectRatio, Qt::SmoothTransformation); };
+    const QImage arm = grey("arm");                                    // three in one: red dark corners, green roughness, blue metal
+    const QImage ao = fit(m.contains("ao") ? grey("ao") : arm, col.size());
+    if (!ao.isNull())
+        for (int y = 0; y < col.height(); ++y) {
+            QRgb *c = reinterpret_cast<QRgb *>(col.scanLine(y)); const QRgb *a = reinterpret_cast<const QRgb *>(ao.constScanLine(y));
+            for (int x = 0; x < col.width(); ++x) { const int k = 64 + qRed(a[x]) * 3 / 4; c[x] = qRgb(qRed(c[x]) * k / 255, qGreen(c[x]) * k / 255, qBlue(c[x]) * k / 255); }
+        }
+    const bool gloss = !m.contains("rough") && m.contains("gloss");
+    const QImage nor = fit(grey("normal"), s), rgh = fit(m.contains("rough") ? grey("rough") : gloss ? grey("gloss") : arm, s), met = fit(m.contains("metal") ? grey("metal") : arm, s), hgt = fit(grey("height"), s);
+    const bool ownMetal = m.contains("metal"), ownRough = m.contains("rough") || gloss, dx = m.value("dx").toBool();
+    QImage n(s, QImage::Format_RGB32), h(s, QImage::Format_RGB32);
+    auto up = [&](int x, int y) { return qRed(reinterpret_cast<const QRgb *>(hgt.constScanLine((y + s.height()) % s.height()))[(x + s.width()) % s.width()]); };
+    double metal = 0;
+    for (int y = 0; y < s.height(); ++y) {
+        QRgb *np = reinterpret_cast<QRgb *>(n.scanLine(y)), *hp = reinterpret_cast<QRgb *>(h.scanLine(y));
+        for (int x = 0; x < s.width(); ++x) {
+            int nx = 128, ny = 128;
+            if (!nor.isNull()) { const QRgb q = reinterpret_cast<const QRgb *>(nor.constScanLine(y))[x]; nx = qRed(q); ny = dx ? 255 - qGreen(q) : qGreen(q); }
+            else if (!hgt.isNull()) { nx = qBound(0, 128 + (up(x - 1, y) - up(x + 1, y)) * 2, 255); ny = qBound(0, 128 + (up(x, y + 1) - up(x, y - 1)) * 2, 255); }      // no bumps picture: worked out from the heights
+            int r = 150; if (!rgh.isNull()) { const QRgb q = reinterpret_cast<const QRgb *>(rgh.constScanLine(y))[x]; r = ownRough ? qRed(q) : qGreen(q); if (gloss) r = 255 - r; }
+            int t = 0; if (!met.isNull()) { const QRgb q = reinterpret_cast<const QRgb *>(met.constScanLine(y))[x]; t = ownMetal ? qRed(q) : qBlue(q); }
+            metal += t; np[x] = qRgb(nx, ny, r); hp[x] = qRgb(t, hgt.isNull() ? 128 : up(x, y), 0);
+        }
+    }
+    QDir().mkpath(to);
+    if (!n.save(to + "/" + slug + "__n.jpg", "JPG", 93) || !h.save(to + "/" + slug + "__h.jpg", "JPG", 90) || !col.save(to + "/" + slug + ".jpg", "JPG", 90)) { *why = QStringLiteral("cannot write to ") + to; return false; }
+    QFile f(to + "/maps.json");
+    if (f.open(QIODevice::WriteOnly))
+        f.write(QJsonDocument(QJsonObject{ { "bumps", !nor.isNull() || !hgt.isNull() }, { "rough", !rgh.isNull() }, { "metal", metal > 255.0 * s.width() * s.height() * 0.02 }, { "height", !hgt.isNull() }, { "ao", !ao.isNull() } }).toJson());
+    return true;
+}
+
+// one at a time, in the background: the Studio never waits for it
+void StudioBackend::readTextures()
+{
+    if (m_texBusy) return;
+    for (const QVariant &v : m_assets.value("materials").toList()) {
+        const QVariantMap a = v.toMap();
+        if (!a.value("busy").toBool()) continue;
+        const QFileInfo fi(a.value("file").toString());
+        const QString ready = textureDir(fi), slug = textureSlug(fi);
+        QDir().mkpath(ready);
+        m_texBusy = true;
+        const QString work = ready + "/work", script = ready + "/read.py";
+        QFile::remove(script); QFile::copy(":/tools/texture_set.py", script);
+        auto *p = new QProcess(this);
+        auto done = [this, p, ready, slug, work, script](const QString &err) {
+            QString why = err;
+            const QByteArray said = p->readAllStandardOutput().trimmed();
+            if (why.isEmpty()) packTexture(work, ready, slug, QJsonDocument::fromJson(said).object(), &why);
+            QDir(work).removeRecursively(); QFile::remove(script);
+            if (!why.isEmpty()) { QFile f(ready + "/problem.txt"); if (f.open(QIODevice::WriteOnly)) f.write(why.toUtf8()); }
+            p->deleteLater(); m_texBusy = false; rescanAssets();
+        };
+        connect(p, &QProcess::errorOccurred, this, [done](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) done(
+#ifdef Q_OS_WIN
+            QStringLiteral("the converter is missing: run the FDC2 Studio installer again and tick \"3D model upload\""));
+#else
+            QStringLiteral("python3 is needed to read it (sudo apt install python3 python3-numpy)"));
+#endif
+        });
+        connect(p, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, [p, done](int code, QProcess::ExitStatus st) {
+            const QString e = QString::fromUtf8(p->readAllStandardError()).trimmed().section('\n', -1);
+            if (st == QProcess::NormalExit && code == 0) { done(QString()); return; }
+            done(e.contains("NOEXR") || e.contains("numpy") ? QStringLiteral("its EXR pictures cannot be read here. Download it again with JPG ticked, or (Ubuntu) pip install OpenEXR --break-system-packages")
+                 : e.isEmpty() ? QStringLiteral("it could not be read") : e);
+        });
+        p->start(converterPython(), { script, fi.absoluteFilePath(), work });
+        return;
+    }
+}
+
+bool StudioBackend::mouseIn(QQuickItem *i) const { return i && i->window() && i->contains(i->mapFromGlobal(QCursor::pos())); }
+
+QString StudioBackend::python() { return converterPython(); }
+
 // materials { pic }, scenes { scene }, lettering { font }, icons { set }, cogs { pic }. {} when it did not work.
 QVariantMap StudioBackend::useMade(const QString &kind, const QString &file)
 {
@@ -519,7 +661,11 @@ QVariantMap StudioBackend::useMade(const QString &kind, const QString &file)
     }
     if (kind == QLatin1String("materials")) {
         out["name"] = rec.value("name");
-        if (!rec.value("pic").toString().isEmpty()) out["pic"] = put("pictures", "mat_" + ThemePackage::slug(QFileInfo(rec.value("pic").toString()).completeBaseName()), rec.value("pic").toString());
+        const QString pic = rec.value("pic").toString();
+        if (rec.value("set").toBool()) {                               // a texture set: its bumps, roughness and metal go in with it
+            const QString b = QFileInfo(pic).completeBaseName(), d = QFileInfo(pic).absolutePath() + "/" + b;
+            out["pic"] = put("pictures", b, pic); put("pictures", b + "__n", d + "__n.jpg"); put("pictures", b + "__h", d + "__h.jpg");
+        } else if (!pic.isEmpty()) out["pic"] = put("pictures", "mat_" + ThemePackage::slug(QFileInfo(pic).completeBaseName()), pic);
     } else if (kind == QLatin1String("cogs")) {
         out["pic"] = put("pictures", "cog_" + nm, file);
     } else if (kind == QLatin1String("lettering")) {
@@ -707,18 +853,6 @@ QString StudioBackend::addCarModel()
     return addSceneModel(QStringLiteral("model"));
 }
 
-// The Python that converts a Blender .glb. The Windows installer ships its own (the "python" folder next to the app,
-// with numpy), so nothing else has to be installed; otherwise python3 (Linux) or python (Windows) on the PATH.
-static QString converterPython()
-{
-#ifdef Q_OS_WIN
-    const QString bundled = QCoreApplication::applicationDirPath() + QStringLiteral("/python/python.exe");
-    return QFileInfo::exists(bundled) ? bundled : QStringLiteral("python");
-#else
-    return QStringLiteral("python3");
-#endif
-}
-
 static QString pythonMissingText()
 {
 #ifdef Q_OS_WIN
@@ -866,7 +1000,7 @@ bool StudioBackend::saveWidget(const QString &name, const QStringList &ids, cons
         }
     }
     for (auto it = m_doc.files.cbegin(); it != m_doc.files.cend(); ++it)         // the pictures its items name
-        if (it.key().startsWith("art/pictures/") && looks.contains("\"" + QFileInfo(it.key()).completeBaseName().toUtf8() + "\""))
+        if (it.key().startsWith("art/pictures/") && looks.contains("\"" + QFileInfo(it.key()).completeBaseName().remove(QRegularExpression("__[nh]$")).toUtf8() + "\""))
             w.files.insert(it.key(), it.value());
         else if (it.key().startsWith("art/fonts/") && looks.contains("\"own_" + QFileInfo(it.key()).completeBaseName().toUtf8() + "\""))
             w.files.insert(it.key(), it.value());                                  // its own lettering
@@ -1050,7 +1184,7 @@ QString StudioBackend::addFromComputer(const QString &folder)
         if (QFileInfo(u.absoluteFilePath() + "/Downloads").isDir() && !u.fileName().startsWith("All") && u.fileName() != "Public"
             && u.fileName() != "Default" && !u.fileName().startsWith("Default")) { start = u.absoluteFilePath() + "/Downloads"; break; }
     const QString f = QFileDialog::getOpenFileName(nullptr, QStringLiteral("Add to ") + folder, start,
-                                                   folder == QLatin1String("lettering") ? QStringLiteral("Typefaces (*.ttf *.otf)") : folder == QLatin1String("materials") ? QStringLiteral("Pictures and materials (*.png *.jpg *.jpeg *.svg *.json)")
+                                                   folder == QLatin1String("lettering") ? QStringLiteral("Typefaces (*.ttf *.otf)") : folder == QLatin1String("materials") ? QStringLiteral("Pictures, texture zips and materials (*.zip *.png *.jpg *.jpeg *.svg *.json)")
                                                    : QStringLiteral("Pictures (*.svg *.png *.jpg *.jpeg)"));
     if (f.isEmpty())
         return QString();

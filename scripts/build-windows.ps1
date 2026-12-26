@@ -43,7 +43,7 @@ Run "Download embeddable Python" { Invoke-WebRequest "https://www.python.org/ftp
 Expand-Archive $zip -DestinationPath $py
 $short = ($PythonVersion -split '\.')[0..1] -join ''
 Set-Content (Join-Path $py "python$short._pth") "python$short.zip`n.`nsite-packages`nimport site"
-Run "numpy" { python -m pip install numpy --target (Join-Path $py "site-packages") --only-binary=:all: --platform win_amd64 --python-version ($PythonVersion -replace '\.\d+$','') --implementation cp --no-compile --disable-pip-version-check }
+Run "numpy and OpenEXR" { python -m pip install numpy OpenEXR --target (Join-Path $py "site-packages") --only-binary=:all: --platform win_amd64 --python-version ($PythonVersion -replace '\.\d+$','') --implementation cp --no-compile --disable-pip-version-check }
 Get-ChildItem (Join-Path $py "site-packages") -Recurse -Directory -Filter tests | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
 # 5. start-up checks (the program with no window: needs only the Qt "offscreen" platform)
@@ -62,7 +62,7 @@ if (-not $SkipTests) {
     RunStudio "check-theme" @("--data", $data, "--check-theme", $theme) @(0, 1)
     if (-not (Select-String -Path (Join-Path $work "check-theme.log") -Pattern "^Theme:" -Quiet)) { throw "check-theme did not read the theme file" }
     RunStudio "drive-test"  @("--data", $data, "--drive-test")
-    Run "bundled Python has numpy" { & (Join-Path $py "python.exe") -c "import numpy, struct, json, re; print('numpy', numpy.__version__)" }
+    Run "bundled Python has numpy" { & (Join-Path $py "python.exe") -c "import numpy, struct, json, re, zipfile, zlib, OpenEXR; print('numpy', numpy.__version__)" }
 }
 
 # 6. the installer

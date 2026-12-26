@@ -38,14 +38,18 @@ if(WIN32)
 endif()
 
 
-# qmlcachegen (Qt 6.4.2) segfaults on Gauge.qml. Skip the ahead-of-time cache for that one file; it is compiled when the app starts instead.
-set_source_files_properties(Gauge.qml PROPERTIES QT_QML_SKIP_CACHEGEN TRUE)
+# qmlcachegen in Qt 6.4.2 segfaults on Gauge.qml: there it is compiled when the app starts. Newer Qt (Windows, Android) does it at build time
+if(Qt6_VERSION VERSION_LESS 6.5)
+    set_source_files_properties(Gauge.qml PROPERTIES QT_QML_SKIP_CACHEGEN TRUE)
+endif()
 
 set(FDC2_QML_3D "")
 find_package(Qt6 6.4 QUIET OPTIONAL_COMPONENTS Quick3D)
 if(TARGET Qt6::Quick3D)
     set(FDC2_QML_3D ZScene.qml)
-    set_source_files_properties(ZScene.qml PROPERTIES QT_QML_SKIP_CACHEGEN TRUE)
+    if(Qt6_VERSION VERSION_LESS 6.5)
+        set_source_files_properties(ZScene.qml PROPERTIES QT_QML_SKIP_CACHEGEN TRUE)
+    endif()
 endif()
 
 qt_add_qml_module(fdc2ui

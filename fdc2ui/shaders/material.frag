@@ -30,9 +30,12 @@ layout(std140, binding = 0) uniform buf {
     float stitch;     // px from the edge, 0 = none
     float hollow;     // 1 = only the rim is there
     float unit;       // px of the short side
+    float maps;       // 1 = your picture came with bumps, roughness, metal and height (a texture zip)
 };
 layout(binding = 1) uniform sampler2D fieldTex;
 layout(binding = 2) uniform sampler2D ownTex;     // your own picture, repeated
+layout(binding = 3) uniform sampler2D normTex;    // its bumps (red, green) and roughness (blue)
+layout(binding = 4) uniform sampler2D hgtTex;     // its metal (red) and height (green)
 
 const float PI = 3.14159265;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
@@ -174,6 +177,15 @@ void main() {
     else if (kind < 13.5) {                                                      // marble
         vec2 u = pp / (g * 5.0); float w = fbm(u + fbm(u * 1.7 + 3.0) * 1.6); float v = pow(1.0 - abs(2.0 * w - 1.0), 14.0) + 0.5 * pow(1.0 - abs(2.0 * fbm(u * 2.1 + 7.0) - 1.0), 18.0);
         k = b * (0.75 + 0.45 * w) * lit * fall * 0.9 + v * 0.42 * bump * mix(vec3(1.0), rimCol.rgb, 0.35); vec3 m = normalize(vec3(n.xy + q / unit * 0.6, 1.0)); k += room(reflect(vec3(0.0, 0.0, -1.0), m), 0.15) * 0.08 * shine + spec * 0.4; }
+    else if (kind > 14.5 && maps > 0.5) {                                        // a texture with everything it came with
+        vec2 tv = fract(pp / (g * 14.0)); vec3 alb = texture(ownTex, tv).rgb * b, nr = texture(normTex, tv).rgb, mh = texture(hgtTex, tv).rgb;
+        vec2 dn = vec2(nr.r - 0.502, 0.502 - nr.g) * 2.0; if (turn != 0.0) dn = rot(turn) * dn; vec3 m = normalize(vec3(n.xy + dn * bump * 1.25, 1.0));
+        vec2 Lp = turn != 0.0 ? rot(-turn) * L : L; float up = 0.0; for (int i = 1; i <= 4; ++i) up = max(up, texture(hgtTex, fract((pp + Lp * float(i) * g * 0.09) / (g * 14.0))).g - mh.g - 0.03 * float(i));
+        float dark = 1.0 - clamp(up * 2.6 * bump, 0.0, 0.7);                     // what stands higher towards the light throws a shadow on it
+        float ro = clamp(nr.b, 0.04, 1.0), mt = mh.r, dif = max(0.0, dot(m, normalize(vec3(L, 1.1))));
+        vec3 md = normalize(vec3(m.xy + q / unit * vec2(0.25, 0.5), 1.0)); vec3 rf = room(reflect(vec3(0.0, 0.0, -1.0), md), clamp(ro * 0.9, 0.05, 0.9));
+        float sp = pow(max(0.0, dot(m, normalize(vec3(L * 0.75, 1.5)))), mix(160.0, 5.0, sqrt(ro))) * mix(1.1, 0.10, ro);
+        k = alb * (1.0 - mt) * (0.42 + 0.95 * dif * dark) * fall + mix(vec3(0.045), alb, mt) * rf * mix(1.25, 0.65, ro) * (0.55 + 0.75 * shine) * mix(1.0, dark, 0.6) + sp * shine * dark * mix(vec3(0.55), alb * 1.6, mt); }
     else if (kind > 14.5) {                                                      // your own picture
         vec4 t = texture(ownTex, fract(pp / (g * 14.0))); vec3 pic = t.rgb + b * 0.35 * (1.0 - t.a); vec3 m = normalize(vec3(n.xy + q / unit * 0.55, 1.0));
         k = pic * b * lit * fall * 0.98 + room(reflect(vec3(0.0, 0.0, -1.0), m), 0.3) * 0.05 * shine + spec * 0.25; }

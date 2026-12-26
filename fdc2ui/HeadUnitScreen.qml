@@ -324,16 +324,29 @@ Item {
         NumberAnimation { id: turnFade; target: overlay; property: "opacity"; from: 0; to: 1; duration: 180 }
 
         // ---- the side menu (the corner tab opens it) ----
-        SideMenu {
+        // It is a big page, so the theme comes up first and the menu is made just after, in the background (or at once when it is
+        // opened before that). In the Studio it is only made when it is opened.
+        Loader {
             id: sideMenu
             anchors.fill: parent
             z: 47
+            property bool wanted: false
+            readonly property bool shown: item !== null && item.shown
+            active: wanted
+            asynchronous: !opening
+            property bool opening: false
             visible: win.showMenu
-            sceneTurn: win.windowTurned ? 0 : win.turn
-            cutOut: win.turn === 0 ? 0 : Apps.cutOut
-            preview: win.previewOnly
-            clusterTestOn: win.clusterTestOn
-            onClusterTest: (on) => win.clusterTestOn = on
+            function open() { opening = true; wanted = true; if (item) item.open() }
+            function back() { if (item) item.back() }
+            Timer { interval: 900; running: win.showMenu && !win.previewOnly && typeof Studio === "undefined"; onTriggered: sideMenu.wanted = true }
+            sourceComponent: Component { SideMenu {
+                sceneTurn: win.windowTurned ? 0 : win.turn
+                cutOut: win.turn === 0 ? 0 : Apps.cutOut
+                preview: win.previewOnly
+                clusterTestOn: win.clusterTestOn
+                onClusterTest: (on) => win.clusterTestOn = on
+            } }
+            onLoaded: if (opening && !item.shown) item.open()
         }
         // ---- Android app: the first-boot setup (permissions, car data, app window), again from Menu > Settings ----
         Loader {

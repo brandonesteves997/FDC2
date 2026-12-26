@@ -1,9 +1,26 @@
-FDC2 Studio | MODEL: WHAT DRIVES ALONG | edition 9
+FDC2 Studio | MODEL: WHAT DRIVES ALONG | edition 10
 =======================================================
 
 WHAT THIS FOLDER IS
 Each folder in here is one model: a car, a bike, even a dinosaur. The Model widget shows it driving along the
 road, reacting to the car (steering, brakes, lights, roof). The solid Z4 comes with the Studio (z4_e85_solid).
+
+THE EASY WAY: THE MODEL EDITOR (no Blender, nothing to type)
+In the Studio: File > Model editor.
+1. Press Upload a model and pick the file as you downloaded it: GLB, GLTF, OBJ, STL, or the zip. If the site offers
+   several kinds, take GLB. FBX and .blend work too when Blender is on this computer.
+2. Size and direction: turn it until it faces along the blue arrow, and give it a sensible size.
+3. Click a part. If the model is one lump, press Make a new part and pick its pieces first.
+4. What it does > Ready-made: Arm or leg, Wheel, Door, Flame, Brake light and more. One click.
+5. Where it turns: drag the orange dot onto the joint (the shoulder, the hinge).
+6. Press Drive to see it, then Save.
+It also does poses by speed, colours, textures (with their bumps), and every action listed under TIE A PART. Models
+in here that were made the long way open in it as well. The Help tab has a Model editor group with every tool.
+
+Models you download have a licence. "Royalty free" usually lets you use one in a theme of your own, but not hand the
+model itself to other people, and a theme carries its model. Check before you share or sell a theme.
+
+THE REST OF THIS FILE is for making or tying a model in Blender yourself.
 
 WHAT YOU NEED
 Blender (free, blender.org), and python3 with numpy to upload (sudo apt install python3-numpy).
@@ -18,7 +35,8 @@ HOW TO MAKE ONE, STEP BY STEP (in Blender)
 5. Name the materials, which choose each part's colour:
      MAT_Body (paint), MAT_Roof, MAT_Wheels, MAT_Tyres, MAT_Brakes, MAT_Glass, MAT_Interior, MAT_Seats, MAT_Trim,
      MAT_Chrome, MAT_Exhaust, MAT_Mirror, MAT_Headlights, MAT_Taillights, MAT_Indicators, MAT_ReverseLamps
-   (any other name is coloured like trim; lamps light up with the car; textures are not used).
+   (any other name is coloured like trim; lamps light up with the car). Textures are kept when the file is
+   uploaded in the Model editor, and left out by the Model widget's own Upload from your computer.
 6. File > Export > glTF 2.0: format glTF Binary (.glb), +Y Up and Normals ticked, compression off.
 
 TIE A PART TO THE CAR (optional)
@@ -146,7 +164,7 @@ barely move like this.
 
 FOR AN AGENT OR HELPER: EXACT RULES
   Deliver      one .glb file (glTF 2.0 binary): meshes with POSITION, NORMAL and indices, materials named as below.
-               Textures, animations, cameras and lights in the file are ignored.
+               Animations, cameras and lights in the file are ignored (textures: see step 5).
   Units, axes  metres. In the .glb: +Y up, the front facing +Z, the model's left at +X (Blender: front -Y, left +X,
                up +Z, exported with +Y Up). Stands on height 0, centred front-to-back and side-to-side on the origin.
   Size         real size; the Z4 is 4.1 m long, 1.8 m wide, 1.3 m high. Keep under 100,000 triangles (a single hero model can have up to 150,000).
@@ -176,6 +194,15 @@ By hand, from the project folder:
 GOOD TO KNOW
 - Fixed colours (optional): add to its model.json  "colours": { "paint": "#b00020", "wheels": "#101010" }
 - Sharing a model is copying its folder. Copy it into the car's data folder (widgets/models/model) to use it there.
+
+WHAT THE MODEL EDITOR WRITES
+Each part it makes is an entry in "parts" of model.json > "behaviour" with a "does" list. An agent can write it too:
+  { "name": "arm_l", "pivot": [0.3, 1.4, 0], "does": [
+      { "follow": "speed", "do": "swing", "axis": 0, "amount": 35, "rate": 1.6, "offset": 0.5 } ] }
+  do       turn, swing, spin, move, grow, glow, colour, show, hide       follow   any value above, or always
+  axis     0 = x, 1 = y, 2 = z (grow: 3 = all round)                     amount   degrees, metres, turns a second or times
+  from, to where it starts and finishes, in the value's own units        base     grow: the size at rest
+  rate     swing: swings a second        offset   swing: 0.5 is half a beat behind        colour   colour: "#RRGGBB"
 
 JOINTED MODELS: STANDING, RUNNING, FLYING, ROLLING
 Use this when limbs or parts must move together, or a model changes pose with speed. Iron Man works this way.

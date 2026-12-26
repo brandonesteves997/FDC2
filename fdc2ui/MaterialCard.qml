@@ -34,12 +34,20 @@ Item {
         fragmentShader: "qrc:/shaders/edgefield.frag.qsb"
     }
     Image { id: own; visible: false; source: mc.m.own === true ? mc.fx.mat_url || Theme.pictures[mc.fx.mat_pic || ""] || "" : ""; sourceSize.width: 512; smooth: true; mipmap: true }
+    // a texture set (made from a downloaded zip) has two more pictures beside its colour: bumps and roughness, metal and height
+    readonly property bool hasSet: mc.m.own === true && (fx.mat_url ? /\/mat_[^/]*\/mat_[^/]*\.jpg$/.test("" + fx.mat_url) : Theme.pictures[(fx.mat_pic || "") + "__n"] !== undefined)
+    function extra(k) { return !hasSet ? "" : fx.mat_url ? ("" + fx.mat_url).replace(/\.jpg$/, k + ".jpg") : Theme.pictures[fx.mat_pic + k] || "" }
+    Image { id: ownN; visible: false; source: mc.extra("__n"); smooth: true; mipmap: true }
+    Image { id: ownH; visible: false; source: mc.extra("__h"); smooth: true; mipmap: true }
     ShaderEffectSource { id: fieldSrc; sourceItem: field; hideSource: true; visible: false; smooth: true; width: 1; height: 1 }
     ShaderEffect {
         x: -mc.padPx; y: -mc.padPx; width: mc.width + 2 * mc.padPx; height: mc.height + 2 * mc.padPx
         layer.enabled: true; layer.smooth: true             // kept as drawn until something about it changes
         property variant fieldTex: fieldSrc
         property variant ownTex: mc.m.own === true && own.status === Image.Ready ? own : fieldSrc
+        property variant normTex: maps > 0.5 ? ownN : fieldSrc
+        property variant hgtTex: maps > 0.5 ? ownH : fieldSrc
+        property real maps: mc.hasSet && ownN.status === Image.Ready && ownH.status === Image.Ready ? 1 : 0
         property real reach: mc.reachPx
         property size size: Qt.size(mc.width, mc.height)
         property real pad: mc.padPx

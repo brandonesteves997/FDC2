@@ -13,6 +13,8 @@
 //   package (ThemePackage::mergeLegacy) and recorded as one undo step, so undo / redo / autosave / Save cover it.
 //   Night view shows and edits the night palette on the same canvas.
 
+#include <QFileInfo>
+#include <QQuickItem>
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
@@ -131,6 +133,7 @@ public:
     Q_INVOKABLE void setAuthor(const QString &author);
     Q_INVOKABLE void setThemeMode(const QString &mode);          // S2: head_unit | cluster
     Q_INVOKABLE void setNightView(bool on);                       // S2: not an edit (no undo step)
+    Q_INVOKABLE bool mouseIn(QQuickItem *item) const;            // the mouse really is over it now
     Q_INVOKABLE double lastPress() const { return m_lastPress; }  // when a mouse button last went down: hover tips give way to a click
     Q_INVOKABLE void hold(bool on) { m_held = on; }  // one undo step until it is let go
     Q_INVOKABLE QString browseFolder(const QString &title, const QString &from = QString()) const;   // "" = nothing chosen
@@ -178,6 +181,10 @@ public:
     // itemId) or "picture" (a Picture item). Returns the name the theme knows it by, or "" (status says why).
     Q_INVOKABLE QVariantMap useMade(const QString &kind, const QString &file);   // materials, scenes, cogs, lettering, icons: into the theme
     Q_INVOKABLE QString slugOf(const QString &s) const;
+    static QString python();                                     // the Python the converters run on
+    static QString textureName(const QFileInfo &fi);             // a texture zip's name without its _1k, .blend ...
+    static QString textureSlug(const QFileInfo &fi);
+    static bool packTexture(const QString &from, const QString &to, const QString &slug, const QJsonObject &maps, QString *why);
     Q_INVOKABLE bool saveMaterial(const QString &name, const QVariantMap &data);
     Q_INVOKABLE QString useAsset(const QString &kind, const QString &file, const QString &itemId);
     // S3g: pick a picture on the computer and copy it into one of the parts folders (faces, needles, rings,
@@ -212,6 +219,9 @@ signals:
     void canvasReloaded(bool opened);               // S2: another theme opened (true) or undo / redo (false): the Edit panel resets
 
 private:
+    QString textureDir(const QFileInfo &fi) const;
+    void readTextures();                                       // texture zips made ready one by one in the background
+    bool m_texBusy = false;
     bool m_pipetteOn = false;
     QString m_showMenuFor;
     QImage m_pipetteImg;

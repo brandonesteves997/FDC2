@@ -513,6 +513,7 @@ Rectangle {
     property int selCount: 1
     property bool naming: false
     signal saveWidget(string name)
+    signal editModel(string kind, string id)      // the Model editor, with this model open
     function saveNow() { var n = nameF.text.trim(); if (n === "") return; saveWidget(n); naming = false; nameF.text = "" }
 
     // ---- S3: the preview tester (only the preview changes; the canvas and the theme do not) ----
@@ -1544,11 +1545,11 @@ Rectangle {
             }
             UiSection {
                 title: "What it shows"
-                tip: H.tip("music_shows")
+                tip: H.tip("parts_show")
                 shown: ins.isTab("style") && ins.type === "music" && plSec.one === ""
                 Repeater {
                     model: plSec.shown ? PL.parts.filter(function (o) { return o.key !== "app" }) : []        // the app is an extra
-                    UiSwitch { required property var modelData; tip: H.tip("music_shows"); label: modelData.label; checked: plSec.has(modelData.key); onToggled: (on) => ins.showPart(modelData.key, on) }
+                    UiSwitch { required property var modelData; tip: H.tip("parts_show"); label: modelData.label; checked: plSec.has(modelData.key); onToggled: (on) => ins.showPart(modelData.key, on) }
                 }
             }
             UiSection {
@@ -3376,7 +3377,7 @@ Rectangle {
                                             if (Studio.saveMaterial(matNameF.text, d)) matNameF.text = "" } }
                 }
                 FxSlider { visible: matSec.def !== null && Mat.sized.indexOf(matSec.now) >= 0; label: "Pattern size"; tip: H.tip("material"); key: "mat_g"; lo: 0.4; hi: 4; d: 1 }
-                FxSlider { visible: matSec.def !== null && Mat.deep.indexOf(matSec.now) >= 0; label: "Pattern depth"; tip: H.tip("material"); key: "mat_b"; lo: 0; hi: 2; d: 1 }
+                FxSlider { visible: matSec.def !== null && (Mat.deep.indexOf(matSec.now) >= 0 || (matSec.now === "own" && Theme.pictures[(ins.fxOf(ins.item).mat_pic || "") + "__n"] !== undefined)); label: "Pattern depth"; tip: H.tip("material"); key: "mat_b"; lo: 0; hi: 2; d: 1 }
                 FxSlider { visible: matSec.def !== null; label: "Shine"; tip: H.tip("material"); key: "mat_s"; lo: 0; hi: 2; d: 1 }
                 FxSlider { visible: matSec.def !== null; label: "Rounded edge"; tip: H.tip("material"); key: "mat_edge"; lo: 0; hi: 0.2; d: 0.02; dec: 3 }
                 UiSwitch { visible: matSec.def !== null; label: "Pressed in"; hint: "A hollow instead of a raised panel"; tip: H.tip("material"); checked: ins.fxOf(ins.item).mat_sunk === true; onToggled: (on) => ins.setFx("mat_sunk", on ? true : "") }
@@ -3758,7 +3759,7 @@ Rectangle {
                 RoleRows { group: "cog" }
             }
             UiSection {
-                title: "Parts"; tip: H.tip("made"); open: true
+                title: "Parts"; tip: H.tip("madeof"); open: true
                 shown: ins.isTab("colours") && ins.rolesIn("made").length > 0
                 note: ins.groupNote("made")
                 RoleRows { group: "made" }

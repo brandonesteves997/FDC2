@@ -18,16 +18,14 @@ Text {
     }
     readonly property real labRatio: isLabel ? (upProp("labScale") / upProp("tScale")) : 1     // label size relative to the size the value text uses
     readonly property bool showIcon: isLabel && upProp("labelIcon") === true
-    MenuIcon {
-        visible: ft.showIcon
-        name: ft.showIcon ? ft.upProp("iconNm") : ""
-        color: ft.color
-        lineW: 1.6                              // S3: thinner, clearer gauge icons
+    Loader {                                  // most text is never an icon: only the one that is makes one
+        active: ft.showIcon
         // no taller than the text it stands in for: the space left for it is one letter wide, so a taller one covers the number
         height: Math.min(ft.height * 0.85, ft.text.trim() === "" ? ft.height : ft.fontInfo.pixelSize)
         width: height
         y: (ft.height - height) / 2
         x: ft.horizontalAlignment === Text.AlignRight ? ft.width - ft.paintedWidth : (ft.horizontalAlignment === Text.AlignHCenter ? (ft.width - ft.paintedWidth) / 2 : 0)
+        sourceComponent: Component { MenuIcon { name: ft.upProp("iconNm") || ""; color: ft.color; lineW: 1.6 } }
     }
     function mirrorOf(axis) {
         var it = ft.parent
@@ -67,13 +65,10 @@ Text {
     verticalAlignment: Text.AlignVCenter
     // S3k: a gauge draws its text as a layer of its own (its text loader); in the drawing itself the text is hidden
     readonly property real passK: upProp("textPass") === false ? 0 : 1
+    readonly property real grow: passK * (isLabel ? labRatio : 1) * pop
     transform: [
-        Scale { origin.x: ft.width / 2; origin.y: ft.height / 2; xScale: ft.passK; yScale: ft.passK },
-        Scale { origin.x: ft.width / 2; origin.y: ft.height / 2; xScale: ft.isLabel ? ft.labRatio : 1; yScale: ft.isLabel ? ft.labRatio : 1 },
-        Scale { origin.x: ft.width / 2; origin.y: ft.height / 2; xScale: ft.pop; yScale: ft.pop },
-        Scale { origin.x: ft.width / 2; origin.y: ft.height / 2; xScale: ft.mx; yScale: ft.my },
-        Translate { x: ft.offX; y: ft.offY },
-        Translate { x: -ft.bodyOf(0) * ft.mx; y: -ft.bodyOf(1) * ft.my },
-        Translate { x: ft.isLabel ? (ft.upProp("labDx") - ft.upProp("valDx")) : 0; y: ft.isLabel ? (ft.upProp("labDy") - ft.upProp("valDy")) : 0 }
+        Scale { origin.x: ft.width / 2; origin.y: ft.height / 2; xScale: ft.grow * ft.mx; yScale: ft.grow * ft.my },
+        Translate { x: ft.offX - ft.bodyOf(0) * ft.mx + (ft.isLabel ? ft.upProp("labDx") - ft.upProp("valDx") : 0)
+                    y: ft.offY - ft.bodyOf(1) * ft.my + (ft.isLabel ? ft.upProp("labDy") - ft.upProp("valDy") : 0) }
     ]
 }

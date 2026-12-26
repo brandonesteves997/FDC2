@@ -46,6 +46,7 @@
 #include "layoutmanager.h"
 #include "screenprofiles.h"
 #include "thememanager.h"
+#include "modeldoc.h"
 #include "studiobackend.h"
 #include "studiochecks.h"
 #include "drivesim.h"
@@ -282,6 +283,9 @@ int main(int argc, char *argv[])
     DriveSim drive(&core.vehicle(), &core.projection());       // S3: Test Drive simulator
     StudioChecks checks(studio);                                // S3: standards checks
     studio.setChecks(&checks);
+    ModelDoc models(StudioBackend::libraryRootFor(opt.dataDir), opt.dataDir + "/autosave/models", [] { return StudioBackend::python(); });      // the Model editor
+    QObject::connect(&models, &ModelDoc::saved, &studio, &StudioBackend::modelsChanged);
+    QObject::connect(&studio, &StudioBackend::filesChanged, &models, [&] { models.setRoot(StudioBackend::libraryRootFor(opt.dataDir)); });
     QQmlApplicationEngine engine;
     // the shared module "FDC2" lives at qrc:/FDC2 (its qmldir lists HeadUnitScreen etc.); Qt 6.4 does not search qrc:/ by itself
     engine.addImportPath(QStringLiteral("qrc:/"));
@@ -292,6 +296,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty("Studio", &studio);
     engine.rootContext()->setContextProperty("Drive", &drive);
     engine.rootContext()->setContextProperty("Checks", &checks);
+    engine.rootContext()->setContextProperty("ModelEd", &models);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
                      &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.load(QUrl(QStringLiteral("qrc:/FDC2Studio/StudioMain.qml")));

@@ -118,6 +118,9 @@ WidgetBase {
         if (!r && v === "rpm") return rpmSpin
         return integral(v, r, turnWrap)
     }
+    function fullSeconds(v, r) {                           // how long it has been at full, in seconds (half as fast at half): what spins and swings run on
+        return integral(v, r, 100000) / (v === "rpm" ? 6.3 : 0.72) * 0.033
+    }
     function scrollDist(v, r) {                            // metres along the road
         if (!v || (v === "speed" && !r)) return dist
         return integral(v, r, 100000)

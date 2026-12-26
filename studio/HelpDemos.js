@@ -438,7 +438,9 @@ demos["fp_menu"] = { where: "top.preview" }
 demos["fp_fold"] = { where: "top.preview" }
 demos["fp_close"] = { where: "top.preview" }
 function demoFor(id) { var d = demos[id]; return d && d.demo ? d.demo : null }
-function whereFor(id) { var d = demos[id]; return d ? d.where : "" }
+// an entry without a place of its own is where its group is
+var groupWhere = { start: "", canvas: "canvas", parts: "left.parts", settings: "right.tabs", theme: "right.tabs", testdrive: "top.testdrive", files: "left.file", models: "left.file", items: "right.tabs" }
+function whereFor(id, group) { var d = demos[id]; return d && d.where ? d.where : (groupWhere[group] || "") }
 
 // S3g: the card's own settings (Card tab)
 demos["cardglow"] = { where: "right.tabs" }
@@ -536,3 +538,22 @@ demos["scene"] = { where: "right" }
 demos["cog"] = { where: "right" }
 demos["words"] = { where: "right" }
 demos["lettering"] = { where: "right" }
+
+// the Model editor: opened from the File tab
+demos["modeleditor"] = { where: "left.file", demo: {
+    items: { ls: { kind: "panel", x: 0, y: 0, w: 62, h: 170, col: "#1A1D22" }, rp: { kind: "panel", x: 236, y: 0, w: 64, h: 170, col: "#1A1D22" },
+             m1: { kind: "card", x: 8, y: 14, w: 46, h: 26, text: "Robot" }, m2: { kind: "card", x: 8, y: 46, w: 46, h: 26, text: "Car" },
+             b: { kind: "card", x: 128, y: 44, w: 40, h: 58, col: "#5B6673", text: "body" }, h: { kind: "card", x: 138, y: 20, w: 20, h: 20, col: "#5B6673" },
+             a: { kind: "card", x: 172, y: 46, w: 14, h: 48, col: "#5B6673", text: "" }, r: { kind: "card", x: 242, y: 30, w: 52, h: 26, text: "Arm", o: 0 },
+             c: { kind: "cursor", x: 90, y: 110 }, l: { kind: "label", x: 76, y: 134, text: "1. open a model", o: 1 } },
+    steps: [ [700, { c: { x: 34, y: 28 } }], [300, { c: { click: true }, m1: { sel: true } }], [700, { c: { click: false, x: 180, y: 70 }, l: { text: "2. click a part" } }],
+             [300, { c: { click: true }, a: { sel: true, col: "#3D8BFD" }, r: { o: 1 } }], [800, { c: { click: false, x: 268, y: 44 }, l: { text: "3. say what it does" } }],
+             [300, { c: { click: true }, r: { sel: true } }], [400, { c: { click: false }, a: { y: 36 }, l: { text: "4. try it" } }], [400, { a: { y: 52 } }], [400, { a: { y: 36 } }], [400, { a: { y: 46 } }] ] } }
+demos["me_parent"] = { where: "left.file", demo: {
+    items: { u: { kind: "card", x: 110, y: 34, w: 24, h: 46, col: "#3D8BFD", text: "arm" }, h: { kind: "card", x: 108, y: 84, w: 28, h: 22, col: "#FF7A1A", text: "hand" },
+             l: { kind: "label", x: 84, y: 134, text: "not fixed: the hand stays", o: 1 } },
+    steps: [ [800, { u: { x: 160 } }], [800, { u: { x: 110 } }], [300, { l: { text: "fixed to the arm: it goes along" } }], [800, { u: { x: 160 }, h: { x: 158 } }], [800, { u: { x: 110 }, h: { x: 108 } }] ] } }
+demos["texturezip"] = { where: "right", demo: {
+    items: { z: { kind: "card", x: 16, y: 56, w: 56, h: 40, col: "#6B5A2A", text: "wood.zip" }, f: { kind: "card", x: 116, y: 40, w: 70, h: 70, col: "#252A31", text: "materials" },
+             k: { kind: "card", x: 214, y: 44, w: 70, h: 62, col: "#252A31", text: "card" }, l: { kind: "label", x: 84, y: 134, text: "drop the zip in", o: 1 } },
+    steps: [ [900, { z: { x: 123, y: 55 } }], [500, { l: { text: "click its picture" }, z: { sel: true } }], [800, { k: { col: "#8A5A33", sel: true }, l: { text: "bumps, shine and all" } }], [900, {}] ] } }

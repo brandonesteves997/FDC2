@@ -83,6 +83,8 @@ Window {
         selId = a.length ? (i >= 0 ? (a.indexOf(selId) >= 0 ? selId : a[a.length - 1]) : id) : ""
         selKeep = false
     }
+    property bool modelsOpen: false         // the Model editor has the whole window (ModelEditor.qml)
+    function openModels(kind, id) { modelsOpen = true; if (kind && modelsPage.item) { modelsPage.item.kind = kind; modelsPage.item.openIt(id) } }
     property bool testDrive: false          // S3: the Test Drive tab is showing instead of the editor
     // (reading Layouts.freeWidgets makes this follow every Layouts change; currentShapes() alone would not)
     readonly property var shapes: Studio.hasDoc && Layouts.activeKey === Studio.canvasKey && Layouts.freeWidgets !== null ? Layouts.currentShapes() : []
@@ -192,15 +194,15 @@ Window {
     readonly property int pxH: prof.height_px || 1100
 
     // ---- keyboard ----
-    Shortcut { sequences: [StandardKey.Undo]; onActivated: Studio.undo() }
-    Shortcut { sequences: [StandardKey.Redo]; onActivated: Studio.redo() }
-    Shortcut { sequence: "Ctrl+Y"; onActivated: Studio.redo() }
+    Shortcut { sequences: [StandardKey.Undo]; enabled: !win.modelsOpen; onActivated: Studio.undo() }
+    Shortcut { sequences: [StandardKey.Redo]; enabled: !win.modelsOpen; onActivated: Studio.redo() }
+    Shortcut { sequence: "Ctrl+Y"; enabled: !win.modelsOpen; onActivated: Studio.redo() }
     // S3e: Esc first cancels an R rotation, otherwise closes the selected item
-    Shortcut { sequence: "Esc"; onActivated: { if (screenMenu.visible) screenMenu.visible = false; else if (overlay.rotKeyOn()) overlay.cancelRotKey(); else if (inspector.pathOnScreen) pathLayer.stepBack(); else if (inspector.ptsOnScreen) inspector.ptsOnScreen = false; else if (inspector.tiltOnScreen) inspector.tiltOnScreen = false; else if (inspector.partsOnScreen) inspector.partsOnScreen = false; else win.selId = "" } }
+    Shortcut { sequence: "Esc"; enabled: !win.modelsOpen; onActivated: { if (screenMenu.visible) screenMenu.visible = false; else if (overlay.rotKeyOn()) overlay.cancelRotKey(); else if (inspector.pathOnScreen) pathLayer.stepBack(); else if (inspector.ptsOnScreen) inspector.ptsOnScreen = false; else if (inspector.tiltOnScreen) inspector.tiltOnScreen = false; else if (inspector.partsOnScreen) inspector.partsOnScreen = false; else win.selId = "" } }
     // S3e: item keys (Help > Keyboard). They stay off while a text box has the cursor, so typing is never taken.
     readonly property bool typing: activeFocusItem !== null && activeFocusItem !== undefined && ("cursorPosition" in activeFocusItem)
     readonly property bool mine: Studio.hasDoc && Studio.previewPath === ""      // the open theme is the one on show (not a Library preview)
-    readonly property bool itemKeys: Studio.hasDoc && Studio.previewPath === "" && !win.testDrive && !win.typing
+    readonly property bool itemKeys: !win.modelsOpen && Studio.hasDoc && Studio.previewPath === "" && !win.testDrive && !win.typing
     Shortcut { sequences: ["Delete", "Backspace"]; enabled: win.itemKeys && win.selId !== "" && !inspector.pathOnScreen; onActivated: inspector.removeItem() }
     Shortcut { sequences: [StandardKey.Copy]; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.copyItem() }
     Shortcut { sequences: [StandardKey.Paste]; enabled: win.itemKeys && inspector.itemClip !== null; onActivated: { var nid = inspector.pasteItem(); if (nid !== "") win.selId = nid } }
@@ -208,7 +210,7 @@ Window {
     Shortcut { sequence: "F"; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.flipItem(false) }
     Shortcut { sequence: "Shift+F"; enabled: win.itemKeys && win.selId !== ""; onActivated: inspector.flipItem(true) }
     Shortcut { sequence: "R"; enabled: win.itemKeys && win.selId !== "" && overlay.drag === null && !inspector.ptsOnScreen && !inspector.tiltOnScreen && !inspector.partsOnScreen && !inspector.pathOnScreen; onActivated: overlay.startRotKey() }
-    Shortcut { sequences: [StandardKey.Save]; onActivated: win.doSave("") }
+    Shortcut { sequences: [StandardKey.Save]; enabled: !win.modelsOpen; onActivated: win.doSave("") }
 
     // Save at once, then add a Library preview grabbed from the canvas (if the grab works on this PC).
     // asName = "" saves in place (a new theme uses its own name).
@@ -433,6 +435,7 @@ Window {
                     MenuRow { tip: H.tip("car"); label: "Car"; hint: win.carName + (Studio.hasDoc ? "" : ", for new themes"); arrow: true; onClicked: panel.go("car") }
                     MenuRow { tip: H.tip("madefor"); label: "Built for"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("madefor")
                               hint: !Studio.hasDoc ? "No theme open" : win.madeFor.src === "obd" ? "OBD" : win.madeFor.src === "can" ? "CAN bus" : "All" }
+                    MenuRow { tip: H.tip("modeleditor"); label: "Model editor"; hint: "Upload 3D models and make them move"; arrow: true; onClicked: win.openModels() }
                     MenuRow { tip: H.tip("partsfolder"); label: "Themes and parts folder"; hint: Studio.libraryRoot; arrow: true; onClicked: panel.go("folder") }
                     MenuRow { tip: H.tip("details"); label: "Theme details"; hint: Studio.hasDoc ? Studio.docName + (Studio.docAuthor !== "" ? ", " + Studio.docAuthor : "") : "No theme open"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("details") }
                     MenuRow { tip: H.tip("save"); label: "Save"; hint: !Studio.hasDoc ? "No theme open" : (Studio.dirty ? "Unsaved changes" : "Saved"); enabled: Studio.hasDoc; onClicked: win.doSave("") }
@@ -867,12 +870,18 @@ Window {
     }
 
     // ================================================================= S2: help (left, Help tab)
-    HelpPanel {
+    Loader {                                // built the first time Help is opened
         id: helpPanel
-        onShowMe: (where) => win.showMe(where)
+        property bool used: false
+        active: used
         visible: win.tab === "help" && win.leftOpen
+        onVisibleChanged: if (visible) used = true
+        Component.onCompleted: if (visible) used = true
         x: 0; y: panel.y + tabRow.height
         width: panel.width - 1; height: panel.height - tabRow.height
+        source: "HelpPanel.qml"
+        function show(id) { used = true; item.show(id) }
+        Connections { target: helpPanel.item; ignoreUnknownSignals: true; function onShowMe(where) { win.showMe(where) } }
     }
 
     // ================================================================= S2: settings (right)
@@ -892,6 +901,7 @@ Window {
         stageMmH: (prof.height_mm || 98) * overlay.sh / Math.max(1, win.pxH * canvasArea.k)
         nightView: Studio.nightView
         selCount: win.selIds.length
+        onEditModel: (kind, id) => win.openModels(kind, id)
         onSaveWidget: (name) => {
             var ids = win.selIds.length > 0 ? win.selIds.slice() : [win.selId], tmp = Studio.previewTempFile() + ".widget.png", s = canvasScreen
             var st = [s.freeX / win.pxW, s.freeY / win.pxH, s.freeW / win.pxW, s.freeH / win.pxH]
@@ -2140,19 +2150,28 @@ Window {
     }
 
     // ================================================================= S3: Test Drive tab (over the canvas and the settings panel)
-    TestDrive {
+    Loader {                                // built the first time Test Drive is opened
         id: testDriveTab
+        property bool used: false
+        active: used
         visible: win.testDrive && Studio.hasDoc
+        onVisibleChanged: if (visible) used = true
         z: 30
         x: win.leftEdge; y: topBar.height
         width: parent.width - win.leftEdge; height: parent.height - topBar.height - statusBar.height
-        prof: win.prof
-        pxW: win.pxW; pxH: win.pxH
-        selId: win.selId
-        onBackToEdit: (itemId) => win.closeTestDrive(itemId)
-        onFullScreen: fullPreview.show()
-        paused: fullPreview.visible
-        onRunChecks: checkRunner.run(null)
+        source: "TestDrive.qml"
+        onLoaded: {
+            item.prof = Qt.binding(function () { return win.prof })
+            item.pxW = Qt.binding(function () { return win.pxW })
+            item.pxH = Qt.binding(function () { return win.pxH })
+            item.selId = Qt.binding(function () { return win.selId })
+            item.paused = Qt.binding(function () { return fullPreview.visible })
+        }
+        function showMe(where) { used = true; return item.showMe(where) }
+        Connections { target: testDriveTab.item; ignoreUnknownSignals: true
+            function onBackToEdit(itemId) { win.closeTestDrive(itemId) }
+            function onFullScreen() { fullPreview.show() }
+            function onRunChecks() { checkRunner.run(null) } }
     }
     Connections {
         target: Studio
@@ -2205,6 +2224,21 @@ Window {
             after = null
             if (cb) cb()
         }
+    }
+
+    UiLetGo { z: 100000 }
+    TipBubble {}
+
+    // ================================================================= the Model editor: a page of its own over everything
+    Loader {
+        id: modelsPage
+        anchors.fill: parent; z: 80
+        active: win.modelsOpen
+        source: "ModelEditor.qml"
+        onStatusChanged: if (status === Loader.Error) win.modelsOpen = false
+        Connections { target: modelsPage.item; ignoreUnknownSignals: true
+            function onClosed() { win.modelsOpen = false }
+            function onHelp(id) { win.modelsOpen = false; win.leftOpen = true; win.tab = "help"; helpPanel.show(id) } }
     }
 
     // ================================================================= S3: Screen drop-down (top bar)

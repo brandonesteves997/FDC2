@@ -36,7 +36,34 @@ function spine(b, mem, name, value, dt) {
     return out
 }
 
-function step(spec, mem, speed, value, dt) {
+// ---- what a part does (set in the Studio's Model editor): "does": [{ follow, do, axis, amount, base, rate, offset, from, to, colour }]
+//   spin   keeps turning: amount turns a second at full        turn   turns with the value: amount degrees at full
+//   swing  back and forth: amount degrees, rate times a second at full, offset 0 .. 1 of a beat
+//   move   amount metres at full        grow   from base times its size to amount times (axis 3: all round)
+//   glow, colour (towards colour), show, hide
+// axis: 0 across (turns like a wheel, moves sideways), 1 up (turns left and right, moves up), 2 along (leans side to side, moves ahead)
+// value(name, range) gives the value 0 .. 1 (-1 .. 1); turns(name, range) the seconds it has been at full so far
+function evalDoes(list, value, turns) {
+    var o = { rot: [0, 0, 0], move: [0, 0, 0], size: [1, 1, 1], glow: -1, tint: -1, tintCol: "", visible: true }
+    for (var i = 0; i < (list || []).length; ++i) {
+        var d = list[i], r = d.from !== undefined || d.to !== undefined ? d : null, x = d.axis === undefined ? 1 : Number(d.axis), n = Number(d.amount)
+        var v = value(d.follow, r), a = Math.min(1, Math.abs(v)), k
+        switch (d["do"]) {
+        case "spin": o.rot[x] += (turns(d.follow, r) * n % 1) * 360; break
+        case "turn": o.rot[x] += n * v; break
+        case "swing": o.rot[x] += n * a * Math.sin(2 * Math.PI * (turns(d.follow, r) * (d.rate === undefined ? 1.5 : Number(d.rate)) + (Number(d.offset) || 0))); break
+        case "move": o.move[x] += n * v; break
+        case "grow": var g = (d.base === undefined ? 0.3 : Number(d.base)); g += (n - g) * a; for (k = 0; k < 3; k++) if (x === 3 || x === k) o.size[k] *= Math.max(0.001, g); break
+        case "glow": o.glow = Math.max(o.glow, a * (isNaN(n) ? 1 : n)); break
+        case "colour": if (a >= o.tint) { o.tint = a; o.tintCol = d.colour || "" } break
+        case "show": if (!(a > 0.5)) o.visible = false; break
+        case "hide": if (a > 0.5) o.visible = false; break
+        }
+    }
+    return o
+}
+
+function step(spec, mem, speed, value, dt, turns) {
     var states = spec.states || [], n = mem.state || 0, i, k
     while (n + 1 < states.length && speed >= states[n + 1].from) n++
     while (n > 0 && speed < states[n].from - 0.5) n--
@@ -85,13 +112,17 @@ function step(spec, mem, speed, value, dt) {
     var centre = spec.centre || [0, 1, 0], mp = pose("model"), ml = layers("model")
     // the roll and bank (rules) turn around the body's line of flight, after the pose has tipped it forward
     var root = { q: mul(quat(ml.rot), quat(mp)), p: [centre[0], centre[1] + mp[3], centre[2]], at: centre }
+    var none = { rot: [0, 0, 0], move: [0, 0, 0], size: [1, 1, 1], glow: -1, tint: -1, tintCol: "", visible: true }
+    mem.whole = spec.whole && spec.whole.does && spec.whole.does.length ? evalDoes(spec.whole.does, value, turns || function () { return 0 }) : null
     var done = {}
     return (spec.parts || []).map(function(part) {
         var up = done[part.parent] || root, a = pose(part.name), l = layers(part.name)
-        var o = turn(up.q, [part.pivot[0] - up.at[0], part.pivot[1] - up.at[1], part.pivot[2] - up.at[2]])
-        var me = { q: mul(up.q, quat([a[0] + l.rot[0], a[1] + l.rot[1], a[2] + l.rot[2]])),
+        var w = part.does && part.does.length ? evalDoes(part.does, value, turns || function () { return 0 }) : none
+        var o = turn(up.q, [part.pivot[0] - up.at[0] + w.move[0], part.pivot[1] - up.at[1] + w.move[1], part.pivot[2] - up.at[2] + w.move[2]])
+        var me = { q: mul(up.q, quat([a[0] + l.rot[0] + w.rot[0], a[1] + l.rot[1] + w.rot[1], a[2] + l.rot[2] + w.rot[2]])),
                    p: [up.p[0] + o[0], up.p[1] + o[1], up.p[2] + o[2]], at: part.pivot,
-                   visible: l.visible && (!part.only || part.only.indexOf(st.name) >= 0), glow: l.glow, scale: l.scale }
+                   visible: l.visible && w.visible && (!part.only || part.only.indexOf(st.name) >= 0), glow: Math.max(l.glow, w.glow), scale: l.scale,
+                   size: [l.scale * w.size[0], l.scale * w.size[1], l.scale * w.size[2]], tint: w.tint, tintCol: w.tintCol }
         if (part.bend) me.spine = spine(part.bend, mem.bends = mem.bends || {}, part.name, value, dt)
         done[part.name] = me
         return me
