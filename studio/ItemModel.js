@@ -922,6 +922,7 @@ var kitTexts = {
     dtc: { trayBg: "Background and code reader", track: "Behind each code, buttons", text: "Button words" },
     camera: { trayBg: "Monitor frame", accent: "Rim, corner marks, front wheels", dialText: "Speed", dimText: "Heading and car" } }
 var otherTexts = {
+    label: { text: "Letters", glow: "Neon glow" },
     laptimer: { accent: "Running time", dialText: "Stopped time", dimText: "Previous times" },
     gear: { dialText: "Gear number", dimText: "Caption", redZone: "Reverse" },
     dtc: { accent: "Fault codes", dialText: "Heading", dimText: "Meanings and hints", redZone: "Engine light on" },

@@ -899,6 +899,7 @@ Window {
                 Studio.saveWidget(name, ids, "", st)
         }
         onRemoved: win.selId = ""
+        onSelectMade: (id) => win.selId = id
         onClosed: win.selId = ""
         Rectangle { width: 1; height: parent.height; color: cLine }
     }
@@ -2168,6 +2169,7 @@ Window {
         property var saved: null
         property bool nightPass: false
         readonly property real ppm: win.pxW / Math.max(1, prof.width_mm || 344)
+        function lights(d, low) { var on = Drive.playing; Drive.set("dimmer", d); Drive.set("lowbeam", low); if (on) Drive.play() }     // setting one stops a drive: it goes on
         function run(cb) {
             if (busy || !Studio.hasDoc) return
             busy = true
@@ -2175,7 +2177,7 @@ Window {
             saved = { night: Studio.nightView, active: Drive.active, dimmer: Drive.values.dimmer || 0, lowbeam: Drive.values.lowbeam === true }
             if (Studio.nightView) Studio.setNightView(false)       // day colours in their own place
             Drive.active = true
-            Drive.set("dimmer", 0); Drive.set("lowbeam", false)
+            lights(0, false)
             Checks.begin()
             nightPass = false
             settle.restart()                                        // colours fade over 400 ms: let them finish
@@ -2189,13 +2191,13 @@ Window {
         function measured(night, img) {
             Checks.measure(canvasScreen, img, night, ppm, prof.viewing_mm || 750)
             if (!night) {
-                Drive.set("dimmer", 160); Drive.set("lowbeam", true)   // lights on: the Head Unit's night look
+                lights(160, true)   // lights on: the Head Unit's night look
                 nightPass = true
                 settle.restart()
                 return
             }
-            Drive.set("dimmer", saved.dimmer); Drive.set("lowbeam", saved.lowbeam)
-            Drive.active = saved.active
+            lights(saved.dimmer, saved.lowbeam)
+            if (!Drive.playing) Drive.active = saved.active
             if (saved.night) Studio.setNightView(true)
             Checks.finish()
             busy = false

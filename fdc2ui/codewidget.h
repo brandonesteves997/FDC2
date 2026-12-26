@@ -24,6 +24,9 @@ class CodeWidgets : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QVariantList list READ list NOTIFY changed)       // every one in the folder: { id, name, about, author, problem, allowed, settings }
+    // one permission for all of them (the app: Setup and permissions, Settings; the Studio: a widget's Style tab). They stay shut in either way
+    Q_PROPERTY(bool all READ all WRITE setAll NOTIFY changed)
+    Q_PROPERTY(bool answered READ answered NOTIFY changed)       // it has been asked, whatever the answer was
     Q_PROPERTY(int stamp READ stamp NOTIFY changed)              // goes up on every change, for bindings that ask info()
 public:
     CodeWidgets(const QString &folder, const QString &okFile, QObject *vehicle, QObject *config, QObject *parent = nullptr);
@@ -36,6 +39,10 @@ public:
     Q_INVOKABLE QVariantMap info(const QString &id) const;       // {} when it is not on this device
     Q_INVOKABLE bool allowed(const QString &id) const;
     Q_INVOKABLE void allow(const QString &id, bool on = true);
+    bool all() const { return m_ok.contains(QStringLiteral("all")); }
+    void setAll(bool on);
+    bool answered() const { return all() || m_ok.contains(QStringLiteral("asked")); }
+    Q_INVOKABLE void setAnswered();
     Q_INVOKABLE void rescan();
     QQmlPropertyMap *car() { return &m_car; }
     void want(bool on);                                          // a widget is showing: keep the readings fresh
@@ -46,6 +53,7 @@ signals:
     void changed();
 private:
     void tick();
+    void save();
     static CodeWidgets *s_self;
     QString m_folder, m_okFile;
     QObject *m_vehicle, *m_config;

@@ -39,6 +39,7 @@ Rectangle {
     property bool nightView: false
     signal browseDesigns()
     signal removed()
+    signal selectMade(string id)               // a copy was made: it is the one to work on now
     signal closed()                             // X: back to the theme's own settings (nothing selected)
     signal collapse()                           // fold this panel away
     property bool showZonesMoving: false        // the zones show on the canvas while an item is dragged
@@ -870,7 +871,7 @@ Rectangle {
                        tip: ins.item && M.invertRelevant(ins.item) ? "Flip it upside down (the numbers stay readable). Key: Shift+F" : "This kind of gauge looks the same flipped."
                        onClicked: ins.flipItem(true) }
             UiButton { label: "Duplicate"; visible: M.singleTypes.indexOf(ins.type) < 0; tip: H.tip("duplicate")
-                       onClicked: ins.duplicateItem() }
+                       onClicked: { var nid = ins.duplicateItem(); if (nid !== "") ins.selectMade(nid) } }
             // S3k: Copy look works on every item and takes the whole look (type, design, card, text, colours) and its size;
             // Paste look gives the look only, Paste look and size the size too (the item keeps its middle where it is).
             // Gauges paste onto any gauge, other items onto the same kind of item.
@@ -1009,6 +1010,8 @@ Rectangle {
                     var base = pending !== null ? pending : { x: ins.item.x, y: ins.item.y, w: ins.item.w, h: ins.item.h }
                     var r = { x: base.x, y: base.y, w: base.w, h: base.h }
                     r[k] = ins.r5(v)
+                    if (k === "w" && base.x >= 0 && base.x + base.w <= 1.001) r.x = Math.min(base.x, ins.r5(1 - r.w))       // growing: it stays on the screen
+                    if (k === "h" && base.y >= 0 && base.y + base.h <= 1.001) r.y = Math.min(base.y, ins.r5(1 - r.h))
                     pending = r
                     if (!geoTimer.running) geoTimer.start()
                 }
@@ -1853,9 +1856,8 @@ Rectangle {
                 readonly property bool ok: info.allowed === true && info.problem === ""
                 Text { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; color: S.dim; font.pixelSize: S.fs
                        text: cwSec.info.id === undefined ? "This widget is not in your widgets folder." : (cwSec.info.problem !== "" ? cwSec.info.problem : (cwSec.info.about || "")) }
-                Text { visible: cwSec.info.id !== undefined && cwSec.info.problem === "" && !cwSec.ok; width: parent.width; wrapMode: Text.WordWrap; color: S.warn; font.pixelSize: S.fs
-                       text: "This widget runs code" + (cwSec.info.author ? " by " + cwSec.info.author : "") + ". It is shut in: no network and no files outside its folder. Still, only allow it if you trust where it came from." }
-                UiButton { visible: cwSec.info.id !== undefined && cwSec.info.problem === "" && !cwSec.ok; primary: true; label: "Allow it"; tip: H.tip("mywidgets"); onClicked: CodeWidgets.allow(ins.cl().wid) }
+                UiSwitch { visible: cwSec.info.id !== undefined && cwSec.info.problem === ""; label: "Theme widgets"; hint: "Runs code that comes in a theme or widget. It gets no network and no files of yours"
+                           tip: H.tip("mywidgets"); checked: CodeWidgets.all || cwSec.ok; onToggled: (on) => CodeWidgets.all = on }
                 Repeater {
                     model: cwSec.ok && cwSec.shown ? (cwSec.info.settings || []) : []
                     Column {

@@ -1103,7 +1103,7 @@ var items = [
       shows: "Pretend apps in the Studio. Test Drive > App open fills it with a pretend map, cut to its shape." },
     { id: "mywidgets", g: "settings", n: "Your own widgets",
       tip: "Save items as a widget to use again, or add widgets other people made.",
-      what: "A widget is anything you want to use again. Save one from the Studio: one item, or several picked with Shift+click, with their pictures and models. People who write code can also make one as a small program; that kind asks before it runs: press Allow it once on each device.",
+      what: "A widget is anything you want to use again. Save one from the Studio: one item, or several picked with Shift+click, with their pictures and models. People who write code can also make one as a small program; that kind needs the Theme widgets permission: once on each device, in the app under Setup and permissions, here in the Style tab.",
       how: "Pick the items, press Save as widget and type a name. It is then in Parts > Widgets: click it to add it to any theme. Add a widget brings in a file you were given. The README in the widgets/my widgets folder shows how to write one.",
       shows: "Its picture in Parts > Widgets. A code widget's own settings show in the Style tab." },
     { id: "iconstyle", g: "settings", n: "Icon style",

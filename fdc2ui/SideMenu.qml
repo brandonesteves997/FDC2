@@ -179,6 +179,7 @@ Item {
                 if (Config.reverseCameraEnabled) r.push(sw("guides", "Camera guide lines", "camera"))
             }
             r.push(sw("calm", "Reduce motion", "active"))
+            r.push(sw("code", "Theme widgets", "widgets"))
             if (hasDemo) r.push(act_("demo", Demo.demo ? "Stop demo drive" : "Demo drive", "speed"))
             if (onAndroid) {
                 r.push(act_("bt", "Bluetooth", "bluetooth"))
@@ -254,6 +255,7 @@ Item {
         case "turn": return "Hold it upright: the theme stays put"
         case "firstrun": return "Goes through the setup again"
         case "calm": return "No sweeps or moving effects"
+        case "code": return "Runs code that comes in a theme"
         case "mconn": return "OBD or CAN bus, at the bottom of the menu"
         case "mload": return "How many gauges this car copes with"
         case "allapps": return "Everything on this device"
@@ -299,6 +301,7 @@ Item {
         case "cam": return Config.reverseCameraEnabled
         case "guides": return Config.cameraGuides
         case "calm": return Config.reduceMotion
+        case "code": return CodeWidgets.all
         case "mconn": return Config.menuConnection
         case "mload": return Config.menuLoad
         case "turn": return Apps.menusTurn
@@ -340,6 +343,7 @@ Item {
         case "cam": Config.setReverseCamera(v); break
         case "guides": Config.setCameraGuides(v); break
         case "calm": Config.setReduceMotion(v); break
+        case "code": CodeWidgets.all = v; break
         case "mconn": Config.setMenuConnection(v); break
         case "mload": Config.setMenuLoad(v); break
         case "turn": Apps.menusTurn = v; break

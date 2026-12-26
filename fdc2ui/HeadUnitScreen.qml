@@ -257,9 +257,7 @@ Item {
                 y: at.y * stage.height
                 width: at.w * stage.width
                 height: at.h * stage.height
-                // a code widget still waiting for "Allow it" comes to the front: under other items the button could not be pressed
-                readonly property bool asks: d.type === "custom" && typeof Studio === "undefined" && CodeWidgets.stamp >= 0 && CodeWidgets.info((d.cluster || {}).wid || "").allowed === false
-                z: d.z + (asks ? 1000 : 0)
+                z: d.z
             }
         }
     }
@@ -350,6 +348,11 @@ Item {
                 target: typeof Apps !== "undefined" ? Apps : null
                 function onFirstRunRequested() { firstRun.again = true; firstRun.item.show("allow") }
             }
+            // a theme with a small program in it, and nobody has been asked yet: the permissions page opens by itself, once
+            readonly property bool asks: typeof Apps !== "undefined" && Apps.available && Apps.setupStep === "done" && !again && win.showMenu && typeof Studio === "undefined"
+                                         && !CodeWidgets.answered && Layouts.freeWidgets.some(function (o) { return o.type === "custom" && CodeWidgets.info((o.cluster || {}).wid || "").allowed === false })
+            onAsksChanged: if (asks) askSoon.restart()
+            Timer { id: askSoon; interval: 1500; running: firstRun.asks; onTriggered: if (firstRun.asks) { firstRun.again = true; firstRun.item.show("allow", true) } }
         }
 
         // ---- Android app: the setup wizard for apps inside the app window (pairing with Wireless debugging) ----

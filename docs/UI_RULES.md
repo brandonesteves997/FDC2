@@ -58,7 +58,7 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 37. A theme opens at its own screen size. On a screen of another shape its gauges stay where they are on its picture, and
     whatever would fall off the edge is pulled back on.
 38. Things people make go in the Widgets group: saved from the Studio, or written as code. A code widget says so and runs
-    only after "Allow it", on each device.
+    only after the "Theme widgets" permission, once on each device.
 39. The App window is one card with no frame of its own: shape and edge in Card, colours in Colours, the rest in Style.
 40. A data badge (OBD, CAN BUS, OBD/CAN) shows only on items that need the car.
 41. A tool that works on the canvas has one button that turns into Done, short steps under it, and shows its result each time
@@ -89,11 +89,12 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 60. Long tabs are split by headings. An effect that is on has a green dot on its row; what is off or standard is grey.
 61. A button that does nothing at the moment stays in its place, greyed. Only a setting the chosen style never uses is left out. Nothing jumps about.
 62. Opening a group brings its settings into view. A new part goes to a free spot, on the usual resolution for that screen size.
-63. A question that has to be answered ("Allow it") comes to the front on a solid panel, whatever lies over its part.
+63. Permission questions live in one place, Setup and permissions, with a switch in Settings. Never a question or a warning on the gauges themselves.
 64. A gauge with nothing to read shows "--", never a 0 that looks real. A rev counter ends on a whole thousand.
 65. A name is not said twice: "RPM", not "RPM rpm". A glow lies exactly behind its own letters.
-66. Realistic looks (materials, rims, screws, scenes, cogs) are drawn live by the shaders from settings and colours. No picture or code ships for them, and nothing needs "Allow it".
+66. Realistic looks (materials, rims, screws, scenes, cogs) are drawn live by the shaders from settings and colours. No picture or code ships for them, and nothing needs a permission.
 67. A material takes the place of the flat Card effect and Gradient, and picking one of those takes the material off: never two settings where one does nothing.
 68. New parts start in a look that already works, and a moving scene goes behind everything that is there.
 69. On a screen that cannot keep up, a scene draws itself smaller; it never slows the gauges down.
 70. A needle or bar is never left behind its reading: when the screen is too slow to ease it along, it jumps to the value.
+71. A number typed into a slider sets exactly that number. After Duplicate the copy is the one selected. An item that is made wider or taller stays on the screen.

@@ -18,12 +18,16 @@ Item {
     readonly property int part: ({ allow: 1, source: 2, wifi: 2, can: 2, obd: 2, app: 3 })[step] || 0
     visible: open && step !== "obd" && step !== "app"
 
-    function show(at) { open = true; to(at || "welcome") }
+    property bool only: false                   // just the permissions page (a theme asked for one)
+    function show(at, alone) { only = alone === true; open = true; to(at || "welcome") }
+    // Android's permissions, and FDC2's own: the small programs a theme can bring
+    function list() { return Apps.permissions().concat([{ id: "widgets", ok: CodeWidgets.all }]) }
+    function leaveAllow() { CodeWidgets.setAnswered(); if (only) finish(); else to("source") }
     function to(s) {
         step = s
-        if (s === "allow") { perms = Apps.permissions(); asked = ({}); running = false; justDone = false }
+        if (s === "allow") { perms = list(); asked = ({}); running = false; justDone = false }
         if (s === "wifi") { ipNo = 0; waited = 0; trying = false }
-        if (s === "allow" || s === "source" || s === "app") Apps.setupStep = s
+        if (!only && (s === "allow" || s === "source" || s === "app")) Apps.setupStep = s
         if (s === "obd") { Apps.setObdLink("bt"); obdWizard.show() }
         if (s === "app") {
             Apps.updateInline()
@@ -34,7 +38,7 @@ Item {
         }
     }
     // Android's Back: one page back; the first page and the last one close it
-    function back() { running = false; if (step === "allow") to("welcome"); else if (step === "source") to("allow"); else if (step === "wifi" || step === "can") to("source"); else if (step === "done") finish() }
+    function back() { running = false; if (step === "allow" && only) leaveAllow(); else if (step === "allow") to("welcome"); else if (step === "source") to("allow"); else if (step === "wifi" || step === "can") to("source"); else if (step === "done") finish() }
     function finish() { Apps.setupStep = "done"; open = false; finished() }
     Component.onCompleted: if (Apps.setupStep !== "done") show(Apps.setupStep === "" ? "welcome" : Apps.setupStep)
 
@@ -54,15 +58,18 @@ Item {
                                     mic: ["Microphone", "Moves the music visualiser"],
                                     files: ["Files", "Imports your themes"],
                                     over: ["Display over other apps", "Number pad for pairing"],
-                                    music: ["Notification access", "Shows the song that is playing"] })
+                                    music: ["Notification access", "Shows the song that is playing"],
+                                    widgets: ["Theme widgets", "Runs code that comes in a theme"] })
     readonly property var onPages: ["files", "over", "music"]        // switches on a page of Android's settings, not pop-ups
     function ask(id) {
+        if (id === "widgets") { CodeWidgets.all = true; perms = list(); asked = Object.assign({ widgets: 1 }, asked); return }
         var a = Object.assign({}, asked), n = (a[id] || 0) + 1
         a[id] = n; asked = a; still = 0
         // Android stops showing its question after two refusals: then FDC2's own Settings page is the way
         Apps.askPermission(n > 2 && onPages.indexOf(id) < 0 ? "details" : id)
     }
     function askNext() {
+        if (!CodeWidgets.all) ask("widgets")
         var popups = perms.filter(function (p) { return !p.ok && onPages.indexOf(p.id) < 0 })
         if (popups.length > 0 && !asked.popups) { ask("popups"); return }
         var screens = perms.filter(function (p) { return !p.ok && onPages.indexOf(p.id) >= 0 && !asked[p.id] })
@@ -73,13 +80,13 @@ Item {
         interval: 1000; repeat: true; running: fr.open && fr.step === "allow"
         onTriggered: {
             fr.still = Qt.application.state === Qt.ApplicationActive ? fr.still + 1 : 0
-            var n = Apps.permissions()
+            var n = fr.list()
             if (JSON.stringify(n) !== JSON.stringify(fr.perms)) fr.perms = n
             if (fr.running && fr.still >= 2) fr.askNext()
             if (fr.missing === 0 && Object.keys(fr.asked).length > 0 && !fr.justDone) { fr.justDone = true; fr.running = false; onward.start() }
         }
     }
-    Timer { id: onward; interval: 900; onTriggered: if (fr.step === "allow") fr.to("source") }
+    Timer { id: onward; interval: 900; onTriggered: if (fr.step === "allow") fr.leaveAllow() }
 
     // ---------------------------------------------------------------- 2. a Wi-Fi adapter: tries the usual addresses in turn
     readonly property var ips: ["192.168.0.10:35000", "192.168.4.1:35000", "192.168.1.10:35000"]
@@ -143,7 +150,7 @@ Item {
             width: card.width - 2 * x
             spacing: fr.u * 0.02
 
-            StepBar { visible: fr.part > 0; width: parent.width; u: fr.u; names: ["Permissions", "Car data", "App window"]; now: fr.part }   // where this is, and what is still to come
+            StepBar { visible: fr.part > 0 && !fr.only; width: parent.width; u: fr.u; names: ["Permissions", "Car data", "App window"]; now: fr.part }   // where this is, and what is still to come
             Text {
                 width: parent.width; wrapMode: Text.WordWrap
                 font.bold: true; font.pixelSize: fr.u * 0.058; color: Theme.accent
@@ -207,7 +214,7 @@ Item {
                           + "FDC2's own box wired to the car, which isn't available yet.\n\nPick CAN now and the gauges wait for the box. For live data today, use an OBD-II adapter." }
 
             Repeater {                           // done: what is set and what is not
-                model: fr.step === "done" ? [["Permissions", Apps.permissions().every(function (p) { return p.ok }), "All allowed", "Some not allowed"],
+                model: fr.step === "done" ? [["Permissions", fr.list().every(function (p) { return p.ok }), "All allowed", "Some not allowed"],
                                              ["Car data", Obd.connected, "Connected", Apps.carData !== "obd" ? "CAN bus: waiting for FDC2's box"
                                                 : Apps.obdLink === "wifi" || Apps.obdDevice !== "" ? "OBD-II: connects when the car is on" : "OBD-II: no adapter yet"],
                                              ["App window", Apps.inlineState === "ready", "Apps open inside the theme",
@@ -233,13 +240,13 @@ Item {
                     width: parent.bw; height: parent.bh; highlight: fr.step !== "can"
                     visible: label !== ""
                     label: fr.step === "welcome" ? "Start" : fr.step === "done" ? "Finish"
-                         : fr.step === "allow" ? (fr.missing === 0 ? "Next" : fr.running ? "Asking…" : "Allow all")
+                         : fr.step === "allow" ? (fr.missing === 0 ? (fr.only ? "Done" : "Next") : fr.running ? "Asking…" : "Allow all")
                          : fr.step === "wifi" ? (Obd.connected ? "Next" : fr.trying ? "" : "Connect")
                          : fr.step === "can" ? "Use CAN bus" : ""
                     onClicked: {
                         switch (fr.step) {
                         case "welcome": fr.to("allow"); break
-                        case "allow": if (fr.missing === 0) fr.to("source"); else { fr.asked = ({}); fr.running = true; fr.askNext() } break
+                        case "allow": if (fr.missing === 0) fr.leaveAllow(); else { fr.asked = ({}); fr.running = true; fr.askNext() } break
                         case "wifi": if (Obd.connected) fr.to("app"); else fr.tryWifi(0); break
                         case "can": Apps.setCarData("can"); fr.to("app"); break
                         case "done": fr.finish(); break
@@ -262,7 +269,7 @@ Item {
                     width: parent.bw; height: parent.bh
                     visible: fr.step === "welcome" || fr.step === "source" || (fr.step === "allow" && fr.missing > 0)
                     label: fr.step === "welcome" ? "Skip setup" : fr.step === "source" ? "Skip" : "Continue"
-                    onClicked: { fr.running = false; if (fr.step === "welcome") fr.finish(); else fr.to(fr.step === "allow" ? "source" : "app") }
+                    onClicked: { fr.running = false; if (fr.step === "welcome") fr.finish(); else if (fr.step === "allow") fr.leaveAllow(); else fr.to("app") }
                 }
             }
         }

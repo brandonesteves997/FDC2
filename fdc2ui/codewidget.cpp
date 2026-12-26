@@ -203,7 +203,7 @@ void CodeWidgets::rescan()
         out << QVariantMap{ { "id", id }, { "name", m.value("name").toString().isEmpty() ? id : m.value("name").toString().left(60) },
                             { "about", m.value("about").toString().left(200) }, { "author", m.value("author").toString().left(60) },
                             { "settings", m.value("settings") }, { "reads", reads }, { "problem", goodId(id) ? check(dir) : QStringLiteral("Use letters, numbers, spaces, - and _ in its folder's name") },
-                            { "hash", hash }, { "allowed", m_ok.contains(hash) }, { "dir", dir } };
+                            { "hash", hash }, { "allowed", all() || m_ok.contains(hash) }, { "dir", dir } };
     }
     m_list = out;
     ++m_stamp;
@@ -227,10 +227,32 @@ void CodeWidgets::allow(const QString &id, bool on)
         return;
     m_ok.removeAll(h);
     if (on) m_ok << h;
+    save();
+    rescan();
+}
+
+void CodeWidgets::setAll(bool on)
+{
+    if (on == all() && (on || answered())) return;
+    if (on) m_ok = QStringList{ QStringLiteral("all") };
+    else m_ok = QStringList{ QStringLiteral("asked") };             // off is off: the ones allowed one by one before stop too
+    save();
+    rescan();
+}
+
+void CodeWidgets::setAnswered()
+{
+    if (answered()) return;
+    m_ok << QStringLiteral("asked");
+    save();
+    emit changed();
+}
+
+void CodeWidgets::save()
+{
     QDir().mkpath(QFileInfo(m_okFile).absolutePath());
     QSaveFile f(m_okFile);
     if (f.open(QIODevice::WriteOnly)) { f.write(m_ok.join('\n').toUtf8() + '\n'); f.commit(); }
-    rescan();
 }
 
 // ------------------------------------------------------------------ the item

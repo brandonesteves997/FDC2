@@ -34,14 +34,14 @@ Item {
     readonly property real shown: dragging ? dragV : clamp(value)
     readonly property bool typed: !isNaN(from) && !isNaN(to) && to !== from
     readonly property real oneStep: typed ? Math.abs(stepBy / (to - from)) : 0.01
-    readonly property real stdV: isNaN(std) || !typed ? -1 : at(std)
+    readonly property real stdV: isNaN(std) || !typed ? -1 : spot(std)
     readonly property bool offStd: stdV >= 0 && Math.abs(clamp(value) - stdV) > oneStep * 0.5
     function clamp(v) { return Math.max(0, Math.min(1, v)) }
-    function at(x) { return clamp(place ? place(x) : (x - from) / (to - from)) }
+    function spot(x) { return clamp(place ? place(x) : (x - from) / (to - from)) }
     function setTo(v) { exact = true; v = clamp(v); moved(v); released(v); exact = false }
     function typeIn(t) {
         var m = ("" + t).replace(",", ".").match(/-?\d+(\.\d+)?/)
-        if (m) setTo(at(Number(m[0])))
+        if (m) setTo(spot(Number(m[0])))
     }
     function press(by, big) {                // one step (big: ten), kept back until let go so a held button is one Undo step
         if (holding === 0) dragV = clamp(value)
