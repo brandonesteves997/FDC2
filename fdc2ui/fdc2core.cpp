@@ -25,6 +25,7 @@
 #include "applauncher.h"
 #include "drivesim.h"
 #include "obdreader.h"
+#include "beat.h"
 #include "loadmeter.h"
 #include "phonemotion.h"
 #include "audio.h"
@@ -139,6 +140,7 @@ FDC2Core::FDC2Core(const FDC2Options &opt)
     m_apps = std::make_unique<AppLauncher>(opt.dataDir);
     // where the car data comes from: CAN bus, or an OBD-II adapter with the phone's motion sensors
     m_load = std::make_unique<LoadMeter>();
+    m_beat = std::make_unique<Beat>();
     m_obd = std::make_unique<ObdReader>(m_vehicle.get());
     m_motion = std::make_unique<PhoneMotion>(m_vehicle.get());
     m_demo = std::make_unique<DriveSim>(m_vehicle.get(), m_projection.get());
@@ -372,6 +374,7 @@ void FDC2Core::publish(QQmlContext *ctx, bool editorEnabled, const QString &mode
     ctx->setContextProperty("Apps", m_apps.get());           // Android step 2 (does nothing on the desktop)
     ctx->setContextProperty("Obd", m_obd.get());
     ctx->setContextProperty("Load", m_load.get());
+    ctx->setContextProperty("Beat", m_beat.get());           // the one clock for what keeps moving
     if (modelsDir.isEmpty())
         ctx->setContextProperty("Demo", m_demo.get());       // the head unit's demo drive (menu: Demo drive)
     else

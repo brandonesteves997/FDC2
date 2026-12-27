@@ -65,7 +65,7 @@ Item {
         readonly property real pad: Math.ceil(Math.min(lev.width, lev.height) * 0.12)       // room for the glow
         x: -pad; y: -pad; width: lev.width + 2 * pad; height: lev.height + 2 * pad
         visible: lev.style !== "buttons"
-        readonly property var key: [Math.round(lev.shown * lev.travel * 2), lev.off, lev.style, lev.look, lev.width, lev.height, lev.up, capMade.on]
+        readonly property string key: [Math.round(lev.shown * lev.travel * 2), lev.off, lev.style, lev.look, lev.width, lev.height, lev.up, capMade.on].join("|")
         function again() { if (visible && width > 1 && height > 1) requestPaint() }
         onKeyChanged: again()
         onVisibleChanged: again()

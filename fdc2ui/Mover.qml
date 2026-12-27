@@ -40,12 +40,10 @@ Item {
     property real way: 0
     property real shx: 0
     property real shy: 0
-    FrameAnimation {
+    OnBeat {
         running: Mv.ticks.indexOf(m.does) >= 0
-        property real held: 0
-        onTriggered: {
-            held += Math.min(0.1, frameTime); if (held < 0.02) return
-            var h = held; held = 0; m.t = (m.t + h) % 3600
+        onTick: (dt) => {
+            var h = Math.min(0.1, dt); m.t = (m.t + h) % 3600
             if (m.does === "spin") m.way = (m.way + h * m.v * m.amt * (m.by === "always" ? 60 : 360)) % 360
             if (m.does === "beat") m.way = (m.way + h * (m.by === "always" || m.by === "music" ? 1.2 : 0.6 + Math.abs(m.v) * 3)) % 1
             if (m.does === "shake") { var k = Math.min(m.w, m.h) * 0.02 * m.amt * Math.abs(m.v); m.shx = (Math.random() * 2 - 1) * k; m.shy = (Math.random() * 2 - 1) * k }

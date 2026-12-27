@@ -25,10 +25,9 @@ Item {
     property real pace: want
     property real at: 0
     property real beat: 0
-    FrameAnimation {
+    OnBeat {
         running: !w.still && w.visible
-        property real held: 0
-        onTriggered: { held += Math.min(0.1, frameTime); if (held < 0.022) return; var h = held; held = 0
+        onTick: (dt) => { var h = Math.min(0.1, dt)
                        w.pace += (w.want - w.pace) * Math.min(1, h * 4)
                        if (w.d.swing) w.beat = (w.beat + h * (1.2 + Math.abs(w.pace) * 1.6)) % 1000; else w.at = (w.at + w.pace * h) % 1 }
     }

@@ -201,6 +201,14 @@ public:
     // S3v: an app window (AppBox) in the theme on screen comes or goes. When the last goes (a theme with none), the
     // old window's picture and shape are taken away, so nothing opens in a box that is not there any more.
     Q_INVOKABLE void attachBox(bool on);
+    // the FDC2 menu button (HeadUnitScreen.qml): the app's picture leaves its place free, as Android draws the picture on top.
+    // x, y, w, h in screen pixels (w 0 = nothing to leave free), k: how much of its corners is cut off, in pixels
+    Q_INVOKABLE void setCut(int x, int y, int w, int h, int k);
+    // an app's screen is running in the window
+    Q_PROPERTY(bool boxActive READ boxActive NOTIFY boxActiveChanged)
+    bool boxActive() const { return m_boxActive; }
+    // Android's own Home button, pressed while FDC2 is in front (from AppWindow.java, on its thread)
+    void deviceButton(const QString &what) { emit devicePressed(what); }
     Q_PROPERTY(bool hasBox READ hasBox NOTIFY hasBoxChanged)
     bool hasBox() const { return m_boxes > 0; }
     // The app window's shape: AppBox.qml saves the card's shape and soft edge as a picture (maskPath) and hands it
@@ -212,6 +220,9 @@ public:
     Q_INVOKABLE void setMask(const QString &path);
 
 signals:
+    void boxActiveChanged();
+    void boxTasksRead(int n);              // apps on the window's screen (-1 = not known), every few seconds
+    void devicePressed(const QString &what);
     void appsChanged();
     void boxAppChanged();
     void favouritesChanged();
@@ -263,6 +274,7 @@ private:
     void setVolumeLevel(int level);               // level < 0: toggle mute
     QString m_inline = "unavailable", m_inlineError, m_helperStatus;
     int m_boxes = 0;
+    bool m_boxActive = false;
     bool m_promptOff = false, m_homeSkip = false;
     qint64 m_fakeScanEnds = 0;          // desktop test only: the pretend adapter search
     QString m_setupStep;

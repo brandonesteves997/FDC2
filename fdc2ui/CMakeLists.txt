@@ -5,7 +5,7 @@ qt_add_library(fdc2ui STATIC
     audiospectrum.cpp audiospectrum.h mediastate.cpp mediastate.h tripstate.cpp tripstate.h coveritem.cpp coveritem.h
     codewidget.cpp codewidget.h
     visualiseritem.cpp visualiseritem.h
-    vehiclestate.cpp vehiclestate.h obdreader.cpp obdreader.h phonemotion.cpp phonemotion.h loadmeter.cpp loadmeter.h drivesim.cpp drivesim.h
+    vehiclestate.cpp vehiclestate.h obdreader.cpp obdreader.h phonemotion.cpp phonemotion.h loadmeter.cpp loadmeter.h beat.h drivesim.cpp drivesim.h
     cansource.cpp cansource.h ibussource.cpp ibussource.h
     config.cpp config.h thememanager.cpp thememanager.h
     layoutmanager.cpp layoutmanager.h buscommands.cpp buscommands.h audio.cpp audio.h
@@ -63,7 +63,7 @@ qt_add_qml_module(fdc2ui
               ActionButton.qml StepBar.qml TouchSlider.qml ClusterWindow.qml ZCar.qml
               MenuIcon.qml ShapeCard.qml EdgeShade.qml GlowFx.qml FaceFx.js GaugeStyles.js GaugeLayers.js ZcSlots.js Tilt.js Speeds.js LampFit.js ZcBehaviour.js SunMoon.js AppWindow.qml CustomWidget.qml AppBox.qml HelperSetup.qml FirstRun.qml ObdSetup.qml AppsMenu.qml SideMenu.qml MenuRow.qml Toaster.qml Controls.qml
               VolumeBar.qml VolumeWidget.qml VolumeStrip.qml CameraView.qml GForce.qml Visualiser.qml VisDefaults.js VolDefaults.js LevelView.qml LimitGlow.qml PathShape.js PathGauge.qml KeyButton.qml PlayerDefaults.js MusicWidget.qml KitWidget.qml KitPart.qml KitText.qml ClockWidget.qml TripWidget.qml GearWidget.qml LapWidget.qml FaultWidget.qml CameraWidget.qml PartKit.js LapTimer.qml GearIndicator.qml FaultCodes.qml
-              Materials.js MaterialCard.qml Made.js MadeOf.qml MadeInk.qml GaugeNums.qml CardLayers.js ClockFace.js Moves.js Mover.qml OwnScene.qml Scenes.js SceneView.qml Cogs.js CogWidget.qml Fonts.js LabelWidget.qml
+              Materials.js MaterialCard.qml Made.js MadeOf.qml MadeInk.qml GaugeNums.qml OnBeat.qml CardLayers.js ClockFace.js Moves.js Mover.qml OwnScene.qml Scenes.js SceneView.qml Cogs.js CogWidget.qml Fonts.js LabelWidget.qml
               ${FDC2_QML_3D}
 )
 

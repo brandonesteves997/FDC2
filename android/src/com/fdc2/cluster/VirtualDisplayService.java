@@ -40,6 +40,9 @@ public class VirtualDisplayService extends Binder {
     static final int TX_LAUNCH_MAIN = 8; // S3k: in: "pkg/cls"  out: error text: the app moves onto the main screen (Full screen)
     static final int TX_ROTATION_RESTORE = 9;   // the screen turns as it did before Full screen (one way)
     static final int TX_STOP_APPS = 10;         // in: package names, one per line: those apps are stopped (one way)
+    static final int TX_WATCH = 11;             // in: FDC2's screen "pkg/cls": an app of the box picked in Recents goes back (one way)
+    static final int TX_WATCH_END = 12;         // FDC2 is in front again   out: the app that was put back ("" = none)
+    static final int TX_COUNT = 13;             // out: how many apps the box's screen holds (-1 = not known)
     static final int TX_KEY = 6;        // in: key code, display id (-1 = the app window's display) (one way)
     static final int TX_DESTROY = 16777115;      // "stop": the helper process exits (16777114 in aidl terms)
     static final int TX_DESTROY_AIDL = 16777114;
@@ -90,6 +93,19 @@ public class VirtualDisplayService extends Binder {
                 if (reply != null) reply.writeString(err);
                 return true;
             }
+            case TX_WATCH:
+                watch(data.readString());
+                return true;
+            case TX_WATCH_END: {
+                ++watchNo;
+                String p = picked;
+                picked = "";
+                if (reply != null) reply.writeString(p);
+                return true;
+            }
+            case TX_COUNT:
+                if (reply != null) reply.writeInt(count());
+                return true;
             case TX_ROTATION_RESTORE:
                 restoreRotation();
                 return true;
@@ -212,6 +228,8 @@ public class VirtualDisplayService extends Binder {
     private String launch(String component) throws Exception {
         if (display == null) return "no display yet";
         int id = display.getDisplay().getDisplayId();
+        if (!component.startsWith("action:")) { boxPkg = component.split("/")[0]; boxPkgs.add(boxPkg); }
+        else boxPkg = "";
         String err = launchOn(id, component);
         if (err.isEmpty() && !component.startsWith("action:")) keepInBox(component.split("/")[0], id);
         return err;
@@ -252,6 +270,90 @@ public class VirtualDisplayService extends Binder {
                 Log.w(TAG, "keeping " + pkg + " in the box: " + e);
             }
         }, "fdc2-keep").start();
+    }
+
+    // ---- what is on which screen ----
+    private final java.util.Set<String> boxPkgs = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());    // opened in the box
+    private volatile String boxPkg = "";              // the last one
+    private volatile String picked = "";
+    private volatile int watchNo = 0;
+
+    private static class Task { int id, display; String pkg; boolean shown; }
+    private Object atm;
+    private boolean newApi = true;                    // Android 12+: root tasks, before: stacks
+    private java.util.List<Task> tasks() throws Exception {
+        if (atm == null) atm = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null);
+        java.util.List<?> l;
+        try { l = (java.util.List<?>) atm.getClass().getMethod("getAllRootTaskInfos").invoke(atm); newApi = true; }
+        catch (NoSuchMethodException e) { newApi = false; l = (java.util.List<?>) atm.getClass().getMethod("getAllStackInfos").invoke(atm); }
+        java.util.List<Task> out = new java.util.ArrayList<>();
+        for (Object t : l) {
+            Task k = new Task();
+            k.display = t.getClass().getField("displayId").getInt(t);
+            k.id = t.getClass().getField(newApi ? "taskId" : "stackId").getInt(t);
+            android.content.ComponentName c = null;
+            try { c = (android.content.ComponentName) t.getClass().getField("baseActivity").get(t); } catch (Throwable ignored) { }
+            if (c == null) try { c = (android.content.ComponentName) t.getClass().getField("topActivity").get(t); } catch (Throwable ignored) { }
+            if (c == null) continue;                  // an empty holder of Android's own
+            k.pkg = c.getPackageName();
+            try { k.shown = t.getClass().getField("visible").getBoolean(t); } catch (Throwable ignored) { }
+            out.add(k);
+        }
+        return out;
+    }
+    private void move(int task, int screen) throws Exception {
+        atm.getClass().getMethod(newApi ? "moveRootTaskToDisplay" : "moveStackToDisplay", int.class, int.class).invoke(atm, task, screen);
+    }
+
+    // Home screens and Android's own pages: never pulled into the box, and not counted as an app left in it
+    private java.util.Set<String> homes;
+    private java.util.Set<String> homes() {
+        if (homes != null) return homes;
+        java.util.Set<String> s = new java.util.HashSet<>(java.util.Arrays.asList("com.android.systemui", "com.android.settings"));
+        try {
+            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME);
+            for (android.content.pm.ResolveInfo r : ctx.getPackageManager().queryIntentActivities(i, 0)) s.add(r.activityInfo.packageName);
+        } catch (Throwable e) {
+            Log.w(TAG, "home screens: " + e);
+        }
+        return homes = s;
+    }
+
+    private int count() {
+        if (display == null) return -1;
+        try {
+            int id = display.getDisplay().getDisplayId(), n = 0;
+            for (Task t : tasks()) if (t.display == id && (t.pkg.equals(boxPkg) || boxPkg.isEmpty() || !homes().contains(t.pkg))) ++n;
+            return n;
+        } catch (Throwable e) {
+            return -1;
+        }
+    }
+
+    // FDC2 is covered: for a minute, an app of the box that shows on the main screen is put back in the box and FDC2 comes to
+    // the front. (Full screen moves an app out on purpose: FDC2 does not ask for this then.)
+    private void watch(final String fdc2) {
+        final int mine = ++watchNo;
+        picked = "";
+        if (fdc2 == null || display == null) return;
+        new Thread(() -> {
+            try {
+                for (int i = 0; i < 150 && mine == watchNo && display != null; ++i) {
+                    Thread.sleep(400);
+                    for (Task t : tasks()) {
+                        if (mine != watchNo || display == null) return;
+                        if (t.display != 0 || !t.shown || !boxPkgs.contains(t.pkg) || homes().contains(t.pkg)) continue;
+                        picked = t.pkg;
+                        move(t.id, display.getDisplay().getDisplayId());
+                        Log.i(TAG, t.pkg + " was picked in Recents: back in the box");
+                        launchOn(0, fdc2);
+                        return;
+                    }
+                }
+            } catch (Throwable e) {
+                Log.w(TAG, "watching Recents: " + e);
+            }
+        }, "fdc2-recents").start();
     }
 
     private String launchOn(int id, String component) throws Exception {

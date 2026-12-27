@@ -246,10 +246,10 @@ WidgetBase {
     readonly property bool still: cfg && cfg.still === true
     Component.onCompleted: { if (fixedView) { yaw = stillYaw; pitch = stillPitch } if (still) stillPaint.start() }
     Timer { id: stillPaint; interval: 60; onTriggered: cv.requestPaint() }
-    Timer {
+    OnBeat {
         // pauses while something is dragged on the Studio's canvas, so the drag stays smooth
-        interval: 33; repeat: true; running: zc.visible && !zc.still && !(typeof Studio !== "undefined" && Studio.interacting === true)
-        onTriggered: {
+        running: zc.visible && !zc.still && !(typeof Studio !== "undefined" && Studio.interacting === true)
+        onTick: {
             var v = zc.vSpeed()
             var dir = Vehicle.reverse ? -1 : 1
             zc.spin = (zc.spin + dir * v * 0.006) % (2 * Math.PI)

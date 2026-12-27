@@ -15,6 +15,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
@@ -247,6 +248,7 @@ public class AppWindow {
     private static void openTarget(Context ctx, String target, int left, int top, int width, int height) {
         appCtx = ctx.getApplicationContext();
         pending = target;
+        ++asks; tasks = -1;
         lastError = "";
         ui.post(() -> {
             place(ctx, left, top, width, height);
@@ -261,6 +263,7 @@ public class AppWindow {
     public static String fullScreen(Context ctx, String pkg, String cls) {
         final IBinder s = service;
         if (s == null || !s.isBinderAlive()) return "the helper is not running";
+        onPurpose();
         final String comp = pkg + "/" + cls;
         int rot = 1;
         try {
@@ -320,6 +323,72 @@ public class AppWindow {
         ui.post(() -> { maskBmp = nb; if (frame != null) frame.setMask(nb); });
     }
 
+    // FDC2's menu button, in FDC2's own screen pixels (w 0 = no button there): the app's picture leaves its place free
+    private static int cutX, cutY, cutW, cutH, cutK;
+    public static void setCut(int left, int top, int width, int height, int corner) {
+        ui.post(() -> {
+            cutX = left; cutY = top; cutW = width; cutH = height; cutK = corner;
+            if (frame != null) frame.invalidate();
+        });
+    }
+
+    // ---- the device's own buttons (MainActivity.java) ----
+    static native void nativePressed(String what);       // applauncher.cpp: "home", or "picked:<app>" from Recents
+    static void pressed(String what) {
+        try { nativePressed(what); } catch (Throwable e) { Log.w(TAG, "button " + what + ": " + e); }     // FDC2 is still starting
+    }
+
+    // Another screen covers FDC2. If that is Android's Recents, an app of the window picked there would open on the whole
+    // screen: the helper puts it back in the window. Only where FDC2 is the home screen, as otherwise the app may have been
+    // opened from another home screen, on purpose; and not after FDC2 itself opened something (onPurpose).
+    private static volatile long purposeAt = -100000;
+    static void onPurpose() { purposeAt = android.os.SystemClock.uptimeMillis(); }
+    static void away(Context ctx) {
+        final IBinder s = service;
+        if (s == null || displayId < 0 || android.os.SystemClock.uptimeMillis() - purposeAt < 4000 || !HelperStarter.isHome(ctx)) return;
+        Parcel data = Parcel.obtain();
+        data.writeString(ctx.getPackageName() + "/" + MainActivity.class.getName());
+        transactOneWay(s, VirtualDisplayService.TX_WATCH, data);
+    }
+    static void cameBack() {
+        final IBinder s = service;
+        if (s == null || !s.isBinderAlive()) return;
+        work().post(() -> {
+            Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+            try {
+                s.transact(VirtualDisplayService.TX_WATCH_END, data, reply, 0);
+                String p = reply.readString();
+                if (p != null && !p.isEmpty()) pressed("picked:" + p);
+            } catch (Throwable e) {
+                Log.w(TAG, "came back: " + e);
+            } finally {
+                data.recycle(); reply.recycle();
+            }
+        });
+    }
+
+    // How many apps are on the window's screen (-1 = not known). Gives the last answer and asks again in the background
+    private static volatile int tasks = -1;
+    private static volatile int asks = 0;               // counted up when an app is opened: an answer from before it is dropped
+    public static int boxTasks() {
+        final IBinder s = service;
+        if (s == null || displayId < 0) return -1;
+        final int mine = asks;
+        work().post(() -> {
+            Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+            try {
+                s.transact(VirtualDisplayService.TX_COUNT, data, reply, 0);
+                int n = reply.readInt();
+                if (mine == asks) tasks = n;
+            } catch (Throwable e) {
+                tasks = -1;
+            } finally {
+                data.recycle(); reply.recycle();
+            }
+        });
+        return tasks;
+    }
+
     // Cuts what it holds to the mask (DST_IN keeps only what lies under the mask's white), and lets touches on the
     // cut-away parts through to FDC2's screen underneath (the gauges beside the window).
     static class MaskFrame extends FrameLayout {
@@ -334,15 +403,31 @@ public class AppWindow {
             setLayerType(View.LAYER_TYPE_HARDWARE, null);
             paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         }
+        // The menu button's place (setCut): nothing of the app is drawn there, so FDC2's button shows
+        private final Path tab = new Path();
+        private final Paint clear = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private void cutTab(Canvas c) {
+            if (cutW <= 0) return;
+            float l = cutX - x, t = cutY - y, r = l + cutW, b = t + cutH, k = cutK;
+            if (r <= 0 || b <= 0 || l >= getWidth() || t >= getHeight()) return;
+            clear.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+            tab.reset();
+            tab.moveTo(l + k, t); tab.lineTo(r, t); tab.lineTo(r, b - k); tab.lineTo(r - k, b); tab.lineTo(l, b); tab.lineTo(l, t + k);
+            tab.close();
+            c.drawPath(tab, clear);
+        }
+        private boolean onTab(float px, float py) {
+            return cutW > 0 && px >= cutX - x && px < cutX - x + cutW && py >= cutY - y && py < cutY - y + cutH;
+        }
         void setMask(Bitmap b) { mask = b; invalidate(); }
         @Override protected void dispatchDraw(Canvas c) {
-            if (mask == null) { super.dispatchDraw(c); return; }
-            int sc = c.saveLayer(0, 0, getWidth(), getHeight(), null);
+            if (mask == null) { super.dispatchDraw(c); cutTab(c); return; }
+            // this frame is already drawn off screen (its hardware layer), so the cut is made straight on it
             super.dispatchDraw(c);
             src.set(0, 0, mask.getWidth(), mask.getHeight());
             dst.set(0, 0, getWidth(), getHeight());
             c.drawBitmap(mask, src, dst, paint);
-            c.restoreToCount(sc);
+            cutTab(c);
         }
         private int alphaAt(float px, float py) {
             if (mask == null || getWidth() <= 0 || getHeight() <= 0) return 255;
@@ -351,7 +436,7 @@ public class AppWindow {
             return Color.alpha(mask.getPixel(mx, my));
         }
         @Override public boolean dispatchTouchEvent(MotionEvent ev) {
-            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) passing = alphaAt(ev.getX(), ev.getY()) < 110;
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) passing = onTab(ev.getX(), ev.getY()) || alphaAt(ev.getX(), ev.getY()) < 110;
             if (passing) return false;
             return super.dispatchTouchEvent(ev);
         }

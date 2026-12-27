@@ -157,7 +157,7 @@ WidgetBase {
                 }
                 Item {
                     anchors.fill: parent
-                    RotationAnimation on rotation { from: 0; to: 360; duration: 4000; loops: Animation.Infinite; running: coverBox.visible && coverBox.kind === "vinyl"; paused: running && !(w.moving && w.g("spin")) }
+                    OnBeat { running: coverBox.visible && coverBox.kind === "vinyl" && w.moving && w.g("spin") === true; onTick: (dt) => parent.rotation = (parent.rotation + dt * 90) % 360 }
                     CoverItem { anchors.centerIn: parent; width: parent.width * 0.4; height: width; corner: width / 2; music: w.empty ? null : Music; emptyColour: Qt.darker(w.tone, 1.6); noteColour: w.dimText }
                 }
                 Rectangle { anchors.centerIn: parent; width: parent.width * 0.03; height: width; radius: width / 2; color: "#0B0C0F"; border.color: Qt.rgba(1, 1, 1, 0.35) }
@@ -210,7 +210,7 @@ WidgetBase {
                         Rectangle { anchors.centerIn: parent; width: parent.width * 0.62; height: width; radius: width / 2; color: "#0D0F13" }
                         Item {
                             anchors.fill: parent
-                            RotationAnimation on rotation { from: 0; to: 360; duration: 3200; loops: Animation.Infinite; running: tape.visible; paused: running && !(w.moving && w.g("spin")) }
+                            OnBeat { running: tape.visible && w.moving && w.g("spin") === true; onTick: (dt) => parent.rotation = (parent.rotation + dt * 112) % 360 }
                             Repeater { model: 6
                                        Item { required property int index; anchors.fill: parent; rotation: index * 60
                                               Rectangle { x: parent.width / 2 - width / 2; y: parent.height * 0.17; width: parent.width * 0.09; height: parent.height * 0.13; color: "#E9EBEE" } } }

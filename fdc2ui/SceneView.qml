@@ -27,14 +27,14 @@ Item {
     property real bend: 0
     property real held: 0
     property real slow: 0
-    FrameAnimation {
+    OnBeat {
         running: !v.still && v.visible && v.width > 4
-        onTriggered: {
-            var dt = Math.min(0.25, frameTime); v.held += dt
+        onTick: (dt) => {
+            v.held += dt
             // a slow graphics driver: draw it smaller instead of slowing everything down
-            v.slow = v.slow * 0.94 + frameTime * 0.06
-            if (v.slow > 0.055 && v.detail > 0.24) { v.detail = Math.max(0.24, v.detail * 0.86); v.slow = 0.03 }
-            if (v.held < 0.96 / v.fps) return
+            v.slow = v.slow * 0.94 + dt * 0.06
+            if (v.slow > 0.06 && v.detail > 0.24) { v.detail = Math.max(0.24, v.detail * 0.86); v.slow = 0.03 }
+            if (v.held < 0.9 / v.fps) return
             var h = v.held; v.held = 0
             v.pace += (v.want - v.pace) * Math.min(1, h * 1.6); v.bend += ((v.cl.sc_turn === false ? 0 : v.steer) - v.bend) * Math.min(1, h * 2)
             v.way = (v.way + v.pace * h) % 100000; v.time = (v.time + h) % 3600

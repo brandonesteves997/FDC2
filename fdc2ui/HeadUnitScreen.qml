@@ -294,12 +294,29 @@ Item {
 
     // ---- the menu's corner tab: part of the screen, so it never turns ----
     Item {
+        id: cornerTab
         visible: win.showMenu && !sideMenu.shown
         z: 47
         width: Math.max(48, win.u * 0.1); height: width
         x: Config.menuCorner.charAt(1) === "r" ? win.width - width : 0
         y: Config.menuCorner.charAt(0) === "b" ? win.height - height : 0
         opacity: 0.6
+        // Android draws the app window's app on top of everything here: it is told to leave this button's place free
+        function tellCut() {
+            if (!win.onAndroid || win.previewOnly) return
+            var k = Screen.devicePixelRatio, a = mapToItem(null, 0, 0), b = mapToItem(null, width, height)
+            var x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x)
+            var key = [visible, x, y, w, k].join()
+            if (key === cutSent) return
+            cutSent = key
+            Apps.setCut(Math.round(x * k), Math.round(y * k), visible ? Math.round(w * k) : 0, Math.round(w * k), Math.round(w * k * 0.18))
+        }
+        property string cutSent: ""
+        onVisibleChanged: tellCut()
+        onXChanged: Qt.callLater(tellCut)
+        onYChanged: Qt.callLater(tellCut)
+        onWidthChanged: Qt.callLater(tellCut)
+        Timer { interval: 3000; repeat: true; triggeredOnStart: true; running: win.onAndroid && !win.previewOnly; onTriggered: cornerTab.tellCut() }
         Accessible.role: Accessible.Button; Accessible.name: "Menu"; Accessible.onPressAction: sideMenu.open()
         ShapeCard { anchors.fill: parent; shape: "notch"; fill: Theme.panel; stroke: Theme.accent; strokeW: 1 }
         MenuIcon { anchors.centerIn: parent; width: parent.width * 0.5; height: width; name: "menu"; color: Theme.text }
@@ -398,6 +415,19 @@ Item {
     readonly property bool coverOpen: sideMenu.shown || helperSetup.open || obdSetup.open || appsMenu.open || firstRun.open
     onCoverOpenChanged: if (typeof Apps !== "undefined" && Apps.available) Apps.menuOpen = coverOpen
 
+    // The device's own Home button while FDC2 is already in front: it closes what is open on top, else it does what the theme's
+    // Home button does (the app window goes back to its app list)
+    Connections {
+        target: win.onAndroid && !win.previewOnly && win.showMenu ? Apps : null
+        function onDevicePressed(what) {
+            if (what !== "home" || firstRun.open) return
+            if (!win.coverOpen) { if (Apps.hasBox) Apps.navigate("home"); return }
+            if (appsMenu.open) appsMenu.close()
+            if (obdSetup.open) obdSetup.close()
+            if (helperSetup.open) helperSetup.close()
+            if (sideMenu.item && sideMenu.shown) sideMenu.item.close()
+        }
+    }
     // Android's Back button or gesture: closes or steps back in whatever is on top; with nothing open it goes to the app window
     function goBack() {
         if (appsMenu.open) appsMenu.close()

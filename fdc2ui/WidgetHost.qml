@@ -576,7 +576,7 @@ Item {
             onMadeChanged: requestPaint()
             anchors.fill: parent
             readonly property var lcl: host.cfg.cluster || ({})
-            readonly property var key: [JSON.stringify(lcl), width, height, "" + col, "" + glowCol]
+            readonly property string key: [JSON.stringify(lcl), width, height, "" + col, "" + glowCol].join("|")
             readonly property color col: ("" + (lcl.col || "")).charAt(0) === "#" ? lcl.col : (Theme[lcl.col || "accent"] !== undefined ? Theme[lcl.col || "accent"] : Theme.accent)
             readonly property color glowCol: host.ownCol("lnGlow", col)
             onKeyChanged: requestPaint()

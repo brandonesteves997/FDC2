@@ -138,3 +138,7 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 99. Numbers and words are readable first: a material on the drawing beside them never goes over them unless that is switched on.
 100. Where a preview and a list of settings share a panel, the edge between them can be dragged, and a double-click puts it back. Settings always keep some room.
 101. A tool that suits every item is on every item, in the same place. Where it would change nothing it is greyed out and its tip says why; it does not vanish.
+102. The menu button is never covered. Anything the app draws on top of the theme leaves its place free, for the eye and for the finger.
+103. The device's own Home, Back and Recents buttons do the same as the theme's buttons. An app that belongs in the app window comes back to it.
+104. Nothing shows through a running app: icons and hints of the app window are only there while no app is.
+105. What moves by itself moves on the one shared beat (OnBeat.qml), and a drawing is only made again when what it shows has changed.

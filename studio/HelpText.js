@@ -1182,7 +1182,7 @@ var items = [
       shows: "The bar on the canvas, and the Bar shape pictures turn with it." },
     { id: "appwindow", g: "settings", n: "App window",
       tip: "The part of the theme where the device's own apps show.",
-      what: "On a phone or Android head unit, any app opens inside this window: Maps, music, anything. Here you choose what it shows until one is open: the list of apps, one icon, or nothing. With an apps tray or buttons laid over most of it, it stays empty until you choose.",
+      what: "On a phone or Android head unit, any app opens inside this window: Maps, music, anything. Here you choose what it shows until one is open: the list of apps, one icon, or nothing. With an apps tray or buttons laid over most of it, it stays empty until you choose. The menu button always shows, and the device's own Home, Back and Recents buttons do the same as the theme's: Home brings up the app list, Back goes back in the app, and an app picked in Recents opens in this window again. If FDC2 is not the device's home screen, an app picked in Recents opens full screen.",
       how: "Add it from Parts > Media and phone. Style tab: what it shows. Card tab: its shape, corners and edge. Colours tab: its background, outline and text.",
       shows: "Pretend apps in the Studio. Test Drive > App open fills it with a pretend map, cut to its shape." },
     { id: "mywidgets", g: "settings", n: "Your own widgets",

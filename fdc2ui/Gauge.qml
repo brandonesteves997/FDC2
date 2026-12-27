@@ -1272,7 +1272,7 @@ WidgetBase {
         transform: [ Scale { origin.x: g.width / 2; origin.y: g.height / 2; xScale: g.bodyS; yScale: g.bodyS }, Translate { x: g.bodyX; y: g.bodyY } ]
         z: g.lz("gauge") + 1
         visible: g.lit3d && ["bar", "vbar", "segments", "arc"].indexOf(g.style) >= 0
-        readonly property var key: [g.rich, g.bgShape, g.mirrorX, g.mirrorY, width, height, visible]
+        readonly property string key: [g.rich, g.bgShape, g.mirrorX, g.mirrorY, width, height, visible].join("|")
         onKeyChanged: requestPaint()
         onPaint: {
             var c = getContext("2d"); c.reset()
@@ -1359,7 +1359,7 @@ WidgetBase {
             id: glassCv
             visible: g.pGlass !== "off"
             anchors.fill: parent
-            readonly property var key: [g.pGlass, g.bgShape, g.mirrorX, g.mirrorY, width, height, visible]
+            readonly property string key: [g.pGlass, g.bgShape, g.mirrorX, g.mirrorY, width, height, visible].join("|")
             onKeyChanged: requestPaint()
             onPaint: {
                 var c = getContext("2d"); c.reset()
@@ -1442,7 +1442,7 @@ WidgetBase {
             id: faceMaskCv
             anchors.fill: parent
             visible: g.shimClip
-            readonly property var key: [g.bgShape, g.mirrorX, g.mirrorY, width, height, visible]
+            readonly property string key: [g.bgShape, g.mirrorX, g.mirrorY, width, height, visible].join("|")
             onKeyChanged: requestPaint()
             onPaint: { var c = getContext("2d"); c.reset(); c.fillStyle = "#FFFFFFFF"; g.regionPath(c, width, height, false, "shimmer"); c.fill() }
         }
@@ -2253,7 +2253,7 @@ WidgetBase {
                     anchors.fill: parent
                     opacity: g.flash
                     visible: g.dialRing || g.pDialForm === "marker"
-                    readonly property string key: [g.pDialForm, width, Math.round(g.dfrac * 1000), g.stale, "" + g.mainColor, g.swKey, g.pScale, g.numOut, g.limKey].join("|")
+                    readonly property string key: [g.pDialForm, width, g.dialRing || g.pDialForm === "marker" ? Math.round(g.dfrac * 1000) : 0, g.stale, "" + g.mainColor, g.swKey, g.pScale, g.numOut, g.limKey].join("|")
                     onKeyChanged: requestPaint()
                     onPaint: {
                         var c = getContext("2d"); c.reset()

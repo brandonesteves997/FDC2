@@ -20,7 +20,7 @@ Canvas {
     x: -mg; y: -mg
     width: faceW + 2 * mg; height: faceH + 2 * mg
     property var redrawKey: null                // anything else that changes the outline (e.g. the gauge's Flip)
-    readonly property var key: [redrawKey, faceShape, "" + colour, strength, dir, faceW, faceH, pathFn !== null]
+    readonly property string key: JSON.stringify([redrawKey, faceShape, "" + colour, strength, dir, faceW, faceH, pathFn !== null])
     onKeyChanged: requestPaint()
     Component.onCompleted: requestPaint()
     onPaint: {

@@ -493,7 +493,7 @@ View3D {
                 }
                 onSpecChanged: { memory = ({}); frame = []; cm.whole = null; tick() }
                 Component.onCompleted: tick()
-                Timer { interval: 33; repeat: true; running: rig.spec !== null && view.car.visible && !view.car.still; onTriggered: rig.tick() }
+                OnBeat { running: rig.spec !== null && view.car.visible && !view.car.still; onTick: rig.tick() }
                 Repeater3D {
                     model: rig.spec ? rig.spec.parts : []
                     delegate: Component {

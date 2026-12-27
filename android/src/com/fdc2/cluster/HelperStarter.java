@@ -202,7 +202,7 @@ public class HelperStarter {
         b.append("dumpsys deviceidle whitelist +").append(p).append(" >/dev/null 2>&1; ");
         if (prefs(ctx).getBoolean("want_home", true) && !isHome(ctx))
             b.append("cmd role add-role-holder --user 0 android.app.role.HOME ").append(p).append(" 2>/dev/null || cmd package set-home-activity ")
-             .append(p).append("/org.qtproject.qt.android.bindings.QtActivity >/dev/null 2>&1; ");
+             .append(p).append("/com.fdc2.cluster.MainActivity >/dev/null 2>&1; ");
         // only where adb asks before letting anyone in: an open port on a head unit that doesn't ask would let anyone
         // on the same Wi-Fi control it
         b.append("if [ \"$(getprop ro.adb.secure)\" = 1 ]; then setprop persist.adb.tcp.port 5555 2>/dev/null; fi; ");

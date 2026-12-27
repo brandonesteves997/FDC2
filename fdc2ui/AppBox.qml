@@ -131,11 +131,24 @@ Item {
         }
     }
     Timer { id: backTimer; interval: 600; onTriggered: if (Apps.boxApp.pkg) ab.openApp(Apps.boxApp) }
+    // an app is running in the window: what is drawn here (its icon, a hint) must not show through an app that is see-through
+    readonly property bool covered: pictureShown && inside && Apps.boxActive && Apps.inlineError === "" && Apps.lastError === ""
+    // the app inside closed itself (Back in its first page) and nothing is left on its screen: the app list comes back
+    property int emptyFor: 0
+    Connections { target: Apps; function onBoxTasksRead(n) {
+        if (n !== 0 || !ab.covered || Apps.boxApp.pkg === undefined) { ab.emptyFor = 0; return }
+        if (++ab.emptyFor >= 2) { ab.emptyFor = 0; ab.startPicking() } } }
     // the app's picture covers this box; hidden while the menu is open or the app list is showing
     readonly property bool pictureShown: live && !picking && !Apps.menuOpen
     onPictureShownChanged: Apps.setInlineVisible(pictureShown)
     Connections {
         target: Apps
+        // the device's Recents button: an app of this window was picked there, and is back in it
+        function onDevicePressed(what) {
+            if (!ab.live || what.indexOf("picked:") !== 0) return
+            var a = Apps.apps.filter(function (o) { return o.pkg === what.slice(7) })
+            if (a.length) ab.openApp(a[0])
+        }
         function onPickRequested() { if (ab.live) ab.startPicking() }
         function onOpenAppRequested(app) { if (ab.live) ab.openApp(app) }           // S3n: recent apps, app buttons
         // S3v: a favourite app button's app is picked in the All apps menu (AppsMenu.qml), with or without a window
@@ -172,6 +185,7 @@ Item {
         visible: !ab.picking
         Image {
             id: bigIcon
+            visible: !ab.covered
             anchors.centerIn: parent
             anchors.verticalCenterOffset: -ab.u * 0.08
             width: ab.u * 0.32 * ab.iconK; height: width
@@ -188,9 +202,10 @@ Item {
             font.pixelSize: ab.u * 0.07; font.bold: true
             color: ab.ink
             text: Apps.boxApp.label || ""
-            visible: ab.wantNames
+            visible: ab.wantNames && !ab.covered
         }
         Text {
+            visible: !ab.covered
             anchors.bottom: parent.bottom; anchors.bottomMargin: ab.u * 0.05
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width * 0.9

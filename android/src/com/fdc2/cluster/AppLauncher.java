@@ -103,6 +103,7 @@ public class AppLauncher {
 
     private static String start(Context ctx, Intent i) {
         try {
+            AppWindow.onPurpose();
             ctx.startActivity(i);
             return "";
         } catch (Throwable e) {
@@ -134,6 +135,7 @@ public class AppLauncher {
             i.addCategory(Intent.CATEGORY_HOME);
             i.setComponent(new ComponentName(pick.activityInfo.packageName, pick.activityInfo.name));
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            AppWindow.onPurpose();
             ctx.startActivity(i);
             return "";
         } catch (Throwable e) {

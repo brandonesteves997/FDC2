@@ -13,6 +13,7 @@
 
 #ifdef Q_OS_ANDROID
 #include <QCoreApplication>
+#include <QJniEnvironment>
 #include <QJniObject>
 #include <QtCore/qcoreapplication_platform.h>
 static const char *kJavaClass = "com/fdc2/cluster/AppLauncher";
@@ -23,6 +24,17 @@ static void tellWantHome(bool on)
 {
     QJniObject ctx = QNativeInterface::QAndroidApplication::context();
     QJniObject::callStaticMethod<void>(kStarterClass, "setWantHome", "(Landroid/content/Context;Z)V", ctx.object(), jboolean(on));
+}
+#endif
+
+#ifdef Q_OS_ANDROID
+static AppLauncher *s_self = nullptr;
+// Android calls this on its own thread: hand it over to FDC2's
+static void deviceButtonNative(JNIEnv *, jclass, jstring what)
+{
+    const QString w = QJniObject(what).toString();
+    if (AppLauncher *a = s_self)
+        QMetaObject::invokeMethod(a, [a, w] { a->deviceButton(w); }, Qt::QueuedConnection);
 }
 #endif
 
@@ -39,6 +51,13 @@ AppLauncher::AppLauncher(const QString &dataDir, QObject *parent)
         });
     load();
 #ifdef Q_OS_ANDROID
+    s_self = this;
+    {   // the device's own buttons (AppWindow.java > pressed) come in here
+        QJniEnvironment env;
+        const JNINativeMethod m[] = { { const_cast<char *>("nativePressed"), const_cast<char *>("(Ljava/lang/String;)V"), reinterpret_cast<void *>(deviceButtonNative) } };
+        if (!env.registerNativeMethods(kWindowClass, m, 1))
+            qWarning("Apps: the device's buttons could not be connected");
+    }
     // the whole screen, behind the camera cut-out too, with Android's own bars hidden (themes with no app window too)
     auto *full = new QTimer(this);
     full->setInterval(3000);
@@ -56,6 +75,9 @@ AppLauncher::AppLauncher(const QString &dataDir, QObject *parent)
 
 AppLauncher::~AppLauncher()
 {
+#ifdef Q_OS_ANDROID
+    s_self = nullptr;
+#endif
     m_worker.waitForDone();
     if (m_saveTimer.isActive())
         write();
@@ -679,6 +701,13 @@ void AppLauncher::updateInline()
         st = qEnvironmentVariable("FDC2_FAKE_INLINE");
     hs = qEnvironmentVariable("FDC2_FAKE_HELPER_STATUS");
 #endif
+#ifdef Q_OS_ANDROID
+    const bool act = QJniObject::callStaticMethod<jboolean>(kWindowClass, "active", "()Z");
+    emit boxTasksRead(QJniObject::callStaticMethod<jint>(kWindowClass, "boxTasks", "()I"));
+#else
+    const bool act = qEnvironmentVariableIsSet("FDC2_FAKE_BOX");
+#endif
+    if (act != m_boxActive) { m_boxActive = act; emit boxActiveChanged(); }
     if (st != m_inline || err != m_inlineError || hs != m_helperStatus) {
         if (st != m_inline) qInfo("Apps: inside the window: %s", qPrintable(st));
         m_inline = st;
@@ -928,6 +957,15 @@ void AppLauncher::setInlineVisible(bool on)
 QString AppLauncher::maskPath() const
 {
     return QFileInfo(m_file).absolutePath() + QStringLiteral("/appwindow_mask.png");
+}
+
+void AppLauncher::setCut(int x, int y, int w, int h, int k)
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>(kWindowClass, "setCut", "(IIIII)V", jint(x), jint(y), jint(w), jint(h), jint(k));
+#else
+    qInfo("Apps: the menu button's place %d,%d %dx%d", x, y, w, h);
+#endif
 }
 
 void AppLauncher::setMask(const QString &path)

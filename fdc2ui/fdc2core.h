@@ -33,6 +33,7 @@ class Projection;
 class CodeWidgets;
 class AppLauncher;
 class ObdReader;
+class Beat;
 class LoadMeter;
 class PhoneMotion;
 class DriveSim;
@@ -105,6 +106,7 @@ private:
     std::unique_ptr<LapState> m_laps;           // the Lap timer part's stopwatch
     std::unique_ptr<TripState> m_trip;          // the trip and the gear, worked out from speed and rpm
     std::unique_ptr<ThemeImporter> m_importer;
+    std::unique_ptr<Beat> m_beat;               // the clock of what moves by itself (beat.h)
     std::unique_ptr<LoadMeter> m_load;          // how hard the screen is to draw (the menu's limit bar)
     std::unique_ptr<ObdReader> m_obd;           // OBD-II adapter (the Android app's "Car data: OBD-II")
     std::unique_ptr<PhoneMotion> m_motion;      // the phone's gyro and accelerometer, with OBD
