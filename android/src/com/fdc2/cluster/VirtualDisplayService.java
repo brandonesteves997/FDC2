@@ -121,8 +121,11 @@ public class VirtualDisplayService extends Binder {
             }
             case TX_TOUCH: {
                 MotionEvent ev = MotionEvent.CREATOR.createFromParcel(data);
+                int act = ev.getActionMasked();
                 inject(ev);
                 ev.recycle();
+                if (act == MotionEvent.ACTION_DOWN) ++focusNo;
+                else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) focusBack(700);
                 return true;
             }
             case TX_RELEASE:
@@ -231,6 +234,7 @@ public class VirtualDisplayService extends Binder {
         if (!component.startsWith("action:")) { boxPkg = component.split("/")[0]; boxPkgs.add(boxPkg); }
         else boxPkg = "";
         String err = launchOn(id, component);
+        focusBack(1500);
         if (err.isEmpty() && !component.startsWith("action:")) keepInBox(component.split("/")[0], id);
         return err;
     }
@@ -278,7 +282,7 @@ public class VirtualDisplayService extends Binder {
     private volatile String picked = "";
     private volatile int watchNo = 0;
 
-    private static class Task { int id, display; String pkg; boolean shown; }
+    private static class Task { int id, display; String pkg, cls; boolean shown; }
     private Object atm;
     private boolean newApi = true;                    // Android 12+: root tasks, before: stacks
     private java.util.List<Task> tasks() throws Exception {
@@ -295,7 +299,7 @@ public class VirtualDisplayService extends Binder {
             try { c = (android.content.ComponentName) t.getClass().getField("baseActivity").get(t); } catch (Throwable ignored) { }
             if (c == null) try { c = (android.content.ComponentName) t.getClass().getField("topActivity").get(t); } catch (Throwable ignored) { }
             if (c == null) continue;                  // an empty holder of Android's own
-            k.pkg = c.getPackageName();
+            k.pkg = c.getPackageName(); k.cls = c.getClassName();
             try { k.shown = t.getClass().getField("visible").getBoolean(t); } catch (Throwable ignored) { }
             out.add(k);
         }
@@ -317,6 +321,27 @@ public class VirtualDisplayService extends Binder {
             Log.w(TAG, "home screens: " + e);
         }
         return homes = s;
+    }
+
+    // Android sends the device's Home, Back and Recents buttons to the screen touched last. After a touch in the box that was the box,
+    // where Home does nothing at all. So a moment after the finger is lifted FDC2 is made the one that gets them again, unless the
+    // keyboard is up: the app in the box is being typed in then.
+    private volatile int focusNo = 0;
+    private void focusBack(final int ms) {
+        final int mine = ++focusNo;
+        new Thread(() -> {
+            try {
+                Thread.sleep(ms);
+                if (mine != focusNo || display == null) return;
+                if (!sh("dumpsys input_method | grep -m1 'mInputShown=true'").isEmpty()) return;
+                Task f = null;
+                for (Task t : tasks()) if (t.display == 0 && t.shown && "com.fdc2.cluster.MainActivity".equals(t.cls)) f = t;
+                if (f == null || mine != focusNo) return;                 // FDC2 is not in front
+                atm.getClass().getMethod("setFocusedTask", int.class).invoke(atm, f.id);
+            } catch (Throwable e) {
+                Log.w(TAG, "buttons back to FDC2: " + e);
+            }
+        }, "fdc2-focus").start();
     }
 
     private int count() {

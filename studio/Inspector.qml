@@ -1756,7 +1756,7 @@ Rectangle {
                 shown: ins.isTab("style") && ins.type === "music"
                 UiSwitch { tip: H.tip("music_extras"); label: "Colours from the cover"; hint: "The bar and buttons change with every song"; visible: plSec.has("bar") || PL.hasButtons(plSec.c) || plSec.has("cover"); checked: plSec.g("covercol"); onToggled: (on) => ins.setPl("covercol", on) }
                 UiSwitch { tip: H.tip("music_extras"); label: "Tap the cover to open the app"; visible: plSec.has("cover"); checked: plSec.g("tapopen"); onToggled: (on) => ins.setPl("tapopen", on) }
-                UiSwitch { tip: H.tip("music_extras"); label: "Swipe the cover to skip"; visible: plSec.has("cover"); checked: plSec.g("swipe"); onToggled: (on) => ins.setPl("swipe", on) }
+                UiSwitch { tip: H.tip("music_extras"); label: "Swipe the cover: sideways skips, down likes"; visible: plSec.has("cover"); checked: plSec.g("swipe"); onToggled: (on) => ins.setPl("swipe", on) }
                 UiSwitch { tip: H.tip("music_extras"); label: "Music app's icon and name"; visible: plSec.one === ""; checked: plSec.has("app"); onToggled: (on) => ins.showPart("app", on) }
                 UiChoice { tip: H.tip("music_extras"); label: "When nothing is playing"; options: PL.idles.map(function (o) { return { k: o.key, n: o.label } }); current: plSec.g("idle"); onPicked: (k) => ins.setPl("idle", k) }
                 UiSwitch { tip: H.tip("music_extras"); label: "See it with nothing playing"; hint: "Only here, until you pick something else"; checked: Music.pretendNone; onToggled: (on) => Music.pretendNone = on }

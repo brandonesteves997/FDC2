@@ -51,6 +51,9 @@ Canvas {
         case "edit":     poly([4, 20, 5, 15, 16, 4, 20, 8, 9, 19]); line([14, 6, 18, 10]); break
         case "settings": ring(12, 12, 3); ring(12, 12, 7);
                          for (i = 0; i < 8; ++i) { a = i * 0.7854; line([12 + Math.cos(a) * 7, 12 + Math.sin(a) * 7, 12 + Math.cos(a) * 10, 12 + Math.sin(a) * 10]) } break
+        case "heart":                                     // filled: it says "liked"
+            c.beginPath(); c.moveTo(12, 20.5); c.bezierCurveTo(3, 14, 2.5, 9.5, 4.2, 6.6); c.bezierCurveTo(6.2, 3.4, 10.4, 4, 12, 7.4)
+            c.bezierCurveTo(13.6, 4, 17.8, 3.4, 19.8, 6.6); c.bezierCurveTo(21.5, 9.5, 21, 14, 12, 20.5); c.closePath(); c.fill(); break
         case "back":     line([15, 5, 8, 12, 15, 19]); break
         case "next":     line([9, 5, 16, 12, 9, 19]); break
         case "home":     line([3, 12, 12, 4, 21, 12]); line([6, 10, 6, 20, 18, 20, 18, 10]); line([10, 20, 10, 14, 14, 14, 14, 20]); break

@@ -988,8 +988,16 @@ void AppLauncher::setCut(int x, int y, int w, int h, int k)
 #endif
 }
 
+bool AppLauncher::maskShows(double x, double y) const
+{
+    if (m_maskImg.isNull()) return true;
+    const int px = qBound(0, int(x * m_maskImg.width()), m_maskImg.width() - 1), py = qBound(0, int(y * m_maskImg.height()), m_maskImg.height() - 1);
+    return qAlpha(m_maskImg.pixel(px, py)) >= 110;                     // as MaskFrame in AppWindow.java
+}
+
 void AppLauncher::setMask(const QString &path)
 {
+    m_maskImg = path.isEmpty() ? QImage() : QImage(path);
 #ifdef Q_OS_ANDROID
     QJniObject::callStaticMethod<void>(kWindowClass, "setMask", "(Ljava/lang/String;)V",
                                        QJniObject::fromString(path).object<jstring>());

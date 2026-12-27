@@ -210,6 +210,16 @@ void MediaState::toggle()
     if (m_pretend) { m_playing = !m_playing; m_clock.restart(); emit changed(); return; }
     control("toggle");
 }
+QString MediaState::like()
+{
+#ifdef Q_OS_ANDROID
+    if (!m_pretend) {
+        Pauses::In in("liking the song");
+        return QJniObject::callStaticObjectMethod(kTap, "like", "()Ljava/lang/String;").toString();
+    }
+#endif
+    return qEnvironmentVariable("FDC2_FAKE_LIKE", "liked");
+}
 void MediaState::next() { if (m_pretend) song(m_song + 1); else control("next"); }
 void MediaState::previous()
 {

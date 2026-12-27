@@ -24,7 +24,8 @@ import java.lang.reflect.Method;
 public class HelperServer {
     static final String TAG = "FDC2-HS";
     // Bumped when the helper's transactions change; FDC2 stops a helper with another version
-    public static final int VERSION = 9;      // 9: apps picked in Recents go back into the box, how many apps the box holds
+    public static final int VERSION = 10;     // 10: the device's buttons go to FDC2 again after a touch in the box
+    // (9: apps picked in Recents go back into the box, how many apps the box holds)
     // (8: apps that jump to the main screen are moved back into the box)
     // (7: Close all, stopping apps)
     // (6: the screen's turn locked and restored for Full screen)      // 5: Full screen, keyboard on the main screen

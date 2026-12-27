@@ -59,6 +59,7 @@ public:
     Q_INVOKABLE void next();
     Q_INVOKABLE void previous();
     Q_INVOKABLE void seek(double ms);
+    Q_INVOKABLE QString like();                   // likes the song in the app that plays it: "liked", "already" or "no" (that app offers no way)
     Q_INVOKABLE QString appToOpen() const;        // the app of the song, else the device's own music app
     static QColor mainColour(const QImage &cover);
 

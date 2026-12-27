@@ -31,14 +31,16 @@ WidgetBase {
         }
         return false
     }
-    readonly property string show: cl.aw_show || (covered ? "none" : "apps")
+    // an apps tray anywhere in the theme is the list already
+    readonly property bool tray: { var f = Layouts.freeWidgets; return (f ? Layouts.currentShapes() : []).some(function (o) { return o.type === "controls" && (o.cluster || {}).tray === true }) }
+    readonly property string show: cl.aw_show || (covered || tray ? "none" : "apps")
     readonly property real iconK: cl.aw_size !== undefined && cl.aw_size !== "" ? Math.max(0.5, Math.min(2, Number(cl.aw_size))) : 1
     readonly property real pad: u * (cl.aw_pad !== undefined && cl.aw_pad !== "" ? Math.max(0, Math.min(0.2, Number(cl.aw_pad))) : 0.05)
     Loader {
         anchors.fill: parent
         active: cp.appBox
         sourceComponent: Component { AppBox { box: cp; u: cp.u; accent: cp.accent; live: cp.live; ink: cp.textColor; dim: cp.dimText
-                                              show: cp.show; wantHead: cp.wantHead; wantNames: cp.wantNames; iconK: cp.iconK; pad: cp.pad; square: cp.square } }
+                                              show: cp.show; tray: cp.tray; wantHead: cp.wantHead; wantNames: cp.wantNames; iconK: cp.iconK; pad: cp.pad; square: cp.square } }
     }
     readonly property var apps: [ { n: "nav", t: "Maps" }, { n: "music", t: "Music" }, { n: "phone", t: "Phone" }, { n: "msg", t: "Messages" },
                                   { n: "clock", t: "Clock" }, { n: "camera", t: "Camera" }, { n: "settings", t: "Settings" }, { n: "apps", t: "More" } ]

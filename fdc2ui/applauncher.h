@@ -19,6 +19,7 @@
 //   obd_usb                              USB adapter: "std" (standard OBD USB cable) or "esp32" (ESP32 + ELM327, over USB)
 
 #include <QElapsedTimer>
+#include <QImage>
 #include <QObject>
 #include <QString>
 #include <QThreadPool>
@@ -221,6 +222,8 @@ public:
     // S3k: the app in the window opens on the whole screen (the theme's Full screen button); "" = done
     Q_INVOKABLE QString fullScreen();
     Q_INVOKABLE void restoreRotation();
+    // is the app window shown at this place of its item (0..1 each way), or cut away there? Read from the same picture as the cut
+    Q_INVOKABLE bool maskShows(double x, double y) const;
     Q_INVOKABLE void setMask(const QString &path);
 
 signals:
@@ -279,6 +282,7 @@ private:
     bool m_volMuted = false;
     void setVolumeLevel(int level);               // level < 0: toggle mute
     QString m_inline = "unavailable", m_inlineError, m_helperStatus;
+    QImage m_maskImg;
     int m_boxes = 0;
     bool m_boxActive = false, m_boxOn = false;
     bool m_promptOff = false, m_homeSkip = false;

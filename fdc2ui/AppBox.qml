@@ -19,6 +19,7 @@ Item {
     property color dim: "#7C828C"
     property bool square: true
     property string show: "apps"           // the theme's own settings (AppWindow.qml)
+    property bool tray: false              // the theme has an apps tray of its own: Home leaves the window empty
     property bool wantHead: true
     property bool wantNames: true
     property real iconK: 1
@@ -99,6 +100,19 @@ Item {
         if (Apps.open(app, r.x, r.y, r.w, r.h))
             picking = false
     }
+    // Home: the app goes, and the window is as the theme has it with no app open (its app list, a picture, or nothing)
+    function goHome() {
+        Apps.refresh()
+        favFor = ""
+        asked = false
+        picking = true
+    }
+    // the item is a rectangle, the window may not be: a tap where its shape is cut away belongs to what shows there
+    function inside_(it, p) {
+        if (!maskOn || host === null) return true
+        var q = it.mapToItem(host, p.x, p.y)
+        return Apps.maskShows(q.x / host.width, q.y / host.height)
+    }
     function startPicking() {
         Apps.refresh()
         favFor = ""
@@ -137,7 +151,7 @@ Item {
     property int emptyFor: 0
     Connections { target: Apps; function onBoxTasksRead(n) {
         if (n !== 0 || !ab.covered || Apps.boxApp.pkg === undefined) { ab.emptyFor = 0; return }
-        if (++ab.emptyFor >= 2) { ab.emptyFor = 0; ab.startPicking() } } }
+        if (++ab.emptyFor >= 2) { ab.emptyFor = 0; ab.goHome() } } }
     // the app's picture covers this box; hidden while the menu is open or the app list is showing
     readonly property bool pictureShown: live && !picking && !Apps.menuOpen
     onPictureShownChanged: Apps.setInlineVisible(pictureShown)
@@ -156,7 +170,7 @@ Item {
         // the theme's Android buttons (Controls.qml): Back, Home (this window's app list), Recent (the app before)
         function onNavRequested(what) {
             if (!ab.live) return
-            if (what === "home") ab.startPicking()
+            if (what === "home") ab.goHome()
             else if (what === "full") {                     // S3k: the app in the window opens on the whole screen
                 if (ab.picking || !Apps.boxApp.pkg) return
                 if (Apps.fullScreen() === "") ab.wentFull = true
@@ -181,8 +195,10 @@ Item {
 
     // ---- the app in the box: shown behind its window, and whenever the window is closed or hidden ----
     Item {
+        id: appSide
         anchors.fill: parent
         visible: !ab.picking
+        clip: true; containmentMask: QtObject { function contains(point: point): bool { return ab.inside_(appSide, point) } }
         Image {
             id: bigIcon
             visible: !ab.covered
@@ -315,22 +331,27 @@ Item {
     // ---- no app chosen yet and the theme shows no list: a tap brings the list up ----
     property bool asked: false                 // the list was asked for
     Item {
+        id: emptySide
         anchors.fill: parent
         visible: ab.picking && ab.show !== "apps" && !ab.asked
+        clip: true; containmentMask: QtObject { function contains(point: point): bool { return ab.inside_(emptySide, point) } }
         Column {
             visible: ab.show === "icon"
             anchors.centerIn: parent; spacing: ab.u * 0.03
             MenuIcon { anchors.horizontalCenter: parent.horizontalCenter; width: ab.u * 0.26 * ab.iconK; height: width; name: "apps"; color: ab.accent; lineW: 2 }
             Text { visible: ab.wantNames; anchors.horizontalCenter: parent.horizontalCenter; font.pixelSize: ab.u * 0.06; color: ab.dim; text: "Tap to open an app" }
         }
-        MouseArea { anchors.fill: parent; enabled: ab.live; onClicked: ab.startPicking() }
+        MouseArea { anchors.fill: parent; enabled: ab.live; onClicked: if (!ab.tray) ab.startPicking()       // with a tray the list is a long press away
+                    onPressAndHold: ab.startPicking() }
     }
 
     // ---- picking an app ----
     Item {
+        id: listSide
         anchors.fill: parent
         anchors.margins: ab.pad
         visible: ab.picking && (ab.show === "apps" || ab.asked)
+        clip: true; containmentMask: QtObject { function contains(point: point): bool { return ab.inside_(listSide, point) } }
         Text {
             id: head
             width: parent.width

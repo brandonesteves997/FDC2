@@ -109,8 +109,10 @@ WidgetBase {
             readonly property real tw: Math.min(parent.width, parent.height * 1.58)
             width: coverBox.full ? parent.width : coverBox.kind === "tape" ? tw : s
             height: coverBox.full ? parent.height : coverBox.kind === "tape" ? tw / 1.58 : s
-            x: (parent.width - width) / 2 + slide; y: (parent.height - height) / 2
+            x: (parent.width - width) / 2 + slide; y: (parent.height - height) / 2 + drop
             property real slide: 0
+            property real drop: 0                // pulled down: let go to like the song
+            Behavior on drop { enabled: !swipe.pressed; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
             Behavior on slide { enabled: !swipe.pressed; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
             CoverItem {                          // square, or round
@@ -242,15 +244,46 @@ WidgetBase {
             enabled: w.empty ? w.canOpen : (w.g("tapopen") && w.canOpen) || w.g("swipe")
             preventStealing: w.g("swipe")
             property real from: 0
-            onPressed: (m) => from = m.x
-            onPositionChanged: (m) => { if (w.g("swipe") && !w.empty) cover.slide = Math.max(-width * 0.35, Math.min(width * 0.35, (m.x - from) * 0.6)) }
+            property real fromY: 0
+            property string way: ""              // the finger goes sideways (next, the one before) or down (like it): settled as it sets off
+            onPressed: (m) => { from = m.x; fromY = m.y; way = "" }
+            onPositionChanged: (m) => {
+                if (!w.g("swipe") || w.empty) return
+                var dx = m.x - from, dy = m.y - fromY
+                if (way === "" && Math.max(Math.abs(dx), Math.abs(dy)) > 10) way = dy > Math.abs(dx) ? "down" : "side"
+                if (way === "side") cover.slide = Math.max(-width * 0.35, Math.min(width * 0.35, dx * 0.6))
+                else if (way === "down") cover.drop = Math.max(0, Math.min(height * 0.3, dy * 0.6))
+            }
             onReleased: (m) => {
                 var d = m.x - from
-                cover.slide = 0
-                if (w.g("swipe") && !w.empty && Math.abs(d) > width * 0.18) { d < 0 ? Music.next() : Music.previous() }
+                cover.slide = 0; cover.drop = 0
+                if (way === "down") { if (m.y - fromY > height * 0.2) heart.show(Music.like()) }
+                else if (w.g("swipe") && !w.empty && Math.abs(d) > width * 0.18) { d < 0 ? Music.next() : Music.previous() }
                 else if (Math.abs(d) < 12 && (w.empty || w.g("tapopen"))) w.openApp()
             }
-            onCanceled: cover.slide = 0
+            onCanceled: { cover.slide = 0; cover.drop = 0 }
+        }
+        // the answer to a swipe down: a heart, or a grey one with words where the music app lets nobody else like its songs
+        Item {
+            id: heart
+            anchors.centerIn: parent
+            width: Math.min(parent.width, parent.height) * 0.46; height: width; z: 5
+            visible: opacity > 0.01; opacity: 0
+            property bool can: true
+            function show(what) { can = what !== "no"; pop.restart() }
+            Rectangle { anchors.fill: parent; radius: width / 2; color: "#B8000000" }
+            MenuIcon { anchors.centerIn: parent; width: parent.width * 0.62; height: width; name: "heart"; lineW: 2; color: heart.can ? "#FF4D6D" : "#9AA1AB" }
+            Text { visible: !heart.can; anchors.top: parent.bottom; anchors.topMargin: 4; anchors.horizontalCenter: parent.horizontalCenter; style: Text.Outline; styleColor: "#000000"
+                   font.pixelSize: Math.max(11, heart.width * 0.17); font.bold: true; color: "#FFFFFF"; text: "Not from here" }
+            SequentialAnimation {
+                id: pop
+                ParallelAnimation {
+                    NumberAnimation { target: heart; property: "opacity"; to: 1; duration: Config.reduceMotion ? 0 : 120 }
+                    NumberAnimation { target: heart; property: "scale"; from: Config.reduceMotion ? 1 : 0.5; to: 1; duration: Config.reduceMotion ? 0 : 260; easing.type: Easing.OutBack }
+                }
+                PauseAnimation { duration: heart.can ? 700 : 1800 }
+                NumberAnimation { target: heart; property: "opacity"; to: 0; duration: Config.reduceMotion ? 0 : 220 }
+            }
         }
     }
 

@@ -141,6 +141,43 @@ public class MediaTap {
         } catch (Throwable e) { Log.w(TAG, what + ": " + e); }
     }
 
+    // Likes the song that is playing, in the app that plays it (YouTube Music, Spotify ...). Android has no one way for it: some apps take
+    // a rating, others offer a button of their own beside the song. "liked", "already", or "no" (this app has neither)
+    public static String like() {
+        try {
+            MediaController c = now;
+            PlaybackState s = c == null ? null : c.getPlaybackState();
+            if (s == null) return "no";
+            boolean undo = false;
+            for (PlaybackState.CustomAction a : s.getCustomActions()) {
+                String w = (a.getAction() + " " + a.getName()).toLowerCase(java.util.Locale.ROOT).replace('_', ' ').replace('-', ' ');
+                if (w.matches(".*(dislike|thumbs? ?down|not interested|\\bhate\\b|\\bban\\b).*")) continue;
+                if (!w.matches(".*(like|thumbs? ?up|heart|favou?rite|love|(add|save).*(collection|library|song)).*")) continue;
+                if (w.matches(".*(unlike|undo|remove|unfavou?rite|unheart|unlove|liked).*") && !w.matches(".*(add|save).*")) { undo = true; continue; }
+                Log.i(TAG, "like: " + a.getAction() + " (" + a.getName() + ")");
+                c.getTransportControls().sendCustomAction(a, null);
+                return "liked";
+            }
+            if (undo) return "already";
+            int kind = c.getRatingType();
+            MediaMetadata m = c.getMetadata();
+            android.media.Rating had = m == null ? null : m.getRating(MediaMetadata.METADATA_KEY_USER_RATING);
+            android.media.Rating to = null;
+            if (kind == android.media.Rating.RATING_HEART) { if (had != null && had.isRated() && had.hasHeart()) return "already"; to = android.media.Rating.newHeartRating(true); }
+            else if (kind == android.media.Rating.RATING_THUMB_UP_DOWN) { if (had != null && had.isRated() && had.isThumbUp()) return "already"; to = android.media.Rating.newThumbRating(true); }
+            else if (kind >= android.media.Rating.RATING_3_STARS && kind <= android.media.Rating.RATING_5_STARS) to = android.media.Rating.newStarRating(kind, kind);
+            if (to != null && (s.getActions() & PlaybackState.ACTION_SET_RATING) != 0) {
+                Log.i(TAG, "like: rating " + kind);
+                c.getTransportControls().setRating(to);
+                return "liked";
+            }
+            StringBuilder b = new StringBuilder();
+            for (PlaybackState.CustomAction a : s.getCustomActions()) b.append(a.getAction()).append(" (").append(a.getName()).append(") ");
+            Log.i(TAG, "like: " + c.getPackageName() + " offers no way. Rating " + kind + ", buttons: " + b);
+        } catch (Throwable e) { Log.w(TAG, "like: " + e); }
+        return "no";
+    }
+
     // the device's own music app, when no song has been seen yet
     public static String musicApp(Context ctx) {
         try {

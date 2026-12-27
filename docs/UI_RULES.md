@@ -145,3 +145,5 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 106. Nothing is drawn that nobody can see, and nothing is drawn again that has not changed. Standing still costs no drawing at all.
 107. A glide is for a real jump. Something that takes small steps by itself (a song playing, a needle that glides already) just takes them.
 108. A tap is answered first: a page makes only the parts it shows, Android is asked on the side, and what moves behind a menu waits.
+109. Home shows the theme as it is with no app open. With an apps tray in the theme that is an empty window, never a second list of apps.
+110. An item only takes taps where it shows. Where its shape is cut away the tap belongs to what is seen there.

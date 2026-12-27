@@ -98,7 +98,7 @@ var settings = {
     "modeleditor": ["Open in the Model editor", "Model editor"],
     "movement": ["Movement", "What it does", "Moved by", "How much", "The other way"],
     "music_bar": ["Scrub bar", "Design", "Thickness", "How many pieces", "Gap between them", "Handle", "Glow"],
-    "music_extras": ["Extras", "Colours from the cover", "Tap the cover to open the app", "Swipe the cover to skip", "Music app's icon and name", "When nothing is playing", "See it with nothing playing"],
+    "music_extras": ["Extras", "Colours from the cover", "Tap the cover to open the app", "Swipe the cover: sideways skips, down likes", "Music app's icon and name", "When nothing is playing", "See it with nothing playing"],
     "music_look": ["Cover and background", "Cover drawn as", "Behind the player", "Round corners", "Darken the cover", "Turns while it plays"],
     "music_style": ["Player style", "Shape the box to fit this style"],
     "music_words": ["Words and buttons", "Words line up", "Second line", "Scroll long names", "Count down what is left", "Play button", "Skip buttons"],

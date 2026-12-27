@@ -48,8 +48,7 @@ var partGroupList = [
     { k: "lamps",  n: "Lamps and faults",  h: "Warning lamps, indicators, fault codes" },
     { k: "mine",   n: "Your gauges",       h: "Gauges you saved" },
     { k: "widgets", n: "Widgets",          h: "3D model, moving scene, cog, G-force, yours" },
-    { k: "media",  n: "Media and phone",   h: "App window, music player, volume, reverse camera" },
-    { k: "buttons", n: "Buttons and apps", h: "Any buttons, the apps tray" },
+    { k: "media",  n: "Media and controls", h: "App window, music, volume, camera, buttons, apps tray" },
     { k: "shapes", n: "Shapes and lines",  h: "Cards, panels, frames, words" },
     { k: "pictures", n: "Pictures",        h: "From your pictures folder" } ]
 var groupOfType = {
@@ -59,7 +58,7 @@ var groupOfType = {
     coolant: "temp", oil: "temp", iat: "temp", cat: "temp", egt: "temp", dpft: "temp",
     boost: "press", boostcmd: "press", fuelp: "press", rail: "press", baro: "press", dpfp: "press",
     lamps: "lamps", dtc: "lamps", zcar: "widgets", gforce: "widgets", visual: "widgets", scene: "widgets", cog: "widgets", label: "shapes", custom: "widgets", camera: "media",
-    carplay: "media", volume: "media", music: "media", controls: "buttons", shape: "shapes", line: "shapes", picture: "pictures" }
+    carplay: "media", volume: "media", music: "media", controls: "media", shape: "shapes", line: "shapes", picture: "pictures" }
 // how a gauge looks when it is first added (and in its thumbnail): each reading starts with a face that suits it, so no
 // two in a group look the same. Everything can be changed in the Style tab.
 var stockLook = {
@@ -136,13 +135,10 @@ var parts = [
       kw: "buttons button tray controls roof window volume mute brightness climate fan ac camera android back home recent full screen apps favourites launcher",
       cluster: { group: "android", variant: "full", look: "oem", buttons: ["aback", "ahome", "afull"] } },
     // S3v: the apps tray: every app on the device, in the theme's button look. Always showing in its own space, or
-    // one button that opens it out like a sub menu (Style tab > Apps tray)
-    { id: "ctl_allapps", type: "controls", cat: "controls", n: "Apps tray", h: "Every app on the device in its own space, in your button look",
-      kw: "apps all apps tray drawer launcher grid list android",
-      cluster: { group: "android", variant: "full", look: "glass", tray: true, at_mode: "grid" } },
-    { id: "ctl_appsbutton", type: "controls", cat: "controls", n: "Apps button", h: "One button: the apps tray opens out from it like a sub menu",
-      kw: "apps all apps tray drawer launcher menu button android",
-      cluster: { group: "android", variant: "full", look: "glass", tray: true, at_mode: "button" } }
+    // one button that opens it out like a sub menu (Style tab > Apps tray > Opens from a button)
+    { id: "ctl_allapps", type: "controls", cat: "controls", n: "Apps tray", h: "Every app on the device in your button look: a grid, or one button that opens it (Style tab)",
+      kw: "apps all apps tray drawer launcher grid list android menu button",
+      cluster: { group: "android", variant: "full", look: "glass", tray: true, at_mode: "grid" } }
 ]
 // S3: plain shapes (a card on its own, no gauge in it), one card each in the Shapes group
 var shapeParts = []

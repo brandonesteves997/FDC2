@@ -25,18 +25,24 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Step 2: FDC2 can be the home screen (Android asks which home app to use the first time Home is pressed) -->
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.HOME"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-            </intent-filter>
             <meta-data android:name="android.app.lib_name" android:value="-- %%INSERT_APP_LIB_NAME%% --"/>
             <meta-data android:name="android.app.arguments" android:value="-- %%INSERT_APP_ARGUMENTS%% --"/>
             <meta-data android:name="android.app.extract_android_style" android:value="minimal"/>
             <!-- S3r: FDC2's name while it starts, not a black screen; it stays until FDC2 has drawn -->
             <meta-data android:name="android.app.splash_screen_drawable" android:resource="@drawable/fdc2_splash"/>
             <meta-data android:name="android.app.splash_screen_sticky" android:value="true"/>
+        </activity>
+        <!-- Step 2: FDC2 can be the home screen (Android asks which home app to use the first time Home is pressed). Shows nothing
+             itself, it brings the screen above to the front (HomeActivity.java) -->
+        <activity android:name="com.fdc2.cluster.HomeActivity" android:exported="true"
+            android:launchMode="singleTask" android:taskAffinity="com.fdc2.cluster.home" android:excludeFromRecents="true" android:stateNotNeeded="true"
+            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density"
+            android:label="FDC2" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.HOME"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
         </activity>
         <!-- Apps inside the app window: FDC2's helper (HelperServer, run as the shell user) hands FDC2 its connection
              through this. Only the shell user may call it (HelperProvider.java checks too). -->

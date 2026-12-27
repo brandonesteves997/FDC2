@@ -171,7 +171,7 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
   `adb shell sh /sdcard/Android/data/com.fdc2.cluster/files/fdc2-helper.sh`. Emulators with adb on 127.0.0.1:5555
   (BlueStacks) are found without pairing.
   Menu > Apps > **All apps** changes the app.
-- **Android buttons for themes:** in the FDC2 Studio, Parts > Controls > **Android buttons** (Back, Home, Recent,
+- **Android buttons for themes:** in the FDC2 Studio, Parts > Media and controls > **Buttons** (Back, Home, Recent,
   Head unit), as a full set, a single button or a sub menu, in the controls' styles. Back goes back in the app in the
   app window, Home shows the window's app list, Recent swaps to the app before, Head unit opens the head unit's own
   home screen. Full screen (add it in the Studio's Button setup) opens the app in the window on the whole screen;
