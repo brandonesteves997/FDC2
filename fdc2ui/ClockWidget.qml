@@ -84,10 +84,10 @@ KitWidget {
         id: time
         kw: w; part: "time"
         readonly property bool two: w.g("twoline")
-        KitText { width: parent.width; height: time.two ? parent.height * 0.49 : parent.height; text: time.two ? w.hh : w.hh + ":" + w.two(w.hm[1]); look: w.digits; ink: w.dialText; back: w.dimColor; ghost: w.unlit; glow: w.glowK; side: w.across; fill: w.digits === "plain" || w.digits === "bold" || w.digits === "thin" ? 1 : 0.92 }
-        KitText { visible: time.two; y: parent.height * 0.51; width: parent.width; height: parent.height * 0.49; text: w.two(w.hm[1]); look: w.digits; ink: w.digits === "bold" || w.digits === "plain" || w.digits === "thin" ? w.dimText : w.dialText; back: w.dimColor; ghost: w.unlit; glow: w.glowK; side: w.across; fill: w.digits === "plain" || w.digits === "bold" || w.digits === "thin" ? 1 : 0.92 }
+        KitText { width: parent.width; height: time.two ? parent.height * 0.49 : parent.height; text: time.two ? w.hh : w.hh + ":" + w.two(w.hm[1]); look: w.digits; ink: w.dialText; back: w.dimColor; ghost: w.unlit; glow: w.glowK; glowInk: w.glowInk; side: w.across; fill: w.digits === "plain" || w.digits === "bold" || w.digits === "thin" ? 1 : 0.92 }
+        KitText { visible: time.two; y: parent.height * 0.51; width: parent.width; height: parent.height * 0.49; text: w.two(w.hm[1]); look: w.digits; ink: w.digits === "bold" || w.digits === "plain" || w.digits === "thin" ? w.dimText : w.dialText; back: w.dimColor; ghost: w.unlit; glow: w.glowK; glowInk: w.glowInk; side: w.across; fill: w.digits === "plain" || w.digits === "bold" || w.digits === "thin" ? 1 : 0.92 }
     }
-    KitPart { kw: w; part: "sec"; KitText { anchors.fill: parent; text: w.two(w.now.getSeconds()); look: w.digits; ink: w.dialText; back: w.dimColor; ghost: w.unlit; glow: w.glowK; side: w.across } }
+    KitPart { kw: w; part: "sec"; KitText { anchors.fill: parent; text: w.two(w.now.getSeconds()); look: w.digits; ink: w.dialText; back: w.dimColor; ghost: w.unlit; glow: w.glowK; glowInk: w.glowInk; side: w.across } }
     KitPart { kw: w; part: "ampm"; KitText { anchors.fill: parent; visible: !w.g("h24"); text: w.hm[0] < 12 ? "am" : "pm"; ink: w.dimText; side: w.across } }
     KitPart { kw: w; part: "day"; KitText { anchors.fill: parent; text: w.now.toLocaleDateString(w.loc, w.g("digits") === "seg" ? "ddd" : "dddd"); look: "bold"; ink: w.dimText; side: w.across } }
     KitPart { kw: w; part: "date"; KitText { anchors.fill: parent; text: w.dateText(); ink: w.dimText; side: w.across } }

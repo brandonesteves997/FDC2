@@ -261,7 +261,7 @@ WidgetBase {
             up: !round && height > width * 1.25
             slim: 1                                // as thick as its own box says
             fill: w.tone; track: w.dimColor; knob: w.needle; dimInk: w.dimText
-            thickK: Math.min(1, Number(w.g("thick"))) * (style === "bar" ? 0.55 : 1); corner: 1; glow: Number(w.g("glow")); gap: Number(w.g("gap")); segs: Number(w.g("segs")); handle: PL.barUses(w.cl, "handle") ? w.g("handle") : "none"
+            thickK: Math.min(1, Number(w.g("thick"))) * (style === "bar" ? 0.55 : 1); corner: 1; glow: Number(w.g("glow")); glowInk: "" + w.pc("glow", ""); gap: Number(w.g("gap")); segs: Number(w.g("segs")); handle: PL.barUses(w.cl, "handle") ? w.g("handle") : "none"
             movable: Music.canSeek && !w.idle; rimOnly: true
             grab: Math.min(w.height, w.width) * 0.12
             onDropped: (v) => Music.seek(v * Music.length)

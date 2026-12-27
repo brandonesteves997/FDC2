@@ -1,4 +1,4 @@
-FDC2 Studio | THEMES | edition 3
+FDC2 Studio | THEMES | edition 4
 =====================================
 
 WHAT THIS FOLDER IS
@@ -12,7 +12,7 @@ Just the FDC2 Studio.
 HOW TO MAKE ONE, STEP BY STEP
 1. In the Studio: File > New theme. Pick the screen, the car and the starting colours.
 2. Add parts from the Parts panel on the left (click to add, or drag onto the screen).
-3. Select a part and change it on the right (Layout, Style, Card, Colours, Data tabs).
+3. Select a part and change it in the Design tab on the right (Layout, Style, Card, Colours, Data tabs).
 4. Try it in Test Drive (top bar): it also checks the theme is safe and readable.
 5. Save (top bar) and give it a name. It is saved in this folder.
 (The full walk-through is in BUILD_SPEC.txt, one folder up.)

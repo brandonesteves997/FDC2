@@ -8,7 +8,7 @@ import "HelpText.js" as H
 // S3: the Test Drive tab (spec "Test Drive tab"). The theme exactly as the Head Unit shows it: the real head-unit
 // screen code at the screen profile, with its own side menu and touch, and no editor boxes or guides. Beside it the
 // built-in simulator (Drive) and the standards checks (Checks).
-//   top      Back to edit, Fit / Real size / Full screen (the Studio's Preview), another screen (preview only), touch sizes, quick switches
+//   top      Fit / Real size, another screen (preview only), touch sizes, quick switches
 //   middle   the head-unit view (touch overlay on top when switched on)
 //   bottom   drives: pick one, play / pause, speed, scrub bar, what it is doing now; the checks summary
 //   right    Controls (every simulator value) and Checks (the standards checks, Run checks)
@@ -17,11 +17,10 @@ Item {
     property var prof: ({})                 // the theme's screen profile
     property int pxW: 3840
     property int pxH: 1100
-    property string selId: ""               // the item selected in the editor (kept for Back to edit)
+    property string selId: ""               // the item selected in the editor (kept for going back to Edit)
     signal backToEdit(string itemId)        // itemId "" = keep the selection
     signal runChecks()
     signal flash(string where)
-    signal fullScreen()                     // S3: the Studio's Preview window (with the floating test menu)
 
     property string viewMode: "fit"         // fit | real
     property bool paused: false             // S3b: the Preview window is open: this view stops drawing
@@ -59,13 +58,11 @@ Item {
             id: tools
             x: 12; y: 8; width: parent.width - 24
             spacing: S.sp2
-            UiButton { label: "‹  Back to edit"; tip: H.tip("td_back"); onClicked: td.backToEdit("") }
             UiSegment {
                 options: [{ k: "fit", n: "Fit" }, { k: "real", n: "Real size" }]
                 current: td.viewMode; tip: H.tip("td_view")
                 onPicked: (k) => td.viewMode = k
             }
-            UiButton { label: "▶ Preview"; tip: H.tip("fullpreview"); onClicked: td.fullScreen() }
             UiButton { label: "Touch sizes"; active: td.touchOn; tip: H.tip("td_touch"); onClicked: td.touchOn = !td.touchOn }
             UiSegment {
                 options: [{ k: "day", n: "Day" }, { k: "night", n: "Night" }]

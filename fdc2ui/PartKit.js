@@ -297,5 +297,6 @@ function colours(t, cl) {
     case "dtc": add("accent", h("list")); add("dialText", h("head") || h("count")); add("dimText", h("list") || h("hint")); add("text", h("read") || h("clear")); add("redZone", true); add("track", s("look") === "fill" || s("rowback") !== "none" || tiles); add("trayBg", back || h("frame")); break
     case "camera": add("dialText", h("speed")); add("dimText", h("title") || h("steer")); add("accent", s("frame") !== "none" || h("steer")); add("trayBg", s("frame") === "bezel"); break
     }
+    add("glow", Number(s("glow") || 0) > 0 && ["tiles", "drum"].indexOf(s("digits")) < 0)
     return k
 }

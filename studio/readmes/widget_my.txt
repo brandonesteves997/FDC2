@@ -1,4 +1,4 @@
-FDC2 Studio | WIDGETS/MY WIDGETS: YOUR OWN | edition 2
+FDC2 Studio | WIDGETS/MY WIDGETS: YOUR OWN | edition 3
 ========================================================
 
 WHAT THIS FOLDER IS
@@ -9,7 +9,7 @@ Widgets you made or were given. They show in the Studio under Parts > Widgets. T
 MAKING ONE WITHOUT CODE
 1. Put the items on the canvas: a card, some gauges, a picture, anything.
 2. Shift+click each one, or click just one.
-3. In the settings on the right press Save as widget, type a name and press Save.
+3. In the Design tab on the right press Save as widget, type a name and press Save.
 4. It is now in Parts > Widgets (one gauge on its own goes to the gauges folder and Parts > Your gauges). Click it to add it to any theme. Its parts can still be changed there.
 To share it, send the .fdc2widget file. To add one, use Parts > Widgets > Add a widget, or copy it into this folder.
 

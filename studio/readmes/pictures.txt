@@ -1,4 +1,4 @@
-FDC2 Studio | PICTURES | edition 3
+FDC2 Studio | PICTURES | edition 4
 =======================================
 
 WHAT THIS FOLDER IS
@@ -18,7 +18,7 @@ HOW TO MAKE ONE, STEP BY STEP
 HOW TO USE IT
 - As an item: Parts panel > Pictures, click or drag it onto the screen.
 - On a card: select an item > Card tab > Picture.
-- Behind the whole screen: nothing selected > Colours > Background > Background picture.
+- Behind the whole screen: Theme tab > Theme colours > Background > Background picture.
 
 FOR AN AGENT OR HELPER: EXACT RULES
   Deliver      SVG (best), PNG with transparency, or JPG for photos.

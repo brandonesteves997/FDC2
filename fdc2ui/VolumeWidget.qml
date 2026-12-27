@@ -111,7 +111,7 @@ WidgetBase {
         x: b.x; y: b.y; width: b.width; height: b.height
         cfg: w.cfg; style: w.style; value: w.vol / w.loudest; off: w.muted; up: !w.flat && !w.round && w.style !== "buttons"
         fill: w.accent; track: w.dimColor; knob: w.needle; dimInk: w.dimText; loud: w.redZone
-        thickK: Number(w.g("thick")); corner: Number(w.g("round")); glow: Number(w.g("glow")); gap: Number(w.g("gap")); segs: Number(w.g("segs")); handle: w.g("handle")
+        thickK: Number(w.g("thick")); corner: Number(w.g("round")); glow: Number(w.g("glow")); glowInk: "" + w.pc("glow", ""); gap: Number(w.g("gap")); segs: Number(w.g("segs")); handle: w.g("handle")
         marks: w.g("marks") && VL.uses(w.cl, "marks"); blend: w.g("blend"); loudAt: w.g("loud") ? Number(w.g("loudat")) / w.loudest : 1
         touch: w.g("touch"); grab: w.bs
         onDragged: if (!push.running) push.start()

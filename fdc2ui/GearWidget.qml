@@ -27,7 +27,7 @@ KitWidget {
     KitPart {                                      // the revs, round the outside
         id: ring
         kw: w; part: "ring"
-        LevelView { cfg: w.cfg; inkPiece: "ring"; anchors.fill: parent; style: "ring"; movable: false; smooth_: false; value: Math.min(1, w.rpm / w.maxAt); fill: w.accent; track: w.dimColor; loud: w.redZone; loudAt: w.redAt / w.maxAt; thickK: Number(w.g("thick")); glow: w.glowK }
+        LevelView { cfg: w.cfg; inkPiece: "ring"; anchors.fill: parent; style: "ring"; movable: false; smooth_: false; value: Math.min(1, w.rpm / w.maxAt); fill: w.accent; track: w.dimColor; loud: w.redZone; loudAt: w.redAt / w.maxAt; thickK: Number(w.g("thick")); glow: w.glowK; glowInk: w.glowInk }
     }
     KitPart {                                      // the gate, on its own plate or on the top of a gear knob
         id: gate
@@ -103,7 +103,7 @@ KitWidget {
     KitPart {
         id: big
         kw: w; part: "gear"
-        KitText { width: parent.width; height: parent.height; text: w.say(w.gear); look: w.digits; ink: w.ink; back: w.dimColor; ghost: w.unlit; glow: w.glowK; fill: w.digits === "seg" || w.digits === "tiles" || w.digits === "drum" ? 0.95 : 1.08 }
+        KitText { width: parent.width; height: parent.height; text: w.say(w.gear); look: w.digits; ink: w.ink; back: w.dimColor; ghost: w.unlit; glow: w.glowK; glowInk: w.glowInk; fill: w.digits === "seg" || w.digits === "tiles" || w.digits === "drum" ? 0.95 : 1.08 }
         MenuIcon { visible: w.hint; name: "up"; color: w.accent; lineW: 3; width: Math.min(parent.width, parent.height) * 0.3; height: width; x: parent.width - width * 0.95; y: 0 }
     }
     KitPart { kw: w; part: "prev"; KitText { anchors.fill: parent; text: w.num > 1 ? "" + (w.num - 1) : w.num === 1 ? w.say("N") : ""; look: w.digits; ink: w.dimText; back: w.dimColor; ghost: w.unlit } }

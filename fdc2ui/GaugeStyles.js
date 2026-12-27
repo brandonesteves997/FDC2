@@ -212,7 +212,7 @@ function marks(c, Qt, g, geom, lw) {
 function peak(c, g, geom, lw) {
     if (g.pPeak !== "on" || g.peakF < 0.01 || g.stale) return
     var sg = geom.flip ? -1 : 1, p = geom.at(Math.max(0, Math.min(1, g.peakF))), nx = p[3] * sg, ny = -p[2] * sg
-    c.save(); c.lineCap = "butt"; c.strokeStyle = "" + g.redZone; c.lineWidth = Math.max(2, lw * 0.18)
+    c.save(); c.lineCap = "butt"; c.strokeStyle = "" + g.peakInk; c.lineWidth = Math.max(2, lw * 0.18)
     c.beginPath(); c.moveTo(p[0] - nx * lw * 0.65, p[1] - ny * lw * 0.65); c.lineTo(p[0] + nx * lw * 0.65, p[1] + ny * lw * 0.65); c.stroke(); c.restore()
 }
 // an arc as a line: from angle a0 over span (negative = the other way round)

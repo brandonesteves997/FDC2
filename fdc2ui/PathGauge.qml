@@ -34,6 +34,7 @@ Item {
             if (G.length === 0) return
             var redF = g.spec.red >= 0 ? (g.spec.red - g.spec.min) / (g.maxV - g.spec.min) : 2
             var from = cl.gp_from === "centre" ? 0.5 : cl.gp_from === "zero" ? Math.max(0, Math.min(1, -g.spec.min / (g.maxV - g.spec.min))) : 0
+            g.numBegin()
             G.forEach(function (o, gi) {
                 var side = PS.outside(o), line = { corners: o.corners, dist: o.dist, closed: o.closed, len: o.len, flip: side < 0, side: r.grow, at: o.at, w: o.w, track: cl.gp_track || "", from: from }
                 if (cl.gp_fill === true) { c.beginPath(); PS.trace(c, gi ? PS.mirrored(r.gp, r.gp.pair) : r.gp, w, h); c.closePath(); c.fillStyle = Qt.rgba(g.dimColor.r, g.dimColor.g, g.dimColor.b, 0.28); c.fill() }
@@ -47,7 +48,7 @@ Item {
                 }
                 // the scale: its numbers go outside when they all fit there, else inside (unless one is picked)
                 var n = r.steps, fs = Math.max(7, r.m * 0.08 * g.num(cl.gp_numsz, 1)), u, p, j, turn = cl.gp_turn === true, box = c, hasT = cl.gp_tick !== "off"
-                c.font = (cl.gp_num === "on" ? "bold " : "") + Math.round(fs) + "px \"" + g.fam + "\""; c.textAlign = "center"; c.textBaseline = "middle"
+                var nfont = (cl.gp_num === "on" ? "bold " : "") + Math.round(fs) + "px \"" + g.fam + "\""; c.font = nfont
                 function off(p, d) { return [p[0] + p[3] * side * d, p[1] - p[2] * side * d] }        // d pixels to the outside
                 function rim(u, s) { return lw * o.w(u) * (0.5 + s * r.grow * 0.5) }                 // how far the band reaches: s 1 = outside, -1 = inside
                 function label(j, s, tk) {                                                            // number j on side s: its text and its box
@@ -88,10 +89,9 @@ Item {
                         if (ns !== 0 && j !== 0 && j !== n && !clear_(b)) return
                         put.push(b)
                         var sft = (ns < 0 ? -1 : 1) * g.numOutBy * r.m, bq = o.at(b.u), away = off(bq, sft)
-                        c.save(); c.translate(b.x + away[0] - bq[0] + g.numDx * w, b.y + away[1] - bq[1] + g.numDy * h); c.scale(g.mirrorX, g.mirrorY)
-                        if (turn) { var ang = Math.atan2(b.p[3] * g.mirrorY, b.p[2] * g.mirrorX); if (Math.cos(ang) < -0.01) ang += Math.PI; c.rotate(ang) }
-                        if (ns === 0) { c.lineWidth = Math.max(2, fs * 0.22); c.lineJoin = "round"; c.strokeStyle = "" + g.markEdge; c.strokeText(b.t, 0, 0) }
-                        c.fillStyle = "" + (b.u >= redF - 1e-6 ? g.redZone : g.labelColor); c.fillText(b.t, 0, 0); c.restore()
+                        var ang = 0
+                        if (turn) { ang = Math.atan2(b.p[3] * g.mirrorY, b.p[2] * g.mirrorX); if (Math.cos(ang) < -0.01) ang += Math.PI }
+                        g.numText(c, cv, b.x + away[0] - bq[0] + g.numDx * w, b.y + away[1] - bq[1] + g.numDy * h, b.t, { font: nfont, rot: ang, ew: ns === 0 ? Math.max(2, fs * 0.22) : 0, edge: "" + g.markEdge, col: "" + (b.u >= redF - 1e-6 ? g.redZone : g.labelColor) })
                     })
                 }
                 // the head: what marks the value
@@ -110,6 +110,7 @@ Item {
                     c.fillStyle = "" + g.hubColor; c.beginPath(); c.arc(hx, hy, r.m * 0.04, 0, 6.2832); c.fill()
                 }
             })
+            g.numEnd()
         }
     }
     // the number and its label: where the shape says (gp.tx, and gp.tb for a label of its own; gp.row: side by side, as on a

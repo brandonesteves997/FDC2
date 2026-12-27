@@ -30,6 +30,9 @@ var names = { rpm: "RPM", speed: "Speed", coolant: "Coolant", oil: "Oil", fuel: 
 // S3m: OBD-II readings (any car, through an OBD adapter); the CAN bus does not give these
 var obdGaugeTypes = ["iat", "maf", "baro", "load", "timing", "runtime", "stft", "ltft", "o2", "fuelp",
                      "fuelrate", "lambdacmd", "lambda", "pedal", "torque", "milkm", "cat", "egt", "dpfp", "dpft", "rail", "egr", "boostcmd"]      // S3n: EOBD extras
+// readings only one kind of engine has: the spark and the petrol fuel system, or the diesel soot filter
+var petrolOnly = ["timing", "stft", "ltft", "o2", "fuelp"], dieselOnly = ["dpfp", "dpft"]
+function onFuel(p, f) { return (f === "d" ? petrolOnly : dieselOnly).indexOf(p.type) < 0 }
 var dieselTypes = ["dpfp", "dpft", "egr", "boostcmd"]
 var gaugeTypes = ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost"].concat(obdGaugeTypes)
 function isGauge(t) { return gaugeTypes.indexOf(t) >= 0 }
@@ -218,16 +221,18 @@ function sourceTip(o) {
                                               : "Works with both the CAN bus and an OBD-II adapter."
     return ""
 }
-function sourceNote(p, cat) {
+function sourceNote(p, cat, fuel) {
+    if (fuel && !onFuel(p, fuel)) return fuel === "d" ? "Petrol cars only" : "Diesel cars only"
     if (cat === "obd" && dieselTypes.indexOf(p.type) >= 0) return "Some diesels only"
     if (cat === "obd" && onObd(p) === "maybe") return p.type === "lamps" ? "Engine lamp only" : "If your car has it"
     return ""
 }
-// flt: what the Parts filter has on: { obd, can, fast, medium, slow } (nothing on = everything); sp: the part's read speed
+// flt: what the Parts filter has on: { obd, can, petrol, diesel, fast, medium, slow } (nothing on = everything); sp: the part's read speed
 function partSpeedOk(sp, flt) { return !(flt.fast || flt.medium || flt.slow) || flt[sp] === true }
 function partMatches(p, flt, q) {
     var plain = p.cat === "widgets" || p.cat === "shapes" || p.cat === "pictures"                 // needs no car data: always there
     if ((flt.can || flt.obd) && !plain && !((flt.can && onCan(p)) || (flt.obd && onObd(p) !== ""))) return false
+    if ((flt.petrol || flt.diesel) && !((flt.petrol && onFuel(p, "p")) || (flt.diesel && onFuel(p, "d")))) return false
     if (q === "") return true
     var s = (p.n + " " + p.h + " " + p.kw + " " + p.cat).toLowerCase()
     var words = q.toLowerCase().split(/\s+/)
@@ -650,6 +655,21 @@ function bgFitText(o) {
 }
 function invertRelevant(o) { return isGauge(o.type) && ["dial", "bar", "arc", "segments", "vbar", "minimal", "shift"].indexOf(o.style || "dial") >= 0 }
 
+// what Flip across and Flip over turn round on an item: the gauge itself, a line, a picture or scene, or the card's outline ("" = nothing would change)
+var evenX = ["", "rect", "podv", "pod", "cap", "cup", "diamond", "oval", "octagon", "chamfer", "trapup", "trapdown", "triangle", "shield", "ticket", "pill", "soft"]
+var evenY = ["", "rect", "podv", "pod", "diamond", "oval", "octagon", "chamfer", "ticket", "pill", "soft", "chevr", "chevl", "halfl", "halfr", "vcutr", "vcutl"]
+function flipWhat(o, vertical) {
+    if (!o) return ""
+    if (isGauge(o.type) && invertRelevant(o)) return "gauge"
+    if (o.type === "line") return "line"
+    if (o.type === "picture" || o.type === "scene") return "content"
+    if (o.bare === true) return ""
+    var a = o.shapeadj || {}
+    if (a.pts && a.pts.length >= 6 && (o.shape || "") !== "") return "points"
+    if ((vertical ? evenY : evenX).indexOf(o.shape || "") < 0) return "card"
+    // a point that was moved along its edge is no longer the same both ways up
+    return vertical && ((a.tip !== undefined && Math.abs(a.tip - 0.5) > 0.01) || (a.ts || 0) > 0.01 || (a.te !== undefined && a.te < 0.99)) && ["pod", "chevr", "chevl", "vcutr", "vcutl"].indexOf(o.shape) >= 0 ? "card" : ""
+}
 // ------------------------------------------------------------------ limits
 var limTab = {
     rpm:      { min: 0,  max: 7200, red: 6500, shift: -1, low: -1, lo: 0, hi: 12000, st: 100, unit: "rpm" },
@@ -871,6 +891,8 @@ function shapeNorm(o, aspect) {
     if (adj.pts && adj.pts.length >= 6) return adj.pts.slice()
     var P = shapePoints(o.shape || "", aspect, 1), out = []
     for (var i = 0; i < P.length; ++i) { out.push(Math.round(P[i][0] / aspect * 1000) / 1000); out.push(Math.round(P[i][1] * 1000) / 1000) }
+    var f = o.fx || {}                                      // flipped: so are the points it starts from
+    for (i = 0; i < out.length; i += 2) { if (f.flipx === true) out[i] = 1 - out[i]; if (f.flipy === true) out[i + 1] = 1 - out[i + 1] }
     return out
 }
 function shapeMore(f) {                                     // a new point in the middle of every edge
@@ -919,7 +941,7 @@ function gaugeComp(o) {
 }
 // the same for the items made of parts, where they differ
 var kitTexts = {
-    any: { trayBg: "Background", track: "Tiles and empty parts", text: "Buttons", accent: "Main colour", needle: "Hand", dialText: "Numbers", dimText: "Small text", redZone: "Warning" },
+    any: { glow: "Glow", trayBg: "Background", track: "Tiles and empty parts", text: "Buttons", accent: "Main colour", needle: "Hand", dialText: "Numbers", dimText: "Small text", redZone: "Warning" },
     clock: { dialText: "Time, hands and marks", dimText: "Date and small marks", accent: "Second hand, ring and line", trayBg: "Background and watch face", track: "Tiles and unlit ring" },
     obc: { dialText: "Trip numbers", dimText: "Names and units", accent: "Icons and stripes", trayBg: "Background and tiles", track: "Counter drums and lines", text: "Reset button" },
     gear: { dialText: "Gear number", dimText: "Other gears and caption", accent: "The gear you are in, revs", trayBg: "Background, gate and knob", track: "Slots, tile and empty ring", redZone: "Reverse and near the limit" },
@@ -1016,6 +1038,14 @@ function colourRoles(o, models) {
         if (cl.bg === "persp" || cl.bg === "sunset") keys.push("patSky")
         if (cl.bg === "sunset") keys.push("patSun")
         if (cl.rl_edge === true || cl.rl_tint === true) keys.push("rlGlow")
+        // every effect that is on has its colour here
+        function fx(k) { return !!cl[k] && cl[k] !== "off" && cl[k] !== "none" && relevant(o, k) }
+        if (fx("texture")) keys.push("gTex")
+        if (fx("glass")) keys.push("gGlass")
+        if (fx("shimmer")) keys.push("gShim")
+        if (fx("trail")) keys.push("gTrail")
+        if (fx("peak")) keys.push("gPeak")
+        if (fx("bezel") && !(cl.mo && cl.mo.bezel && (cl.mo.bezel.mat || cl.mo.bezel.rim))) keys.push("gBezel")
         keys.push("warningZone", "redZone")
     } else {
         switch (t) {
@@ -1030,6 +1060,8 @@ function colourRoles(o, models) {
         case "gear": keys = Kit.styled(t, cl) ? Kit.colours(t, cl) : ["dialText", "dimText", "redZone"]; break
         case "dtc": keys = Kit.styled(t, cl) ? Kit.colours(t, cl) : ["accent", "dialText", "dimText", "redZone"]; break
         case "controls": keys = cl.look === "retro" ? ["accent", "text", "track", "dimText"] : ["accent", "text", "track"]
+                         if (cl.bglow && cl.bglow !== "off") keys.push("glow")
+                         if (cl.bglass && cl.bglass !== "off") keys.push("btGlass")
                          if (cl.tray === true) keys = keys.concat(["dimText", "trayBg"]).filter(function (x, i, a) { return a.indexOf(x) === i }); break
         case "carplay": keys = ["accent", "text", "dimText"]; break
         case "custom": keys = ["accent", "needle", "dialText", "text", "dimText", "track", "redZone", "warningZone"]; break
@@ -1038,11 +1070,20 @@ function colourRoles(o, models) {
         case "scene": keys = cl.sc === "own" ? [] : ["scSky", "scGlow", "scLight"]; break
         case "cog": keys = (cl.cg_hub || "") !== "" || (Cogs.get(cl.cg_style || "spoke").swing && cl.cg_spring !== false) ? ["cogMetal", "cogHub"] : ["cogMetal"]; break
         case "label": keys = cl.lb_look === "neon" ? ["text", "glow"] : ["text"]; break
-        case "shape": case "picture": case "line": keys = []; break
+        case "line": keys = cl.glow && cl.glow !== "off" ? ["lnGlow"] : []; break
+        case "shape": case "picture": keys = []; break
         }
     }
     if (o.bare !== true) keys = keys.concat(madeOf(o) ? ["card"] : ["card", "cardBorder"])
     if (madeOf(o)) { var mf = o.fx; if ((mf.rim || "") !== "" || mf.frame === true) keys.push("matRim"); if ((mf.fix || "") !== "") keys.push("matFix"); if (mf.seam === true) keys.push("matThread") }
+    if (o.bare !== true) {                        // what has been put on the card (Card tab)
+        var cf = o.fx || {}
+        if (cf.cpat) keys.push("cPat")
+        if (cf.cpat === "persp" || cf.cpat === "sunset") keys.push("cPatSky")
+        if (cf.cpat === "sunset") keys.push("cPatSun")
+        if (cf.cglow) keys.push("cGlow")
+        ;[["ctex", "cTex"], ["cfin", "cFin"], ["cvig", "cVig"], ["cglass", "cGlass"], ["cshim", "cShim"]].forEach(function (e) { if (cf[e[0]]) keys.push(e[1]) })
+    }
     pieces(o).forEach(function (p) {              // the pieces that are made of something
         var m = cl.mo ? cl.mo[p] : null; if (!m || (!m.mat && !m.rim)) return
         if (m.mat) keys.push("mo_" + p); if (m.rim) keys.push("mor_" + p); if (m.fix && Made.screwed.indexOf(p) >= 0) keys.push("mof_" + p)
@@ -1050,13 +1091,20 @@ function colourRoles(o, models) {
     var c2 = isGauge(t) ? gaugeComp(o) : ""
     return keys.map(function (r) {
         var mk = /^mo([rf]?)_(.+)$/.exec(r)
-        var n = mk ? Made.name(mk[2]) + (mk[1] === "r" ? ": rim" : mk[1] === "f" ? ": screws" : "") : matNames[r] ? matNames[r] : r === "card" ? (madeOf(o) && Mat.get(o.fx.mat || "") ? Mat.get(o.fx.mat).n + " colour" : "Card colour") : (r === "cardBorder" ? "Card outline"
+        var n = mk ? Made.name(mk[2]) + (mk[1] === "r" ? ": rim" : mk[1] === "f" ? ": screws" : "") : matNames[r] ? matNames[r] : r === "card" ? (madeOf(o) && Mat.get(o.fx.mat || "") ? Mat.get(o.fx.mat).n + " colour" : "Card colour") : (r === "cardBorder" ? ({ glow: "Card outline and its glow", neon: "Neon edge", stripes: "Card outline and stripes" })[(o.fx || {}).card || ""] || "Card outline"
               : (isGauge(t) ? gaugeRoleName(r, c2) : ((Kit.styled(t, cl) && t !== "music" ? (kitTexts[t] || {})[r] : "") || (otherTexts[t] || {})[r] || kitTexts.any[r] || r)))
         return { k: r, n: n }
     })
 }
 
-var matNames = { matRim: "Rim", matFix: "Screws", matThread: "Stitches", scSky: "Sky", scGlow: "Glow", scLight: "Lights", cogMetal: "Metal", cogHub: "Middle and spring" }
+// the colours of effects follow the theme (or what they lie on) until one is picked: picking another colour does not pin them
+function followsOn(k, type) { return /^(c[A-Z]|g[A-Z]|btGlass|lnGlow)/.test(k) || (k === "glow" && !isGauge(type) && type !== "label") }
+// the colour of an effect, by its layer (Bring forward / Send back sit beside it, in LayerSteps.qml)
+var cardInk = { pat: "cPat", tex: "cTex", fin: "cFin", vig: "cVig", glass: "cGlass", glow: "cGlow", shim: "cShim", rim: "matRim" }
+var gaugeInk = { pattern: "pattern", glow: "glow", texture: "gTex", glass: "gGlass", shimmer: "gShim", trail: "gTrail", peak: "gPeak", shift: "shLow" }
+var matNames = { cPat: "Card pattern", cPatSky: "Card pattern: sky", cPatSun: "Card pattern: sun", cGlow: "Card glow", cTex: "Card scan lines", cFin: "Card sheen", cVig: "Card edge shading",
+                 cGlass: "Card glass reflection", cShim: "Card light sweep", gTex: "Scan lines", gGlass: "Glass reflection", gShim: "Light sweep", gTrail: "Needle trail",
+                 gPeak: "Highest value mark", gBezel: "Ring round the dial", btGlass: "Glass reflection", lnGlow: "Line glow", matRim: "Rim", matFix: "Screws", matThread: "Stitches", scSky: "Sky", scGlow: "Glow", scLight: "Lights", cogMetal: "Metal", cogHub: "Middle and spring" }
 // is this item's card made of a material (or has it a rim)? (Materials.js)
 // the pieces of an item that can be made of a material (Made.js)
 function pieces(o) {
@@ -1072,7 +1120,7 @@ function matFx(f) { var r = {}; matKeys.forEach(function (k) { if (f && f[k] !==
 // S3v: the Colours tab's drop-downs: which part each colour belongs to
 var colourGroups = [ { g: "card", n: "Card" }, { g: "face", n: "Face and pattern" }, { g: "needle", n: "Needle" },
                      { g: "fill", n: "Fill, bar and scale" }, { g: "text", n: "Text and numbers" }, { g: "warn", n: "Warnings" },
-                     { g: "glow", n: "Glow" }, { g: "shift", n: "Shift lights" }, { g: "accent", n: "Highlights" },
+                     { g: "glow", n: "Glow" }, { g: "fx", n: "Effects" }, { g: "shift", n: "Shift lights" }, { g: "accent", n: "Highlights" },
                      { g: "lamps", n: "Lamps" }, { g: "line", n: "Line" }, { g: "model", n: "Model" }, { g: "vis", n: "Visualiser" }, { g: "scene", n: "Scene" }, { g: "cog", n: "Cog wheel" }, { g: "made", n: "Parts" }, { g: "other", n: "Other" } ]
 function colourGroup(k, type) {
     if (/^mo[rf]?_/.test(k)) return "made"
@@ -1080,6 +1128,11 @@ function colourGroup(k, type) {
     case "card": case "cardBorder": case "matRim": case "matFix": case "matThread": return "card"
     case "scSky": case "scGlow": case "scLight": return "scene"
     case "cogMetal": case "cogHub": return "cog"
+    case "cPat": case "cPatSky": case "cPatSun": return "card"
+    case "cGlow": return "glow"
+    case "cTex": case "cFin": case "cVig": case "cGlass": case "cShim": case "gTex": case "gGlass": case "gShim": case "gTrail": case "gPeak": case "btGlass": return "fx"
+    case "gBezel": return "face"
+    case "lnGlow": return "line"
     case "pattern": case "patSky": case "patSun": return "face"
     case "needle": case "needleHub": return "needle"
     case "infill": case "track": case "artFrom": case "artTo": return "fill"

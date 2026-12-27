@@ -119,6 +119,9 @@ Canvas {
         case "mpause":   c.fillRect(6.5, 4.5, 3.8, 15); c.fillRect(13.7, 4.5, 3.8, 15); break
         case "mnext":    c.beginPath(); c.moveTo(5.5, 5.5); c.lineTo(15.5, 12); c.lineTo(5.5, 18.5); c.closePath(); c.fill(); c.stroke(); c.fillRect(16.5, 5, 2.6, 14); break
         case "mprev":    c.beginPath(); c.moveTo(18.5, 5.5); c.lineTo(8.5, 12); c.lineTo(18.5, 18.5); c.closePath(); c.fill(); c.stroke(); c.fillRect(4.9, 5, 2.6, 14); break
+        case "undo":     line([8, 4, 4, 8, 8, 12]); line([4, 8, 14, 8]); arc(14, 13.5, 5.5, -1.5708, 1.5708); line([14, 19, 8, 19]); break
+        case "redo":     line([16, 4, 20, 8, 16, 12]); line([20, 8, 10, 8]); arc(10, 13.5, 5.5, 1.5708, 4.7124); line([10, 19, 16, 19]); break
+        case "save":     poly([4, 4, 17, 4, 20, 7, 20, 20, 4, 20]); line([8, 4, 8, 9, 15, 9, 15, 4]); line([7, 20, 7, 14, 17, 14, 17, 20]); break
         case "reset":    arc(12, 12.5, 7.5, -0.9, 3.9); line([16.2, 2.6, 17, 7, 12.6, 7.9]); break
         case "flag":     line([5, 21, 5, 3]); poly([5, 4, 19, 4, 15.5, 8.5, 19, 13, 5, 13]); break
         case "enginel":  line([4, 9, 8, 9, 10, 6, 16, 6, 16, 9, 19, 9, 19, 12, 22, 10, 22, 18, 19, 16, 19, 19, 9, 19, 7, 16, 4, 16, 4, 9]); line([1.5, 10, 1.5, 16]); line([1.5, 13, 4, 13]); break

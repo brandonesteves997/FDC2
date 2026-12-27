@@ -14,6 +14,7 @@ Item {
     property int side: Text.AlignHCenter
     property bool ghost: false                // seven segment: the unlit ones show faintly
     property real glow: 0
+    property string glowInk: ""               // the glow's own colour ("": the letters')
     readonly property string fam: Fonts.of(t.parent) || Qt.application.font.family       // the item's own lettering
     property real fill: 0.92                  // how much of the box's height the letters take
     property real most: 0                     // no bigger than this, so figures side by side come out the same size (0: as big as fits)
@@ -38,13 +39,14 @@ Item {
         readonly property real pad: Math.ceil(t.height * 0.35)
         visible: !t.drawn && !t.tiled && t.glow > 0.01
         x: -pad; y: -pad; width: visible ? t.width + 2 * pad : 1; height: visible ? t.height + 2 * pad : 1
-        readonly property string key: [t.text, t.kind, t.ink, t.glow, t.side, t.width, t.height, letters.fontInfo.pixelSize, letters.baselineOffset, visible].join("|")
+        readonly property string key: [t.text, t.kind, t.ink, t.glow, t.glowInk, t.side, t.width, t.height, letters.fontInfo.pixelSize, letters.baselineOffset, visible].join("|")
         onKeyChanged: if (visible) requestPaint()
         onPaint: {
             var c = getContext("2d"); c.reset(); if (!visible || t.width < 2 || t.height < 2) return
             c.translate(pad, pad); c.font = (t.kind === "bold" ? "bold " : t.kind === "thin" ? "300 " : "") + Math.max(4, Math.round(letters.fontInfo.pixelSize)) + "px \"" + letters.fontInfo.family + "\""      // the letters' own font: another one shows round their edges
             c.textBaseline = "alphabetic"; c.textAlign = t.side === Text.AlignLeft ? "left" : t.side === Text.AlignRight ? "right" : "center"      // on the letters' own line: "middle" sat higher than they do
-            c.shadowColor = "" + t.ink; c.shadowBlur = pad * (0.35 + 0.65 * t.glow); c.globalAlpha = 0.35 + 0.65 * t.glow; c.fillStyle = "" + t.ink
+            var gi = t.glowInk !== "" ? t.glowInk : "" + t.ink
+            c.shadowColor = gi; c.shadowBlur = pad * (0.35 + 0.65 * t.glow); c.globalAlpha = 0.35 + 0.65 * t.glow; c.fillStyle = gi
             c.fillText(t.text, t.side === Text.AlignLeft ? 0 : t.side === Text.AlignRight ? t.width : t.width / 2, letters.baselineOffset)
         }
     }
@@ -67,7 +69,7 @@ Item {
         readonly property real pad: Math.ceil(t.height * 0.2)
         visible: t.drawn
         x: -pad; y: -pad; width: t.width + 2 * pad; height: t.height + 2 * pad
-        readonly property string key: [t.text, t.kind, t.ink, t.ghost, t.glow, t.side, t.width, t.height, t.fam].join("|")
+        readonly property string key: [t.text, t.kind, t.ink, t.ghost, t.glow, t.glowInk, t.side, t.width, t.height, t.fam].join("|")
         onKeyChanged: if (visible) requestPaint()
         onVisibleChanged: if (visible) requestPaint()
         Component.onCompleted: if (visible) requestPaint()
@@ -76,7 +78,7 @@ Item {
             var c = getContext("2d"); c.reset()
             if (!t.drawn || t.width < 2 || t.height < 2 || t.text === "") return
             c.translate(pad, pad)
-            if (t.glow > 0.01) { c.shadowColor = "" + t.ink; c.shadowBlur = pad * t.glow }
+            if (t.glow > 0.01) { c.shadowColor = t.glowInk !== "" ? t.glowInk : "" + t.ink; c.shadowBlur = pad * t.glow }
             var s = t.text.toUpperCase(), i, h = t.height * t.fill, W = 0
             if (t.kind === "hollow") {
                 c.font = "bold " + Math.round(h) + "px \"" + t.fam + "\""; W = c.measureText(t.text).width

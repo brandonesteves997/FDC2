@@ -34,7 +34,7 @@ Item {
     // cut does the rest. A turned item keeps the plain clear area instead.
     readonly property var host: hostOf()
     readonly property bool maskOn: live && host !== null && Number((host.fx || {}).rot || 0) === 0 && (host.clipOn || host.fadeAmt > 0.01)
-    readonly property string maskKey: !maskOn ? "" : JSON.stringify([host.shape, host.fadeAmt, host.edgeK, host.adjPts, host.adjSize, host.adjTs,
+    readonly property string maskKey: !maskOn ? "" : JSON.stringify([host.shape, host.flipX, host.flipY, host.fadeAmt, host.edgeK, host.adjPts, host.adjSize, host.adjTs,
                                                                     host.adjTip, host.adjTe, host.adjSmooth, host.rad, Math.round(host.width), Math.round(host.height)])
     property string maskSent: "-"
     function sendMask() {
@@ -58,6 +58,7 @@ Item {
         cornerScale: ab.host ? ab.host.rad : 1
         shape: !ab.host || ab.host.shape === "" ? "rect" : ab.host.shape
         fullRect: ab.host ? !ab.host.clipOn && ab.host.fadeAmt <= 0.01 : true
+        flipX: ab.host ? ab.host.flipX : false; flipY: ab.host ? ab.host.flipY : false
         adjPts: ab.host ? ab.host.adjPts : []; adjSmooth: ab.host ? ab.host.adjSmooth : false; adjSize: ab.host ? ab.host.adjSize : 1
         adjTs: ab.host ? ab.host.adjTs : 0; adjTip: ab.host ? ab.host.adjTip : 0.5; adjTe: ab.host ? ab.host.adjTe : 1
         fade: ab.host ? ab.host.fadeAmt : 0

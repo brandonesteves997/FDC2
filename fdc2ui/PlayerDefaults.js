@@ -104,5 +104,6 @@ function colours(cl) {
     if (shows(cl, "artist") || shows(cl, "now") || shows(cl, "total") || shows(cl, "app")) k.push("dimText")
     if (hasButtons(cl)) k.push("text")
     if (shows(cl, "bar") && barUses(cl, "handle") && get(cl, "handle") !== "none") k.push("needle")
+    if (shows(cl, "bar") && Number(get(cl, "glow")) > 0) k.push("glow")
     return k
 }

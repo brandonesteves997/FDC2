@@ -66,7 +66,7 @@ var demos = {
                  [700, { c: { x: 150, y: 104 } }],
                  [500, { c: { click: true }, a: { sel: false }, l: { text: "empty space: deselect" } }],
                  [600, { c: { click: false } }] ] } },
-    snap: { where: "top.snap", demo: {
+    snap: { where: "bar.snap", demo: {
         items: scr({ a: { kind: "card", x: 40, y: 40, w: 60, h: 40, text: "RPM" },
                      b: { kind: "card", x: 190, y: 30, w: 60, h: 40, text: "Speed" },
                      g: { kind: "hline", x: 0, y: 30, o: 0 },
@@ -77,7 +77,7 @@ var demos = {
                  [900, {}],
                  [500, { g: { o: 0 }, l: { text: "Snap off: anywhere" } }],
                  [800, { a: { x: 120, y: 54 }, c: { x: 150, y: 74 } }] ] } },
-    zones: { where: "top.zones", demo: {
+    zones: { where: "bar.zones", demo: {
         items: scr({ z1: { kind: "zone", x: 24, y: 26, w: 80, h: 20, o: 0 }, z2: { kind: "zone", x: 110, y: 26, w: 80, h: 20, o: 0 },
                      z3: { kind: "zone", x: 196, y: 26, w: 80, h: 20, o: 0 }, z4: { kind: "zone", x: 24, y: 50, w: 50, h: 64, o: 0 },
                      z5: { kind: "zone", x: 226, y: 50, w: 50, h: 64, o: 0 }, z6: { kind: "zone", x: 80, y: 50, w: 140, h: 64, o: 0 },
@@ -95,17 +95,17 @@ var demos = {
                  [600, { a: { z: 3 } }],
                  [900, { l: { text: "Behind" } }],
                  [600, { a: { z: 1 } }] ] } },
-    fit: { where: "top.fit", demo: {
+    fit: { where: "bar.fit", demo: {
         items: { s: { kind: "screen", x: 20, y: 40, w: 260, h: 74 }, l: { kind: "label", x: 120, y: 132, text: "Fit", o: 1 } },
         steps: [ [900, { s: { x: 80, y: 55, w: 140, h: 40 }, l: { text: "Real size" } }],
                  [900, { s: { x: 20, y: 40, w: 260, h: 74 }, l: { text: "Fit" } }] ] } },
-    daynight: { where: "top.view", demo: {
+    daynight: { where: "bar.view", demo: {
         items: scr({ g: { kind: "gauge", x: 40, y: 32, w: 72, h: 72, value: 0.6, col: "#3D8BFD" },
                      b: { kind: "gauge", x: 150, y: 50, w: 110, h: 36, style: "bar", value: 0.5, col: "#3D8BFD" },
                      l: { kind: "label", x: 130, y: 132, text: "Day", o: 1 } }),
         steps: [ [900, { s: { col: "#000000" }, g: { col: "#FF6B00" }, b: { col: "#FF6B00" }, l: { text: "Night" } }],
                  [900, { s: { col: "#0B1622" }, g: { col: "#3D8BFD" }, b: { col: "#3D8BFD" }, l: { text: "Day" } }] ] } },
-    mode: { where: "top.mode", demo: {
+    mode: { where: "theme.for", demo: {
         items: scr({ m: { kind: "chip", x: 200, y: 134, w: 80, h: 22, text: "Cluster", lit: false, col: "#8A5A00" },
                      a: { kind: "gauge", x: 40, y: 34, w: 64, h: 64, o: 0, value: 0.4 },
                      b: { kind: "gauge", x: 120, y: 50, w: 70, h: 30, style: "bar", o: 0, value: 0.7 },
@@ -200,18 +200,18 @@ var demos = {
                      l: { kind: "label", x: 110, y: 132, text: "Duplicate", o: 1 } }),
         steps: [ [300, { b: { o: 1 } }], [800, { b: { x: 170 } }], [900, { l: { text: "Remove" }, b: { o: 0 } }], [400, { b: { x: 60 } }] ] } },
     zonepicker: { where: "right.tabs", demo: null },
-    theme_colours: { where: "right", demo: {
+    theme_colours: { where: "theme", demo: {
         items: scr({ g: { kind: "gauge", x: 40, y: 32, w: 72, h: 72, value: 0.6, col: "#FF6B00" },
                      b: { kind: "gauge", x: 150, y: 50, w: 110, h: 36, style: "bar", value: 0.5, col: "#FF6B00" },
                      l: { kind: "label", x: 120, y: 132, text: "Ember", o: 1 } }),
         steps: [ [1000, { s: { col: "#0A1A2A" }, g: { col: "#3AA4FF" }, b: { col: "#3AA4FF" }, l: { text: "Glacier" } }],
                  [1000, { s: { col: "#140A1E" }, g: { col: "#FF2FD0" }, b: { col: "#FF2FD0" }, l: { text: "Neon" } }],
                  [1000, { s: { col: "#000000" }, g: { col: "#FF6B00" }, b: { col: "#FF6B00" }, l: { text: "Ember" } }] ] } },
-    theme_look: { where: "right", demo: {
+    theme_look: { where: "theme", demo: {
         items: scr({ a: { kind: "card", x: 50, y: 40, w: 80, h: 50, r: 0 }, b: { kind: "card", x: 170, y: 40, w: 80, h: 50, r: 0 },
                      l: { kind: "label", x: 100, y: 132, text: "Corner rounding", o: 1 } }),
         steps: [ [900, { a: { r: 16 }, b: { r: 16 } }], [900, { a: { r: 0 }, b: { r: 0 } }] ] } },
-    iconstyle: { where: "right", demo: {
+    iconstyle: { where: "theme", demo: {
         items: { i1: { kind: "icon", x: 40, y: 50, w: 44, h: 44, name: "menu", pack: "line" }, i2: { kind: "icon", x: 128, y: 50, w: 44, h: 44, name: "speaker", pack: "line" },
                  i3: { kind: "icon", x: 216, y: 50, w: 44, h: 44, name: "settings", pack: "line" }, l: { kind: "label", x: 110, y: 130, text: "Line", o: 1 } },
         steps: [ [1000, { i1: { pack: "bold" }, i2: { pack: "bold" }, i3: { pack: "bold" }, l: { text: "Bold" } }],
@@ -290,15 +290,14 @@ var demos = {
                  [900, { c: { click: false }, l: { text: "every gauge to the top" }, g: { value: 1 }, b: { value: 1 } }],
                  [900, { g: { value: 0.05 }, b: { value: 0.1 }, l: { text: "lamps, Sport, night, reverse" } }],
                  [900, { s: { col: "#101830" } }], [600, { s: { col: "#000000" }, k: { lit: false }, l: { text: "" } }] ] } },
-    td_back: { where: "td.toolbar", demo: {
-        items: { b: { kind: "chip", x: 14, y: 12, w: 100, h: 22, text: "Back to edit" }, r: { kind: "card", x: 60, y: 70, w: 200, h: 26, text: "FIX  Coolant gauge: text too small", col: "#3A2326" },
+    td_back: { where: "top.testdrive", demo: {
+        items: { b: { kind: "chip", x: 14, y: 12, w: 100, h: 22, text: "Edit" }, r: { kind: "card", x: 60, y: 70, w: 200, h: 26, text: "FIX  Coolant gauge: text too small", col: "#3A2326" },
                  c: { kind: "cursor", x: 200, y: 140 }, l: { kind: "label", x: 60, y: 130, text: "click a FIX line", o: 1 } },
         steps: [ [700, { c: { x: 160, y: 84 } }], [300, { c: { click: true }, r: { sel: true } }],
                  [800, { c: { click: false }, l: { text: "back in the editor, item selected" } }], [700, { r: { sel: false } }] ] } },
     td_view: { where: "td.toolbar", demo: {
         items: { s: { kind: "screen", x: 60, y: 60, w: 180, h: 52 }, l: { kind: "label", x: 60, y: 132, text: "Fit", o: 1 } },
         steps: [ [900, { s: { x: 10, y: 52, w: 280, h: 80 }, l: { text: "Real size" } }],
-                 [900, { s: { x: 0, y: 0, w: 300, h: 170, col: "#000000" }, l: { text: "Full screen (Esc to close)" } }],
                  [900, { s: { x: 60, y: 60, w: 180, h: 52 }, l: { text: "Fit" } }] ] } },
     td_preview: { where: "td.toolbar", demo: {
         items: { s: { kind: "screen", x: 30, y: 50, w: 240, h: 69 }, a: { kind: "card", x: 40, y: 60, w: 60, h: 48, text: "RPM" },
@@ -348,10 +347,10 @@ var demos = {
                  c: { kind: "cursor", x: 100, y: 120 } },
         steps: [ [600, { c: { x: 100, y: 28 } }], [400, { c: { click: true }, a: { sel: true }, o: { o: 1 }, d: { o: 1 } }],
                  [900, { c: { click: false } }], [600, { a: { sel: false }, o: { o: 0 }, d: { o: 0 } }] ] } },
-    screen: { where: "top.screen", demo: {
+    screen: { where: "theme.for", demo: {
         items: { s: { kind: "screen", x: 30, y: 60, w: 240, h: 69 }, l: { kind: "label", x: 100, y: 140, text: "14in 3840 x 1100", o: 1 } },
         steps: [ [900, { s: { x: 90, y: 40, w: 120, h: 75 }, l: { text: "10.1in 1280 x 800" } }], [900, { s: { x: 30, y: 60, w: 240, h: 69 }, l: { text: "14in 3840 x 1100" } }] ] } },
-    car: { where: "top.car", demo: {
+    car: { where: "theme.for", demo: {
         items: scr({ g: { kind: "gauge", x: 110, y: 30, w: 80, h: 80, value: 0.1 }, l: { kind: "label", x: 90, y: 132, text: "Z4 E85: redline 6500", o: 1 } }),
         steps: [ [1200, { g: { value: 0.9, col: "#FF3B30" } }], [800, { g: { value: 0.1, col: "#3D8BFD" } }] ] } },
     export: { where: "left.file", demo: {
@@ -368,6 +367,20 @@ demos["help"] = { where: "top.help" }
 demos["showme"] = { where: "left.help" }
 demos["openleft"] = { where: "left.edge" }
 demos["openright"] = { where: "right.edge" }
+demos["themename"] = { where: "top.name" }
+demos["redo"] = { where: "top.history" }
+demos["tab_theme"] = { where: "theme" }
+demos["themefor"] = { where: "theme.for" }
+demos["tab_design"] = { where: "right" }
+demos["layerrow"] = { where: "layers" }
+demos["layerup"] = { where: "layers" }
+demos["layerdown"] = { where: "layers" }
+demos["plainnums"] = { where: "right.tabs" }
+demos["toolsfold"] = { where: "right.tools" }
+demos["previewsize"] = { where: "right.tester" }
+demos["matpattern"] = { where: "right.tabs" }
+demos["fxcolours"] = { where: "right.tabs" }
+demos["fuelfilter"] = { where: "left.parts" }
 demos["files"] = { where: "left.file" }
 demos["back"] = { where: "left.file" }
 demos["details"] = { where: "left.file" }
@@ -417,8 +430,8 @@ demos["textitem"] = { where: "right" }
 demos["cardbehind"] = { where: "right" }
 demos["cardmatch"] = { where: "right" }
 demos["owncolours"] = { where: "right" }
-demos["colourset"] = { where: "right" }
-demos["colourslots"] = { where: "right" }
+demos["colourset"] = { where: "theme" }
+demos["colourslots"] = { where: "theme" }
 demos["hexcode"] = { where: "right" }
 demos["fadecolour"] = { where: "right" }
 demos["fadeany"] = { where: "right" }

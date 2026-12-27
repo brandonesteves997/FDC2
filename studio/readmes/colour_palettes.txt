@@ -1,4 +1,4 @@
-FDC2 Studio | COLOUR PALETTES | edition 3
+FDC2 Studio | COLOUR PALETTES | edition 4
 ==============================================
 
 WHAT THIS FOLDER IS
@@ -10,7 +10,7 @@ WHAT YOU NEED
 The Studio, or for making one by hand, any plain text editor (Notepad is fine).
 
 CHANGING A THEME'S COLOURS IN THE STUDIO
-Click an empty part of the screen (nothing selected), then change them on the right under Colours. Those colours
+Open the Theme tab on the right and change them under Theme colours. Those colours
 belong to that theme. To have a set of colours ready for new themes, make a palette by hand as below.
 
 HOW TO MAKE ONE BY HAND, STEP BY STEP

@@ -37,6 +37,9 @@ WidgetBase {
     // bstart none|cascade|pop|fade (the buttons appear one after another when the tray first shows)
     readonly property string bglow: cl.bglow || "off"
     readonly property string bglass: cl.bglass || "off"
+    readonly property color glowInk: pc("glow", accent)                // their own colours (Colours tab)
+    readonly property color glassInk: pc("btGlass", "#FFFFFF")
+    readonly property bool glassSet: ownColours && pal.btGlass !== undefined
     readonly property string bfin: cl.bfin || "flat"
     readonly property string brim: cl.brim || "none"
     readonly property string btilt: cl.btilt || "off"
@@ -386,7 +389,7 @@ WidgetBase {
                     anchors.margins: -(index + 1) * Math.max(1.5, Math.min(b.width, b.height) * 0.025)
                     radius: b.pr + (index + 1) * 2
                     color: "transparent"
-                    border.color: c.accent
+                    border.color: c.glowInk
                     border.width: Math.max(1.5, Math.min(b.width, b.height) * 0.03)
                     opacity: (b.hot ? 0.5 : 0.28) * parent.k * (1 - index / 4)
                 }
@@ -408,7 +411,8 @@ WidgetBase {
                     anchors.fill: parent
                     shape: b.lk === "tile" ? (c.cl.tileShape || "pod") : "notch"     // S3o: tiles take any card shape
                     fill: b.hot ? c.accent : Theme.button
-                    glowColour: c.accent
+                    glowColour: c.glowInk
+                    inks: c.glassSet ? ({ glass: "" + c.glassInk }) : ({})
                     patColour: Qt.rgba(1, 1, 1, 0.07)
                     layers: ({ glow: c.bglow === "off" ? "" : c.bglow, glowdir: "out",
                                glass: c.bglass === "off" ? "" : (c.bglass === "diagonal" ? "strong" : "soft"),
@@ -496,8 +500,8 @@ WidgetBase {
                     rotation: c.bglass === "diagonal" ? -28 : 0
                     radius: c.bglass === "diagonal" ? 0 : Math.max(0, b.pr - 1)
                     gradient: Gradient {
-                        GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, b.hot ? 0.18 : 0.26) }
-                        GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.0) }
+                        GradientStop { position: 0.0; color: Qt.rgba(c.glassInk.r, c.glassInk.g, c.glassInk.b, c.glassInk.a * (b.hot ? 0.18 : 0.26)) }
+                        GradientStop { position: 1.0; color: Qt.rgba(c.glassInk.r, c.glassInk.g, c.glassInk.b, 0.0) }
                     }
                 }
             }

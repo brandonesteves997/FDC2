@@ -14,10 +14,12 @@ Column {
     width: parent ? parent.width : 280
     spacing: S.sp1
     readonly property string where: insp && insp.item ? (card ? insp.cardLayerNote(part) : insp.layerNote(part)) : ""
+    readonly property string ink: insp && insp.item ? insp.inkFor(part, card) : ""       // its colour in the Colours tab
     Text { text: ls.label + (ls.where !== "" ? ", " + ls.where : ""); color: S.text; font.pixelSize: S.fs }
-    Row {
-        spacing: S.sp2
+    Flow {
+        width: parent.width; spacing: S.sp2
         UiButton { icon: "\u25B2"; label: "Bring forward"; tip: H.tip(ls.card ? "cardlayers" : "partlayer"); enabled: ls.where !== "On top"; onClicked: ls.card ? ls.insp.cardLayerMove(ls.part, 1) : ls.insp.layerMove(ls.part, 1) }
         UiButton { icon: "\u25BC"; label: "Send back"; tip: H.tip(ls.card ? "cardlayers" : "partlayer"); enabled: ls.where !== "At the back"; onClicked: ls.card ? ls.insp.cardLayerMove(ls.part, -1) : ls.insp.layerMove(ls.part, -1) }
+        UiButton { visible: ls.ink !== ""; label: "Colour"; dot: ls.ink !== "" ? "" + ls.insp.roleColour(ls.ink) : ""; tip: H.tip("fxcolours"); onClicked: ls.insp.showRole(ls.ink) }
     }
 }

@@ -26,6 +26,7 @@ WidgetBase {
     readonly property int across: ({ left: Text.AlignLeft, centre: Text.AlignHCenter, right: Text.AlignRight })[g("align") || "centre"]
     readonly property string digits: g("digits")
     readonly property real glowK: Number(g("glow") || 0)
+    readonly property string glowInk: "" + pc("glow", "")
     readonly property bool unlit: g("ghost") === true
     function fade(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
     function on(c) { return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b > 0.55 ? "#101418" : "#FFFFFF" }

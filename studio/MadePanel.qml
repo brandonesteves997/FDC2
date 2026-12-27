@@ -89,6 +89,8 @@ UiSection {
                    onToggled: (on) => mp.insp.setMo(mp.piece, { mat_sunk: on ? true : "" }) }
         MoSlider { visible: mp.made && !mp.hollow && !mp.ink; label: "Shadow behind"; key: "drop"; lo: 0; hi: 1.2; d: ["needle", "ball", "hands"].indexOf(mp.piece) >= 0 ? 0.7 : 0 }
     }
+    Text { visible: !mp.sizes && mp.insp !== null && mp.insp !== undefined && mp.insp.numsOnMat && ["scale", "strip"].indexOf(mp.piece) >= 0; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+           text: "The scale's numbers stay plain so they can be read: Style tab > Lettering." }
     // ---- rim
     UiFold {
         id: fRim

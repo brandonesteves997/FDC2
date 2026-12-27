@@ -14,9 +14,11 @@ Rectangle {
     gradient: Gradient { GradientStop { position: 0; color: S.panelTop } GradientStop { position: 1; color: S.panelBottom } }
     property string madeFor: "all"                  // what the theme is built for: its filter is set for you, and can be turned off
     onMadeForChanged: { var f = Object.assign({}, flt, { obd: madeFor === "obd", can: madeFor === "can" }); flt = f }
-    property var flt: ({})                          // the filter: obd, can, fast, medium, slow (nothing on = every part)
+    property var flt: ({})                          // the filter: obd, can, petrol, diesel, fast, medium, slow (nothing on = every part)
     property bool filterOpen: false
-    readonly property int fltOn: ["obd", "can", "fast", "medium", "slow"].filter(function (k) { return flt[k] === true }).length
+    readonly property string carFuel: Vehicles.list.length > 0 ? Vehicles.get(carId).fuel || "" : ""       // the theme's car: "p" petrol, "d" diesel, "" not known
+    property string carId: ""
+    readonly property int fltOn: ["obd", "can", "petrol", "diesel", "fast", "medium", "slow"].filter(function (k) { return flt[k] === true }).length
     function flip(k) { var f = Object.assign({}, flt); f[k] = !f[k]; flt = f }
     function speedOf(p) { return p.type === "saved" ? "" : Speeds.standard(p, Vehicle, p.type === "custom" ? (CodeWidgets.info((p.cluster || {}).wid || "").reads || []) : []) }
     readonly property string noteFor: flt.obd && !flt.can ? "obd" : ""
@@ -72,6 +74,10 @@ Rectangle {
                 Flow { width: parent.width; spacing: S.sp1
                        UiButton { label: "OBD"; active: pp.flt.obd === true; onClicked: pp.flip("obd") }
                        UiButton { label: "CAN bus"; active: pp.flt.can === true; onClicked: pp.flip("can") } }
+                Text { text: "Engine"; color: S.dim; font.pixelSize: S.fsSmall }
+                Flow { width: parent.width; spacing: S.sp1
+                       UiButton { label: "Petrol"; active: pp.flt.petrol === true; tip: H.tip("fuelfilter"); onClicked: pp.flip("petrol") }
+                       UiButton { label: "Diesel"; active: pp.flt.diesel === true; tip: H.tip("fuelfilter"); onClicked: pp.flip("diesel") } }
                 Text { text: "Read speed"; color: S.dim; font.pixelSize: S.fsSmall }
                 Flow { width: parent.width; spacing: S.sp1
                        Repeater { model: Speeds.SPEEDS
@@ -148,7 +154,7 @@ Rectangle {
         Item {
             id: card
             required property var modelData
-            readonly property string note: M.sourceNote(modelData, pp.noteFor)
+            readonly property string note: M.sourceNote(modelData, pp.noteFor, pp.carFuel)
             readonly property string speed: pp.speedOf(modelData)
             readonly property int under: 24 + (note !== "" ? 16 : 0) + (speed !== "" ? 16 : 0)      // the name, then a line each for the note and the speed
             width: parent ? parent.cw : 100; height: Math.round(width * 0.62) + under

@@ -125,3 +125,16 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 90. The installer holds the Studio and its parts. Themes and models are the person's own, or added afterwards.
 91. Everything FDC2 is built with is listed, with its licence, in About and licences in both apps (licences/list.json). FDC2 is GPL 3, so nothing closed may be built in.
 92. The app asks Android for the least it can. A file is picked on Android's own file screen, never by reading the whole storage.
+93. The right panel has three tabs, always in this order: Theme (the whole theme), Design (what is selected), Layers (what is in front). Clicking
+    an item opens Design, clicking empty canvas goes back to Theme, and picking from Layers stays in Layers.
+94. The top bar holds only the theme and what is done with it: its name on the left, Edit / Test Drive and Preview in the middle, Undo, Redo, Save and
+    Help on the right. What only changes how the canvas looks (Day / Night, Fit, Snap, Zones) sits under the canvas. What belongs to the theme
+    (screen, car, head unit or cluster) is in the Theme tab. Nothing in the top bar shrinks, hides or loses its name on a small window.
+95. A long list that can be put in order is a column of rows, never a sideways strip: arrows for one step, a drag for any place, one Undo for the drag.
+96. A part only one kind of engine has says so in the filter (Petrol, Diesel) and, when the theme's car has the other kind, on its card.
+97. Whatever can be switched on has its colour in the Colours tab, under the name of what it is, for as long as it is on. Its own section has a Colour
+    button that goes straight to it. A new effect adds its colour in ItemModel.js (colourRoles) at the same time.
+98. Two ways of doing the same job (a material or a pattern) share one section with a button to swap between them, in the same order everywhere.
+99. Numbers and words are readable first: a material on the drawing beside them never goes over them unless that is switched on.
+100. Where a preview and a list of settings share a panel, the edge between them can be dragged, and a double-click puts it back. Settings always keep some room.
+101. A tool that suits every item is on every item, in the same place. Where it would change nothing it is greyed out and its tip says why; it does not vanish.

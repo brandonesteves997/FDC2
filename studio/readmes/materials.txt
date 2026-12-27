@@ -1,4 +1,4 @@
-FDC2 Studio | MATERIALS | edition 5
+FDC2 Studio | MATERIALS | edition 6
 ===================================
 
 WHAT THIS FOLDER IS
@@ -6,7 +6,7 @@ Materials of your own for cards, needles, buttons, knobs, cogs and the other par
 the built-in ones wherever a material can be chosen. The light, rim, screws and shadow work on them the same.
 
 THE QUICK WAY
-- From the Studio: Card tab > Material, set one up, type a name under it and press Save.
+- From the Studio: Card tab > Material and pattern, set one up, type a name under it and press Save.
 - From a picture: put a PNG or JPG in this folder. That is all; it is a material now.
 - From a texture site: put the zip in this folder just as you downloaded it. Do not extract it.
 
@@ -18,7 +18,7 @@ high it stands. The Studio finds each one by its name and uses them all, so the 
 - Take the 1K size. A car screen cannot show more, and bigger ones only make the theme bigger.
 - Free sites whose textures you may use in anything (licence CC0): polyhaven.com, ambientcg.com, texturecan.com.
   Other sites, such as textures.com, have rules of their own. Read them before you share or sell a theme.
-- In the Studio: Card tab > Material, click its picture. The line under the pictures says what was found in it.
+- In the Studio: Card tab > Material and pattern, click its picture. The line under the pictures says what was found in it.
   Pattern size and Pattern depth change how big it is and how far it stands out.
 - They are not only for cards: rings, bars, numbers, dial faces, needles and buttons (Style tab > Material, rim and screws), rims
   (Rim material) and cogs take them too. On a ring or a number a dark picture is evened out so it can still be read.

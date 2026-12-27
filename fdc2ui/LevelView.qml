@@ -23,13 +23,14 @@ Item {
     property real thickK: 1
     property real corner: 1
     property real glow: 0
+    property string glowInk: ""                // the glow's own colour ("": the colour of what glows)
     property real gap: 0.3
     property int segs: 16
     property string handle: "none"             // none | round | bar
     property bool marks: false
     property bool blend: false
     property real loudAt: 1                    // from here on in the loud colour (1 = never)
-    readonly property string look: [fill, track, knob, dimInk, loud, thickK, corner, glow, gap, segs, handle, marks, blend, loudAt].join("|")
+    readonly property string look: [fill, track, knob, dimInk, loud, thickK, corner, glow, glowInk, gap, segs, handle, marks, blend, loudAt].join("|")
     readonly property real len: up ? height : width
     readonly property real travel: round ? Math.min(width, height) * 2.2 : len
     // the thickness of a straight level: never a slab, however big the box is
@@ -84,7 +85,7 @@ Item {
                 for (var i = 0; i < n && i / n < f; ++i) { c.fillStyle = "" + at((i + 0.5) / n); c.fillRect(L * i / n, 0, Math.min(L / n + 0.6, L * f - L * i / n), T) }
             } else { c.fillStyle = "" + at(0); c.fillRect(0, 0, L * f, T) }
         }
-        function glowOn(c, col, T) { var k = Number(lev.glow); if (k > 0 && !lev.off) { c.shadowColor = "" + col; c.shadowBlur = Math.min(pad, T * 0.5) * k } }
+        function glowOn(c, col, T) { var k = Number(lev.glow); if (k > 0 && !lev.off) { c.shadowColor = lev.glowInk !== "" ? lev.glowInk : "" + col; c.shadowBlur = Math.min(pad, T * 0.5) * k } }
         function glowOff(c) { c.shadowBlur = 0; c.shadowColor = "transparent" }
         onPaint: {
             var c = getContext("2d"); c.reset()

@@ -79,7 +79,7 @@ KitWidget {
                 x: rd.stack ? 0 : box.wide ? 0 : (rd.lab ? box.nameW + box.is_ * 1.3 : box.is_ * 1.4); y: rd.stack ? box.lh : 0
                 width: rd.stack ? parent.width : box.wide ? parent.width * (rd.lab || w.g("units") ? 0.72 : 1) : parent.width - x; height: parent.height - y
                 readonly property real uw: w.g("units") && !box.wide ? Math.min(width * 0.4, height * 0.62 * (0.25 + 0.36 * rd.v[1].length)) : 0
-                KitText { id: fig; most: w.sizeOf(height); width: parent.width - parent.uw; height: parent.height; text: rd.v[0]; look: w.digits; ink: w.dialText; back: w.dimColor; ghost: w.unlit; glow: w.glowK; fill: rd.stack ? 0.86 : 0.8
+                KitText { id: fig; most: w.sizeOf(height); width: parent.width - parent.uw; height: parent.height; text: rd.v[0]; look: w.digits; ink: w.dialText; back: w.dimColor; ghost: w.unlit; glow: w.glowK; glowInk: w.glowInk; fill: rd.stack ? 0.86 : 0.8
                           side: rd.stack ? (w.across === Text.AlignHCenter ? Text.AlignRight : w.across) : !rd.lab && !box.wide ? Text.AlignLeft : Text.AlignRight
                           // centred: the number and its unit together
                           x: rd.stack && w.across === Text.AlignHCenter ? -(parent.width - parent.uw - used) / 2 : 0 }

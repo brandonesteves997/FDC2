@@ -16,6 +16,13 @@ Canvas {
     onLayersChanged: requestPaint()
     property color patColour: Theme.light ? Qt.darker(Theme.track, 1.5) : Qt.lighter(Theme.track, 2.0)
     property color glowColour: Theme.accent
+    // colours of the item's own for its layers (Colours tab): { pat, sky, sun, tex, fin, vig, glass, glow, shim }. One not given keeps its usual colour
+    property var inks: ({})
+    onGlowColourChanged: requestPaint()
+    onPatColourChanged: requestPaint()
+    onInksChanged: requestPaint()
+    function ink(k, usual) { var v = inks ? inks[k] : undefined; return v === undefined || v === "" ? Qt.color("" + usual) : Qt.color("" + v) }
+    function wash(k, usual, a) { var v = ink(k, usual); return Qt.rgba(v.r, v.g, v.b, v.a * a) }
     property real lastPad: 1                     // where the card was drawn (the light sweep follows it)
     // S3g: a light sweeping across the card now and then, kept inside its shape (its own small canvas, so the
     // card itself is not redrawn while it moves)
@@ -43,7 +50,7 @@ Canvas {
             var bw = Math.max(w, h) * 0.35, x0 = p - bw * 2 + t * (w + bw * 3)
             var g = c.createLinearGradient(x0, p, x0 + bw, p + h * 0.4)
             var a = mode === "bright" ? 0.32 : 0.16
-            g.addColorStop(0, Qt.rgba(1, 1, 1, 0)); g.addColorStop(0.5, Qt.rgba(1, 1, 1, a)); g.addColorStop(1, Qt.rgba(1, 1, 1, 0))
+            g.addColorStop(0, sc.wash("shim", "#FFFFFF", 0)); g.addColorStop(0.5, sc.wash("shim", "#FFFFFF", a)); g.addColorStop(1, sc.wash("shim", "#FFFFFF", 0))
             c.fillStyle = g; c.fillRect(p, p, w, h)
             c.restore()
         }
@@ -55,7 +62,7 @@ Canvas {
         var d = L.glowdir || "in"
         if (dirs.indexOf(d) < 0) return
         var part = d === "both" ? (dirs.indexOf("out") >= 0 ? "out" : "in") : d
-        FX.glow(c, { dir: part, col: glowColour, a: L.glow === "strong" ? 0.42 : 0.22, M: Math.max(3, pad),
+        FX.glow(c, { dir: part, col: ink("glow", glowColour), a: (L.glow === "strong" ? 0.42 : 0.22) * ink("glow", glowColour).a, M: Math.max(3, pad),
                      g: { round: false, cx: pad + w / 2, cy: pad + h / 2, r: 0, x: pad, y: pad, w: w, h: h },
                      rgba: function (r, g, b, a) { return Qt.rgba(r, g, b, a) },
                      path: function (cc) { trace(cc, pad, pad, w, h) } })
@@ -70,13 +77,13 @@ Canvas {
                          var ps = L.pscale !== undefined && L.pscale > 0 ? L.pscale : 1
                          // S3g: the size zooms around the card's centre, so the design stays put
                          c.translate(w / 2, h / 2); c.scale(ps, ps); c.translate(-w / (2 * ps), -h / (2 * ps))
-                         FX.pattern(c, L.pat, w / ps, h / ps, patColour, Math.max(8, Math.min(w, h) / 12), function (r, g, b, a) { return Qt.rgba(r, g, b, a) },
-                                    { horizon: 0.55, col2: Theme.secondary, sun: Theme.warn })
+                         FX.pattern(c, L.pat, w / ps, h / ps, ink("pat", patColour), Math.max(8, Math.min(w, h) / 12), function (r, g, b, a) { return Qt.rgba(r, g, b, a) },
+                                    { horizon: 0.55, col2: ink("sky", Theme.secondary), sun: inks && inks.sun ? ink("sun", "#FFC74D") : undefined })
                          c.restore() }
-            if (L.tex === "scan") { c.fillStyle = Qt.rgba(0, 0, 0, 0.22); for (var y = pad; y < pad + h; y += 4) c.fillRect(pad, y, w, 2) }
+            if (L.tex === "scan") { c.fillStyle = wash("tex", "#000000", 0.22); for (var y = pad; y < pad + h; y += 4) c.fillRect(pad, y, w, 2) }
             if (L.fin) {
                 var gr = c.createLinearGradient(0, pad, 0, pad + h)
-                gr.addColorStop(0, Qt.rgba(1, 1, 1, L.fin === "rich" ? 0.16 : 0.07)); gr.addColorStop(0.45, Qt.rgba(1, 1, 1, 0))
+                gr.addColorStop(0, wash("fin", "#FFFFFF", L.fin === "rich" ? 0.16 : 0.07)); gr.addColorStop(0.45, wash("fin", "#FFFFFF", 0))
                 gr.addColorStop(1, Qt.rgba(0, 0, 0, L.fin === "rich" ? 0.12 : 0.04))
                 c.fillStyle = gr; c.fillRect(pad, pad, w, h)
             }
@@ -84,13 +91,13 @@ Canvas {
                 var va = (L.vig === "strong" ? 0.62 : 0.36) * (L.vigamt !== undefined ? L.vigamt : 1)
                 var vr = Math.sqrt(w * w + h * h) / 2
                 var vg = c.createRadialGradient(pad + w / 2, pad + h / 2, vr * 0.35, pad + w / 2, pad + h / 2, vr)
-                vg.addColorStop(0, Qt.rgba(0, 0, 0, 0)); vg.addColorStop(1, Qt.rgba(0, 0, 0, Math.min(0.95, va)))
+                vg.addColorStop(0, wash("vig", "#000000", 0)); vg.addColorStop(1, wash("vig", "#000000", Math.min(0.95, va)))
                 c.fillStyle = vg; c.fillRect(pad, pad, w, h)
             }
             if (L.glass) {                                      // S3g: glass reflection, a light sheet across the top left
                 var ga = L.glass === "strong" ? 0.26 : 0.13
                 var gg = c.createLinearGradient(pad, pad, pad + w * 0.6, pad + h * 0.9)
-                gg.addColorStop(0, Qt.rgba(1, 1, 1, ga)); gg.addColorStop(1, Qt.rgba(1, 1, 1, ga * 0.25))
+                gg.addColorStop(0, wash("glass", "#FFFFFF", ga)); gg.addColorStop(1, wash("glass", "#FFFFFF", ga * 0.25))
                 c.beginPath(); c.moveTo(pad, pad); c.lineTo(pad + w * 0.78, pad); c.lineTo(pad + w * 0.38, pad + h); c.lineTo(pad, pad + h); c.closePath()
                 c.fillStyle = gg; c.fill()
             }
@@ -178,15 +185,22 @@ Canvas {
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
 
+    // the outline turned round, left to right or upside down (only the outline: light, patterns and pictures stay as they are)
+    property bool flipX: false
+    property bool flipY: false
+    onFlipXChanged: requestPaint()
+    onFlipYChanged: requestPaint()
     // Builds the path of the shape inside the box (ox, oy, w, h).
     function trace(c, ox, oy, w, h) {
         var shape = sc.shape
         if (sc.pk === "cartoon" || sc.pk === "glass" || sc.pk === "realistic" || sc.pk === "neon") shape = "soft"
         else if (sc.pk === "blueprint" || sc.pk === "retro") shape = "rect2"
-        function M(x, y) { c.moveTo(ox + x, oy + y) }
-        function L(x, y) { c.lineTo(ox + x, oy + y) }
-        function Q(cx, cy, x, y) { c.quadraticCurveTo(ox + cx, oy + cy, ox + x, oy + y) }
-        function B(a, b, d, e, x, y) { c.bezierCurveTo(ox + a, oy + b, ox + d, oy + e, ox + x, oy + y) }
+        function X(x) { return ox + (sc.flipX ? w - x : x) }
+        function Y(y) { return oy + (sc.flipY ? h - y : y) }
+        function M(x, y) { c.moveTo(X(x), Y(y)) }
+        function L(x, y) { c.lineTo(X(x), Y(y)) }
+        function Q(cx, cy, x, y) { c.quadraticCurveTo(X(cx), Y(cy), X(x), Y(y)) }
+        function B(a, b, d, e, x, y) { c.bezierCurveTo(X(a), Y(b), X(d), Y(e), X(x), Y(y)) }
         var m = Math.min(w, h)
         var ps = sc.adjSize, ts = sc.adjTs * h, tp = sc.adjTip * h, te = sc.adjTe * h
         var k = Math.min(Math.min(h * 0.3, w * 0.18) * ps, m * 0.45)

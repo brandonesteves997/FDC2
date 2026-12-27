@@ -29,6 +29,10 @@ Item {
     readonly property bool matShown: matOn && Config.shaderMask
     readonly property string itemFont: Theme.fonts[gcl.font || ""] || Fonts.family(gcl.font || "")          // the item's lettering (FitText, KitText and the gauges ask for it)
     function ownCol(k, d) { var c = ownCard ? cfg.cols || ({}) : ({}); return c[k] !== undefined ? c[k] : d }
+    // the colours of the card's own layers, when the item has its own (Colours tab)
+    readonly property var cardInks: { var r = {}, m = { pat: "cPat", sky: "cPatSky", sun: "cPatSun", tex: "cTex", fin: "cFin", vig: "cVig", glass: "cGlass", glow: "cGlow", shim: "cShim" }
+                                      if (ownCard) for (var k in m) if ((cfg.cols || ({}))[m[k]] !== undefined) r[k] = cfg.cols[m[k]]
+                                      return r }
     // S3: the card's own layers (pattern, screen effect, finish, glow and its direction), inside the card shape
     // S3g: plus the card's own pattern size and strength, glass reflection, edge shading and moving light sweep
     readonly property var cardLayers: ({ pat: fx.cpat || "", tex: fx.ctex || "", fin: fx.cfin || "", glow: fx.cglow || "", glowdir: fx.cglowdir || "",
@@ -189,7 +193,11 @@ Item {
     readonly property bool textFit: (isInfo || boxGauge || cfg.type === "controls") && !bare && shape !== "" && cfg.tfit !== false
     // S3u: buttons need less room than text: half the inset keeps them clear of a slant's edges at their middle
     readonly property real insetK: cfg.type === "controls" ? 0.55 : 1
-    readonly property var inset: textFit ? shapeInset(shape, width, height).map(function(v) { return adjPts.length >= 6 ? 0 : v * adjSize * host.insetK }) : [0, 0, 0, 0]   // left, right, top, bottom (px)
+    // the card's outline flipped (Flip across, Flip over). An outline with points of its own is flipped by its points instead
+    readonly property bool flipX: fx.flipx === true && adjPts.length < 6
+    readonly property bool flipY: fx.flipy === true && adjPts.length < 6
+    function turned(i) { return [i[flipX ? 1 : 0], i[flipX ? 0 : 1], i[flipY ? 3 : 2], i[flipY ? 2 : 3]] }
+    readonly property var inset: textFit ? turned(shapeInset(shape, width, height)).map(function(v) { return adjPts.length >= 6 ? 0 : v * adjSize * host.insetK }) : [0, 0, 0, 0]   // left, right, top, bottom (px)
     function shapeInset(sh, w, h) {
         var k = Math.min(h * 0.3, w * 0.18), m = Math.min(w, h)
         switch (sh) {
@@ -253,7 +261,7 @@ Item {
         id: matShape
         visible: false; anchors.fill: parent; alphaMask: true; cornerScale: host.rad
         shape: host.shape === "" ? "rect" : host.shape
-        adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+        adjPts: host.adjPts; flipX: host.flipX; flipY: host.flipY; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
     }
     Loader {
         anchors.fill: parent; active: host.matShown
@@ -266,13 +274,14 @@ Item {
     }
     ShapeCard {                                // OEM-style card shapes (slant, pod, pill, notch ...)
         cornerScale: host.rad
-        adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+        adjPts: host.adjPts; flipX: host.flipX; flipY: host.flipY; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
         visible: !host.bare && (host.matShown ? host.hasCardLayers || host.fx.cardpic !== undefined
                                                : host.shape !== "" || host.cardFx !== "" || host.hasCardLayers || host.fx.grad !== undefined || host.fx.cardpic !== undefined)
         fx: host.matShown ? "" : host.cardFx
         grad: host.matShown ? null : host.fx.grad || null                // S3g: the card's own gradient (Card tab)
         pic: host.layered ? null : host.fx.cardpic || null              // S3g: the card's own picture (Card tab)
         layers: host.layered ? ({}) : host.cardLayers
+        inks: host.cardInks
         fixPad: host.layered ? host.cardPad : -1
         anchors.fill: parent
         shape: host.shape
@@ -294,7 +303,7 @@ Item {
         anchors.fill: parent
         tint: true
         shape: host.shape === "" ? "rect" : host.shape
-        adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+        adjPts: host.adjPts; flipX: host.flipX; flipY: host.flipY; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
         fade: host.fadeAmt
         edgeK: host.edgeK
         maskColor: host.toneColour(host.edgeTone, host.fx.edgeCol)
@@ -369,7 +378,7 @@ Item {
         width: host.width; height: host.height
         alphaMask: true
         shape: host.shape === "" ? "rect" : host.shape
-        adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+        adjPts: host.adjPts; flipX: host.flipX; flipY: host.flipY; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
         fade: host.edgeTinted ? 0 : host.fadeAmt     // a coloured edge keeps a hard shape; the colour band does the fade
         edgeK: host.edgeK
     }
@@ -388,7 +397,7 @@ Item {
         alphaMask: true
         fullRect: !host.clipOn
         shape: host.shape === "" ? "rect" : host.shape
-        adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+        adjPts: host.adjPts; flipX: host.flipX; flipY: host.flipY; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
         fade: 0
         edgeK: host.edgeK
     }
@@ -444,8 +453,9 @@ Item {
                 anchors.fill: parent; anchors.margins: -room; active: cpt.modelData !== "rim"
                 sourceComponent: Component { ShapeCard {
                     cornerScale: host.rad; shape: host.shape; fill: "transparent"; stroke: "transparent"; fixPad: parent.room > 0 ? parent.room : host.cardPad
-                    adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+                    adjPts: host.adjPts; flipX: host.flipX; flipY: host.flipY; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
                     pic: cpt.modelData === "pic" ? host.fx.cardpic || null : null
+                    inks: host.cardInks
                     layers: CL.layersFor(host.cardLayers, cpt.modelData) } }
             }
         }
@@ -479,7 +489,7 @@ Item {
         z: 5
         mask: true
         shape: host.shape === "" ? "rect" : host.shape
-        adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+        adjPts: host.adjPts; flipX: host.flipX; flipY: host.flipY; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
         fade: host.edgeTinted ? 0 : host.fadeAmt
         edgeK: host.edgeK
         maskColor: Theme.bg
@@ -492,7 +502,7 @@ Item {
         transform: Rotation { origin.x: host.width / 2; origin.y: host.height / 2; axis.x: 0; axis.y: 1; axis.z: 0; angle: host.cardTiltY }
         tint: true
         shape: host.shape === "" ? "rect" : host.shape
-        adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+        adjPts: host.adjPts; flipX: host.flipX; flipY: host.flipY; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
         fade: host.fadeAmt
         edgeK: host.edgeK
         maskColor: host.toneColour(host.edgeTone, host.fx.edgeCol)
@@ -513,6 +523,7 @@ Item {
     Component { id: visualC; Visualiser { anchors.fill: parent; cfg: host.cfg } }
     Component { id: customC; CustomWidget { anchors.fill: parent; cfg: host.cfg; live: host.realStage } }
     Component { id: sceneC; SceneView {
+        transform: Scale { origin.x: host.width / 2; origin.y: host.height / 2; xScale: host.gcl.mirror === "x" || host.gcl.mirror === "xy" ? -1 : 1; yScale: host.gcl.mirror === "y" || host.gcl.mirror === "xy" ? -1 : 1 }
         anchors.fill: parent; cfg: host.cfg; visible: Config.shaderMask
         colA: host.ownCol("scSky", Scenes.get(host.gcl.sc || "city").a); colB: host.ownCol("scGlow", Scenes.get(host.gcl.sc || "city").b); colC: host.ownCol("scLight", Scenes.get(host.gcl.sc || "city").c)
         speed: host.cfg.id === "tile" ? 40 : Vehicle.speedMph; revs: Vehicle.rpm / 7000; steer: Math.max(-1, Math.min(1, Vehicle.gLat * 1.6))
@@ -565,11 +576,12 @@ Item {
             onMadeChanged: requestPaint()
             anchors.fill: parent
             readonly property var lcl: host.cfg.cluster || ({})
-            readonly property var key: [JSON.stringify(lcl), width, height, "" + col]
+            readonly property var key: [JSON.stringify(lcl), width, height, "" + col, "" + glowCol]
             readonly property color col: ("" + (lcl.col || "")).charAt(0) === "#" ? lcl.col : (Theme[lcl.col || "accent"] !== undefined ? Theme[lcl.col || "accent"] : Theme.accent)
+            readonly property color glowCol: host.ownCol("lnGlow", col)
             onKeyChanged: requestPaint()
             onPaint: {
-                var c = getContext("2d"); c.reset()
+                var c = getContext("2d"); c.reset(); var col = lineCv.col                    // the glow is drawn in its own colour
                 var lw = Math.max(1, Number(lcl.lw) || 4), gl = lcl.glow || "off"
                 var x0 = Number(lcl.x0 !== undefined ? lcl.x0 : 0) * width, y0 = Number(lcl.y0 !== undefined ? lcl.y0 : 0.5) * height
                 var x1 = Number(lcl.x1 !== undefined ? lcl.x1 : 1) * width, y1 = Number(lcl.y1 !== undefined ? lcl.y1 : 0.5) * height
@@ -610,7 +622,9 @@ Item {
                 }
                 if (gl !== "off" && !made) {
                     var big = gl === "strong" ? 5 : 3
+                    col = lineCv.glowCol
                     for (var i = 4; i >= 1; --i) seg(lw * (1 + i * big / 4), (gl === "strong" ? 0.10 : 0.07) * (5 - i) / 2)
+                    col = lineCv.col
                 }
                 seg(lw, 1)
             }

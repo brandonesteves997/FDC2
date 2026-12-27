@@ -110,9 +110,9 @@ KitWidget {
         onPressAndHold: Laps.reset()
         Timer { id: once; interval: 260; onTriggered: w.tapped() }
     }
-    KitPart { kw: w; part: "time"; KitText { anchors.fill: parent; text: w.fmt(w.ms); look: w.digits; ink: w.dialText; back: w.dimColor; ghost: w.unlit; glow: w.glowK; side: w.across; fill: w.digits === "seg" || w.digits === "tiles" || w.digits === "drum" ? 0.92 : 1 } }
+    KitPart { kw: w; part: "time"; KitText { anchors.fill: parent; text: w.fmt(w.ms); look: w.digits; ink: w.dialText; back: w.dimColor; ghost: w.unlit; glow: w.glowK; glowInk: w.glowInk; side: w.across; fill: w.digits === "seg" || w.digits === "tiles" || w.digits === "drum" ? 0.92 : 1 } }
     KitPart { kw: w; part: "lap"; KitText { anchors.fill: parent; text: "Lap " + (w.count + 1); look: "bold"; ink: w.dimText; side: w.across } }
-    KitPart { kw: w; part: "delta"; KitText { anchors.fill: parent; text: w.gapText(); look: w.digits; ink: w.gapInk; back: w.dimColor; ghost: w.unlit; glow: w.glowK; side: w.across } }
+    KitPart { kw: w; part: "delta"; KitText { anchors.fill: parent; text: w.gapText(); look: w.digits; ink: w.gapInk; back: w.dimColor; ghost: w.unlit; glow: w.glowK; glowInk: w.glowInk; side: w.across } }
     component Named: KitPart {
         id: nm
         property string name: ""
@@ -120,7 +120,7 @@ KitWidget {
         readonly property bool lab: w.g("labels")
         readonly property bool stack: w.g("cell") === "stack"
         KitText { visible: nm.lab; text: nm.name; ink: w.dimText; width: nm.stack ? parent.width : parent.width * 0.32; height: nm.stack ? parent.height * 0.36 : parent.height; side: nm.stack ? w.across : Text.AlignLeft; fill: nm.stack ? 0.92 : 0.7 }
-        KitText { x: nm.lab && !nm.stack ? parent.width * 0.34 : 0; y: nm.lab && nm.stack ? parent.height * 0.4 : 0; width: parent.width - x; height: parent.height - y; text: w.fmt(nm.t); look: w.digits; ink: nm.part === "best" ? w.accent : w.dialText; back: w.dimColor; ghost: w.unlit; glow: w.glowK
+        KitText { x: nm.lab && !nm.stack ? parent.width * 0.34 : 0; y: nm.lab && nm.stack ? parent.height * 0.4 : 0; width: parent.width - x; height: parent.height - y; text: w.fmt(nm.t); look: w.digits; ink: nm.part === "best" ? w.accent : w.dialText; back: w.dimColor; ghost: w.unlit; glow: w.glowK; glowInk: w.glowInk
                   side: nm.stack || !nm.lab ? w.across : w.across === Text.AlignLeft ? Text.AlignRight : Text.AlignLeft; fill: nm.stack ? 0.9 : 0.86 }
     }
     Named { kw: w; part: "best"; name: "Best"; t: w.best }

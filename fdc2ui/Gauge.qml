@@ -16,7 +16,7 @@ import "Speeds.js" as Speeds
 WidgetBase {
     id: g
     // every colour the gauge draws with, in one string: each canvas below redraws when any of them changes
-    readonly property string gaugeColourKey: [fam, "" + patDefault, "" + patColor, "" + artNumColour, "" + artFrom, "" + artTo, "" + markColor, "" + segRed, "" + patColor2, "" + patSun, "" + glowColor, "" + mainColor, "" + needleColor, "" + tickColor, "" + hubColor, "" + labelColor, "" + valueColor, "" + shLow, "" + shMidC, "" + shHighC, "" + shFlashC, "" + accent, "" + needle, "" + dialText, "" + textColor, "" + dimText, "" + dimColor, "" + redZone, "" + warningZone, "" + scaleMarks, "" + infill, "" + needleHub, "" + gaugeLabels, "" + warnColor, fitKey].join("|")
+    readonly property string gaugeColourKey: [fam, numsFree, "" + patDefault, "" + patColor, "" + artNumColour, "" + artFrom, "" + artTo, "" + markColor, "" + segRed, "" + patColor2, "" + patSun, "" + glowColor, "" + texInk, "" + glassInk, "" + peakInk, "" + bezelInk, "" + mainColor, "" + needleColor, "" + tickColor, "" + hubColor, "" + labelColor, "" + valueColor, "" + shLow, "" + shMidC, "" + shHighC, "" + shFlashC, "" + accent, "" + needle, "" + dialText, "" + textColor, "" + dimText, "" + dimColor, "" + redZone, "" + warningZone, "" + scaleMarks, "" + infill, "" + needleHub, "" + gaugeLabels, "" + warnColor, fitKey].join("|")
 
     readonly property var specs: ({
         "rpm":      { label: "RPM",      unit: "rpm", min: 0,  max: 7200, red: 6500, low: -1,   dec: 0, stale: "none" },
@@ -191,6 +191,28 @@ WidgetBase {
     function scaleLabel(i, n) { var v = spec.min + (maxV - spec.min) * i / n
                                 return maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v * 10) / 10 }
     // S3k: text drawn on a canvas inside the gauge stays readable when the gauge is flipped
+    // the numbers of the scale. Over a drawing made of a material they are kept back and drawn plain on top (GaugeNums.qml), so the
+    // material does not break them up; cluster.nums_tied lets them take it too. o: { font, col, al, rot, edge, ew, sh }
+    readonly property string numPiece: shapeLoader.sourceComponent === dialC ? "scale" : drawPiece === "strip" ? "strip" : ""
+    readonly property bool numsFree: cl.nums_tied !== true && numPiece !== "" && Config.shaderMask && (((cl.mo || ({}))[numPiece] || ({})).mat || "") !== ""
+    property var numList: []
+    property var numTmp: []
+    property string numKey: ""
+    onNumsFreeChanged: if (!numsFree) { numList = []; numKey = "" }
+    function numBegin() { numTmp = [] }
+    function numDraw(c, x, y, t, o) {
+        c.translate(x, y); c.scale(g.mirrorX, g.mirrorY); if (o.rot) c.rotate(o.rot)
+        c.font = o.font; c.textAlign = o.al || "center"; c.textBaseline = "middle"
+        if (o.ew) { c.lineWidth = o.ew; c.lineJoin = "round"; c.strokeStyle = o.edge; c.strokeText(t, 0, 0) }
+        if (o.sh) { c.fillStyle = "rgba(0,0,0,0.55)"; c.fillText(t, o.sh, o.sh * 1.5) }
+        c.fillStyle = o.col; c.fillText(t, 0, 0)
+    }
+    function numText(c, cv, x, y, t, o) {
+        if (!numsFree) { c.save(); numDraw(c, x, y, t, o); c.restore(); return }
+        var p = numPiece === "scale" ? Qt.point(x, y) : cv.mapToItem(shapeLoader, x, y)
+        numTmp.push({ x: p.x, y: p.y, t: t, o: o })
+    }
+    function numEnd() { if (!numsFree) return; var k = JSON.stringify(numTmp); if (k !== numKey) { numKey = k; numList = numTmp } }
     function readableText(c, t, x, y) { c.save(); c.translate(x, y); c.scale(g.mirrorX, g.mirrorY); c.fillText(t, 0, 0); c.restore() }
     // S3k: the face's box for the effects (glass, glow, shading); the bars use their own box
     // S3u: in the flipped gauge's own place, as regionPath draws the outline (the glass, glows and shading used the
@@ -1087,6 +1109,9 @@ WidgetBase {
         return Made.drawing(style === "dial" ? ({ round: "dial" })[pDial] || pDial : style === "digital" ? "digital" : style, cl) }
     MadeInk { anchors.fill: parent; z: shapeLoader.z; cfg: g.cfg; piece: g.drawPiece; mask: shapeLoader; opacity: shapeLoader.opacity
               transform: [ Scale { origin.x: g.width / 2; origin.y: g.height / 2; xScale: g.mirrorX * g.bodyS; yScale: g.mirrorY * g.bodyS }, Translate { x: g.bodyX; y: g.bodyY } ] }
+    Loader { active: g.numsFree && g.numPiece === "strip"; anchors.fill: parent; z: shapeLoader.z; opacity: shapeLoader.opacity
+             sourceComponent: Component { GaugeNums { g: base_ } }
+             transform: [ Scale { origin.x: g.width / 2; origin.y: g.height / 2; xScale: g.mirrorX * g.bodyS; yScale: g.mirrorY * g.bodyS }, Translate { x: g.bodyX; y: g.bodyY } ] }
     MadeInk { anchors.fill: parent; z: textLoader.z; cfg: g.cfg; piece: "letters"; mask: textLoader; opacity: textLoader.opacity
               transform: [ Scale { origin.x: g.width / 2; origin.y: g.height / 2; xScale: g.mirrorX; yScale: g.mirrorY }, Translate { x: g.bodyX; y: g.bodyY } ] }
     MadeInk { anchors.fill: parent; z: shiftLayer.z; cfg: g.cfg; piece: "lights"; mask: shiftLayer; visible: shiftLayer.visible
@@ -1192,7 +1217,7 @@ WidgetBase {
             onPaint: {
                 var c = getContext("2d"); c.reset()
                 c.save(); g.regionPath(c, width, height, false, "texture"); c.clip()
-                c.fillStyle = Qt.rgba(0, 0, 0, 0.22)
+                c.fillStyle = g.wash(g.texInk, 0.22)
                 for (var sy = 0; sy < height; sy += 4) c.fillRect(0, sy, width, 2)
                 c.restore()
             }
@@ -1279,6 +1304,15 @@ WidgetBase {
         if (v === undefined || v === "") v = (part === "glass" || part === "vignette" || part === "shimmer") ? (cl.fxlayer || "") : ""
         return v === "under" ? -1 : (v === "over" ? 46 : usual)
     }
+    // the effects' own colours (Colours tab > Effects)
+    readonly property color texInk: pc("gTex", "#000000")
+    readonly property color glassInk: pc("gGlass", "#FFFFFF")
+    readonly property color shimInk: pc("gShim", "#FFFFFF")
+    readonly property color trailInk: pc("gTrail", needleColor)
+    readonly property color peakInk: pc("gPeak", redZone)
+    readonly property color bezelInk: pc("gBezel", lit3d ? "#FFFFFF" : dimColor)        // chrome is tinted by it
+    function chrome(v, a) { return Qt.rgba(v * bezelInk.r, v * bezelInk.g, Math.min(1, v * 1.03) * bezelInk.b, a * bezelInk.a) }
+    function wash(v, a) { return Qt.rgba(v.r, v.g, v.b, v.a * a) }
     readonly property string pTrail: cl.trail || "off"
     readonly property string pPeak: cl.peak || "off"
     readonly property string pShift: cl.shift || (style === "shift" ? "leds" : "off")      // S3k: the Shift lights gauge type has them on
@@ -1333,8 +1367,8 @@ WidgetBase {
                 var f = g.faceGeom(width, height)
                 c.save(); g.regionPath(c, width, height, false, "glass"); c.clip()
                 var gr = c.createLinearGradient(0, f.y, 0, f.y + f.h)
-                gr.addColorStop(0, Qt.rgba(1, 1, 1, g.pGlass === "strong" ? 0.30 : 0.14)); gr.addColorStop(0.5, Qt.rgba(1, 1, 1, 0))
-                gr.addColorStop(1, Qt.rgba(1, 1, 1, g.pGlass === "strong" ? 0.08 : 0.03))
+                gr.addColorStop(0, g.wash(g.glassInk, g.pGlass === "strong" ? 0.30 : 0.14)); gr.addColorStop(0.5, g.wash(g.glassInk, 0))
+                gr.addColorStop(1, g.wash(g.glassInk, g.pGlass === "strong" ? 0.08 : 0.03))
                 c.fillStyle = gr; c.fillRect(0, 0, width, height)
                 c.restore()
             }
@@ -1390,9 +1424,9 @@ WidgetBase {
             rotation: 18
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: "#00FFFFFF" }
-                GradientStop { position: 0.5; color: "#2AFFFFFF" }
-                GradientStop { position: 1.0; color: "#00FFFFFF" }
+                GradientStop { position: 0.0; color: g.wash(g.shimInk, 0) }
+                GradientStop { position: 0.5; color: g.wash(g.shimInk, 42 / 255) }
+                GradientStop { position: 1.0; color: g.wash(g.shimInk, 0) }
             }
             SequentialAnimation {
                 running: g.pShim !== "off" && g.visible && !Config.reduceMotion
@@ -1443,7 +1477,7 @@ WidgetBase {
                 Rectangle {
                     x: (parent.width - width) / 2; y: parent.height * 0.14
                     width: Math.max(2, parent.width * 0.014); height: parent.height * 0.34; radius: width / 2
-                    color: g.needleColor; opacity: 0.30 - index * 0.08
+                    color: g.trailInk; opacity: 0.30 - index * 0.08
                 }
             }
         }
@@ -1458,7 +1492,7 @@ WidgetBase {
         Rectangle {
             x: (parent.width - width) / 2; y: parent.height * 0.015
             width: Math.max(3, parent.width * 0.022); height: parent.height * 0.06; radius: 1
-            color: g.redZone
+            color: g.peakInk
         }
     }
     // ---- S3k: shift lights, reworked. They follow the gauge's shape (the angled path, round the dial, along the
@@ -1910,6 +1944,7 @@ WidgetBase {
                             var fs = Math.max(6, Math.min(T * 0.5, B.up ? L / (nn + 1) / 1.2 : Math.max(1, L / nn - T * 0.3) / (1.7 * cw)))
                             c.font = "bold " + Math.round(fs) + "px \"" + g.fam + "\""; c.textBaseline = "middle"
                             c.fillStyle = "" + Theme.bg
+                            g.numBegin()
                             for (var k = 0; k <= nn; ++k) {
                                 var v = g.spec.min + (g.maxV - g.spec.min) * k / nn
                                 var tx = g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v)
@@ -1919,8 +1954,9 @@ WidgetBase {
                                 if (!B.up && k === nn) al = g.mirrorX < 0 ? "left" : "right"
                                 c.textAlign = al
                                 c.fillStyle = uu <= f ? "" + Theme.bg : "" + g.labelColor      // S3u: dark on the lit part, light on the empty track
-                                g.readableText(c, tx, pp[0] + (!B.up && k === 0 ? T * 0.3 : 0) - (!B.up && k === nn ? T * 0.3 : 0), pp[1])
+                                g.numText(c, baFill, pp[0] + (!B.up && k === 0 ? T * 0.3 : 0) - (!B.up && k === nn ? T * 0.3 : 0), pp[1], tx, { font: "bold " + Math.round(fs) + "px \"" + g.fam + "\"", al: al, col: uu <= f ? "" + Theme.bg : "" + g.labelColor })
                             }
+                            g.numEnd()
                         }
                     }
                 }
@@ -2061,10 +2097,10 @@ WidgetBase {
                         var c = getContext("2d"); c.reset()
                         var w = width, r = w * 0.5, t = w * (g.pBezel === "double" ? 0.05 : 0.032)
                         var lg = c.createLinearGradient(0, 0, w, w)
-                        lg.addColorStop(0, Qt.rgba(1, 1, 1, g.rich ? 0.95 : 0.7))
-                        lg.addColorStop(0.35, Qt.rgba(0.45, 0.45, 0.47, 1))
-                        lg.addColorStop(0.65, Qt.rgba(0.12, 0.12, 0.13, 1))
-                        lg.addColorStop(1, Qt.rgba(0.85, 0.85, 0.88, g.rich ? 0.9 : 0.6))
+                        lg.addColorStop(0, g.chrome(1, g.rich ? 0.95 : 0.7))
+                        lg.addColorStop(0.35, g.chrome(0.45, 1))
+                        lg.addColorStop(0.65, g.chrome(0.12, 1))
+                        lg.addColorStop(1, g.chrome(0.85, g.rich ? 0.9 : 0.6))
                         c.strokeStyle = lg; c.lineWidth = t
                         c.beginPath(); c.arc(w / 2, w / 2, r - t / 2 - w * 0.004, 0, Math.PI * 2); c.stroke()
                         if (g.pBezel === "double") {
@@ -2084,7 +2120,7 @@ WidgetBase {
                     visible: g.pBezel !== "none" && !g.lit3d && !bezelMade.active
                     radius: width / 2
                     color: "transparent"
-                    border.color: g.dimColor
+                    border.color: g.bezelInk
                     border.width: Math.max(1, face.width * 0.012)
                     Rectangle {
                         anchors.fill: parent
@@ -2145,13 +2181,12 @@ WidgetBase {
                             c.save(); c.translate(w / 2, w / 2); c.rotate(a); var up = Math.cos(a + 0.6) > 0
                             c.fillStyle = "" + Qt.lighter(col, up ? 1.5 : 0.9); c.fillRect(-t / 2, -ro, t / 2, L); c.fillStyle = "" + Qt.darker(col, up ? 1.5 : 1.05); c.fillRect(0, -ro, t / 2, L); c.restore()
                         }
-                        c.font = "bold " + Math.round(Math.max(6, w * (n > 9 ? 0.07 : 0.088) * g.numSz)) + "px \"" + g.fam + "\""; c.textAlign = "center"; c.textBaseline = "middle"
+                        var nf = "bold " + Math.round(Math.max(6, w * (n > 9 ? 0.07 : 0.088) * g.numSz)) + "px \"" + g.fam + "\""; g.numBegin()
                         for (i = 0; i <= n; ++i) {
                             var v = g.spec.min + i * (g.maxV - g.spec.min) / n, b = (g.dA0 + g.dSpan * i / n) * D, rr = (g.numOut ? w * 0.44 : w * (bat ? 0.355 : 0.37)) + g.numOutBy * w, s = g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v)
-                            c.save(); c.translate(w / 2 + Math.sin(b) * rr + g.numDx * w, w / 2 - Math.cos(b) * rr + g.numDy * w); c.scale(g.mirrorX, g.mirrorY)
-                            if (bat) { c.fillStyle = "rgba(0,0,0,0.55)"; c.fillText(s, w * 0.004, w * 0.006) }
-                            c.fillStyle = "" + (i / n >= redAt - 1e-6 ? g.redZone : g.labelColor); c.fillText(s, 0, 0); c.restore()
+                            g.numText(c, null, w / 2 + Math.sin(b) * rr + g.numDx * w, w / 2 - Math.cos(b) * rr + g.numDy * w, s, { font: nf, col: "" + (i / n >= redAt - 1e-6 ? g.redZone : g.labelColor), sh: bat ? w * 0.004 : 0 })
                         }
+                        g.numEnd()
                     }
                 }
                 Rectangle {                   // the extra marker on the dial
@@ -2185,6 +2220,7 @@ WidgetBase {
                     onWidthChanged: requestPaint()
                     Connections { target: g; function onPScaleChanged() { pcv6.requestPaint() } function onRedZoneChanged() { pcv6.requestPaint() } function onLimKeyChanged() { pcv6.requestPaint() } function onStyleKeyChanged() { pcv6.requestPaint() } }
                 }
+                Item { parent: g.numsFree ? numHold : marksBox; anchors.fill: parent
                 Repeater {                    // "Ticks + numbers"
                     model: (g.dialSrc === "" && (g.pScale === "numbers" || g.pScale === "wedge")) ? g.dNums + 1 : 0
                     delegate: Text {
@@ -2205,6 +2241,9 @@ WidgetBase {
                     }
                 }
                 }
+                }
+                Item { id: numHold; anchors.fill: parent                 // the numbers, while the marks are made of a material and they are not
+                       Loader { anchors.fill: parent; active: g.numsFree && g.madeScale; sourceComponent: Component { GaugeNums { g: base_ } } } }
 
                 MadeInk { anchors.fill: parent; cfg: g.cfg; piece: "ring"; mask: formCv; visible: g.dialRing; opacity: g.flash }
                 Canvas {                      // "Filled ring": the scale fills behind the needle; "Marker": an arrow rides round the scale instead of a needle
@@ -2436,7 +2475,7 @@ WidgetBase {
                     onPaint: {
                         var c = getContext("2d"); c.reset()
                         c.save(); c.beginPath(); c.arc(width / 2, height / 2, width * 0.5, 0, Math.PI * 2); c.clip()
-                        c.fillStyle = Qt.rgba(0, 0, 0, 0.22)
+                        c.fillStyle = g.wash(g.texInk, 0.22)
                         for (var y = 0; y < height; y += 3) c.fillRect(0, y, width, 1)
                         c.restore()
                     }
@@ -2846,19 +2885,17 @@ WidgetBase {
                         if (k === 0) c.moveTo(ox, oy); else c.lineTo(ox, oy)
                     }
                     c.stroke()
-                    c.fillStyle = "" + g.labelColor
-                    c.font = Math.max(7, Math.round(R * 0.1 * g.numSz)) + "px \"" + g.fam + "\""
-                    c.textAlign = "center"; c.textBaseline = "middle"
+                    var nfw = Math.max(7, Math.round(R * 0.1 * g.numSz)) + "px \"" + g.fam + "\""; g.numBegin()
                     for (k = 0; k <= g.nLab(6); ++k) {
                         var ua = k / g.nLab(6), a2 = ang(ua), v = g.spec.min + (g.maxV - g.spec.min) * ua
                         c.beginPath()
                         c.moveTo(cx + Math.cos(a2) * (R + R * 0.03), cy + Math.sin(a2) * (R + R * 0.03))
                         c.lineTo(cx + Math.cos(a2) * (R + R * 0.08), cy + Math.sin(a2) * (R + R * 0.08))
                         c.stroke()
-                        c.save(); c.translate(cx + Math.cos(a2) * R * (1.17 + 2 * g.numOutBy) + g.numDx * width, cy + Math.sin(a2) * R * (1.17 + 2 * g.numOutBy) + g.numDy * height); c.scale(g.mirrorX, g.mirrorY)
-                        c.fillText(g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v), 0, 0)
-                        c.restore()
+                        g.numText(c, wcv, cx + Math.cos(a2) * R * (1.17 + 2 * g.numOutBy) + g.numDx * width, cy + Math.sin(a2) * R * (1.17 + 2 * g.numOutBy) + g.numDy * height,
+                                  g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v), { font: nfw, col: "" + g.labelColor })
                     }
+                    g.numEnd()
                 }
                 Component.onCompleted: requestPaint()
                 onWidthChanged: requestPaint()
@@ -3041,7 +3078,7 @@ WidgetBase {
                     c.fillStyle = "" + g.labelColor
                     var nfs = Math.max(7, Math.round(h * 0.08 * g.numSz))
                     c.font = nfs + "px \"" + g.fam + "\""
-                    c.textAlign = "center"; c.textBaseline = "middle"
+                    g.numBegin()
                     // S3u: each number stands off the path on its outer side (up and to the left on the slope, above the
                     // flat part), clear of the bar, and is kept inside the item
                     for (var k = 0; k <= g.nLab(8); ++k) {
@@ -3052,10 +3089,9 @@ WidgetBase {
                         var pxk = Math.max(tw / 2 + 1, Math.min(w - tw / 2 - 1, px))
                         if (Math.abs(pxk - px) > 1) py -= lw * 1.3                  // pushed in from the edge: lift it clear of the bar's end
                         px = pxk; py = Math.max(nfs / 2 + 1, py)
-                        c.save(); c.translate(px + g.numDx * w, py + g.numDy * h); c.scale(g.mirrorX, g.mirrorY)
-                        c.fillText(txk, 0, 0)
-                        c.restore()
+                        g.numText(c, stcv, px + g.numDx * w, py + g.numDy * h, txk, { font: nfs + "px \"" + g.fam + "\"", col: "" + g.labelColor })
                     }
+                    g.numEnd()
                 }
                 Component.onCompleted: requestPaint()
                 onWidthChanged: requestPaint()

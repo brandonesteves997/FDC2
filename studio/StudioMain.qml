@@ -16,7 +16,7 @@ import "HelpText.js" as H
 //          ready-made gauge designs (PartsPanel.qml). FILE: Library, screen, car, details, save, export.
 //   middle the canvas: the real head-unit screen (HeadUnitScreen.qml) at the chosen screen profile's resolution,
 //          scaled to fit or drawn at real size. Over it: select, move and resize items with snap and guides, the
-//          zones, and dropping parts from the gallery. Under it: the layers list.
+//          zones, and dropping parts from the gallery. Under it: how the canvas shows it (day, fit, snap, zones).
 //   right  settings for the selected item, or for the whole theme when nothing is selected (Inspector.qml).
 Window {
     id: win
@@ -94,19 +94,15 @@ Window {
     function showMe(where) {
         var t = null, w2 = null
         switch (where) {
-        case "top.screen": t = screenBtn; break
-        case "top.car": t = carBtn; break
-        case "top.mode": t = modeSeg; break
-        case "top.view": t = daySeg; break
-        case "top.fit": t = fitSeg; break
-        case "top.snap": t = snapBtn; break
-        case "top.zones": t = zonesBtn; break
-        case "top.history": t = undoBtn; break
+        case "top.name": t = nameBtn; break
+        case "bar.view": case "bar.fit": case "bar.snap": case "bar.zones":
+            if (!mine || testDrive) { flash.note = !Studio.hasDoc ? "This is under the canvas once a theme is open" : "This is under the canvas in Edit"; t = canvasArea; break }
+            t = where === "bar.view" ? daySeg : where === "bar.fit" ? fitSeg : where === "bar.snap" ? snapBtn : zonesBtn; break
+        case "top.history": t = undoRow; break
         case "top.save": t = saveBtn; break
         case "top.help": t = helpBtn; break
         case "top.testdrive": t = editSeg; break
         case "top.preview": t = previewBtn; break
-        case "right.tester": t = inspector; break
         case "top.test": t = editSeg; break
         case "td.toolbar": case "td.view": case "td.drives": case "td.controls": case "td.checks":
             if (!Studio.hasDoc) { flash.note = "Open a theme first, then press Test Drive"; t = canvasArea; break }
@@ -118,10 +114,14 @@ Window {
             else if (where === "left.file") tab = "file"
             t = panel; break
         case "canvas": t = canvasArea; break
-        case "layers": t = layers; break
-        case "right": case "right.tabs": case "right.tools": case "right.edge":
+        case "layers": case "theme": case "theme.for": case "right.tester": case "right": case "right.tabs": case "right.tools": case "right.edge":
             if (!Studio.hasDoc) { flash.note = "The settings panel opens once a theme is open"; t = canvasArea; break }
-            rightOpen = true; t = inspector; break
+            if (testDrive) closeTestDrive("")
+            rightOpen = true; t = inspector
+            if (where !== "right.edge") inspector.panelTab = where === "layers" ? "layers" : where.indexOf("theme") === 0 ? "theme" : "design"
+            if (where === "right.tools") inspector.toolsOpen = true
+            if (where === "theme.for") { inspector.forSection.open = true; t = inspector.forSection }
+            break
         }
         if (t === null) return
         flash.target = t
@@ -148,6 +148,7 @@ Window {
         checkRunner.run(function () { Studio.exportTo(path, into === true) })
     }
 
+    function showTheme() { rightOpen = true; inspector.panelTab = "theme" }
     // select an item (its settings open on the right)
     function editItem(id) {
         if (!Studio.hasDoc || id === "" || id === "viewport") return
@@ -199,7 +200,7 @@ Window {
     Shortcut { sequences: [StandardKey.Redo]; enabled: !win.modelsOpen; onActivated: Studio.redo() }
     Shortcut { sequence: "Ctrl+Y"; enabled: !win.modelsOpen; onActivated: Studio.redo() }
     // S3e: Esc first cancels an R rotation, otherwise closes the selected item
-    Shortcut { sequence: "Esc"; enabled: !win.modelsOpen; onActivated: { if (screenMenu.visible) screenMenu.visible = false; else if (overlay.rotKeyOn()) overlay.cancelRotKey(); else if (inspector.pathOnScreen) pathLayer.stepBack(); else if (inspector.ptsOnScreen) inspector.ptsOnScreen = false; else if (inspector.tiltOnScreen) inspector.tiltOnScreen = false; else if (inspector.partsOnScreen) inspector.partsOnScreen = false; else win.selId = "" } }
+    Shortcut { sequence: "Esc"; enabled: !win.modelsOpen; onActivated: { if (overlay.rotKeyOn()) overlay.cancelRotKey(); else if (inspector.pathOnScreen) pathLayer.stepBack(); else if (inspector.ptsOnScreen) inspector.ptsOnScreen = false; else if (inspector.tiltOnScreen) inspector.tiltOnScreen = false; else if (inspector.partsOnScreen) inspector.partsOnScreen = false; else win.selId = "" } }
     // S3e: item keys (Help > Keyboard). They stay off while a text box has the cursor, so typing is never taken.
     readonly property bool typing: activeFocusItem !== null && activeFocusItem !== undefined && ("cursorPosition" in activeFocusItem)
     readonly property bool mine: Studio.hasDoc && Studio.previewPath === ""      // the open theme is the one on show (not a Library preview)
@@ -228,33 +229,37 @@ Window {
     }
 
     // ================================================================= top bar
+    // The theme on the left, what you do with it in the middle, undo, save and help on the right. What only changes how the canvas
+    // looks is in the bar under the canvas (canvasBar); the theme's screen, car and use are in the right panel's Theme tab.
     Rectangle {
         id: topBar
-        x: 0; y: 0; width: parent.width; height: 48
+        x: 0; y: 0; width: parent.width; height: 52
         color: cPanel
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: cLine }
-
-        // plugin trial: the name and the theme name only use the room the buttons leave, so they never sit under them
-        Text {
-            id: appName
-            x: 20; anchors.verticalCenter: parent.verticalCenter
-            visible: barRow.x > x + implicitWidth + S.sp4
-            text: "FDC2 Studio"; color: cText; font.pixelSize: S.fs; font.bold: true
-        }
-        Text {
-            x: appName.visible ? appName.x + appName.implicitWidth + S.sp6 : 20
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(300, barRow.x - x - S.sp4); visible: width > 60; elide: Text.ElideRight
-            text: Studio.hasDoc ? Studio.docName + (Studio.dirty ? "  (unsaved)" : "") : "No theme open"
-            color: Studio.dirty ? cWarn : cDim; font.pixelSize: S.fs
+        Rectangle {                                 // the theme: its name, and what it is made for. A click opens the Theme tab
+            id: nameBtn
+            x: S.sp2; anchors.verticalCenter: parent.verticalCenter; height: 44; radius: S.radius
+            width: Math.max(80, Math.min(520, midRow.x - x - S.sp4, 2 * S.sp2 + Math.max(nmRow.width, nmSub.implicitWidth)))
+            readonly property bool can: win.mine && !win.testDrive
+            color: can && nmM.containsMouse ? cRowHi : "transparent"
+            Row {
+                id: nmRow
+                x: S.sp2; y: 4; spacing: S.sp2
+                Text { width: Math.min(implicitWidth, midRow.x - nameBtn.x - 2 * S.sp4 - (nmNew.visible ? nmNew.implicitWidth + S.sp2 : 0)); elide: Text.ElideRight
+                       text: Studio.hasDoc ? Studio.docName : "FDC2 Studio"; color: cText; font.pixelSize: S.fs; font.bold: true }
+                Text { id: nmNew; visible: Studio.hasDoc && Studio.dirty; anchors.verticalCenter: parent.verticalCenter; text: "Not saved"; color: cWarn; font.pixelSize: S.fsSmall }
+            }
+            Text { id: nmSub; x: S.sp2; y: 24; width: parent.width - 2 * S.sp2; elide: Text.ElideRight; color: cDim; font.pixelSize: S.fsSmall
+                   text: Studio.previewPath !== "" ? "Showing a theme from the Library" : !Studio.hasDoc ? "No theme open"
+                         : (prof.name || "") + ", " + win.carName + ", " + (Studio.themeMode === "cluster" ? "cluster" : "head unit") }
+            MouseArea { id: nmM; anchors.fill: parent; hoverEnabled: true; enabled: nameBtn.can; onClicked: win.showTheme() }
+            UiKey { enabled: nameBtn.can; name: "Theme settings, " + Studio.docName; onPress: win.showTheme() }
+            UiTip { text: H.tip("themename"); hovered: nmM.containsMouse }
         }
         Row {
-            id: barRow
-            anchors.right: parent.right; anchors.rightMargin: S.sp4; anchors.verticalCenter: parent.verticalCenter
-            spacing: tight > 0 ? S.sp1 + 2 : S.sp2
-            // on a narrower window: shorter names, then no dividers, then no car, then no screen (the File tab has both)
-            readonly property int tight: win.width >= 1560 ? 0 : win.width >= 1400 ? 1 : win.width >= 1310 ? 2 : win.width >= 1190 ? 3 : 4
-            // grouped left to right: editor or test drive | what the theme is for | how the canvas shows it | canvas tools | history and saving
+            id: midRow
+            anchors.verticalCenter: parent.verticalCenter; spacing: S.sp2
+            x: Math.round(Math.min((parent.width - width) / 2, endRow.x - width - S.sp4))
             UiSegment {
                 id: editSeg
                 options: [{ k: "edit", n: "Edit" }, { k: "test", n: "Test Drive" }]
@@ -263,46 +268,19 @@ Window {
                 tip: H.tip("testdrive")
                 onPicked: (k) => { if (k === "test") win.openTestDrive(false); else win.closeTestDrive("") }
             }
-            Sep {}
-            BarButton { id: screenBtn; visible: barRow.tight < 4; label: (barRow.tight > 0 ? "" : "Screen: ") + (prof.name || "-") + "  ▾"; maxW: barRow.tight > 0 ? 130 : 220; active: screenMenu.visible; tip: H.tip("screen")
-                        onClicked: screenMenu.openUnder(screenBtn) }
-            BarButton { id: carBtn; visible: barRow.tight < 3; label: (barRow.tight > 0 ? "" : "Car: ") + win.carName; maxW: barRow.tight > 0 ? 110 : 170; tip: H.tip("car"); onClicked: panel.go("car") }
-            UiSegment {
-                id: modeSeg
-                options: [{ k: "head_unit", n: "Head unit" }, { k: "cluster", n: "Cluster" }]
-                current: Studio.hasDoc ? Studio.themeMode : ""
-                enabled: win.mine
-                warnKey: Studio.hasDoc && Studio.themeMode === "cluster" && Studio.clusterMissing.length > 0 ? "cluster" : ""
-                tip: H.tip("mode")
-                onPicked: (k) => Studio.setThemeMode(k)
+            BarButton { id: previewBtn; draw: "mplay"; label: "Preview"; enabled: Studio.hasDoc; tip: H.tip("fullpreview"); onClicked: fullPreview.show() }
+        }
+        Row {
+            id: endRow
+            anchors.right: parent.right; anchors.rightMargin: S.sp3; anchors.verticalCenter: parent.verticalCenter; spacing: S.sp2
+            Row {
+                id: undoRow
+                spacing: 2
+                BarButton { draw: "undo"; name: "Undo"; enabled: win.mine && Studio.canUndo; tip: H.tip("undo"); onClicked: Studio.undo() }
+                BarButton { draw: "redo"; name: "Redo"; enabled: win.mine && Studio.canRedo; tip: H.tip("redo"); onClicked: Studio.redo() }
             }
-            Sep {}
-            UiSegment {
-                id: daySeg
-                options: [{ k: "day", n: "Day" }, { k: "night", n: "Night" }]
-                current: Studio.nightView ? "night" : "day"
-                enabled: win.mine && !win.testDrive
-                tip: H.tip("daynight")
-                onPicked: (k) => Studio.setNightView(k === "night")
-            }
-            UiSegment {
-                id: fitSeg
-                options: [{ k: "fit", n: "Fit" }, { k: "real", n: "Real size" }]
-                current: win.realSize ? "real" : "fit"
-                enabled: !win.testDrive
-                tip: H.tip("fit")
-                onPicked: (k) => { win.realSize = k === "real"; canvasArea.zoom = 1; canvasFlick.contentX = 0; canvasFlick.contentY = 0 }   // S3k: also undoes the zoom
-            }
-            Sep {}
-            BarButton { id: previewBtn; label: "▶ Preview"; enabled: Studio.hasDoc; tip: H.tip("fullpreview"); onClicked: fullPreview.show() }
-            Sep {}
-            BarButton { id: snapBtn; label: "Snap"; enabled: !win.testDrive; active: win.snapOn; tip: H.tip("snap"); onClicked: win.snapOn = !win.snapOn }
-            BarButton { id: zonesBtn; label: "Zones"; enabled: !win.testDrive; active: win.zonesOn; tip: H.tip("zones"); onClicked: win.zonesOn = !win.zonesOn }
-            Sep {}
-            BarButton { id: undoBtn; label: "Undo"; enabled: win.mine && Studio.canUndo; tip: H.tip("undo"); onClicked: Studio.undo() }
-            BarButton { label: "Redo"; enabled: win.mine && Studio.canRedo; tip: H.tip("undo"); onClicked: Studio.redo() }
-            BarButton { id: saveBtn; label: "Save"; enabled: win.mine; active: Studio.dirty; tip: H.tip("save"); onClicked: win.doSave("") }
-            BarButton { id: helpBtn; label: "?"; tip: H.tip("help"); onClicked: win.tab = "help" }
+            BarButton { id: saveBtn; draw: "save"; label: "Save"; enabled: win.mine; active: Studio.dirty; tip: H.tip("save"); onClicked: win.doSave("") }
+            BarButton { id: helpBtn; label: "Help"; tip: H.tip("help"); onClicked: { win.leftOpen = true; win.tab = "help" } }
         }
     }
 
@@ -880,6 +858,7 @@ Window {
 
     // ================================================================= S2: parts gallery (left, Parts tab)
     PartsPanel {
+        carId: win.carId
         id: partsPanel
         visible: win.tab === "parts" && Studio.hasDoc && win.leftOpen
         x: 0; y: panel.y + tabRow.height
@@ -931,6 +910,12 @@ Window {
         stageMmH: (prof.height_mm || 98) * overlay.sh / Math.max(1, win.pxH * canvasArea.k)
         nightView: Studio.nightView
         selCount: win.selIds.length
+        selIds: win.selIds
+        carId: win.carId
+        onCarPicked: (id) => win.useCar(id)
+        onPageAsked: (p) => { win.leftOpen = true; win.tab = "file"; panel.home(); panel.go(p) }
+        onPartsAsked: { win.leftOpen = true; win.tab = "parts" }
+        onLayerPicked: (id, add) => { if (add) win.toggleSel(id); else { win.selId = id; win.selIds = [id] } }
         onEditModel: (kind, id) => win.openModels(kind, id)
         onSaveWidget: (name) => {
             var ids = win.selIds.length > 0 ? win.selIds.slice() : [win.selId], tmp = Studio.previewTempFile() + ".widget.png", s = canvasScreen
@@ -945,7 +930,7 @@ Window {
     }
     Connections {
         target: Studio
-        function onCanvasReloaded(opened) { if (opened) { win.selId = ""; win.tab = "parts" } }
+        function onCanvasReloaded(opened) { if (opened) { win.selId = ""; win.tab = "parts"; inspector.panelTab = "theme" } }
     }
 
     // HELP > Show me: a pulsing frame round the real tool
@@ -1019,8 +1004,7 @@ Window {
         color: S.canvas
 
         readonly property real availW: width - 48
-        readonly property real layersH: !Studio.hasDoc ? 0 : (layers.folded ? 44 : 176)   // S2: layers list under the canvas (S3: foldable)
-        readonly property real availH: height - 90 - layersH
+        readonly property real availH: height - 90 - (canvasBar.visible ? canvasBar.height : 0)
         readonly property real fitScale: Math.min(availW / win.pxW, availH / win.pxH)
         // Real size: the monitor's pixels per mm times the screen's physical width
         readonly property real realScale: Screen.pixelDensity > 0 && prof.width_mm > 0 ? Screen.pixelDensity * prof.width_mm / win.pxW : fitScale
@@ -1657,6 +1641,7 @@ Window {
                                 var o = overlay.hit(mouse.x, mouse.y)
                                 id = o ? o.id : ""
                                 if (!(id !== "" && win.multiSel && win.selIds.indexOf(id) >= 0)) win.selId = id      // a click inside the group keeps it
+                                if (id !== "") inspector.panelTab = "design"        // also when it was selected already
                             }
                             if (id === "") return
                             if (win.multiSel) {                          // S3k: move or resize every selected item together
@@ -2079,91 +2064,29 @@ Window {
             }
         }
 
-        // ---- S2: layers (front first). Click selects; Back / Front move it behind or in front ----
-        // S3: each card shows where the item is on the screen, its layer number in large, and the strip folds away
-        Item {
-            id: layers
-            visible: Studio.hasDoc
-            property bool folded: false
-            x: 24; y: canvasFlick.y + canvasFlick.height + 12
-            width: canvasArea.availW; height: canvasArea.layersH - 12
-            readonly property var order: {
-                var arr = []
-                for (var i = 0; i < win.shapes.length; ++i) if (win.shapes[i].id !== "viewport") arr.push({ o: win.shapes[i], n: i })
-                arr.sort(function (a, b) { return ((b.o.z || 0) - (a.o.z || 0)) || (a.n - b.n) })
-                return arr.map(function (e) { return e.o })
+        // ---- how the canvas shows the theme: nothing here changes the theme itself ----
+        Flow {
+            id: canvasBar
+            visible: win.mine
+            x: 24; y: canvasFlick.y + canvasFlick.height + 12; width: canvasArea.availW; spacing: S.sp3
+            UiSegment {
+                id: daySeg
+                options: [{ k: "day", n: "Day" }, { k: "night", n: "Night" }]
+                current: Studio.nightView ? "night" : "day"
+                tip: H.tip("daynight")
+                onPicked: (k) => Studio.setNightView(k === "night")
+            }
+            UiSegment {
+                id: fitSeg
+                options: [{ k: "fit", n: "Fit" }, { k: "real", n: "Real size" }]
+                current: win.realSize ? "real" : "fit"
+                tip: H.tip("fit")
+                onPicked: (k) => { win.realSize = k === "real"; canvasArea.zoom = 1; canvasFlick.contentX = 0; canvasFlick.contentY = 0 }   // S3k: also undoes the zoom
             }
             Row {
-                id: layHeadRow
-                spacing: S.sp3; height: 26
-                Rectangle {
-                    width: 26; height: 26; radius: 13; color: lfold.containsMouse ? S.hover : S.row; border.color: S.line
-                    Text { anchors.centerIn: parent; text: layers.folded ? "▸" : "▾"; color: S.text; font.pixelSize: S.fs }
-                    MouseArea { id: lfold; anchors.fill: parent; hoverEnabled: true; onClicked: layers.folded = !layers.folded }
-                    UiKey { name: "Layers"; on: layers.folded ? "no" : "yes"; onPress: layers.folded = !layers.folded }
-                    UiTip { text: layers.folded ? "Show the layers" : "Fold the layers away"; hovered: lfold.containsMouse }
-                }
-                Text { id: layHead; anchors.verticalCenter: parent.verticalCenter; text: "Layers (" + layers.order.length + " item" + (layers.order.length === 1 ? "" : "s") + ", front first)"
-                       color: S.text; font.pixelSize: S.fsHead; font.bold: true }
-                UiInfo { anchors.verticalCenter: parent.verticalCenter; tip: H.tip("layers") }
-            }
-            Text { visible: !layers.folded && layers.order.length === 0; y: 34; text: "Nothing placed yet: click or drag a part from Parts."; color: cDim; font.pixelSize: S.fs }
-            ListView {
-                interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
-                UiScrollBar { target: layList; horizontal: true }
-                id: layList
-                visible: !layers.folded
-                y: 32; width: parent.width; height: parent.height - 32
-                orientation: ListView.Horizontal
-                spacing: S.sp2; clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                model: layers.order
-                delegate: Rectangle {
-                    id: lcard
-                    required property var modelData
-                    required property int index
-                    readonly property bool sel: win.selId === modelData.id
-                    readonly property int num: layers.order.length - index
-                    width: 250; height: layList.height
-                    radius: S.radius
-                    color: sel ? S.accentDim : (lcm.containsMouse ? S.hover : S.row)
-                    border.color: sel ? cAccent : cLine; border.width: sel ? 2 : 1
-                    MouseArea { id: lcm; anchors.fill: parent; hoverEnabled: true; onClicked: win.selId = lcard.modelData.id }
-                    UiKey { name: "Layer " + (lcard.modelData.type || ""); on: win.selId === lcard.modelData.id ? "yes" : "no"; onPress: win.selId = lcard.modelData.id }
-                    // layer number, big
-                    Rectangle {
-                        x: 8; y: 8; width: 34; height: 34; radius: 17
-                        color: lcard.sel ? cAccent : S.panel2; border.color: S.line
-                        Text { anchors.centerIn: parent; text: lcard.num; color: S.text; font.pixelSize: S.fs; font.bold: true }
-                    }
-                    Column {
-                        x: 50; y: 8; width: parent.width - 50 - 84; spacing: 2
-                        Text { width: parent.width; elide: Text.ElideRight; text: M.itemName(lcard.modelData); color: cText; font.pixelSize: S.fs; font.bold: true }
-                        Text { width: parent.width; elide: Text.ElideRight; color: cDim; font.pixelSize: S.fsSmall
-                               text: lcard.index === 0 ? "Front (layer " + lcard.num + " of " + layers.order.length + ")"
-                                     : (lcard.num === 1 ? "Back (layer 1 of " + layers.order.length + ")" : "Layer " + lcard.num + " of " + layers.order.length) }
-                        Text { width: parent.width; elide: Text.ElideRight; text: M.zoneOf(lcard.modelData, win.pxW / win.pxH); color: cDim; font.pixelSize: S.fsSmall }
-                    }
-                    // where it is on the screen
-                    Rectangle {
-                        id: mini
-                        anchors.right: parent.right; anchors.rightMargin: S.sp2; y: 10
-                        width: 74; height: Math.max(18, Math.min(50, width * win.pxH / win.pxW)); color: S.black; border.color: S.line
-                        Rectangle {
-                            x: Math.max(0, lcard.modelData.x) * mini.width; y: Math.max(0, lcard.modelData.y) * mini.height
-                            width: Math.max(3, Math.min(1, lcard.modelData.w) * mini.width); height: Math.max(3, Math.min(1, lcard.modelData.h) * mini.height)
-                            color: lcard.sel ? cAccent : S.dim; opacity: 0.9
-                        }
-                    }
-                    Row {
-                        anchors.right: parent.right; anchors.rightMargin: S.sp2; anchors.bottom: parent.bottom; anchors.bottomMargin: S.sp2
-                        spacing: S.sp2
-                        BarButton { label: "▼ Back"; enabled: lcard.index < layers.order.length - 1; tip: H.tip("layerorder")
-                                    onClicked: { win.selId = lcard.modelData.id; Layouts.moveLayer(lcard.modelData.id, -1) } }
-                        BarButton { label: "▲ Front"; enabled: lcard.index > 0; tip: H.tip("layerorder")
-                                    onClicked: { win.selId = lcard.modelData.id; Layouts.moveLayer(lcard.modelData.id, 1) } }
-                    }
-                }
+                spacing: 2
+                BarButton { id: snapBtn; label: "Snap"; active: win.snapOn; tip: H.tip("snap"); onClicked: win.snapOn = !win.snapOn }
+                BarButton { id: zonesBtn; label: "Zones"; active: win.zonesOn; tip: H.tip("zones"); onClicked: win.zonesOn = !win.zonesOn }
             }
         }
 
@@ -2171,7 +2094,7 @@ Window {
             x: 24; anchors.bottom: parent.bottom; anchors.bottomMargin: 20
             width: parent.width - 48; elide: Text.ElideRight
             color: cDim; font.pixelSize: S.fs
-            text: (prof.name || "") + ", " + win.pxW + " x " + win.pxH + " px, "
+            text: win.pxW + " x " + win.pxH + " px, "
                   + (prof.width_mm || 0) + " x " + (prof.height_mm || 0) + " mm, "
                   + (win.realSize ? "Real size (monitor " + Screen.pixelDensity.toFixed(2) + " px/mm, so check with a ruler)"
                                   : "Fit " + Math.round(canvasArea.k * 100) + " %")
@@ -2270,92 +2193,6 @@ Window {
             function onHelp(id) { win.modelsOpen = false; win.leftOpen = true; win.tab = "help"; helpPanel.show(id) } }
     }
 
-    // ================================================================= S3: Screen drop-down (top bar)
-    MouseArea {                                 // a click anywhere else closes it
-        anchors.fill: parent; z: 59
-        visible: screenMenu.visible
-        onClicked: { screenMenu.visible = false; screenMenu.customOpen = false }
-    }
-    Rectangle {
-        id: screenMenu
-        visible: false
-        z: 60
-        property bool customOpen: false
-        // drops down from the button: measured on every click (the top bar is laid out after start-up)
-        function openUnder(btn) {
-            if (visible) { visible = false; return }
-            var p = btn.mapToItem(win.contentItem, 0, btn.height)
-            x = Math.max(4, Math.min(p.x, win.width - width - 8))
-            y = p.y + 4
-            visible = true
-            Qt.callLater(function () { screenMenu.goTo(Math.max(0, Profiles.list.findIndex(function (o) { return o.id === Studio.profileId }))) })
-        }
-        // the keys go into the open list (arrows, Home, End, Enter) and Esc closes it
-        function goTo(i) {
-            i = (i + smList.count) % smList.count
-            smList.positionViewAtIndex(i, ListView.Contain)
-            var it = smList.itemAtIndex(i); if (it) it.keyItem.forceActiveFocus()
-        }
-        x: 4; y: topBar.height - 2
-        width: 340; height: Math.min(9, smList.count) * 40 + 8
-        radius: S.radius; color: S.panel2; border.color: S.accent
-        onVisibleChanged: if (!visible) customOpen = false
-        ListView {
-            interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
-            UiScrollBar { target: smList }
-            id: smList
-            anchors.fill: parent; anchors.margins: S.sp1; clip: true; boundsBehavior: Flickable.StopAtBounds
-            model: screenMenu.visible ? Profiles.list.concat([{ id: "__custom", name: "Custom resolution…", custom_row: true }]) : []
-            delegate: Rectangle {
-                required property var modelData
-                required property int index
-                property alias keyItem: smk
-                width: ListView.view.width; height: 40; radius: S.radius
-                readonly property bool cur: modelData.id === Studio.profileId
-                color: cur ? S.accentDim : (smm.containsMouse ? S.hover : "transparent")
-                Text { x: 10; y: 4; width: parent.width - 20; elide: Text.ElideRight; text: parent.modelData.name; color: parent.modelData.custom_row ? S.accentHi : S.text; font.pixelSize: S.fs }
-                Text { visible: parent.cur; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; text: "✓"; color: S.text; font.pixelSize: S.fs }
-                Text { x: 10; y: 22; visible: !parent.modelData.custom_row; width: parent.width - 20; elide: Text.ElideRight; color: S.faint; font.pixelSize: S.fsSmall
-                       text: parent.modelData.custom_row ? "" : parent.modelData.width_px + " x " + parent.modelData.height_px + ", " + parent.modelData.diagonal_in + " in" + (parent.modelData.custom ? ", yours" : "") }
-                MouseArea {
-                    id: smm; anchors.fill: parent; hoverEnabled: true
-                    onClicked: {
-                        if (parent.modelData.custom_row) { screenMenu.customOpen = !screenMenu.customOpen; return }
-                        if (Studio.hasDoc) Studio.setProfile(parent.modelData.id)
-                        screenMenu.visible = false
-                    }
-                }
-                UiKey { id: smk; roving: true; stop: parent.cur; name: parent.modelData.name; role: Accessible.MenuItem; onPress: smm.clicked(null)
-                        onGo: (by) => screenMenu.goTo(parent.index + by); onEdge: (by) => screenMenu.goTo(by < 0 ? 0 : -1) }
-            }
-        }
-        // the custom screen pops out sideways
-        Rectangle {
-            visible: screenMenu.customOpen
-            x: screenMenu.x + parent.width + 6 + width < win.width ? parent.width + 6 : -width - 6
-            y: parent.height - height
-            width: 500; height: 92; radius: S.radius; color: S.panel2; border.color: S.accent
-            Text { x: 12; y: 8; text: "Custom screen"; color: S.text; font.pixelSize: S.fs; font.bold: true }
-            Row {
-                x: 12; y: 34; spacing: S.sp2
-                UiField { tip: H.tip("screen"); id: cW; width: 120; label: "W"; labelW: 18; suffix: "px"; numeric: true; placeholder: "1280" }
-                UiField { tip: H.tip("screen"); id: cH; width: 120; label: "H"; labelW: 18; suffix: "px"; numeric: true; placeholder: "720" }
-                UiField { tip: H.tip("screen"); id: cD; width: 120; label: "⌀"; labelW: 18; suffix: "in"; numeric: true; placeholder: "10.1" }
-                UiButton { tip: H.tip("screen");
-                    label: "Use"; primary: true
-                    enabled: (parseInt(cW.text) || 0) >= 320 && (parseInt(cH.text) || 0) >= 200 && (Number(cD.text) || 0) >= 3
-                    onClicked: {
-                        var w = parseInt(cW.text), h = parseInt(cH.text), d = Number(cD.text)
-                        var id = Profiles.addCustom(w + " x " + h + "  " + d + " in", d, w, h, 0, 0, 0)
-                        if (id !== "" && Studio.hasDoc) Studio.setProfile(id)
-                        screenMenu.visible = false
-                    }
-                }
-            }
-            Text { x: 12; y: 72; text: Profiles.lastError; visible: Profiles.lastError !== ""; color: S.warn; font.pixelSize: S.fsSmall }
-        }
-    }
-
     // ================================================================= S3: full-screen preview with the floating test menu
     FullPreview {
         id: fullPreview
@@ -2420,7 +2257,6 @@ Window {
         UiTip { text: H.tip("panels"); hovered: spm.containsMouse && !spm.pressed }
     }
 
-    component Sep: Rectangle { visible: win.width >= 1400; width: 1; height: S.sp6; color: S.line; anchors.verticalCenter: parent ? parent.verticalCenter : undefined }
 
     // one line of the File pages: a card like every drop-down row and part, or (accent, no arrow) the page's main button
     component MenuRow: Item {

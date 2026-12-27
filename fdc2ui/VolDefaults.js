@@ -52,5 +52,6 @@ function colours(cl) {
     if (s === "knob" || (uses(cl, "handle") && get(cl, "handle") !== "none")) k.push("needle")
     if (uses(cl, "marks") && get(cl, "marks")) k.push("dimText")
     if (get(cl, "blend") || get(cl, "loud")) k.push("redZone")
+    if (Number(get(cl, "glow")) > 0) k.push("glow")
     return k
 }

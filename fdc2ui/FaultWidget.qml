@@ -40,7 +40,7 @@ KitWidget {
         readonly property bool ok: w.n === 0 && w.known && w.g("okicon")
         MenuIcon { anchors.centerIn: parent; width: parent.s; height: width; name: parent.ok ? "check" : "enginel"; lineW: parent.ok ? 2.4 : 1.6; color: w.n > 0 ? w.redZone : parent.ok ? "#46C28A" : w.dimText }
     }
-    KitPart { kw: w; part: "count"; KitText { anchors.fill: parent; text: w.known ? "" + w.n : "-"; look: w.digits; ink: w.n > 0 ? w.redZone : w.dialText; back: w.dimColor; ghost: w.unlit; glow: w.glowK } }
+    KitPart { kw: w; part: "count"; KitText { anchors.fill: parent; text: w.known ? "" + w.n : "-"; look: w.digits; ink: w.n > 0 ? w.redZone : w.dialText; back: w.dimColor; ghost: w.unlit; glow: w.glowK; glowInk: w.glowInk } }
     KitPart { kw: w; part: "head"
               KitText { anchors.fill: parent; look: "bold"; side: w.across; ink: w.n > 0 ? w.redZone : w.dialText
                         text: !w.known ? "Not connected" : w.has("count") ? (w.n === 1 ? "Fault code" : "Fault codes") : w.n === 0 ? "No fault codes" : w.n + (w.n === 1 ? " fault code" : " fault codes") } }
@@ -63,7 +63,7 @@ KitWidget {
                 readonly property var c: w.codes[index] || ({ code: "", text: "" })
                 y: index * list.rh; width: list.width; height: list.rh
                 Rectangle { visible: list.rb === "tile" || (list.rb === "stripe" && cr.index % 2 === 0); anchors.fill: parent; anchors.bottomMargin: list.rb === "tile" ? parent.height * 0.1 : 0; radius: height * 0.18; color: w.fade(w.dimColor, 0.6) }
-                KitText { x: list.rb !== "none" ? parent.width * 0.025 : 0; width: list.mean ? parent.width * 0.24 : parent.width - 2 * x; height: parent.height; text: cr.c.code; look: w.digits; back: w.dimColor; ink: w.accent; ghost: w.unlit; glow: w.glowK; side: list.mean ? Text.AlignLeft : w.across; fill: 0.66 }
+                KitText { x: list.rb !== "none" ? parent.width * 0.025 : 0; width: list.mean ? parent.width * 0.24 : parent.width - 2 * x; height: parent.height; text: cr.c.code; look: w.digits; back: w.dimColor; ink: w.accent; ghost: w.unlit; glow: w.glowK; glowInk: w.glowInk; side: list.mean ? Text.AlignLeft : w.across; fill: 0.66 }
                 Text { font.family: Fonts.of(parent) || Qt.application.font.family; visible: list.mean; x: parent.width * 0.3; width: parent.width * 0.69; height: parent.height; text: cr.c.text; color: w.dimText; wrapMode: Text.WordWrap; elide: Text.ElideRight; maximumLineCount: 2
                        font.pixelSize: Math.max(6, Math.min(parent.height * 0.46, width * 0.075)); fontSizeMode: Text.Fit; minimumPixelSize: Math.max(5, Math.round(parent.height * 0.26)); verticalAlignment: Text.AlignVCenter }
             }
