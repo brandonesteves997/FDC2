@@ -1,3 +1,4 @@
+# Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 """viewport_shots.py - saves screenshots of Blender's 3D view (model + reference photo) into renders/.
 Run from the Scripting tab with z4_e85.blend open."""
 import bpy, os, math

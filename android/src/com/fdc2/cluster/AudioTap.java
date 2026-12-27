@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 package com.fdc2.cluster;
 
 // S3v: the sound for the music visualiser widget, as a spectrum: how loud each slice of the sound is, from the deepest

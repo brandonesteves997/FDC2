@@ -1,0 +1,18 @@
+FDC2 (the FDC2 app, FDC2 Studio and FDC2 OS)
+Copyright (C) 2026 brandonesteves997
+
+FDC2 is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License, version 3, as published by the Free Software Foundation.
+
+FDC2 is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details. Its full text is in About and licences, in the licences folder of the Studio, and in the LICENSE file with the source code.
+
+Additional terms, under section 7 of that licence:
+
+1. Credit. The copyright notice above, and the credit to FDC2 and its author shown in About and licences, must be kept in copies and in changed versions.
+
+2. Changed versions. A changed version must say plainly that it has been changed, and must not be passed off as the original FDC2.
+
+3. Name and logo. No permission is given to use the name FDC2, FDC2 Studio or FDC2 OS, or the FDC2 logo and icons, as the name, logo or trademark of another product.
+
+Additional permission, under section 7 of that licence:
+
+4. Themes. A theme or part you make with FDC2 Studio is yours, and this licence does not apply to it, even when it holds ready-made parts that came with the Studio. You can share or sell it on your own terms.

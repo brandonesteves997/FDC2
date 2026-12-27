@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 // S3v: the music visualiser's drawing. One native item (fast on a head unit, needs no Qt Quick 3D): it reads the
 // sound from Spectrum (AudioSpectrum) each frame and draws one of four styles, flat (2D, facing you) or in 3D

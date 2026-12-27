@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // The lettering an item can use (cluster.font). The files are in fonts/, loaded by appfont.h; "" = the standard one.
 var list = [ { k: "", n: "Standard", f: "" }, { k: "race", n: "Race", f: "Saira ExtraCondensed ExtraBold" }, { k: "tech", n: "Tech", f: "Chakra Petch SemiBold" },

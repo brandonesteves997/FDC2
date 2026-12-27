@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 """Turns a Blender .glb into the parts the head unit's 3D scene draws. Needs numpy.
 
 usage: glb_to_car_mesh.py thing.glb <output folder> [--kind model|ground|edging|prop|fx] [--model "Name"]

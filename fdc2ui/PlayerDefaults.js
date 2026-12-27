@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // The Music player's settings (cfg.cluster, each key starting pl_), its parts and its styles.
 // A style is only a starting point: where every part goes (fractions of the widget) and which are on. Moving a part keeps its

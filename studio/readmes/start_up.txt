@@ -1,4 +1,4 @@
-FDC2 Studio | START UP: INSTALLING AND STARTING FDC2 STUDIO | edition 3
+FDC2 Studio | START UP: INSTALLING AND STARTING FDC2 STUDIO | edition 4
 =======================================================================
 
 FDC2 Studio is a normal Windows app now: an installer to set it up, a Start menu entry and desktop icon to start it,
@@ -32,7 +32,7 @@ It asks whether to remove the program's settings and autosave too. Your themes a
 
 WHEN SOMETHING GOES WRONG
 - A blank or flickering window: start "FDC2 Studio (safe graphics)" from the Start menu. It draws the window in a
-  slower, safer way (the 3D Z4 widget stays empty in it). Updating the graphics driver usually fixes it for good.
+  slower, safer way (the 3D Model widget stays empty in it). Updating the graphics driver usually fixes it for good.
 - "Upload from your computer" for a 3D model says the converter is missing: run the installer again and tick
   "3D model upload".
 - Nothing happens at all: start it from a PowerShell window with

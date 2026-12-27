@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 // S3v: the music visualiser's sound, published to QML as "Spectrum".
 //   bands    64 values 0 .. 1, from 30 Hz (left) to 16 kHz (right), spaced like hearing (log), smoothed

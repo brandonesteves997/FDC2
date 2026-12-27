@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
 // Soft-top and window buttons. They send I-Bus commands to the GM5 (through

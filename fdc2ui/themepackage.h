@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 // Theme package format version 2 (<name>.fdc2theme), the contract between the FDC2 Studio and the
 // Head Unit (spec section "Theme package and USB transfer"; full description in themes/THEME_SPEC.txt).

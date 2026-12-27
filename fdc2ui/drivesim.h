@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 // S3: the FDC2 Studio's built-in car simulator (spec "Test Drive tab" and "Simulation inside the Studio").
 // Exposed to QML as "Drive".

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // A gauge's own shape, drawn point by point (cluster.gp, Studio > Gauge shape). One path the value runs along:
 //   gp = { pts: [[x, y, kind, inX, inY, outX, outY, thick], ...], closed, rev, pins: [[value share, path share], ...], pair: "" | "x" | "y" }

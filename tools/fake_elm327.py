@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 """A pretend car with an ELM327 Wi-Fi OBD adapter, for testing FDC2's OBD reader on a computer.
 
     python3 tools/fake_elm327.py [port]          (default port 35000)

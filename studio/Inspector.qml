@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import FDC2
 import "UiStyle.js" as S
@@ -355,7 +356,7 @@ Rectangle {
     // ---- S3l: one click uses a look straight away (Undo, top bar, takes it back); tryProps stays for live drags ----
     property string tryTag: ""
     property var tryProps: null
-    onItemIdChanged: { tryTag = ""; tryProps = null; openRole = ""; themeRole = ""; openPart = ""; ptsOnScreen = false; tiltOnScreen = false; partsOnScreen = false; pathOnScreen = false; pathSel = -1; partSel = ""; Music.pretendNone = false; Trip.showEmpty = false }
+    onItemIdChanged: { Qt.callLater(flBar.settle); tryTag = ""; tryProps = null; openRole = ""; themeRole = ""; openPart = ""; ptsOnScreen = false; tiltOnScreen = false; partsOnScreen = false; pathOnScreen = false; pathSel = -1; partSel = ""; Music.pretendNone = false; Trip.showEmpty = false }
     function clearTry() { tryTag = ""; tryProps = null }
     function put(p) {                            // change the item on the canvas
         if (itemId === "") return
@@ -1054,11 +1055,10 @@ Rectangle {
 
     Flickable {
         interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
-        UiScrollBar { target: fl }
+        UiScrollBar { id: flBar; target: fl; natural: col.height + 24 }
         id: fl
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         anchors.top: pinned.bottom
-        contentHeight: col.height + 24
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
@@ -2955,7 +2955,7 @@ Rectangle {
                 id: ctlLookSec
                 open: true; title: "Button style"; tip: H.tip("controlsitem")
                 shown: ins.isTab("style") && ins.type === "controls"
-                note: M.nameIn(M.ctlLooks, ins.cl().look || "oem", "OEM iDrive")
+                note: M.nameIn(M.ctlLooks, ins.cl().look || "oem", "OEM")
                 UiTiles { tip: H.tip("controlsitem"); columns: 3
                           options: !(ctlLookSec.open && ins.type === "controls") ? [] : M.ctlLooks.map(function (g) { return { k: g.k, n: g.n, h: g.h, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "look", g.k) }) } })
                           current: ins.cl().look || "oem"; onPicked: (k) => ins.setCl("look", k) }

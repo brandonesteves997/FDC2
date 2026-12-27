@@ -1,4 +1,4 @@
-FDC2 Studio | MATERIALS | edition 4
+FDC2 Studio | MATERIALS | edition 5
 ===================================
 
 WHAT THIS FOLDER IS
@@ -22,7 +22,6 @@ high it stands. The Studio finds each one by its name and uses them all, so the 
   Pattern size and Pattern depth change how big it is and how far it stands out.
 - They are not only for cards: rings, bars, numbers, dial faces, needles and buttons (Style tab > Material, rim and screws), rims
   (Rim material) and cogs take them too. On a ring or a number a dark picture is evened out so it can still be read.
-- The same zips can go on 3D models: File > Model editor > Colours and textures.
 
 A PICTURE FOR A MATERIAL
 1. Take or draw a square picture of the surface, seen straight on, evenly lit: 512 x 512 is plenty.

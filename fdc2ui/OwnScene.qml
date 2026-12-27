@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
 // A scene made of your own pictures (the scenes folder): layers on top of each other, each moving in its own way with the car.

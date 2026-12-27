@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
 // Gear indicator. The car does not report its gear, so this is ESTIMATED from engine speed and road speed

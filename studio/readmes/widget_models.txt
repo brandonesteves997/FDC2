@@ -1,10 +1,10 @@
-FDC2 Studio | WIDGETS/MODELS: THE 3D SCENE | edition 6
+FDC2 Studio | WIDGETS/MODELS: THE 3D SCENE | edition 7
 ===================================================
 
 WHAT THIS FOLDER IS
 (It used to be called models, at the top of the folder. The Studio and the car moved it into widgets by themselves.)
 Everything the Model widget's 3D scene is built from, one folder for each part of the scene:
-  model    what drives along: a car, a bike, a dinosaur (the solid Z4 comes with the Studio)
+  model    what drives along: a car, a bike, a dinosaur (the Ronin comes with the Studio)
   ground   what it drives on: a tile that repeats along the way (a road comes with the Studio)
   edging   the strip along the ground's edge: kerbs, a verge, a barrier (kerbs come with the Studio)
   prop     things repeated beside the road: lamp posts, trees, signs (a lamp post and a tree come with it)

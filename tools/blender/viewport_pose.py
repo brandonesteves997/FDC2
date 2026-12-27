@@ -1,3 +1,4 @@
+# Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 """viewport_pose.py - fills the window with the 3D view and points it at the car.
 Set POSE before running: side_with_photo, front34, rear34, top. Press 'Back to Previous' at the top to undo."""
 import bpy, math

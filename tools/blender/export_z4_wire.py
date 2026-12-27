@@ -1,3 +1,4 @@
+# Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 """
 export_z4_wire.py - reads the Z4 objects in the open .blend and writes the head unit's line data:
   z4_wire.json  (plain JSON, for any tool)

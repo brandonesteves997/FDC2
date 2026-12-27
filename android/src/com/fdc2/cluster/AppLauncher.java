@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 package com.fdc2.cluster;
 
 // FDC2 for Android: lists the apps on the device, opens settings screens, volume, storage. Apps inside the app

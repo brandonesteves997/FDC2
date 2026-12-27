@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // Movement (fx.mv): something an item does while you drive. { does, by, amt, rev }
 var does = [ { k: "", n: "Holds still" }, { k: "spin", n: "Turns round and round" }, { k: "swing", n: "Swings with it" }, { k: "sway", n: "Rocks to and fro" }, { k: "slide", n: "Slides sideways" }, { k: "rise", n: "Moves up" },

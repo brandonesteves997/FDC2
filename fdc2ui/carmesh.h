@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 // One part of a 3D scene item (models/<kind>/<item>/<part>.bin, made by tools/blender/glb_to_car_mesh.py) as Qt Quick 3D
 // geometry, drawn one of three ways:

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 """Phase S1: checks .fdc2theme packages (theme package v2) with Python's own zip reader.
 
   check_packages.py OUT_DIR [HU_LAYOUTS_DIR]   every package in OUT_DIR; with HU_LAYOUTS_DIR also checks

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 """Makes the scenery that comes with the build: the road, kerbs, a lamp post, a tree, the two effects (scan line
 and speed lines) and a race-track pack (a wide track, red and white kerbs, a tyre wall, Armco, a catch fence, a
 grandstand, floodlights, billboards, a marshal post, a tyre stack and a start gantry).

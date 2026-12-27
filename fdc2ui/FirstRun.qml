@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
 // Android app: the first-boot setup. It opens by itself until it has been finished once, and again from Menu > Settings >

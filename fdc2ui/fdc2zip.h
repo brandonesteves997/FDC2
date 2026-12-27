@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 // Minimal ZIP reader/writer for .fdc2theme packages (phase S1).
 // Writes "stored" (uncompressed) entries only: theme files are small and the PNG art inside is

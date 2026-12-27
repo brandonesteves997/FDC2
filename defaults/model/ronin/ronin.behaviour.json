@@ -1,0 +1,212 @@
+{
+ "colours": {
+  "skin": "#ffffff",
+  "windows": "#ffffff",
+  "tyres": "#ffffff",
+  "rims": "#ffffff",
+  "brakes": "#ffffff",
+  "dark": "#ffffff",
+  "alloy": "#ffffff",
+  "accent": "#ffffff",
+  "neon": "#ff2f8f",
+  "neonb": "#ffd23a",
+  "headlights": "#fff3c4",
+  "taillights": "#ff2a1e",
+  "indicatorsl": "#ffffff",
+  "indicatorsr": "#ffffff",
+  "decal": "#ffffff",
+  "copper": "#ffffff",
+  "flame": "#ff8a2a",
+  "caliper": "#ffffff",
+  "under": "#ff2f8f"
+ },
+ "rough": {
+  "skin": 0.32,
+  "windows": 0.06,
+  "tyres": 0.85,
+  "rims": 0.25,
+  "brakes": 0.35,
+  "dark": 0.6,
+  "alloy": 0.3,
+  "accent": 0.4,
+  "neon": 0.4,
+  "neonb": 0.4,
+  "headlights": 0.3,
+  "taillights": 0.4,
+  "indicatorsl": 0.4,
+  "indicatorsr": 0.4,
+  "decal": 0.5,
+  "copper": 0.3,
+  "flame": 0.4,
+  "caliper": 0.4,
+  "under": 0.9
+ },
+ "metal": {
+  "skin": 0.0,
+  "windows": 0.0,
+  "tyres": 0,
+  "rims": 0.35,
+  "brakes": 0.5,
+  "dark": 0,
+  "alloy": 0.5,
+  "accent": 0,
+  "neon": 0,
+  "neonb": 0,
+  "headlights": 0,
+  "taillights": 0,
+  "indicatorsl": 0,
+  "indicatorsr": 0,
+  "decal": 0,
+  "copper": 0.6,
+  "flame": 0,
+  "caliper": 0,
+  "under": 0
+ },
+ "glow": {
+  "neon": 1,
+  "neonb": 1,
+  "flame": 1,
+  "under": 0.55
+ },
+ "alpha": {
+  "headlights": 1,
+  "under": 0.95
+ },
+ "ranges": {
+  "Tie_throttle_stretch+rpm_show_flamel": {
+   "rpm_show": {
+    "from": 3200,
+    "to": 5200
+   }
+  },
+  "Tie_throttle_stretch+rpm_show_flamer": {
+   "rpm_show": {
+    "from": 3200,
+    "to": 5200
+   }
+  },
+  "Tie_rpm_glow_stacks": {
+   "rpm": {
+    "from": 3000,
+    "to": 6500
+   }
+  }
+ },
+ "parts": [
+  {
+   "name": "scan",
+   "pivot": [
+    0.2,
+    1.2643,
+    -0.27
+   ]
+  },
+  {
+   "name": "whip",
+   "pivot": [
+    -0.42,
+    1.009,
+    -1.15
+   ],
+   "bend": {
+    "follows": "speed",
+    "from": 0,
+    "to": 120,
+    "grow": [
+     1,
+     1
+    ],
+    "sway": 4,
+    "shape": [
+     {
+      "at": 0,
+      "up": [
+       88,
+       86,
+       80
+      ],
+      "side": [
+       0,
+       0
+      ]
+     },
+     {
+      "at": 1,
+      "up": [
+       80,
+       52,
+       28
+      ],
+      "side": [
+       0,
+       0
+      ]
+     }
+    ],
+    "flap": {
+     "from": 0.1,
+     "to": 1,
+     "side": 10,
+     "up": 14,
+     "waves": 1.2,
+     "rate": [
+      3,
+      7
+     ]
+    }
+   }
+  },
+  {
+   "name": "wing",
+   "pivot": [
+    0,
+    1.095,
+    -1.93
+   ]
+  }
+ ],
+ "states": [
+  {
+   "name": "look",
+   "from": 0,
+   "cadence": [
+    0.16,
+    0.5
+   ],
+   "full": 80,
+   "pose": {
+    "scan": {
+     "swing": [
+      0,
+      65,
+      0
+     ]
+    }
+   }
+  }
+ ],
+ "rules": [
+  {
+   "when": "brake",
+   "part": "wing",
+   "rotate": [
+    -38,
+    0,
+    0
+   ]
+  }
+ ],
+ "place": {
+  "pos": [
+   0,
+   0,
+   0
+  ],
+  "rot": [
+   0,
+   0,
+   0
+  ],
+  "scale": 1
+ }
+}

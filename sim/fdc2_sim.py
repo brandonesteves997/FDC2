@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 """BMW E85 Z4 PT-CAN + I/K-Bus simulator (Phase 2, now with AUTO DRIVE).
 
 Sends PT-CAN frames to a SocketCAN interface (default vcan0) and I-Bus

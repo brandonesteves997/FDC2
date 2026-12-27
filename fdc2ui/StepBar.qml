@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
 // Where you are in a set-up: a bar per step, filled up to the one showing. The same in every set-up card.

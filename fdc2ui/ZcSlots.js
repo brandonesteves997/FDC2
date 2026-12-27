@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // The model widget's settings, read the same way by the widget (ZCar.qml), the car's own menu (SideMenu.qml) and the
 // FDC2 Studio. Stored in the item's cluster as zc_<key>; the car's Widgets menu can override some for one theme
@@ -29,7 +30,7 @@
 // "solid" is the Z4 drawn solid; the old zc_kerbs, zc_lamp_posts and zc_trees switches turn the matching slots on.
 
 var slots = [
-    { k: "model", n: "Model", kind: "model", list: "CarModels", def: "folder:z4_e85_solid", onDef: true },   // S3u: can be off (props and effects only)
+    { k: "model", n: "Model", kind: "model", list: "CarModels", def: "folder:ronin", onDef: true },   // S3u: can be off (props and effects only)
     { k: "ground", n: "Ground", kind: "ground", list: "SceneGrounds", def: "folder:road", onDef: true },
     { k: "edging", n: "Edging", kind: "edging", list: "SceneEdgings", def: "folder:kerbs", old: "kerbs", onDef: true, side: true },
     { k: "prop1", n: "Prop 1", kind: "prop", list: "SceneProps", def: "folder:lamp_post", old: "lamp_posts", onDef: false, sides: true, spacing: true },

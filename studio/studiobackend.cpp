@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #include <QGuiApplication>
 #include <QCoreApplication>
 #include <QProcess>
@@ -104,20 +105,6 @@ StudioBackend::StudioBackend(FDC2Core &core, const QString &studioDataDir, const
                     QFile::copy(fi.absoluteFilePath(), libraryDir() + "/" + fi.fileName());
             st["old_library_moved"] = true;
             writeSettings(m_studioDir, st);
-        }
-    }
-    // S3g: the one theme that comes with the build: put back in the themes folder whenever it is missing
-    {
-        const QString std = libraryDir() + QStringLiteral("/standard.fdc2theme");
-        if (!QFileInfo::exists(std)) {
-            const QJsonObject o = LayoutManager::builtinLayout(QStringLiteral("bmw_cluster"));
-            if (!o.isEmpty()) {
-                ThemeDoc d = convertLegacy(m_core, o, QStringLiteral("standard"), ScreenProfiles::defaultId(), QString());
-                d.manifest.insert("name", QStringLiteral("Standard"));
-                QString err;
-                if (!ThemePackage::write(std, d, &err))
-                    qWarning("Studio: the Standard theme could not be written: %s", qPrintable(err));
-            }
         }
     }
     QDir().mkpath(m_studioDir + "/autosave");
@@ -299,7 +286,7 @@ void StudioBackend::ensureLibraryFolders()
         QDir().mkpath(m_libRoot + "/" + k);
         writeGuide(QString(k).replace(' ', '_'), m_libRoot + "/" + k + "/README.txt");
     }
-    FDC2Core::seedSceneFolders(m_libRoot);          // the road, kerbs, lamp post, tree and the solid Z4, given once
+    FDC2Core::seedSceneFolders(m_libRoot);          // the roads, edgings, props and the Ronin, given once
     // starter parts, each given once (one you delete stays deleted); your own files go in beside them
     for (const QString &k : { QStringLiteral("needles"), QStringLiteral("faces"), QStringLiteral("rings"), QStringLiteral("patterns"), QStringLiteral("pictures"),
                               QStringLiteral("materials"), QStringLiteral("scenes/hills"), QStringLiteral("cogs"), QStringLiteral("icons/chunky") }) {
@@ -2100,7 +2087,7 @@ void StudioBackend::newTheme(double diagonalIn, int widthPx, int heightPx, const
             return;
         }
     }
-    const QJsonObject day = m_core.theme().presetTheme(colourSet.isEmpty() ? QStringLiteral("ember") : colourSet);
+    const QJsonObject day = m_core.theme().presetTheme(colourSet.isEmpty() ? QStringLiteral("amber") : colourSet);
     const QString car = m_core.vehicles().has(vehicleId) ? vehicleId : VehicleProfiles::defaultId();
     ThemeDoc d = ThemePackage::newBlank(QStringLiteral("Untitled theme"), sp.get(pid), car, day);
     putMadeFor(&d, src, year, speed);

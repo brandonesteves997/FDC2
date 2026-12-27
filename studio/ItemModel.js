@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 .import "qrc:/FDC2/ZcSlots.js" as Z
 .import "qrc:/FDC2/VolDefaults.js" as VL
@@ -111,7 +112,7 @@ var parts = [
     { id: "lmp_warn", type: "lamps", cat: "lamps", n: "Warning lamps", h: "Handbrake, brake, engine, DSC", kw: "warning engine brake dsc", cluster: { group: "warn", look: "oem", show: "always" } },
     { id: "lmp_status", type: "lamps", cat: "lamps", n: "Status lamps", h: "Sport, cruise, doors, lock, reverse", kw: "sport cruise door lock reverse", cluster: { group: "status", look: "oem", show: "always" } },
     { id: "lmp_one", type: "lamps", cat: "lamps", n: "Single lamp", h: "One lamp of your choice", kw: "one lamp", cluster: { group: "one", lamp: "left", look: "oem", show: "always" } },
-    { id: "zcar", type: "zcar", cat: "car", n: "Model", h: "A 3D model (the Z4 as standard) driving along a road, reacting to the car", kw: "widget car z4 3d model scene road wireframe hologram fdc2" },
+    { id: "zcar", type: "zcar", cat: "car", n: "Model", h: "A 3D model (the Ronin as standard) driving along a road, reacting to the car", cluster: { zc_model: "folder:ronin" }, kw: "widget car ronin 3d model scene road wireframe hologram fdc2" },
     { id: "gforce", type: "gforce", cat: "car", n: "G-force", h: "G-force circle (estimated)", kw: "widget g meter g-meter cornering" },
     { id: "visual", type: "visual", cat: "car", n: "Music visualiser", h: "Moves with the music: bars, lines, a terrain or a sphere, flat or in 3D", kw: "widget music audio sound visualiser visualizer spectrum equaliser equalizer bars wave terrain sphere" },
     { id: "scene", type: "scene", cat: "widgets", n: "Moving scene", h: "A city, tunnel, night road, deep space and more that moves with your speed; goes behind everything", kw: "widget background scene moving animated city neon tunnel road space stars warp aurora northern lights grid rain live wallpaper",
@@ -388,7 +389,7 @@ function ctlButtonsNow(cl) {
 var iconStyles = [ { k: "", n: "Line", h: "Even, rounded lines (standard)" }, { k: "fine", n: "Fine", h: "Thin lines, for big buttons" },
                    { k: "bold", n: "Bold", h: "Thick lines, easiest to see at a glance" }, { k: "sharp", n: "Sharp", h: "Square ends and corners" },
                    { k: "duo", n: "Two-tone", h: "Lines with a soft fill" } ]
-var ctlLooks = [ { k: "oem", n: "OEM iDrive", h: "Notched buttons, slider beside" }, { k: "glass", n: "Round glass", h: "Round buttons grow into a slider" },
+var ctlLooks = [ { k: "oem", n: "OEM", h: "Notched buttons, slider beside" }, { k: "glass", n: "Round glass", h: "Round buttons grow into a slider" },
                  { k: "key", n: "Pressed key", h: "A real key that goes in" }, { k: "flat", n: "Flat colour", h: "A solid block, no edge" },
                  { k: "pill", n: "Flat pill", h: "Flat pills, slider beside" }, { k: "retro", n: "Retro hardware", h: "Chunky buttons grow into a fader" },
                  { k: "neon", n: "Neon outline", h: "A glowing outline in the accent colour" }, { k: "minimal", n: "Minimal", h: "Icon and text only, lit when pressed" },

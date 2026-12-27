@@ -1,3 +1,4 @@
+# Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 """
 build_z4_blend.py - builds z4_e85.blend from z4_geom.py, inside Blender.
 

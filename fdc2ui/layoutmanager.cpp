@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #include "layoutmanager.h"
 #include "screenfit.h"
 #include "config.h"
@@ -405,15 +406,12 @@ void LayoutManager::seedDefaults()
 static QString pairedPreset(const QString &key, const QString &userTheme)
 {
     static const struct { const char *layout; const char *preset; } kPairs[] = {
-        { "bmw_cluster", "ember" },             { "bmw_sport", "sport" },              { "bmw_eco", "tri_stripe" },
-        { "gta6_vice", "gta6_vice" }, { "forza_horizon", "forza_horizon" }, { "nfs_heat", "nfs_heat" },
-        { "audi_classic", "audi_red" },         { "audi_infotainment", "audi_red" },   { "audi_performance", "audi_red" },
-        { "ferrari_rosso", "ferrari_giallo" },  { "lamborghini_corsa", "lambo_verde" }, { "lamborghini_strada", "lambo_verde" },
+        { "bmw_cluster", "amber" }, { "bmw_sport", "sport_red" }, { "bmw_eco", "electric_blue" },
     };
     for (const auto &p : kPairs)
         if (key == p.layout)
             return QString::fromLatin1(p.preset);
-    return userTheme.isEmpty() ? QStringLiteral("ember") : userTheme;
+    return userTheme.isEmpty() ? QStringLiteral("amber") : userTheme;
 }
 
 QJsonObject LayoutManager::migratedTheme(const QString &key)

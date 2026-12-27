@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 """Gets the pictures out of a texture zip (or folder) as it was downloaded: Poly Haven, ambientCG, TextureCan, textures.com ...
 
 usage: texture_set.py <thing.zip or folder> <output folder>

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 // A theme on a screen of another shape than the one it was made for (spec: "Themes on other screens").
 //
 // The background picture keeps its shape and is cropped to fill the screen. Items used to be stretched to the new

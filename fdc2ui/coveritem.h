@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 // The album cover of what is playing (MediaState), cropped to fill its box with round corners. blurred: the soft version, for
 // behind the player. Nothing to show: a plain tile with a note on it.

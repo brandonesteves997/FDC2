@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // S3: shared drawing for a gauge face's own shape (so effects stay inside the element) and for cards.
 //   geom(shape, w, h): centre / radius (round shapes) and bounding box of the face outline, matching Gauge.regionPath

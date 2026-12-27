@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // FDC2 Studio look (S2; S3: more contrast). A desktop design-tool style, separate from the car's iDrive menus.
 // Plugin trial: flat panels and buttons (the theme on the canvas is the only colour in the window), a three-step

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 // Android step 2: the CarPlay widget's box as a window for other apps (Maps, Spotify ...), and the screen shape.
 // Published to QML as "Apps". On the desktop (head unit OS and Studio) `available` is false and nothing here does

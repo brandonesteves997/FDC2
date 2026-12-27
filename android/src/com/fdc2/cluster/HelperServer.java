@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 package com.fdc2.cluster;
 
 // FDC2's own helper process (replaces Shizuku). It runs as Android's "shell" user, the same rights adb has (no root),

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #include "themepackage.h"
 #include "codewidget.h"
 
@@ -277,7 +278,7 @@ ThemeDoc fromLegacy(const QJsonObject &v1In, const QString &key, const LegacySou
     // 3. colours: day = the theme block; night = its night twin, else the Head Unit's amber night look
     QJsonObject day = v1.value("theme").toObject();
     if (day.isEmpty() && src.presetBlock)
-        day = src.presetBlock(QStringLiteral("ember"));
+        day = src.presetBlock(QStringLiteral("amber"));
     QJsonObject night;
     const QString twin = day.value("look").toObject().value("night_theme").toString();
     if (!twin.isEmpty() && src.presetBlock) {
@@ -663,7 +664,15 @@ static QStringList usedModels(const ThemeDoc &doc)          // "kind/id" of ever
             if (!out.contains(kind + "/" + id))
                 out << kind + "/" + id;
         }
-        // the Model widget's own car with no zc_model set is the standard one: nothing to carry
+    }
+    // a Model widget from before December 2026 that names no car means the Z4, which no longer comes with FDC2: carried too
+    for (const QJsonValue &it : doc.layout.value("items").toArray()) {
+        const QJsonObject o = it.toObject();
+        if (o.value("type").toString() != QLatin1String("zcar"))
+            continue;
+        const QString m = doc.widgets.value(o.value("id").toString()).value("cluster").toObject().value("zc_model").toString(o.value("cluster").toObject().value("zc_model").toString());
+        if ((m.isEmpty() || m == QLatin1String("wire") || m == QLatin1String("solid")) && !out.contains(QStringLiteral("model/z4_e85_solid")))
+            out << QStringLiteral("model/z4_e85_solid");
     }
     return out;
 }

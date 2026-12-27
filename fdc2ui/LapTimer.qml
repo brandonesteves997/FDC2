@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
 // Lap timer. Tap = start / stop. Double tap = reset to zero. Stopping a run files its time under PREVIOUS (the last two are kept).

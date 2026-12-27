@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // The marks of the Clock's watch face. In a file of its own: inside ClockWidget.qml it took the Qt 6.4 compiler over six minutes.
 function paint(c, R, o) {

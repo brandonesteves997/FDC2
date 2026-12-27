@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 .import "PlayerDefaults.js" as PL
 // The parts, styles and settings of the items that can be taken apart, all in one form, so the Studio shows and moves them the

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // The ways a gauge can be drawn along a line: the wing, the open arc, the twin arcs and the angled path all share these,
 // so "Blocks" or "Tapered" looks and behaves the same on each. A gauge gives its line as

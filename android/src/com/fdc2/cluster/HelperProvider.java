@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 package com.fdc2.cluster;
 
 // FDC2's helper (HelperServer, running as the shell user) hands FDC2 its Binder through this. Only the shell user

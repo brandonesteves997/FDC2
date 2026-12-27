@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 package com.fdc2.cluster;
 
 // A small self-signed X.509 certificate (DER) for FDC2's adb key: Wireless debugging identifies FDC2 by it.

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // Where the sun is, from the device's clock: for the Model widget's lighting (sun by day, moon by night).
 // No location is used: the longitude comes from the device's time zone (its standard offset, so summer time does not

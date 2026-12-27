@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include <QJsonArray>
 #include <QStringList>
@@ -83,8 +84,8 @@ public:
     // Folder holding the theme folders. config.json "themes_path" (empty = <dataDir>/themes).
     QString themesDir() const;
     void setThemesPath(const QString &path);       // remembered in config.json
-    QString theme() const { return m_json.value("theme").toString("ember"); }
-    QString sportTheme() const { return m_json.value("sport_theme").toString("sport"); }
+    QString theme() const { return m_json.value("theme").toString("amber"); }
+    QString sportTheme() const { return m_json.value("sport_theme").toString("sport_red"); }
     QString sportLayoutPreset() const { return m_json.value("sport_layout_preset").toString(""); }
     QJsonObject json() const { return m_json; }
     QJsonValue value(const QString &key, const QJsonValue &def) const { return m_json.contains(key) ? m_json.value(key) : def; }
@@ -100,8 +101,8 @@ public:
     // preset = switch to one ready-made colour preset       (old name "theme")
     QString driveMode() const { const QString v = m_json.value("drive_mode").toString("off"); return (v == "comfort" || v == "eco") ? v : QString("off"); }
     QString driveView() const { const QString v = m_json.value("drive_view").toString("full"); return (v == "focus" || v == "reduced") ? v : QString("full"); }
-    QString comfortTheme() const { return m_json.value("comfort_theme").toString("ember"); }
-    QString ecoTheme() const { return m_json.value("eco_theme").toString("tri_stripe"); }
+    QString comfortTheme() const { return m_json.value("comfort_theme").toString("amber"); }
+    QString ecoTheme() const { return m_json.value("eco_theme").toString("electric_blue"); }
     bool shrinkDials() const { return m_json.value("shrink_dials").toBool(false); }
     bool modeSound() const { return m_json.value("mode_sound").toBool(false); }
     QString sportThemeMode() const {                        // preset | off (the old "mean"/"darken" mode is gone)
@@ -150,6 +151,8 @@ public:
     Q_INVOKABLE void setClimate(const QString &key, const QVariant &v);      // temp | fan | ac | recirc | defrost
     QStringList hiddenLayouts() const { QStringList l; for (const QJsonValue &v : m_json.value("hidden_layouts").toArray()) l << v.toString(); return l; }
     void setHiddenLayouts(const QStringList &l);
+    Q_INVOKABLE QVariantMap licences() const;                        // About and licences: what FDC2 is built with, on this kind of device
+    Q_INVOKABLE QString licenceText(const QString &file) const;
     Q_INVOKABLE void setReduceMotion(bool on);
     Q_INVOKABLE void setZcarStyle(const QString &v);                 // wire | cartoon
     Q_INVOKABLE void setZcarFx(const QString &key, bool on);         // speed_lines | lamp_posts | trees | kerbs | scan

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 // FDC2 Studio: the theme design app.
 // Phase S1: canvas at the true shape of the chosen screen profile, screen picker and new profiles,
 // Fit / Real size, Car setting, theme package v2 open / save, converter for old themes, export to a
@@ -178,6 +179,9 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
 #endif
     app.setApplicationName("fdc2-studio");
+#ifdef FDC2_VERSION_TEXT
+    app.setApplicationVersion(FDC2_VERSION_TEXT);
+#endif
     fdc2InstallAppFont(app);                       // plugin trial: same typeface as the car
 
     QCommandLineParser parser;
@@ -241,7 +245,7 @@ int main(int argc, char *argv[])
         return StudioBackend::canvasRoundTrip(core, parser.value(canvasOpt));
     if (parser.isSet(newOpt)) {
         const ThemeDoc d = ThemePackage::newBlank(QStringLiteral("New theme"), core.profiles().get(ScreenProfiles::defaultId()),
-                                                  VehicleProfiles::defaultId(), core.theme().presetTheme(QStringLiteral("ember")));
+                                                  VehicleProfiles::defaultId(), core.theme().presetTheme(QStringLiteral("amber")));
         QString err;
         if (!ThemePackage::write(parser.value(newOpt), d, &err)) {
             QTextStream(stdout) << "FAIL: " << err << Qt::endl;

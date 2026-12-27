@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import QtQuick.Window
 import FDC2
@@ -361,7 +362,10 @@ Window {
         function setCar1(k, v) { var d = JSON.parse(JSON.stringify(panel.carDraft)); d[k] = v; panel.carDraft = d }
         readonly property var titles: ({ root: "Theme", library: "Library", old: "Old themes", screen: "Screen",
                                          newprofile: "New screen profile", car: "Car", madefor: "Built for", editcar: "Car details", details: "Theme details", folder: "Themes and parts folder",
-                                         saveas: "Save", usb: "Export", libitem: "Theme file", newtheme: "New theme" })
+                                         saveas: "Save", usb: "Export", libitem: "Theme file", newtheme: "New theme", about: "About and licences", licence: panel.licName })
+        property string licName: ""                 // the licence being read
+        property string licFile: ""
+        property string licWeb: ""
         // opening something else while there are unsaved changes needs a second tap
         function guarded(key, action) {
             if (!Studio.dirty || armed === key) { armed = ""; action(); return }
@@ -411,12 +415,11 @@ Window {
 
         Flickable {
             interactive: false                  // S3e: scroll with the wheel or the edge bar, not by dragging
-            UiScrollBar { target: list }
+            UiScrollBar { target: list; natural: pageCol.height + 20 }
             id: list
             visible: win.tab === "file"
             anchors.top: head.bottom; anchors.bottom: parent.bottom
             width: parent.width - 1
-            contentHeight: pageCol.height + 20
             clip: true
             boundsBehavior: Flickable.StopAtBounds
 
@@ -435,12 +438,13 @@ Window {
                     MenuRow { tip: H.tip("car"); label: "Car"; hint: win.carName + (Studio.hasDoc ? "" : ", for new themes"); arrow: true; onClicked: panel.go("car") }
                     MenuRow { tip: H.tip("madefor"); label: "Built for"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("madefor")
                               hint: !Studio.hasDoc ? "No theme open" : win.madeFor.src === "obd" ? "OBD" : win.madeFor.src === "can" ? "CAN bus" : "All" }
-                    MenuRow { tip: H.tip("modeleditor"); label: "Model editor"; hint: "Upload 3D models and make them move"; arrow: true; onClicked: win.openModels() }
+                    MenuRow { visible: H.modelEditor; tip: H.tip("modeleditor"); label: "Model editor"; hint: "Upload 3D models and make them move"; arrow: true; onClicked: win.openModels() }
                     MenuRow { tip: H.tip("partsfolder"); label: "Themes and parts folder"; hint: Studio.libraryRoot; arrow: true; onClicked: panel.go("folder") }
                     MenuRow { tip: H.tip("details"); label: "Theme details"; hint: Studio.hasDoc ? Studio.docName + (Studio.docAuthor !== "" ? ", " + Studio.docAuthor : "") : "No theme open"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("details") }
                     MenuRow { tip: H.tip("save"); label: "Save"; hint: !Studio.hasDoc ? "No theme open" : (Studio.dirty ? "Unsaved changes" : "Saved"); enabled: Studio.hasDoc; onClicked: win.doSave("") }
                     MenuRow { tip: H.tip("saveas"); label: "Save as"; hint: "Save a copy under a new name"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("saveas") }
                     MenuRow { tip: H.tip("export"); label: "Export"; hint: "To your phone, a USB stick or any folder"; arrow: true; enabled: Studio.hasDoc; onClicked: panel.go("usb") }
+                    MenuRow { tip: H.tip("about"); label: "About and licences"; hint: "What FDC2 is built with"; arrow: true; onClicked: panel.go("about") }
                     MenuRow { tip: H.tip("autosave"); visible: Studio.autosaveTime !== ""; label: "Restore unsaved work"; hint: "Autosaved " + Studio.autosaveTime; accent: true
                               onClicked: panel.guarded("restore", function() { Studio.restoreAutosave() }) }
                     MenuRow { tip: H.tip("autosave"); visible: Studio.autosaveTime !== ""; label: panel.armed === "discard" ? "Tap again to throw it away" : "Throw away unsaved work"; hint: "Deletes the autosave copy"
@@ -510,7 +514,7 @@ Window {
                     property bool resPicked: false              // picked by hand: a new size leaves it alone
                     // the resolution most screens of that size have
                     function usualFor(d) { return d < 7 ? "1024x600" : d <= 10.1 ? "1280x720" : d < 11 || Math.abs(d - 12.3) < 0.1 ? "1920x720" : d === 14 ? "3840x1100" : "1920x1080" }
-                    property string colours: "ember"
+                    property string colours: "amber"
                     readonly property var sizes: ["5", "5.5", "6", "7", "8", "9", "10.1", "10.25", "11.6", "12.3", "13.3", "14", "15.6", "17.3",
                                                   "19", "21.5", "24", "27", "32", "40"]
                     readonly property var resList: ["800x600", "1024x600", "1024x768", "1280x480", "1280x720", "1280x800", "1366x768", "1440x900",
@@ -659,6 +663,32 @@ Window {
                     }
                     MenuRow { tip: H.tip("caradd"); label: "Add a car"; hint: "Name it and set its gauge ranges"; accent: true; arrow: true
                               onClicked: { var v = Vehicles.get(win.carId); panel.editCar(v.id ? v : Vehicles.list[0], true) } }
+                }
+
+                // ---------------- what FDC2 is built with, and the licences that come with it
+                Column {
+                    id: aboutPage
+                    width: parent.width; spacing: 2
+                    visible: panel.page === "about"
+                    readonly property var lic: visible ? Config.licences() : ({ items: [], source: "", version: "" })
+                    Item { width: 1; height: 6 }
+                    InfoText { color: cText; text: "FDC2 Studio" + (aboutPage.lic.version !== "" ? " " + aboutPage.lic.version : "") }
+                    InfoText { text: "Open source: you may use, share and change it under the GNU GPL 3. It comes with no warranty." }
+                    InfoText { text: "FDC2 is not made or approved by any car maker. Car names are only there to say which car a theme is for." }
+                    InfoText { text: "Click a name to read its licence. Below FDC2 is the work of others that it is built with." }
+                    Repeater {
+                        model: aboutPage.lic.items
+                        MenuRow { required property var modelData
+                                  tip: H.tip("about"); label: modelData.name; hint: modelData.licence + ". " + modelData.what; arrow: modelData.file !== ""; enabled: true
+                                  onClicked: if (modelData.file !== "") { panel.licName = modelData.licence; panel.licFile = modelData.file; panel.licWeb = modelData.web; panel.go("licence") } }
+                    }
+                    MenuRow { tip: H.tip("about"); label: "Source code"; hint: "Opens the page it can be downloaded from"; onClicked: Qt.openUrlExternally(aboutPage.lic.source) }
+                }
+                Column {
+                    width: parent.width
+                    visible: panel.page === "licence"
+                    MenuRow { visible: panel.licWeb !== ""; tip: H.tip("about"); label: "Where it comes from"; hint: panel.licWeb; onClicked: Qt.openUrlExternally(panel.licWeb) }
+                    InfoText { text: panel.page === "licence" ? Config.licenceText(panel.licFile) : ""; textFormat: Text.PlainText; font.pixelSize: S.fsSmall }
                 }
 
                 // ---------------- S3g: the themes and parts folder

@@ -88,7 +88,7 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
     big in the preview; only a click uses it. Words are for what a still picture cannot show.
 60. Long tabs are split by headings. An effect that is on has a green dot on its row; what is off or standard is grey.
 61. A button that does nothing at the moment stays in its place, greyed. Only a setting the chosen style never uses is left out. Nothing jumps about.
-62. Opening a group brings its settings into view. A new part goes to a free spot, on the usual resolution for that screen size.
+62. Opening a group brings its settings into view, and the row that was clicked stays under the pointer whenever a good part of them can be seen (UiFoldRow, UiScrollBar natural). A new part goes to a free spot, on the usual resolution for that screen size.
 63. Permission questions live in one place, Setup and permissions, with a switch in Settings. Never a question or a warning on the gauges themselves.
 64. A gauge with nothing to read shows "--", never a 0 that looks real. A rev counter ends on a whole thousand.
 65. A name is not said twice: "RPM", not "RPM rpm". A glow lies exactly behind its own letters.
@@ -120,3 +120,7 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 87. A thing is chosen once. Everything about one part (its material, rim and screws) is under one part picker, never a picker per setting, and no
     setting is offered twice under two names: a ring has one material, whether it is a plain band or has a rim shape.
 88. None, or Off, always takes the thing off again. Every list that has one is tested by picking something, then None.
+89. Nothing that FDC2 gives out names or copies a brand, game, film or car maker: colour sets are named after their colours, and the only model that
+    comes with it is an invented one. Car names appear only to say which car a theme is for.
+90. The installer holds the Studio and its parts. Themes and models are the person's own, or added afterwards.
+91. Everything FDC2 is built with is listed, with its licence, in About and licences in both apps (licences/list.json). FDC2 is GPL 3, so nothing closed may be built in.

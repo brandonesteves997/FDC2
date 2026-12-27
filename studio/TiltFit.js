@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 .import "qrc:/FDC2/Tilt.js" as Tilt
 // 3D tilt > Match lines on screen: where a leaned item's points show, and laying an item onto four corners.

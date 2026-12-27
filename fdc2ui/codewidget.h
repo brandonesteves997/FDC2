@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 // Code widgets: widgets people write themselves in QML (Studio library: widgets/my widgets/<name>/, README there).
 //

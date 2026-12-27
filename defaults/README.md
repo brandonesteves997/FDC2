@@ -2,7 +2,7 @@
 
 Copied once into the head unit's data folder and the Studio's themes and parts folder (`FDC2Core::seedSceneFolders`).
 
-- `models/z4_e85_solid`: the solid Z4, from the Blender model (tools/blender/glb_to_car_mesh.py).
+- `model/ronin`: the Ronin, an invented cyberpunk car made for FDC2 (no real car, badge or bought model in it).
 - `ground/road`, `edging/kerbs`, `prop/lamp_post`, `prop/tree`, `fx/scan_line`, `fx/speed_lines`: made by `tools/blender/make_default_scenery.py defaults`,
   which writes each one's .glb and converts it.
 

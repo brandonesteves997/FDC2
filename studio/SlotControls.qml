@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import "UiStyle.js" as S
 import "ItemModel.js" as M
@@ -69,7 +70,7 @@ Column {
         visible: sc.isOn; width: sc.width; wrapMode: Text.WordWrap
         text: "Position and size: Move and size tab > Model scene." + (sc.isModel && sc.picked !== null ? " Colours: Colours tab." : ""); color: S.faint; font.pixelSize: S.fsSmall
     }
-    UiButton { visible: sc.isOn && ("" + sc.insp.zcGet(sc.key)).indexOf("folder:") === 0; label: "Open in the Model editor"; tip: H.tip("modeleditor")
+    UiButton { visible: H.modelEditor && sc.isOn && ("" + sc.insp.zcGet(sc.key)).indexOf("folder:") === 0; label: "Open in the Model editor"; tip: H.tip("modeleditor")
                onClicked: sc.insp.editModel(sc.slot.kind, ("" + sc.insp.zcGet(sc.key)).slice(7)) }
     UiSwitch {                                   // adds the next copy; it shows up as its own set of settings just below
         visible: sc.isOn && sc.depth < Z.maxStack

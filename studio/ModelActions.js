@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // The Model editor's words: what a part can follow, what it can do, and ready-made set-ups. What it means to the drawing: ZcBehaviour.js evalDoes
 

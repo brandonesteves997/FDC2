@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import "UiStyle.js" as S
 import "HelpText.js" as H
@@ -18,7 +19,7 @@ Rectangle {
     readonly property bool searching: query.trim() !== ""
     function found(it) { var q = query.trim().toLowerCase().split(/\s+/), t = (it.n + " " + (it.tip || "") + " " + (it.what || "") + " " + HS.of(it.id).join(" ")).toLowerCase(); return q.every(function (w) { return t.indexOf(w) >= 0 }) }
     readonly property var items: {
-        var order = {}, a = H.items.filter(function (it) { return !hp.searching || hp.found(it) }).map(function (it, i) { return { it: it, i: i } })
+        var order = {}, a = H.items.filter(function (it) { return H.shown(it) && (!hp.searching || hp.found(it)) }).map(function (it, i) { return { it: it, i: i } })
         for (var g = 0; g < H.groups.length; ++g) order[H.groups[g].k] = g
         a.sort(function (x, y) { var gx = order[x.it.g] !== undefined ? order[x.it.g] : 999, gy = order[y.it.g] !== undefined ? order[y.it.g] : 999
                                  return gx !== gy ? gx - gy : x.i - y.i })

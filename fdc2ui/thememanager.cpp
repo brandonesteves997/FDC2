@@ -1,9 +1,11 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #include <vector>
 #include <cmath>
 #include "thememanager.h"
 #include "config.h"
 #include "vehiclestate.h"
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFontDatabase>
 #include <QHash>
@@ -18,29 +20,89 @@ namespace {
 const QColor kAmber("#FF6B00");
 
 struct Builtin { const char *file; const char *json; };
-// The first group is what the THEME button cycles through (in this order);
-// "sport" is only used automatically while the car's Sport flag is on.
+// The ready-made colour sets, named after what they look like, in the order they are listed. The first is the one used when
+// nothing else is chosen; "sport_red" is only used automatically while the car's Sport flag is on.
 const Builtin kBuiltins[] = {
-    { "gta6_vice", R"({"name": "GTA 6 Vice Neon", "accent": "#FF3D9A", "needle": "#00E5FF", "backlight": "#FF3D9A", "text": "#FFF1F8", "dim_text": "#A892C4", "bg": "#0B0620", "bg2": "#160A33", "card": "#1A0C3A", "card_border": "#5B2A9A", "track": "#2E1A5C", "button": "#241049", "panel": "#F20D0626", "viewport": "#0B0620", "on_accent": "#12001F", "good": "#00C882", "radius": 1.0, "secondary": "#00E5FF", "red_zone": "#FF2E63", "warning_zone": "#FFC857"})" },
-    { "forza_horizon", R"({"name": "Forza Horizon", "accent": "#FF7A00", "needle": "#FFFFFF", "backlight": "#FF7A00", "text": "#FFFFFF", "dim_text": "#8FA3B8", "bg": "#070B12", "bg2": "#0F1722", "card": "#111B28", "card_border": "#304358", "track": "#22324A", "button": "#142133", "panel": "#F20A111B", "viewport": "#070B12", "on_accent": "#000000", "good": "#3DDC97", "radius": 1.5, "secondary": "#1FB6FF", "red_zone": "#FF3B30", "warning_zone": "#FFC400"})" },
-    { "nfs_heat", R"({"name": "Need for Speed Heat", "accent": "#FFD400", "needle": "#FF5A00", "backlight": "#FFD400", "text": "#F5F5F0", "dim_text": "#9A9A92", "bg": "#080808", "bg2": "#141414", "card": "#161616", "card_border": "#3A3A2A", "track": "#2A2A22", "button": "#1B1B16", "panel": "#F2090909", "viewport": "#080808", "on_accent": "#000000", "good": "#7BE06A", "radius": 0.2, "secondary": "#FF5A00", "red_zone": "#FF3B1D", "warning_zone": "#FFB000"})" },
-    { "audi_red", R"({"name": "Audi Red", "accent": "#E4002B", "needle": "#FF1E3C", "backlight": "#E4002B", "text": "#F2F2F2", "dim_text": "#8C9096", "bg": "#060607", "bg2": "#101114", "card": "#121316", "card_border": "#3B3D43", "track": "#2C2E33", "button": "#181A1E", "panel": "#F20A0B0D", "viewport": "#08090B", "on_accent": "#FFFFFF", "good": "#5DD39E", "radius": 0.5, "secondary": "#C9CDD2", "red_zone": "#E4002B", "warning_zone": "#FFB020"})" },
-    { "ferrari_giallo", R"({"name": "Giallo Rosso", "accent": "#FFD400", "needle": "#FF2A1A", "backlight": "#FFD400", "text": "#FFFFFF", "dim_text": "#8A8A8A", "bg": "#070606", "bg2": "#1A0C0A", "card": "#121010", "card_border": "#40312F", "track": "#2B2523", "button": "#1A1514", "panel": "#F2090707", "viewport": "#080606", "on_accent": "#000000", "good": "#46C98F", "radius": 0.6, "shift_light": true, "secondary": "#FFD400", "red_zone": "#FF2A1A", "warning_zone": "#FFD400"})" },
-    { "lambo_verde", R"({"name": "Verde Arancio", "accent": "#8BE000", "needle": "#FF7A00", "backlight": "#8BE000", "text": "#F4FFE8", "dim_text": "#7D8F6A", "bg": "#040704", "bg2": "#0C1A05", "card": "#0D1409", "card_border": "#314321", "track": "#223314", "button": "#121C0B", "panel": "#F2060A04", "viewport": "#050805", "on_accent": "#0B1400", "good": "#92E81D", "radius": 0.2, "shift_light": true, "secondary": "#FF7A00", "red_zone": "#E10900", "warning_zone": "#FF7A00"})" },
-    { "ember", R"({"name": "Ember", "accent": "#FF7A1A", "needle": "#FFB000", "backlight": "#FF7A1A", "text": "#FFF4E6", "dim_text": "#A8896B", "bg": "#0B0705", "bg2": "#1C0F07", "card": "#1A110B", "card_border": "#4F3728", "track": "#3A2A1C", "button": "#241710", "panel": "#F2120B07", "viewport": "#0C0806", "on_accent": "#1C0A00", "good": "#A0FEB3", "radius": 1.0, "secondary": "#FFD27A", "red_zone": "#FF3B1F", "warning_zone": "#FFB000"})" },
-    { "arcade_dusk", R"({"name": "Arcade Dusk", "accent": "#FF2E97", "needle": "#00E5FF", "backlight": "#B026FF", "text": "#FDF2FF", "dim_text": "#9A7FB8", "bg": "#0E0720", "bg2": "#1F0B3D", "card": "#1A0F33", "card_border": "#4C307E", "track": "#3A2466", "button": "#25134A", "panel": "#F2150A2B", "viewport": "#0B0618", "on_accent": "#0A0A0A", "good": "#00C687", "radius": 0.6, "secondary": "#00E5FF", "red_zone": "#FF2E97", "warning_zone": "#FFD23F"})" },
-    { "tape_deck", R"({"name": "Tape Deck", "accent": "#E8A33D", "needle": "#F4E3C1", "backlight": "#E8A33D", "text": "#F4E3C1", "dim_text": "#A08868", "bg": "#14100B", "bg2": "#231A10", "card": "#1E1710", "card_border": "#4C3D2C", "track": "#3B2E1F", "button": "#2A2016", "panel": "#F2191209", "viewport": "#120E09", "on_accent": "#1D1200", "good": "#9CC96B", "radius": 1.4, "secondary": "#C8553D", "red_zone": "#C8553D", "warning_zone": "#E8A33D"})" },
-    { "bavarian_blue", R"({"name": "Bavarian Blue", "accent": "#3D8BFF", "needle": "#CD241B", "backlight": "#C9D6E8", "text": "#F2F5F9", "dim_text": "#8A94A3", "bg": "#000000", "bg2": "#060A12", "card": "#0A0E15", "card_border": "#28313D", "track": "#1B222C", "button": "#0F141C", "panel": "#F2070A10", "viewport": "#000000", "on_accent": "#0A0A0A", "good": "#5BDBA0", "radius": 0.4, "secondary": "#E4202B", "red_zone": "#FF3B30", "warning_zone": "#FFB020"})" },
-    { "tri_stripe", R"({"name": "Tri Stripe", "accent": "#6CB4FF", "needle": "#E4202B", "backlight": "#6CB4FF", "text": "#F1F5FF", "dim_text": "#8794B5", "bg": "#070B18", "bg2": "#0E1630", "card": "#101A33", "card_border": "#354672", "track": "#26365F", "button": "#15213F", "panel": "#F20A1228", "viewport": "#080D1C", "on_accent": "#04122B", "good": "#4FE0A8", "radius": 0.8, "secondary": "#E4202B", "red_zone": "#E4202B", "warning_zone": "#FFB020"})" },
-    { "sport", R"({"name": "Red Line", "accent": "#FF2A1A", "needle": "#FFFFFF", "backlight": "#FF2A1A", "text": "#FFFFFF", "dim_text": "#9A9A9A", "bg": "#050505", "bg2": "#1A0504", "card": "#111111", "card_border": "#2A1412", "track": "#2A2A2A", "button": "#1A1A1A", "panel": "#F2090909", "viewport": "#070707", "on_accent": "#FFFFFF", "good": "#46C98F", "radius": 0.3, "shift_light": true, "secondary": "#FFC400", "red_zone": "#FF2A1A", "warning_zone": "#FFC400"})" },
-    { "ultraviolet", R"({"name": "Ultraviolet", "accent": "#A66BFF", "needle": "#E0C8FF", "backlight": "#7A3DFF", "text": "#F4EEFF", "dim_text": "#8F82B0", "bg": "#0A0714", "bg2": "#170D2E", "card": "#14102A", "card_border": "#3E3566", "track": "#2E2556", "button": "#1B1538", "panel": "#F20E0A1E", "viewport": "#090612", "on_accent": "#14062E", "good": "#3BCA98", "radius": 1.6, "secondary": "#FF7AD9", "red_zone": "#FF3B6B", "warning_zone": "#FFD23F"})" },
-    { "glacier", R"({"name": "Glacier", "light": true, "night_theme": "ink", "accent": "#0A6FB8", "needle": "#E73639", "backlight": "#0A6FB8", "text": "#0E1A26", "dim_text": "#5B6B7A", "bg": "#E6EEF4", "bg2": "#D3E0EA", "card": "#FFFFFF", "card_border": "#2B000000", "shadow": "#22102030", "track": "#CFDBE5", "button": "#DCE6EE", "panel": "#F7FFFFFF", "viewport": "#FFFFFF", "on_accent": "#FFFFFF", "good": "#007545", "radius": 1.8, "secondary": "#D6212B"})" },
-    { "ink", R"({"name": "Ink", "accent": "#E6E6E6", "needle": "#FF4A3D", "backlight": "#8A8F98", "text": "#D9DCE0", "dim_text": "#71777F", "bg": "#000000", "bg2": "#040506", "card": "#00000000", "card_border": "#27292D", "track": "#191B1F", "button": "#0B0C0E", "panel": "#F2060607", "viewport": "#000000", "on_accent": "#000000", "good": "#6FCF97", "radius": 0.3})" },
-    { "forest_lime", R"({"name": "Forest Lime", "accent": "#B6F23A", "needle": "#B6F23A", "backlight": "#7FD13B", "text": "#EEF6E6", "dim_text": "#8AA17C", "bg": "#050E08", "bg2": "#0C2112", "card": "#0D1F13", "card_border": "#305038", "track": "#1E4029", "button": "#12291A", "panel": "#F2071A0C", "viewport": "#06110A", "on_accent": "#0E1A00", "good": "#4AD27D", "radius": 1.0, "secondary": "#F2C94C", "red_zone": "#FF5A3C", "warning_zone": "#F2C94C"})" },
+    { "amber", R"({"name": "Amber", "accent": "#FF8C1A", "needle": "#FFC24D", "backlight": "#FF8C1A", "text": "#F7F5F3", "dim_text": "#B0A296", "bg": "#0B0805", "bg2": "#1C130B", "card": "#1D150F", "card_border": "#4E3C2C", "track": "#3C2D20", "button": "#2A1F16", "panel": "#F2150F0A", "viewport": "#0A0705", "on_accent": "#0A0A0A", "good": "#46C98F", "radius": 1.0, "secondary": "#FFD9A0", "red_zone": "#FF3B30", "warning_zone": "#FFB020"})" },
+    { "electric_blue", R"({"name": "Electric blue", "accent": "#2E9BFF", "needle": "#FFFFFF", "backlight": "#2E9BFF", "text": "#F3F4F7", "dim_text": "#96A1B0", "bg": "#05080B", "bg2": "#0B121C", "card": "#0F151D", "card_border": "#2C3A4E", "track": "#202C3C", "button": "#161E2A", "panel": "#F20A0E15", "viewport": "#05070A", "on_accent": "#0A0A0A", "good": "#46C98F", "radius": 0.8, "secondary": "#7FD4FF", "red_zone": "#FF3B30", "warning_zone": "#FFB020"})" },
+    { "signal_red", R"({"name": "Signal red", "accent": "#FF3B3B", "needle": "#FFFFFF", "backlight": "#FF3B3B", "text": "#F6F4F3", "dim_text": "#AC9B9A", "bg": "#0A0606", "bg2": "#190E0D", "card": "#1B1111", "card_border": "#493331", "track": "#382624", "button": "#271A19", "panel": "#F2130C0C", "viewport": "#0A0606", "on_accent": "#0A0A0A", "good": "#46C98F", "radius": 0.5, "secondary": "#FFB3A8", "red_zone": "#FF5A4D", "warning_zone": "#FFB020"})" },
+    { "neon_pink", R"({"name": "Neon pink", "accent": "#FF4FB0", "needle": "#38E1FF", "backlight": "#FF4FB0", "text": "#F6F3F7", "dim_text": "#AA95B1", "bg": "#0A050B", "bg2": "#180A1D", "card": "#190E1D", "card_border": "#472A50", "track": "#351F3D", "button": "#25152B", "panel": "#F2120915", "viewport": "#09050B", "on_accent": "#0A0A0A", "good": "#46C98F", "radius": 1.0, "secondary": "#38E1FF", "red_zone": "#FF4D6D", "warning_zone": "#FFD24D"})" },
+    { "violet", R"({"name": "Violet", "accent": "#A874FF", "needle": "#E8D6FF", "backlight": "#A874FF", "text": "#F4F3F7", "dim_text": "#A096B0", "bg": "#07050B", "bg2": "#110B1C", "card": "#140F1D", "card_border": "#392C4E", "track": "#2A203C", "button": "#1D162A", "panel": "#F20E0A15", "viewport": "#07050A", "on_accent": "#0A0A0A", "good": "#46C98F", "radius": 1.4, "secondary": "#FF8FD6", "red_zone": "#FF4D6D", "warning_zone": "#FFD24D"})" },
+    { "teal", R"({"name": "Teal", "accent": "#1FD1C1", "needle": "#FF8A5C", "backlight": "#1FD1C1", "text": "#F3F7F7", "dim_text": "#95AFB1", "bg": "#050B0B", "bg2": "#0A1B1D", "card": "#0E1C1D", "card_border": "#2A4E50", "track": "#1F3B3D", "button": "#152A2B", "panel": "#F2091415", "viewport": "#050A0B", "on_accent": "#0A0A0A", "good": "#46C98F", "radius": 1.2, "secondary": "#8AF0E4", "red_zone": "#FF3B30", "warning_zone": "#FFB020"})" },
+    { "lime_green", R"({"name": "Lime green", "accent": "#A6E22E", "needle": "#FFFFFF", "backlight": "#A6E22E", "text": "#F5F6F3", "dim_text": "#A2AC9A", "bg": "#080A06", "bg2": "#12190D", "card": "#151B11", "card_border": "#3B4931", "track": "#2C3824", "button": "#1F2719", "panel": "#F20F130C", "viewport": "#070A06", "on_accent": "#0A0A0A", "good": "#46C98F", "radius": 0.6, "secondary": "#E6F59A", "red_zone": "#FF3B30", "warning_zone": "#FFB020"})" },
+    { "forest_green", R"({"name": "Forest green", "accent": "#4FC97A", "needle": "#F2D06B", "backlight": "#4FC97A", "text": "#F3F7F4", "dim_text": "#96B0A1", "bg": "#050B08", "bg2": "#0B1C12", "card": "#0F1D15", "card_border": "#2C4E3A", "track": "#203C2C", "button": "#162A1E", "panel": "#F20A150E", "viewport": "#050A07", "on_accent": "#0A0A0A", "good": "#46C98F", "radius": 1.2, "secondary": "#F2D06B", "red_zone": "#FF3B30", "warning_zone": "#FFB020"})" },
+    { "gold", R"({"name": "Gold", "accent": "#E6B94A", "needle": "#FFF3D1", "backlight": "#E6B94A", "text": "#F6F5F3", "dim_text": "#ACA79A", "bg": "#0A0906", "bg2": "#19160D", "card": "#1B1811", "card_border": "#494231", "track": "#383224", "button": "#272319", "panel": "#F213110C", "viewport": "#0A0806", "on_accent": "#0A0A0A", "good": "#46C98F", "radius": 0.8, "secondary": "#F7DFA0", "red_zone": "#FF3B30", "warning_zone": "#FFB020"})" },
+    { "copper", R"({"name": "Copper", "accent": "#E08A5B", "needle": "#FFE0CC", "backlight": "#E08A5B", "text": "#F6F4F3", "dim_text": "#AD9F99", "bg": "#0A0706", "bg2": "#1A100C", "card": "#1B1310", "card_border": "#4B382F", "track": "#392923", "button": "#281D18", "panel": "#F2140E0B", "viewport": "#0A0706", "on_accent": "#0A0A0A", "good": "#46C98F", "radius": 1.4, "secondary": "#7FC8BE", "red_zone": "#FF3B30", "warning_zone": "#FFB020"})" },
+    { "ice_white", R"({"name": "Ice white", "accent": "#DCEBFA", "needle": "#FF5247", "backlight": "#DCEBFA", "text": "#F4F5F6", "dim_text": "#9BA3AB", "bg": "#06080A", "bg2": "#0E1318", "card": "#12161A", "card_border": "#333D47", "track": "#262E36", "button": "#1A2026", "panel": "#F20C0F13", "viewport": "#060809", "on_accent": "#0A0A0A", "good": "#46C98F", "radius": 0.6, "secondary": "#8FC4F2", "red_zone": "#FF3B30", "warning_zone": "#FFB020"})" },
+    { "graphite", R"({"name": "Graphite", "accent": "#C9CDD3", "needle": "#FF6A3D", "backlight": "#C9CDD3", "text": "#F4F5F5", "dim_text": "#A1A2A6", "bg": "#080809", "bg2": "#111315", "card": "#141517", "card_border": "#3A3C41", "track": "#2B2D31", "button": "#1E1F22", "panel": "#F20E0F10", "viewport": "#070708", "on_accent": "#0A0A0A", "good": "#46C98F", "radius": 0.4, "secondary": "#9BA3AE", "red_zone": "#FF3B30", "warning_zone": "#FFB020"})" },
+    { "daylight", R"({"name": "Daylight", "light": true, "night_theme": "graphite", "accent": "#1463B8", "needle": "#D92D20", "backlight": "#1463B8", "text": "#111A24", "dim_text": "#53616F", "bg": "#E9EEF3", "bg2": "#D7E0E8", "card": "#FFFFFF", "card_border": "#2B000000", "shadow": "#22102030", "track": "#CBD6E0", "button": "#DDE5EC", "panel": "#F7FFFFFF", "viewport": "#FFFFFF", "on_accent": "#FFFFFF", "good": "#007545", "radius": 1.6, "secondary": "#0B7F8C", "red_zone": "#D92D20", "warning_zone": "#B25E00"})" },
+    { "warm_paper", R"({"name": "Warm paper", "light": true, "night_theme": "copper", "accent": "#9A4A17", "needle": "#B3261E", "backlight": "#9A4A17", "text": "#2A2018", "dim_text": "#6B5B4B", "bg": "#F3ECDF", "bg2": "#E6DAC6", "card": "#FFFBF3", "card_border": "#2B000000", "shadow": "#22102030", "track": "#DDCFB8", "button": "#EBE0CE", "panel": "#F7FFFBF3", "viewport": "#FFFBF3", "on_accent": "#FFFFFF", "good": "#007545", "radius": 1.4, "secondary": "#3E6B4F", "red_zone": "#D92D20", "warning_zone": "#B25E00"})" },
+    { "sport_red", R"({"name": "Sport red", "accent": "#FF2F1F", "needle": "#FFFFFF", "backlight": "#FF2F1F", "text": "#F6F4F4", "dim_text": "#A89F9F", "bg": "#090707", "bg2": "#161110", "card": "#181413", "card_border": "#433837", "track": "#332A29", "button": "#231D1C", "panel": "#F2110E0D", "viewport": "#090707", "on_accent": "#0A0A0A", "good": "#46C98F", "radius": 0.3, "secondary": "#FFC400", "red_zone": "#FF2F1F", "warning_zone": "#FFC400", "shift_light": true})" },
+};
+// The sets that came before December 2026: a settings file that still names one gets the nearest of the new ones
+const struct { const char *was; const char *now; } kRenamed[] = {
+    { "ember", "amber" },
+    { "gta6_vice", "neon_pink" },
+    { "forza_horizon", "electric_blue" },
+    { "nfs_heat", "gold" },
+    { "audi_red", "signal_red" },
+    { "ferrari_giallo", "gold" },
+    { "lambo_verde", "lime_green" },
+    { "arcade_dusk", "neon_pink" },
+    { "tape_deck", "copper" },
+    { "bavarian_blue", "electric_blue" },
+    { "tri_stripe", "electric_blue" },
+    { "sport", "sport_red" },
+    { "ultraviolet", "violet" },
+    { "glacier", "daylight" },
+    { "ink", "graphite" },
+    { "forest_lime", "lime_green" },
+    { "bmw_amber", "amber" },
+};
+// ... and their folders are taken out of the colour palettes folder, if the file in them was never changed (its MD5 is one of these)
+const char *kRetired[] = { "arcade_dusk", "audi_red", "bavarian_blue", "bmw_amber", "bmw_purist", "carbon_red", "cortana_ai", "dusk_lilac", "ember", "ferrari_giallo", "forest_lime", "forza_horizon", "glacier", "gta6_vice", "heritage_cream", "ice_blue", "ink", "lambo_verde", "midnight_gold", "mono_light", "moodboard_dark", "moodboard_light", "nfs_heat", "racing_green", "sage_sand", "signal_yellow", "sport", "stealth", "sunset_drive", "tape_deck", "teal_digital", "tri_stripe", "ultraviolet" };
+const char *kRetiredSums[] = {
+    "01add5aad80c7441124427bbe284e47c",
+    "01fbfb4d05ecd34398900310f686ccd3",
+    "0423e2db059c257bc6ab8ae6ac8916aa",
+    "046bd4ae507be0f5a917b21eedc5c171",
+    "17a6f143044fe8cf782fc177cc3e331d",
+    "26ce6fdc34b2cc2b911efd58ac5b31b3",
+    "2cff4c35099a581e6b07bd81635db189",
+    "37f0303265470212853ec4bb5b26ccad",
+    "451b557a2a43350e6a8034c39325104a",
+    "4b7881184f2535875bf58213f55541e4",
+    "4e165aea1836f6c3e6ed62006e66a1ab",
+    "532f207f3bb9056e4720e82b31b10da5",
+    "56e7f8d041be695f241fb6fdbf5bdc28",
+    "576aa2a7c436b80939b17ff8f59d9b1b",
+    "5fcbe42e9ff274071795377bb13b4d0a",
+    "6b4709c35ac54d43a135530f4229f7d3",
+    "6c4e808c479b9d319f2e15da5645c8c5",
+    "79cc06172ae4482041d909b8fa49dfae",
+    "8bc98fdd1842cad751af7dfc0f3b2a3c",
+    "920f6e7f30abdeade839853203ac08c7",
+    "98952f137d830cc023397e56ed6f8032",
+    "9c51c25cae977d92d5cc245f81cf04ba",
+    "9cbb96b2a441d51e8a29858b54759d77",
+    "a3de3ac8649465c68dcabcb681d1d154",
+    "a51529f7b3af2d1b17900a423c9d8834",
+    "a723ccb6343288b71a4ee0c99e440f50",
+    "c18428b7c96e5e5e223603db1098992a",
+    "c3793878c129d4aa1774f72ed690b735",
+    "c7a03248c7456cdca99129c407516a34",
+    "cee822d5f46ed99d0a998f012214a93a",
+    "d119dbbefb97079f8df61248a7ee8c09",
+    "d3a422a133dec838f769d19da0a6277f",
+    "d9923e33afa02289d3b990c71b086b61",
+    "e4f501321b3f9df413c0fd18c575e8de",
+    "e6fdf2029191f9a8432a6fe2bb4b4c9a",
+    "eb752c8439b07de2a6c62e8824b7e032",
+    "f9ee78c207a11ae21ea28e10f1efb57c",
 };
 const char *kSavedDir = "saved themes";      // your own copies live in <themes>/saved themes/<key>/
 const char *kGauges[] = { "default", "rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle" };
-const char *kCycle[] = { "ember", "audi_red", "ferrari_giallo", "lambo_verde", "arcade_dusk", "tape_deck", "bavarian_blue", "tri_stripe", "ultraviolet", "glacier", "ink", "forest_lime" };
+const char *kCycle[] = { "amber", "electric_blue", "signal_red", "neon_pink", "violet", "teal", "lime_green", "forest_green", "gold", "copper", "ice_white", "graphite", "daylight", "warm_paper" };
 }
 
 namespace {
@@ -203,6 +265,19 @@ void ThemeManager::seedDefaults()
     const QString root = m_cfg->themesDir();
     QDir().mkpath(root + "/" + kSavedDir);
     qInfo("Themes: folder is %s", qPrintable(root));
+    for (const char *k : kRetired) {                     // the old ready-made sets go; one you changed is yours and stays
+        QFile f(root + "/" + k + "/theme.json");
+        if (!f.open(QIODevice::ReadOnly))
+            continue;
+        const QByteArray sum = QCryptographicHash::hash(f.readAll(), QCryptographicHash::Md5).toHex();
+        f.close();
+        for (const char *m : kRetiredSums)
+            if (sum == m) {
+                f.remove();
+                QDir().rmdir(root + "/" + k);            // only when nothing else is in it
+                break;
+            }
+    }
     for (const Builtin &b : kBuiltins) {
         const QString folder = root + "/" + b.file;
         if (QFile::exists(folder + "/theme.json") || QFile::exists(folder + ".json"))
@@ -248,6 +323,10 @@ QJsonObject ThemeManager::info(const QString &key)
         for (const Builtin &b : kBuiltins)
             if (key == b.file)
                 o = QJsonDocument::fromJson(b.json).object();
+        if (o.isEmpty())
+            for (const auto &r : kRenamed)
+                if (key == QLatin1String(r.was))
+                    return info(QString::fromLatin1(r.now));
     }
     m_cache.insert(key, o);
     m_folders.insert(key, folder);
@@ -322,7 +401,7 @@ QStringList ThemeManager::keys(bool withSport)
         list << k;
     const QString root = m_cfg->themesDir();
     auto add = [&](const QString &key) {
-        if (!key.isEmpty() && (withSport || key != "sport") && !list.contains(key))
+        if (!key.isEmpty() && (withSport || key != "sport_red") && !list.contains(key))
             list << key;
     };
     // your own theme folders (and older flat .json files) are added to the end of the cycle
@@ -1132,7 +1211,7 @@ void ThemeManager::deleteEdited()
     QDir(m_cfg->themesDir() + "/" + key).removeRecursively();
     m_cache.remove(key);
     m_folders.remove(key);
-    m_cfg->setTheme("ember");
+    m_cfg->setTheme("amber");
     qInfo("Theme editor: deleted '%s'", qPrintable(key));
     finishEdit();
 }
@@ -1274,26 +1353,26 @@ const std::vector<PartCat> &partCats()
 const std::vector<Design> &designs()
 {
     static const std::vector<Design> d = {
-        { "retro_teal",  "Retro Teal",      "retro80", "arcade_dusk",   "dialv=round;needle=bar;scale=bars;glow=off;startup=sweep_fast;ease=none;bg=grid;texture=scan;bezel=none;barv=ramp;digv=ghost;textv=caps;depth=soft;art=retro" },
-        { "retro_amber", "Retro Amber",     "retro80", "tape_deck",      "dialv=arc;needle=line;scale=bars;glow=soft;startup=sweep_fast;ease=none;bg=dots;texture=scan;bezel=none;barv=blocks;digv=boxed;textv=caps;depth=soft;art=arcbar_fire" },
-        { "jdm_yellow",  "Touge Yellow",    "jdm",     "ember",  "dialv=twin;needle=arrow;scale=ticks;glow=soft;startup=sweep_fast;ease=snappy;bg=dots;texture=none;bezel=ring;barv=slant;digv=split;textv=caps;depth=soft;art=arcbar_fire" },
-        { "jdm_red",     "Type R Red",      "jdm",     "sport",          "dialv=step;needle=arrow;scale=ticks;glow=strong;startup=sweep_fast;ease=snappy;bg=plain;texture=none;bezel=ring;barv=blocks;digv=ghost;textv=plain;depth=soft" },
-        { "cockpit_blue","Cockpit Blue",    "cockpit", "bavarian_blue",     "dialv=round;needle=blade;scale=wedge;glow=soft;startup=sweep;ease=smooth;bg=plain;texture=none;bezel=ring;barv=line;digv=plain;textv=rule;depth=rich;art=cockpit" },
-        { "cockpit_day", "Cockpit Day",     "cockpit", "glacier","dialv=round;needle=line;scale=numbers;glow=off;startup=sweep;ease=smooth;bg=plain;texture=none;bezel=ring;barv=flat;digv=boxed;textv=rule;depth=rich;art=cockpit" },
-        { "curved_red",  "Wing Red",        "curved",  "sport",     "dialv=wing;needle=blade;scale=none;glow=soft;startup=sweep;ease=floaty;bg=plain;texture=none;bezel=none;barv=slant;digv=split;textv=plain;depth=rich;art=wing_fire" },
-        { "curved_ice",  "Wing Ice",        "curved",  "tri_stripe",       "dialv=wing;needle=glow;scale=none;glow=strong;startup=sweep;ease=floaty;bg=plain;texture=none;bezel=none;barv=ramp;digv=plain;textv=rule;depth=rich;art=wing_ice" },
-        { "curved_gold", "Arc Gold",        "curved",  "tape_deck",  "dialv=arc;needle=blade;scale=none;glow=soft;startup=sweep;ease=floaty;bg=plain;texture=none;bezel=none;barv=line;digv=boxed;textv=plain;depth=rich;art=prog_fire" },
-        { "future_neon", "Neon Grid",       "future",  "arcade_dusk",   "dialv=round;needle=glow;scale=dots;glow=strong;startup=sweep;ease=snappy;bg=grid;texture=scan;bezel=double;barv=slant;digv=ghost;textv=caps;depth=soft;art=future" },
-        { "future_arc",  "Violet Arc",      "future",  "ultraviolet",     "dialv=arc;needle=glow;scale=dots;glow=strong;startup=sweep;ease=snappy;bg=grid;texture=none;bezel=none;barv=blocks;digv=split;textv=rule;depth=soft;art=dots_neon" },
-        { "future_wing", "Sunset Wing",     "future",  "ember",   "dialv=wing;needle=glow;scale=none;glow=strong;startup=sweep_fast;ease=snappy;bg=plain;texture=scan;bezel=none;barv=ramp;digv=boxed;textv=caps;depth=soft;art=wing_neon" },
-        { "race_green",  "Race Strip",      "race",    "forest_lime",   "dialv=step;needle=bar;scale=ticks;glow=off;startup=sweep_fast;ease=snappy;bg=plain;texture=none;bezel=none;barv=blocks;digv=split;textv=caps;depth=soft" },
-        { "race_red",    "Track Red",       "race",    "sport",     "dialv=round;needle=bar;scale=ticks;glow=off;startup=sweep_fast;ease=snappy;bg=plain;texture=none;bezel=none;barv=slant;digv=ghost;textv=plain;depth=soft;art=race" },
-        { "race_stealth","Stealth Twin",    "race",    "ink",        "dialv=twin;needle=bar;scale=none;glow=soft;startup=sweep_fast;ease=snappy;bg=plain;texture=none;bezel=none;barv=line;digv=split;textv=caps;depth=soft;art=hex_ice" },
-        { "head_gold",   "Head Unit Gold",  "headunit","tape_deck",  "dialv=round;needle=line;scale=dots;glow=soft;startup=sweep;ease=bounce;bg=plain;texture=none;bezel=double;barv=flat;digv=plain;textv=plain;depth=rich;art=headunit" },
-        { "head_sunset", "Head Unit Sunset","headunit","ember",   "dialv=arc;needle=line;scale=dots;glow=soft;startup=sweep;ease=bounce;bg=plain;texture=none;bezel=double;barv=flat;digv=boxed;textv=rule;depth=rich;art=prog_bmw" },
-        { "classic_mono","Classic Mono",    "classic", "glacier",     "dialv=round;needle=line;scale=ticks;glow=off;startup=off;ease=smooth;bg=plain;texture=none;bezel=ring;barv=flat;digv=plain;textv=plain;depth=rich;art=classic" },
-        { "classic_cream","Classic Cream",  "classic", "tape_deck", "dialv=round;needle=blade;scale=wedge;glow=off;startup=off;ease=smooth;bg=plain;texture=none;bezel=double;barv=line;digv=boxed;textv=rule;depth=rich;art=classic" },
-        { "classic_sage","Classic Sage",    "classic", "forest_lime",      "dialv=round;needle=blade;scale=dots;glow=off;startup=sweep;ease=smooth;bg=dots;texture=none;bezel=double;barv=ramp;digv=ghost;textv=rule;depth=rich;art=classic" },
+        { "retro_teal",  "Retro Teal",      "retro80", "neon_pink",   "dialv=round;needle=bar;scale=bars;glow=off;startup=sweep_fast;ease=none;bg=grid;texture=scan;bezel=none;barv=ramp;digv=ghost;textv=caps;depth=soft;art=retro" },
+        { "retro_amber", "Retro Amber",     "retro80", "copper",      "dialv=arc;needle=line;scale=bars;glow=soft;startup=sweep_fast;ease=none;bg=dots;texture=scan;bezel=none;barv=blocks;digv=boxed;textv=caps;depth=soft;art=arcbar_fire" },
+        { "jdm_yellow",  "Touge Yellow",    "jdm",     "amber",  "dialv=twin;needle=arrow;scale=ticks;glow=soft;startup=sweep_fast;ease=snappy;bg=dots;texture=none;bezel=ring;barv=slant;digv=split;textv=caps;depth=soft;art=arcbar_fire" },
+        { "jdm_red",     "Street Red",      "jdm",     "sport_red",          "dialv=step;needle=arrow;scale=ticks;glow=strong;startup=sweep_fast;ease=snappy;bg=plain;texture=none;bezel=ring;barv=blocks;digv=ghost;textv=plain;depth=soft" },
+        { "cockpit_blue","Cockpit Blue",    "cockpit", "electric_blue",     "dialv=round;needle=blade;scale=wedge;glow=soft;startup=sweep;ease=smooth;bg=plain;texture=none;bezel=ring;barv=line;digv=plain;textv=rule;depth=rich;art=cockpit" },
+        { "cockpit_day", "Cockpit Day",     "cockpit", "daylight","dialv=round;needle=line;scale=numbers;glow=off;startup=sweep;ease=smooth;bg=plain;texture=none;bezel=ring;barv=flat;digv=boxed;textv=rule;depth=rich;art=cockpit" },
+        { "curved_red",  "Wing Red",        "curved",  "sport_red",     "dialv=wing;needle=blade;scale=none;glow=soft;startup=sweep;ease=floaty;bg=plain;texture=none;bezel=none;barv=slant;digv=split;textv=plain;depth=rich;art=wing_fire" },
+        { "curved_ice",  "Wing Ice",        "curved",  "electric_blue",       "dialv=wing;needle=glow;scale=none;glow=strong;startup=sweep;ease=floaty;bg=plain;texture=none;bezel=none;barv=ramp;digv=plain;textv=rule;depth=rich;art=wing_ice" },
+        { "curved_gold", "Arc Gold",        "curved",  "copper",  "dialv=arc;needle=blade;scale=none;glow=soft;startup=sweep;ease=floaty;bg=plain;texture=none;bezel=none;barv=line;digv=boxed;textv=plain;depth=rich;art=prog_fire" },
+        { "future_neon", "Neon Grid",       "future",  "neon_pink",   "dialv=round;needle=glow;scale=dots;glow=strong;startup=sweep;ease=snappy;bg=grid;texture=scan;bezel=double;barv=slant;digv=ghost;textv=caps;depth=soft;art=future" },
+        { "future_arc",  "Violet Arc",      "future",  "violet",     "dialv=arc;needle=glow;scale=dots;glow=strong;startup=sweep;ease=snappy;bg=grid;texture=none;bezel=none;barv=blocks;digv=split;textv=rule;depth=soft;art=dots_neon" },
+        { "future_wing", "Sunset Wing",     "future",  "amber",   "dialv=wing;needle=glow;scale=none;glow=strong;startup=sweep_fast;ease=snappy;bg=plain;texture=scan;bezel=none;barv=ramp;digv=boxed;textv=caps;depth=soft;art=wing_neon" },
+        { "race_green",  "Race Strip",      "race",    "lime_green",   "dialv=step;needle=bar;scale=ticks;glow=off;startup=sweep_fast;ease=snappy;bg=plain;texture=none;bezel=none;barv=blocks;digv=split;textv=caps;depth=soft" },
+        { "race_red",    "Track Red",       "race",    "sport_red",     "dialv=round;needle=bar;scale=ticks;glow=off;startup=sweep_fast;ease=snappy;bg=plain;texture=none;bezel=none;barv=slant;digv=ghost;textv=plain;depth=soft;art=race" },
+        { "race_stealth","Stealth Twin",    "race",    "graphite",        "dialv=twin;needle=bar;scale=none;glow=soft;startup=sweep_fast;ease=snappy;bg=plain;texture=none;bezel=none;barv=line;digv=split;textv=caps;depth=soft;art=hex_ice" },
+        { "head_gold",   "Head Unit Gold",  "headunit","copper",  "dialv=round;needle=line;scale=dots;glow=soft;startup=sweep;ease=bounce;bg=plain;texture=none;bezel=double;barv=flat;digv=plain;textv=plain;depth=rich;art=headunit" },
+        { "head_sunset", "Head Unit Sunset","headunit","amber",   "dialv=arc;needle=line;scale=dots;glow=soft;startup=sweep;ease=bounce;bg=plain;texture=none;bezel=double;barv=flat;digv=boxed;textv=rule;depth=rich;art=prog_bmw" },
+        { "classic_mono","Classic Mono",    "classic", "daylight",     "dialv=round;needle=line;scale=ticks;glow=off;startup=off;ease=smooth;bg=plain;texture=none;bezel=ring;barv=flat;digv=plain;textv=plain;depth=rich;art=classic" },
+        { "classic_cream","Classic Cream",  "classic", "copper", "dialv=round;needle=blade;scale=wedge;glow=off;startup=off;ease=smooth;bg=plain;texture=none;bezel=double;barv=line;digv=boxed;textv=rule;depth=rich;art=classic" },
+        { "classic_sage","Classic Sage",    "classic", "lime_green",      "dialv=round;needle=blade;scale=dots;glow=off;startup=sweep;ease=smooth;bg=dots;texture=none;bezel=double;barv=ramp;digv=ghost;textv=rule;depth=rich;art=classic" },
     };
     return d;
 }

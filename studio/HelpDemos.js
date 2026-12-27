@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // Help animations and "where it is" pictures (S2), one per HELP entry (same ids as HelpText.js).
 // demo: played by DemoPlayer.qml on a 300 x 170 stage (see its header for the format).

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 package com.fdc2.cluster;
 
 // Starts FDC2's helper (HelperServer) without Shizuku and without a computer: FDC2 talks to the device's own adb

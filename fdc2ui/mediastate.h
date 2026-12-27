@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 // What is playing, published to QML as "Music" (the Music player widget, MusicWidget.qml): title, artist, album, cover, where
 // it is in the song, and play, pause, skip and scrub.

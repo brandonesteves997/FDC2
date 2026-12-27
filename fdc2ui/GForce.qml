@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
 // G-force circle. NO accelerometer is fitted, so both values are ESTIMATES from what the car reports:

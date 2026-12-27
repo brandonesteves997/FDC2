@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 // The Model editor's model: every triangle of one model held in memory, sorted into loose pieces, and what the pieces have been
 // made into (parts, what they do, colours). The window (ModelEditor.qml) keeps the settings as one plain object ("state") and hands

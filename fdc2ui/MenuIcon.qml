@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
 // Small line icons drawn with Canvas (no image files). name = the icon to draw.
@@ -58,6 +59,7 @@ Canvas {
         case "exithu":   line([13, 4, 5, 4, 5, 20, 13, 20]); line([10, 12, 21, 12]); line([17, 8, 21, 12, 17, 16]); break
         case "close":    line([5, 5, 19, 19]); line([19, 5, 5, 19]); break
         case "check":    line([4, 12, 10, 18, 20, 6]); break
+        case "info":     ring(12, 12, 8.5); line([12, 11, 12, 16.5]); dot(12, 7.8, 1.3); break
         case "menu":     line([4, 7, 20, 7]); line([4, 12, 20, 12]); line([4, 17, 20, 17]); break
         // S3: gauge and label icons redrawn after the ISO 2575 symbols: thin even lines, room inside each shape
         case "speed":    arc(12, 15, 8.5, 3.40, 6.03)

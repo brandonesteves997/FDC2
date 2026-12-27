@@ -11,6 +11,12 @@ A theme is one `.fdc2theme` file. Older `.e85theme` files still open. Built with
 The full specification, build phases and progress checklist:
 [FDC2 OS and FDC2 Studio spec](https://claude.ai/artifact/N1JYv1p4q13fySg3PoQytj)
 
+## Licence
+
+FDC2 is open source under the [GNU GPL 3](LICENSE), with the extra terms in [licences/FDC2.txt](licences/FDC2.txt): keep the credit, say when
+you changed it, and do not use the FDC2 name or logo for something else. Themes you make with the Studio are yours. What FDC2 is built with is
+listed in [licences](licences).
+
 ## Folders
 
 | Folder | What it holds |
@@ -21,7 +27,7 @@ The full specification, build phases and progress checklist:
 | `sim/` | `fdc2_sim.py`, the simulated car (CAN and I-Bus) |
 | `scripts/` | Simulator start-up (`sim-up.sh`), Buildroot and QEMU helpers |
 | `br2-external-fdc2os/` | Buildroot external tree for the car image |
-| `themes/` | Theme folders |
+| `themes/` | How a colour set or theme is written (none are kept here) |
 | `assets/telltales/` | The project's own warning-lamp set (ISO 2575 shapes) |
 | `assets/theme-examples/` | `THEME_SPEC.txt` and example graphics |
 | `tools/blender/` | Blender scripts for the Z4 wireframe model |

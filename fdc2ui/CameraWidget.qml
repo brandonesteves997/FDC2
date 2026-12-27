@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
 // The Reverse camera in seven styles (PartKit.js "camera"): its shape, frame and guide lines, with a heading, the speed and

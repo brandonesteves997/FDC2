@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
 // Rear camera picture + parking guide lines. Until a real camera is connected (Phase 5, USB capture box) it draws a

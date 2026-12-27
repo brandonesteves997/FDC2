@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 package com.fdc2.cluster;
 
 // The Music player widget: what is playing on the device, whichever app plays it (Spotify, YouTube Music, a phone over

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
 // One row of the side menu. It only knows how a KIND of control looks and behaves; what it is for comes from the menu

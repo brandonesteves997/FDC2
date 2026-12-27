@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 // plugin trial: one typeface for both apps. The car image ships DejaVu Sans (BR2_PACKAGE_DEJAVU); the FDC2 Studio
 // used whatever the computer had (DejaVu under WSL2, Segoe UI on Windows), so text widths could differ between the
 // Studio canvas and the car. Both apps now load the same font files from the fdc2ui library and use them by default.

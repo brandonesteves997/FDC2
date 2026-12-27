@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // S3k: the layers inside one gauge, bottom to top. The gauge (Gauge.qml) stacks its parts in this order and the
 // Studio's Bring forward / Send back buttons move a part one step past the next part that is switched on.

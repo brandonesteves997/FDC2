@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
 // The app window: the part of a theme where the device's own screen shows. On Android any app runs inside it (AppBox.qml);

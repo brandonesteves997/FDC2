@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 // FDC2Core: every car-side service the head unit and the FDC2 Studio share.
 // Both apps build one of these, publish it to their QML engine, then load their own window.

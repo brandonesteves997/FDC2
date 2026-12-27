@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // What a card can be made of (fx.mat). Everything is drawn by shaders/material.frag; nothing here is a picture.
 // id = the number the shader knows it by; col = its usual colour; g = pattern size (1 = the card's usual), b = pattern depth, s = shine

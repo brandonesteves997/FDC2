@@ -19,6 +19,9 @@ qt_add_qml_module(fdc2-studio
               PathLayer.qml ShapePanel.qml LinePanel.qml MadePanel.qml MatFold.qml OwnParts.qml TileHost.qml SweepPanel.qml LimitPanel.qml
               ItemModel.js TiltFit.js UiStyle.js HelpText.js HelpDemos.js CarList.js
 )
+if(FDC2_VERSION)
+    target_compile_definitions(fdc2-studio PRIVATE FDC2_VERSION_TEXT="${FDC2_VERSION}")
+endif()
 if(MSVC)
     target_compile_options(fdc2-studio PRIVATE /bigobj)
 endif()
@@ -56,6 +59,7 @@ if(WIN32)
     target_sources(fdc2-studio PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/fdc2-studio.rc)
     set_target_properties(fdc2-studio PROPERTIES WIN32_EXECUTABLE ON)
     install(TARGETS fdc2-studio RUNTIME DESTINATION .)
+    install(DIRECTORY ../licences/ DESTINATION licences FILES_MATCHING PATTERN "*.txt")
 endif()
 
 # starter parts: put into the library folders once (your own go beside them)

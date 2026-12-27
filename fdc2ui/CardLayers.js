@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // The layers of a card, bottom to top. fx.corder keeps the order once it has been changed (Card tab > Layers in this card); until
 // then a card is drawn as it always was. The card itself stays at the back; "content" is what the item draws on its card.

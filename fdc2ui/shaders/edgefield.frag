@@ -1,4 +1,5 @@
 #version 440
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 // How far every point of a card is from its edge, and which way the edge lies. Drawn once per shape, then read by material.frag.
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;

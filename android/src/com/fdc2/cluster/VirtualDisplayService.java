@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 package com.fdc2.cluster;
 
 // The app window's helper. HelperServer runs this in FDC2's own small helper process, as Android's "shell" user

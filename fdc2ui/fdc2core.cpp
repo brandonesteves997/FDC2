@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #include "fdc2core.h"
 #include "codewidget.h"
 #include "audiospectrum.h"
@@ -98,26 +99,6 @@ FDC2Options fdc2ParseOptions(QCoreApplication &app, QCommandLineParser *appParse
     return o;
 }
 
-#ifdef Q_OS_ANDROID
-// Android: the themes that come with the app (the repo's themes folder, built into the APK as :/themes-builtin) are
-// copied into the themes folder once, the first time the folder is empty. Your own themes go in the same folder.
-static void seedBuiltinThemes(const QString &themesDir)
-{
-    QDir().mkpath(themesDir);
-    if (!QDir(themesDir).entryList(QDir::Dirs | QDir::NoDotAndDotDot).isEmpty())
-        return;
-    const QDir res(":/themes-builtin");
-    for (const QString &name : res.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
-        QDir().mkpath(themesDir + "/" + name);
-        for (const QString &f : QDir(res.filePath(name)).entryList(QDir::Files)) {
-            const QString out = themesDir + "/" + name + "/" + f;
-            if (QFile::copy(res.filePath(name) + "/" + f, out))
-                QFile::setPermissions(out, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
-        }
-    }
-    qInfo("Android: copied the built-in themes into %s", qPrintable(themesDir));
-}
-#endif
 
 FDC2Core::FDC2Core(const FDC2Options &opt)
 {
@@ -125,9 +106,6 @@ FDC2Core::FDC2Core(const FDC2Options &opt)
     m_config = std::make_unique<Config>(opt.dataDir);
     if (!opt.themesDir.isEmpty())
         m_config->setThemesPath(opt.themesDir);
-#ifdef Q_OS_ANDROID
-    seedBuiltinThemes(m_config->themesDir());
-#endif
     m_vehicle = std::make_unique<VehicleState>();
     m_theme = std::make_unique<ThemeManager>(m_vehicle.get(), m_config.get());
     m_can = std::make_unique<CanSource>(m_vehicle.get(), opt.canIfaces);

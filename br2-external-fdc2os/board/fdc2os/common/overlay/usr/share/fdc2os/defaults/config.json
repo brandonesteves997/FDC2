@@ -2,9 +2,9 @@
   "reverse_camera_enabled": false,
   "dual_display_enabled": false,
   "layout_preset": "daily_cruise",
-  "theme": "bmw_amber",
+  "theme": "amber",
   "themes_path": "",
-  "sport_theme": "sport",
+  "sport_theme": "sport_red",
   "sport_layout_preset": "track_telemetry",
   "speed_unit": "mph",
   "screen_rotation": 0

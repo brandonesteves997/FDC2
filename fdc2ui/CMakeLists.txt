@@ -25,11 +25,13 @@ file(GLOB_RECURSE FDC2_SCENE_FILES ${CMAKE_CURRENT_SOURCE_DIR}/../defaults/*.bin
                                   ${CMAKE_CURRENT_SOURCE_DIR}/../defaults/*.glb)
 qt_add_resources(fdc2ui "fdc2-scene" PREFIX "/scene" BASE ${CMAKE_CURRENT_SOURCE_DIR}/../defaults FILES ${FDC2_SCENE_FILES})
 
-# Android: the themes that come with the app are built into the APK (copied out on first run: FDC2Core, seedBuiltinThemes)
-if(ANDROID)
-    file(GLOB_RECURSE FDC2_BUILTIN_THEMES ${CMAKE_CURRENT_SOURCE_DIR}/../themes/*/*.json)
-    qt_add_resources(fdc2ui "fdc2-themes" PREFIX "/themes-builtin" BASE ${CMAKE_CURRENT_SOURCE_DIR}/../themes FILES ${FDC2_BUILTIN_THEMES})
+# a build made on GitHub says which source it was made from (About and licences)
+if(DEFINED ENV{GITHUB_SHA})
+    set_source_files_properties(config.cpp PROPERTIES COMPILE_DEFINITIONS "FDC2_COMMIT=\"$ENV{GITHUB_SHA}\"")
 endif()
+# the licences of what FDC2 is built with, shown by both apps (About and licences)
+file(GLOB FDC2_LICENCES ${CMAKE_CURRENT_SOURCE_DIR}/../licences/*.txt ${CMAKE_CURRENT_SOURCE_DIR}/../licences/*.json)
+qt_add_resources(fdc2ui "fdc2-licences" PREFIX "/licences" BASE ${CMAKE_CURRENT_SOURCE_DIR}/../licences FILES ${FDC2_LICENCES})
 
 target_include_directories(fdc2ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(fdc2ui PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Network)

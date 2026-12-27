@@ -1,6 +1,8 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // Made by tools/help/list_settings.py from the Studio's own pages: the settings each Help entry covers. Don't edit by hand.
 var settings = {
+    "about": ["About and licences", "Source code", "Where it comes from"],
     "addfile": ["Add from your computer"],
     "appbuttons": ["App buttons show"],
     "apptray": ["Apps tray", "App icons", "App names", "Letter row (A, B, C ...)", "Search box", "Recent apps first", "Background behind the tray", "Button name (empty: icon only)"],

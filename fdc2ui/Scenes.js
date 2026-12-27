@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // The moving scenes (item type "scene"): each is drawn live by shaders/scene_<k>.frag, from three colours. No pictures.
 // a sky, b glow, c lights = its usual colours; eye = how far down the horizon sits

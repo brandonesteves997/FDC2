@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 // The phone's own motion sensors, for cars read over OBD-II (which has no steering angle and no g-force):
 //   steering: how fast the car turns (the gyro, around the "up" direction gravity gives), with the road speed,

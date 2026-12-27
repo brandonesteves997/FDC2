@@ -1,3 +1,4 @@
+# Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 """
 render_z4_previews.py - renders the Z4 lines from z4_e85.blend as thin glowing-blue tubes
 (front 3/4, side, top, rear) into a 'renders' folder next to the .blend.

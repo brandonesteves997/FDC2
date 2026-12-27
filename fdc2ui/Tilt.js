@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // S3v: one 3D tilt for every item (gauges, buttons, cards, pictures, widgets ...), always around the item's centre.
 // Two angles, each -85 to 85 degrees (85 is practically edge-on):

@@ -1,7 +1,11 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // FDC2 Studio help (S2; S3 adds Test Drive and the checks): the short hover tips (tip) and the Help tab entries (what it is for, how to use it,
 // what it shows). One place for every tool, so a tip and its help page always agree.
 
+// the Model editor is put away for now: true brings back its row in the File tab, its button in the Model widget and its Help group
+var modelEditor = false
+function shown(it) { return modelEditor || it.g !== "models" }
 var groups = [ { k: "start", n: "Getting started" }, { k: "canvas", n: "Canvas" }, { k: "parts", n: "Parts" },
                { k: "settings", n: "Item settings" }, { k: "theme", n: "Theme settings" }, { k: "testdrive", n: "Test Drive and checks" },
                { k: "files", n: "Files and screens" }, { k: "models", n: "Model editor" }, { k: "items", n: "Item types" } ]
@@ -152,7 +156,7 @@ var items = [
 
     // ---- S3: layout, look and preview tools
     { id: "tester", g: "settings", n: "Testing in the preview",
-      tip: "Try the item out in the preview: move its value, light its lamps or drive the Z4. Only the preview changes.",
+      tip: "Try the item out in the preview: move its value, light its lamps or drive the car. Only the preview changes.",
       what: "A quick way to see how a gauge, lamp set or the Model looks while you change it, without running a drive. On the Style and Colours tabs a gauge is shown part-way up by itself while the car is still, so glow, finish and the other settings have something lit to show on.",
       how: "Press Test it here under the preview. A gauge gets a Value slider and buttons for Bottom, Top, Danger, Low warning, High warning and a Sweep. Lamps get a Lamps lit switch. The Z4 gets road speed, steering and brake. Press it again to stop testing.",
       shows: "A blue frame round the preview while you are testing. The canvas and the saved theme do not change." },
@@ -301,7 +305,7 @@ var items = [
       what: "For traffic or a convoy: add a second, third, fourth and fifth model and give each some. It holds still when you stop.",
       how: "Select the Model widget, Style tab > Model > Weaves on the road, for each copy.",
       shows: "The models moving about each other during a Test Drive." },
-    { id: "zc_intensity", g: "settings", n: "Z4 intensity",
+    { id: "zc_intensity", g: "settings", n: "Intensity",
       tip: "How far the model reacts: how much it turns, slides and brakes, and how far the camera swings.",
       what: "One slider for the model's reactions. It does not change how it works, only how strongly it shows it.",
       how: "Style tab of the Model: slide Intensity, at the top. 100 % is standard; less is calmer, more is wilder. Test it with Test it here (speed, steering, brake).",
@@ -691,9 +695,9 @@ var items = [
       how: "Pick an alignment. Keep text inside the shape stops it running outside a shaped card.",
       shows: "The text moves on the canvas." },
     { id: "zcmodel", g: "settings", n: "Model",
-      tip: "What drives along the road: the solid Z4 as standard, or one of your own. Switch it off to show only the props and effects.",
+      tip: "What drives along the road: the Ronin as standard, or one of your own. Switch it off to show only the props and effects.",
       what: "A 3D model from the widgets/models folder (widgets/models/model): a car, a bike, even a dinosaur. Wheels are optional, and any part named Tie_<value>_<action> moves with the car (speed, revs, steering, brake, lights ...).",
-      how: "Style tab > Model: pick it from the list, or Upload from your computer. To choose what its parts do, or to use a model you downloaded, open File > Model editor.",
+      how: "Style tab > Model: pick it from the list, or Upload from your computer." + (modelEditor ? " To choose what its parts do, or to use a model you downloaded, open File > Model editor." : " To make its parts move, see the README in the model folder."),
       shows: "The model widget's scene changes as you pick." },
     { id: "zclook", g: "settings", n: "Look",
       tip: "How a slot is drawn: Solid, Outline or Mesh.",
@@ -1072,7 +1076,7 @@ var items = [
       shows: "The canvas follows each key straight away; Undo takes any of them back." },
     { id: "contentsize", g: "settings", n: "Content size",
       tip: "Make the drawing bigger or smaller inside its card; the card stays the same size.",
-      what: "Scales what the item draws (a dial, the Z4 wireframe, a lamp row ...) while its card keeps its size and place.",
+      what: "Scales what the item draws (a dial, a 3D model, a lamp row ...) while its card keeps its size and place.",
       how: "Move and size tab > Content size. 100 % is the standard. With a hard card edge, anything that grows past the card is cut off at the card's outline.",
       shows: "The canvas and the preview follow as you drag." },
     { id: "cornerround", g: "settings", n: "Corner rounding",
@@ -1156,6 +1160,11 @@ var items = [
       what: "Each effect sits on its own layer inside the gauge. Bring forward and Send back move it one step past the next part that is switched on; press again to keep going.",
       how: "Open the effect in the Style tab, then use Bring forward or Send back under its styles. Layers in this gauge shows the whole order.",
       shows: "Where it is now: On top, At the back, or Layer 3 of 5." },
+    { id: "about", g: "files", n: "About and licences",
+      tip: "The version you have, and the licences of what FDC2 is built with.",
+      what: "FDC2 is open source, under the GNU GPL 3: anyone may use, share and change it, but not under the FDC2 name. The themes you make are yours. It is built with the work of others too: Qt, the lettering and a few smaller things. All the licences are here.",
+      how: "File > About and licences: click a name to read its licence. Source code opens FDC2's own page. In the app it is in Settings > About and licences.",
+      shows: "The version, each name with its licence, and the full text." },
     { id: "partsfolder", g: "files", n: "Themes and parts folder",
       tip: "The folder the Studio reads themes and parts from. Nothing is built in: put a file in the right folder to use it.",
       what: "One folder holds themes, colour palettes, faces, needles, rings, patterns, pictures, shapes, gauges, materials, scenes, cogs, lettering, icons and widgets. Themes saved in the Studio go to themes/. Each folder has a README.txt that says how to make your own (sizes, centre, pivot, file types).",

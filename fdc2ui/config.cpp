@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #include "config.h"
 
 #include <QCoreApplication>
@@ -6,6 +7,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QTimer>
 #include <QtGlobal>
@@ -15,9 +17,9 @@ const char *kDefaults = R"({
   "reverse_camera_enabled": false,
   "dual_display_enabled": false,
   "layout_preset": "bmw_cluster",
-  "theme": "ember",
+  "theme": "amber",
   "themes_path": "",
-  "sport_theme": "sport",
+  "sport_theme": "sport_red",
   "sport_layout_preset": "",
   "speed_unit": "mph",
   "screen_rotation": 0
@@ -420,4 +422,47 @@ void Config::setCameraGuides(bool on)
     m_json.insert(QStringLiteral("camera_guides"), on);
     save();
     emit settingsChanged();
+}
+
+QVariantMap Config::licences() const
+{
+#if defined(Q_OS_ANDROID)
+    const QString here = QStringLiteral("android");
+#elif defined(Q_OS_WIN)
+    const QString here = QStringLiteral("windows");
+#else
+    const QString here = QStringLiteral("linux");
+#endif
+    QFile f(QStringLiteral(":/licences/list.json"));
+    if (!f.open(QIODevice::ReadOnly))
+        return QVariantMap();
+    const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
+    QVariantList l;
+    for (const QJsonValue &v : o.value("items").toArray()) {
+        QVariantMap m = v.toObject().toVariantMap();
+        const QString in = m.value("in").toString();
+        if (in != QLatin1String("all") && in != here)
+            continue;
+        if (m.value("name").toString() == QLatin1String("Qt"))
+            m["name"] = QStringLiteral("Qt ") + QString::fromLatin1(qVersion());
+        if (m.value("name").toString().startsWith(QLatin1String("Qt"))) {        // the source of the very version in here
+            const QString v = QString::fromLatin1(qVersion());
+            m["web"] = QStringLiteral("https://download.qt.io/archive/qt/") + v.section('.', 0, 1) + '/' + v + '/';
+        }
+        l << m;
+    }
+    QString source = o.value("source").toString();
+#ifdef FDC2_COMMIT
+    source += QStringLiteral("/tree/") + QStringLiteral(FDC2_COMMIT);
+#endif
+    return QVariantMap{ { "items", l }, { "source", source }, { "version", QCoreApplication::applicationVersion() } };
+}
+
+QString Config::licenceText(const QString &file) const
+{
+    QFile f(QStringLiteral(":/licences/") + QString(file).remove('/'));
+    if (!f.open(QIODevice::ReadOnly))
+        return QString();
+    static const QRegularExpression broken(QStringLiteral("(?<=\\S)\\r?\\n(?=\\S)"));       // lines broken for a wide page run on, so they fit a narrow one
+    return QString::fromUtf8(f.readAll()).replace(broken, QStringLiteral(" "));
 }

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // Cog wheels (item type "cog"): their outlines, drawn as plain shapes and made of metal by the material shader.
 // teeth / arms: whether a style has that many of them to set; swing: it swings to and fro instead of turning

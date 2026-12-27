@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
 // A level from 0 to 1, drawn in one of the Volume widget's designs (bar, slider, blocks, steps, wedge, wave, knob, ring) and

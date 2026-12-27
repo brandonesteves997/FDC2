@@ -1,3 +1,4 @@
+# Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 """
 z4_geom.py - procedural BMW Z4 (FDC2, 2003) roadster wireframe, real dimensions.
 

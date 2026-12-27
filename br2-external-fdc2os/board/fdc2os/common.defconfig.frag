@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 BR2_TARGET_GENERIC_HOSTNAME="fdc2os"
 BR2_TARGET_GENERIC_ISSUE="FDC2 OS"
 # BR2_TARGET_GENERIC_REMOUNT_ROOTFS_RW is not set

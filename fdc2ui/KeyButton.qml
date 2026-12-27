@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
 // A small touch button of a widget: an icon or a word, in three looks. Shared by the Volume widget and the Music player.

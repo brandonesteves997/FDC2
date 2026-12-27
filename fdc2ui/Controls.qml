@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import "Tilt.js" as Tilt
 import QtQuick.Window
@@ -98,10 +99,10 @@ WidgetBase {
         { pkg: "demo.phone", label: "Phone", glyph: "phone" }, { pkg: "demo.messages", label: "Messages", glyph: "msg" },
         { pkg: "demo.camera", label: "Camera", glyph: "camera" }, { pkg: "demo.settings", label: "Settings", glyph: "fan" },
         { pkg: "demo.radio", label: "Radio", glyph: "speaker" }, { pkg: "demo.weather", label: "Weather", glyph: "sun" },
-        { pkg: "demo.waze", label: "Waze", glyph: "nav" }, { pkg: "demo.podcasts", label: "Podcasts", glyph: "music" },
+        { pkg: "demo.waze", label: "Traffic", glyph: "nav" }, { pkg: "demo.podcasts", label: "Podcasts", glyph: "music" },
         { pkg: "demo.files", label: "Files", glyph: "obc" }, { pkg: "demo.browser", label: "Browser", glyph: "widgets" },
-        { pkg: "demo.youtube", label: "YouTube", glyph: "carplay" }, { pkg: "demo.gallery", label: "Gallery", glyph: "camera" },
-        { pkg: "demo.clock", label: "Clock", glyph: "clock" }, { pkg: "demo.store", label: "Play Store", glyph: "plus" } ]
+        { pkg: "demo.youtube", label: "Video", glyph: "carplay" }, { pkg: "demo.gallery", label: "Gallery", glyph: "camera" },
+        { pkg: "demo.clock", label: "Clock", glyph: "clock" }, { pkg: "demo.store", label: "App store", glyph: "plus" } ]
     readonly property bool realApps: typeof Apps !== "undefined" && Apps.available && Apps.apps.length > 0
     readonly property var trayAll: {
         var a = realApps ? Apps.apps.slice() : demoApps.slice()

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
 // Android app: the setup wizard for the app window (apps inside the theme's box, at its exact size). A clear screen

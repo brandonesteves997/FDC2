@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 // Head Unit side of "USB transfer" (spec section "Theme package and USB transfer"):
 // finds <stick>/FDC2/themes/*.fdc2theme, copies each package to <dataDir>/themes/, unpacks it for the

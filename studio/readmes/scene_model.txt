@@ -1,26 +1,12 @@
-FDC2 Studio | MODEL: WHAT DRIVES ALONG | edition 10
+FDC2 Studio | MODEL: WHAT DRIVES ALONG | edition 11
 =======================================================
 
 WHAT THIS FOLDER IS
 Each folder in here is one model: a car, a bike, even a dinosaur. The Model widget shows it driving along the
-road, reacting to the car (steering, brakes, lights, roof). The solid Z4 comes with the Studio (z4_e85_solid).
-
-THE EASY WAY: THE MODEL EDITOR (no Blender, nothing to type)
-In the Studio: File > Model editor.
-1. Press Upload a model and pick the file as you downloaded it: GLB, GLTF, OBJ, STL, or the zip. If the site offers
-   several kinds, take GLB. FBX and .blend work too when Blender is on this computer.
-2. Size and direction: turn it until it faces along the blue arrow, and give it a sensible size.
-3. Click a part. If the model is one lump, press Make a new part and pick its pieces first.
-4. What it does > Ready-made: Arm or leg, Wheel, Door, Flame, Brake light and more. One click.
-5. Where it turns: drag the orange dot onto the joint (the shoulder, the hinge).
-6. Press Drive to see it, then Save.
-It also does poses by speed, colours, textures (with their bumps), and every action listed under TIE A PART. Models
-in here that were made the long way open in it as well. The Help tab has a Model editor group with every tool.
+road, reacting to the car (steering, brakes, lights, roof). One comes with the Studio: the Ronin (ronin), an invented car.
 
 Models you download have a licence. "Royalty free" usually lets you use one in a theme of your own, but not hand the
 model itself to other people, and a theme carries its model. Check before you share or sell a theme.
-
-THE REST OF THIS FILE is for making or tying a model in Blender yourself.
 
 WHAT YOU NEED
 Blender (free, blender.org), and python3 with numpy to upload (sudo apt install python3-numpy).
@@ -35,8 +21,8 @@ HOW TO MAKE ONE, STEP BY STEP (in Blender)
 5. Name the materials, which choose each part's colour:
      MAT_Body (paint), MAT_Roof, MAT_Wheels, MAT_Tyres, MAT_Brakes, MAT_Glass, MAT_Interior, MAT_Seats, MAT_Trim,
      MAT_Chrome, MAT_Exhaust, MAT_Mirror, MAT_Headlights, MAT_Taillights, MAT_Indicators, MAT_ReverseLamps
-   (any other name is coloured like trim; lamps light up with the car). Textures are kept when the file is
-   uploaded in the Model editor, and left out by the Model widget's own Upload from your computer.
+   (any other name is coloured like trim; lamps light up with the car). Textures are left out by the Model
+   widget's own Upload from your computer.
 6. File > Export > glTF 2.0: format glTF Binary (.glb), +Y Up and Normals ticked, compression off.
 
 TIE A PART TO THE CAR (optional)

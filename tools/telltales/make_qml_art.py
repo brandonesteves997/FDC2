@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 """Turns the fdc2-telltales SVG set (assets/telltales) into fdc2ui/TelltaleArt.js, drawing commands that
 the shared library paints with a QML Canvas. This keeps the warning lamps to the fixed set without needing
 Qt's SVG module in the car. Run it again after build.py changes the set:

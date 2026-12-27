@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 // FDC2 head unit: the in-car app. Theme editing is switched off here (EditorEnabled = false);
 // themes are designed in the FDC2 Studio and copied in by USB.
 #include <QGuiApplication>

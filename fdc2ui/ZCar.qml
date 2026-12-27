@@ -1,7 +1,8 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import "ZcSlots.js" as Z
 
-// Model widget: a model (the Z4 as standard) driving along a ground with an edging and props beside it, all from the
+// Model widget: a model (the Ronin as standard) driving along a ground with an edging and props beside it, all from the
 // models folder and drawn by ZScene.qml (Qt Quick 3D). This item works out the motion (chase camera, folding roof,
 // DSC slide, brakes) and draws the effects behind the scene (speed lines, tyre smoke, ground ring). Drag to orbit (the
 // follow camera takes over again after 5 s); press and hold still for 3 s to lock the view where it is; double-tap to
@@ -148,7 +149,9 @@ WidgetBase {
     function zget(k) { return Z.get(zcl, zov, k) }
     function findItem(list, id) { return (list || []).find(m => m.id === id) || null }
     readonly property bool modelOn: zget("model_on") === true            // S3u: Style tab > Model switch
-    readonly property var modelItem: findItem(typeof CarModels !== "undefined" ? CarModels : [], zget("model"))
+    // a car that is not on this device: the one that comes with FDC2 takes its place
+    function carItem(id) { var l = typeof CarModels !== "undefined" ? CarModels : []; return findItem(l, id) || findItem(l, "folder:ronin") }
+    readonly property var modelItem: carItem(zget("model"))
     readonly property int modelLook: Z.lookIndex(zget("model_look"))
     readonly property bool groundOn: zget("ground_on") === true
     readonly property var groundItem: findItem(typeof SceneGrounds !== "undefined" ? SceneGrounds : [], zget("ground"))
@@ -211,7 +214,7 @@ WidgetBase {
     }
     function slotState(key) {
         var base = Z.baseOf(key), s = Z.slot(base)
-        var item = findItem(listOf(s), zget(key))
+        var item = base === "model" ? carItem(zget(key)) : findItem(listOf(s), zget(key))
         var rep = zget(key + "_repeat")
         var sp = zget(key + "_spacing")
         return {

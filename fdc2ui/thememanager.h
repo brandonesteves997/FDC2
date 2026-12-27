@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include <QColor>
 #include <QHash>
@@ -16,7 +17,7 @@ class Config;
 //   - normal driving: config "theme" (the user's choice, changed with the THEME
 //     button in the header; default ember)
 //   - Sport flag from PT-CAN 0x545 (read-only): config "sport_theme"
-//     (default "sport"), reverting automatically when the flag clears
+//     (default "sport_red"), reverting automatically when the flag clears
 //   - night (I-Bus dimmer > 0): a theme may name a "night_theme" (light themes do,
 //     so the screen never glares at night); otherwise backlight = BMW amber #FF6B00
 // A theme is a FOLDER in the themes folder (config "themes_path", default

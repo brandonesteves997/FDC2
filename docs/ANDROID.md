@@ -65,7 +65,7 @@ From Qt 6.12 Android's Back no longer closes the window: it is a key, and FDC2 g
 
 ## Where it keeps things
 The app's own folder (no permissions needed): `Android/data/com.fdc2.cluster/files/` on shared storage for some devices, or
-its private folder on others. The themes that come with the repo are copied into `themes/` the first time it runs.
+its private folder on others. No themes come with it: only a plain layout, so the screen is never blank.
 
 ## Step 2: the app window
 On FDC2 OS the theme's CarPlay widget shows CarPlay. In the Android app the same widget is the **app window**: the place

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // S3v: the music visualiser's settings (cfg.cluster, each key starting vz_) and the standard of each.
 // Some standards depend on the style, so each style looks right as soon as it is picked.

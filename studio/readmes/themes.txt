@@ -1,10 +1,10 @@
-FDC2 Studio | THEMES | edition 2
+FDC2 Studio | THEMES | edition 3
 =====================================
 
 WHAT THIS FOLDER IS
 Your themes. A theme is a whole screen: which gauges and parts, where, their styles and colours, and the car it is
 made for. Each theme is one file ending in .fdc2theme, and every one in here shows in the Studio's Library
-(File > Library). standard.fdc2theme comes with the Studio and is put back whenever it is missing.
+(File > Library). None come with the Studio: every one in here is yours.
 
 WHAT YOU NEED
 Just the FDC2 Studio.
@@ -28,6 +28,5 @@ Open it, then File > Export to USB. In the car: Themes > Import from USB.
 GOOD TO KNOW
 - A theme carries everything it needs inside its one file (layout, colours, car, and every picture you used),
   so the file alone is enough to share.
-- To change the Standard theme, make a copy first (Duplicate in the Library).
 - The name shown is the one inside the theme, not the file name.
 - A theme the Studio cannot read shows in the Library with the reason.

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // S3e: the car pick list in File > Car > Add a car: Brand > Model > Engine.
 // Picking an engine fills the car's name, engine code and redline, and works out its gauge ranges

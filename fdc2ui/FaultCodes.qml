@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
 // S3m: OBD-II fault codes. The engine light's stored codes (Vehicle.dtcs, read by the OBD adapter every minute and

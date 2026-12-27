@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import "ZcSlots.js" as Z
 import "Speeds.js" as Speeds
@@ -43,13 +44,14 @@ Item {
 
     readonly property var titles: ({ root: "Menu", menuopts: "Menu options", themes: "Themes", import: "Import from storage", widgets: "Widgets", apps: "Apps", sound: "Sound",
                                      phone: "Phone", settings: "Settings", data: "Car data", reads: "What it can read", codes: "Fault codes",
-                                     installer: "Screen fitting", find: "Find" })
+                                     installer: "Screen fitting", about: "About and licences", find: "Find" })
     function title() {
         if (page.indexOf("br|") === 0) {
             var sp = Packages.storagePlaces()                          // a whole storage goes by its name ("Internal storage", not "0")
             for (var i = 0; i < sp.length; ++i) if (sp[i].path === page.substring(3)) return sp[i].name
             var p = page.split("/"); return p[p.length - 1] || "Browse"
         }
+        if (page.indexOf("lic|") === 0) return "Licence"
         return titles[page] || ""
     }
     function open() { stack = ["root"]; askId = ""; dragOff = 0; shown = true; enter() }
@@ -186,7 +188,19 @@ Item {
                 r.push(act_("snd", "Android sound settings", "speaker"))
                 r.push(act_("firstrun", "Setup and permissions", "check"))
             }
+            r.push(nav("about", "About and licences", "info"))
             if (typeof Startup !== "undefined" && Startup.text) { r.push(head("Last start")); r.push(note("start")) }
+        } else if (p === "about") {
+            var li = Config.licences()
+            r.push(note("ab0", (li.version ? "FDC2 " + li.version + ". " : "") + "Open source: you may use, share and change it under the GNU GPL 3. It comes with no warranty. FDC2 is not made or approved by any car maker. Below it is the work of others that it is built with:"))
+            for (i = 0; i < li.items.length; ++i) {
+                r.push(nav("lic|" + li.items[i].file + "|" + i, li.items[i].name, "info"))
+            }
+            r.push(note("ab1", "Source code: " + li.source))
+        } else if (p.indexOf("lic|") === 0) {
+            var lw = Config.licences().items[Number(p.split("|")[2])]
+            if (lw && lw.web) r.push(note("licweb", "Where it comes from: " + lw.web))
+            r.push(note("lictext", Config.licenceText(p.split("|")[1])))
         } else if (p === "menuopts") {
             if (onAndroid) r.push(sw("turn", "Menus turn with the phone", "recirc"))
             r.push(sw("mconn", "Show connection type", "obc"), sw("mload", "Show gauge limits", "speed"))
@@ -240,7 +254,9 @@ Item {
             return "Theme file"
         }
         if (id.indexOf("br|") === 0) return page === "import" ? id.substring(3) : ""
+        if (id.indexOf("lic|") === 0) { var lm = Config.licences().items[Number(id.split("|")[2])]; return lm ? lm.licence : "" }
         switch (id) {
+        case "about": return "What FDC2 is built with"
         case "themes": return themeName()
         case "import": return typeof Packages !== "undefined" && Packages.usbCount > 0 ? Packages.usbCount + (Packages.usbCount === 1 ? " theme found" : " themes found") : "From this device or a USB stick"
         case "widgets": return "This theme's moving parts"

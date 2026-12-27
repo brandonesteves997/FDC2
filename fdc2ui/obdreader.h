@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 // OBD-II through an ELM327 adapter (the common cheap Bluetooth / Wi-Fi dongles, and ELM327 clones).
 // Standard readings only (mode 01), so it works in any car built since about 2001 (2004 for diesels in Europe).

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // The warning lamps' grid (TellTales.qml): the rows and columns that give n lamps the biggest size in a w x h box.
 // fw, fh: each look's room round a lamp (a tile, a halo, a bar underneath) as a share of the lamp; gap between lamps.

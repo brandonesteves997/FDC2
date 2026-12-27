@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 """Lists every setting of the Studio under the Help entry it belongs to -> studio/HelpSettings.js
 
 Reads the Studio's own pages: each control has a label and a tip (H.tip("id")); one without a tip belongs to the entry of the
@@ -81,7 +82,7 @@ def collect():
 
 def main():
     found, noentry = collect()
-    text = (".pragma library\n// Made by tools/help/list_settings.py from the Studio's own pages: the settings each Help entry covers. Don't edit by hand.\n"
+    text = ("// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only\n.pragma library\n// Made by tools/help/list_settings.py from the Studio's own pages: the settings each Help entry covers. Don't edit by hand.\n"
             "var settings = {\n" + ",\n".join(f"    {json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}" for k, v in sorted(found.items())) + "\n}\n"
             "function of(id) { return settings[id] || [] }\n")
     out = ROOT / "HelpSettings.js"

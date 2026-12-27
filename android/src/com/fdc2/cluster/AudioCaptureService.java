@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 package com.fdc2.cluster;
 
 // S3v: captures what the head unit is playing for the music visualiser (Android 10+), when Android's Visualizer

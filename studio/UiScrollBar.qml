@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import "UiStyle.js" as S
 
@@ -10,6 +11,16 @@ Item {
     id: sb
     property Flickable target: null
     property bool horizontal: false
+    // the height of what is on the page. Given this, the page does not jump when something near its end is folded away or taken
+    // out: the room it left stays until the page is scrolled up
+    property real natural: -1
+    function fit() { if (natural < 0 || !target) return
+                     var end = target.contentY + target.height
+                     target.contentHeight = natural < end && natural > target.contentY + 40 ? end : natural }
+    function settle() { if (natural >= 0 && target) target.contentHeight = natural }      // something else is shown: no room kept
+    onNaturalChanged: fit()
+    Component.onCompleted: fit()
+    Connections { target: sb.natural >= 0 ? sb.target : null; function onContentYChanged() { sb.fit() } function onHeightChanged() { sb.fit() } }
     parent: target
     anchors.fill: parent
     z: 1000
@@ -34,9 +45,9 @@ Item {
         z: -1
         WheelHandler {
         target: null
+        enabled: sb.needed                  // a list that fits leaves the wheel to the page it is in
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: (ev) => {
-            if (!sb.needed) return
             var d = ev.pixelDelta.y !== 0 ? ev.pixelDelta.y : ev.angleDelta.y / 2
             if (sb.horizontal) {
                 var dx = ev.pixelDelta.x !== 0 ? ev.pixelDelta.x : ev.angleDelta.x / 2

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 .pragma library
 // What the pieces inside an item can be made of: the same materials, rims and screws as a card (Materials.js), one piece at a
 // time. An item's choices are in cfg.cluster.mo = { piece: { mat, mat_g, mat_b, mat_s, mat_edge, mat_sunk, mat_pic, rim, rim_w,
