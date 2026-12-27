@@ -205,6 +205,8 @@ public:
     Q_INVOKABLE void attachBox(bool on);
     // the FDC2 menu button (HeadUnitScreen.qml): the app's picture leaves its place free, as Android draws the picture on top.
     // x, y, w, h in screen pixels (w 0 = nothing to leave free), k: how much of its corners is cut off, in pixels
+    // a button of any shape: a picture of it ("" = a corner tab, cut by its outline)
+    Q_INVOKABLE void setCutPicture(const QString &path);
     Q_INVOKABLE void setCut(int x, int y, int w, int h, int k);
     // an app's screen is running in the window
     // the app's picture is on the screen now (running, and no menu in front of it)

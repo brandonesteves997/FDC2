@@ -550,6 +550,8 @@ demos["ownparts"] = { where: "right" }
 demos["scene"] = { where: "right" }
 demos["cog"] = { where: "right" }
 demos["words"] = { where: "right" }
+demos["menubutton"] = { where: "right" }
+demos["menulook"] = { where: "right" }
 demos["lettering"] = { where: "right" }
 
 // the Model editor: opened from the File tab

@@ -296,6 +296,13 @@ void Config::setZcarFx(const QString &key, bool on)
     emit settingsChanged();
 }
 
+void Config::setMenuFrom(const QString &v)
+{
+    m_json.insert(QStringLiteral("menu_from"), v);
+    save();
+    emit settingsChanged();
+}
+
 void Config::setMenuSide(const QString &v)
 {
     m_json.insert(QStringLiteral("menu_side"), v);

@@ -17,7 +17,7 @@ qt_add_qml_module(fdc2-studio
               UiSection.qml UiHead.qml UiKey.qml UiSwitch.qml UiSlider.qml UiButton.qml UiChoice.qml UiField.qml UiDropdown.qml MadeFor.qml SpeedTag.qml LimitBar.qml
               UiTip.qml TipBubble.qml UiInfo.qml UiTabs.qml ${STUDIO_3D} ModelActions.js HelpSettings.js HelpPanel.qml ZonePicker.qml DemoPlayer.qml StudioMap.qml TestDrive.qml UiTiles.qml UiTick.qml FullPreview.qml FadeTone.qml UiFold.qml UiFoldRow.qml UiSegment.qml UiScrollBar.qml PlaceSliders.qml SlotControls.qml ModelColours.qml GradientEditor.qml PicturePicker.qml LayerSteps.qml VisSlider.qml
               PathLayer.qml ShapePanel.qml LinePanel.qml LayersPanel.qml MadePanel.qml MatFold.qml OwnParts.qml TileHost.qml SweepPanel.qml LimitPanel.qml
-              ItemModel.js TiltFit.js UiStyle.js HelpText.js HelpDemos.js CarList.js
+              ItemModel.js TiltFit.js UiStyle.js HelpText.js HelpDemos.js CarList.js StudioFonts.js
 )
 if(FDC2_VERSION)
     target_compile_definitions(fdc2-studio PRIVATE FDC2_VERSION_TEXT="${FDC2_VERSION}")
@@ -36,6 +36,9 @@ if(TARGET Qt6::Widgets)
 endif()
 
 # S3g: the README written into each themes and parts folder (how to make your own)
+# the Studio's selection of fonts (StudioFonts.js): never in the app, a theme carries the ones it uses
+file(GLOB STUDIO_FONTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/fonts/*.ttf")
+qt_add_resources(fdc2-studio "studio-fonts" PREFIX "/studiofonts" BASE fonts FILES ${STUDIO_FONTS})
 qt_add_resources(fdc2-studio "studio-tools" PREFIX "/tools" BASE ../tools/blender FILES ../tools/blender/glb_to_car_mesh.py)
 qt_add_resources(fdc2-studio "studio-textures" PREFIX "/tools" BASE ../tools/textures FILES ../tools/textures/texture_set.py)
 qt_add_resources(fdc2-studio "studio-readmes" PREFIX "/readmes" BASE readmes

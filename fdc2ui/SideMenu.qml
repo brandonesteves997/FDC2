@@ -2,6 +2,8 @@
 import QtQuick
 import "ZcSlots.js" as Z
 import "Speeds.js" as Speeds
+import "MenuLook.js" as ML
+import "Fonts.js" as Fonts
 
 // The head unit's side menu (FDC2 OS and the Android app), in the OEM iDrive look. Themes are designed in the FDC2
 // Studio: nothing here edits one.
@@ -26,10 +28,28 @@ Item {
     property int sceneTurn: 0                    // how far the menu is turned on the glass (a finger's movement is measured there)
     property real cutOut: 0                      // the camera cut-out over the top of an upright phone
     function mine(v) { return sceneTurn === 90 ? Qt.point(v.y, -v.x) : sceneTurn === 270 ? Qt.point(-v.y, v.x) : v }
-    readonly property bool onRight: Config.menuSide === "right"
-    readonly property bool sheet: Config.menuLayout === "sheet"          // bottom sheet instead of the side panel
+    // ---- its look: the theme's (its Menu button item, MenuLook.js), else the standard one in the theme's colours
+    property var cfg: ({})
+    readonly property var cl: cfg.cluster || ({})
+    function mc(k, d) { return (cfg.palette || "") !== "" && cfg.cols && cfg.cols[k] !== undefined ? cfg.cols[k] : d }
+    readonly property color cBg: mc("mnBg", Theme.panel)
+    readonly property color cBtn: mc("mnBtn", Theme.button)
+    readonly property color cText: mc("mnText", Theme.text)
+    readonly property color cDim: mc("mnDim", Theme.dimText)
+    readonly property color cAccent: mc("mnAccent", Theme.accent)
+    readonly property color cLine: mc("mnLine", Theme.outline)
+    readonly property color cOn: Qt.colorEqual(cAccent, Theme.accent) ? Theme.onAccent : cAccent.r * 0.3 + cAccent.g * 0.59 + cAccent.b * 0.11 > 0.55 ? "#101216" : "#FFFFFF"
+    readonly property string rowLook: cl.mn_rows || ""
+    readonly property string boxShape: ML.boxShape(cl)
+    readonly property string barShape: ML.barShape(cl)
+    readonly property string pack: cl.mn_pack || "line"
+    readonly property string fam: Theme.fonts[cl.font || ""] || Fonts.family(cl.font || "") || Qt.application.font.family
+    readonly property real ru: u * ML.num(cl, "mn_text", 1, 0.8, 1.3)                // rows and their words
+    readonly property string from: Config.menuFrom !== "theme" && !preview ? Config.menuFrom : cl.mn_from || "left"
+    readonly property bool onRight: from === "right"
+    readonly property bool sheet: from === "bottom"                       // along the bottom instead of the side panel
     readonly property real u: Math.max(1, Math.min(width, height))
-    readonly property real pw: sheet ? width : (width < height * 1.3 ? width * 0.94 : Math.min(width * 0.46, height * 0.95))
+    readonly property real pw: sheet ? width : width < height * 1.3 ? width * 0.94 : cl.mn_w ? Math.max(u * 0.6, width * ML.num(cl, "mn_w", 0.46, 0.3, 0.9)) : Math.min(width * 0.46, height * 0.95)
     readonly property real ph: sheet ? height * 0.68 : height
     readonly property bool onAndroid: typeof Apps !== "undefined" && Apps.available
     readonly property bool hasDemo: typeof Demo !== "undefined" && Demo !== null
@@ -55,7 +75,16 @@ Item {
         return titles[page] || ""
     }
     function pressed(what) { if (typeof Pauses !== "undefined" && !preview) Pauses.at(what) }
-    function open() { pressed("opening the menu"); stack = ["root"]; askId = ""; dragOff = 0; shown = true; enter() }
+    // Android draws the app window's app over FDC2: it is taken away first, and the menu slides in when it has gone
+    property bool waiting: false
+    function open() {
+        if (onAndroid && !preview && Apps.boxShown) { waiting = true; Apps.menuOpen = true; late.restart(); return }
+        show()
+    }
+    Timer { id: late; interval: 300; onTriggered: sm.gone() }
+    Connections { target: sm.onAndroid && sm.waiting ? Apps : null; function onDevicePressed(what) { if (what === "hidden") sm.gone() } }
+    function gone() { if (!waiting) return; waiting = false; late.stop(); show() }
+    function show() { pressed("opening the menu"); stack = ["root"]; askId = ""; dragOff = 0; shown = true; enter() }
     function close() { if (shown) pressed("closing the menu"); shown = false; askId = "" }
     function go(p) { pressed("menu page " + (titles[p] || "")); stack = stack.concat([p]); askId = ""; enter(); slide(1) }
     function push(p) { go(p) }
@@ -200,6 +229,8 @@ Item {
             if (lw && lw.web) r.push(note("licweb", "Where it comes from: " + lw.web))
             r.push(note("lictext", Config.licenceText(p.split("|")[1])))
         } else if (p === "menuopts") {
+            r.push(seg("mplace", "Menu button", [["theme", "Theme's"], ["tl", "Top left"], ["tr", "Top right"], ["bl", "Low left"], ["br", "Low right"]]))
+            r.push(seg("mfrom", "Menu opens from", [["theme", "Theme's"], ["left", "Left"], ["right", "Right"], ["bottom", "Bottom"]]))
             if (onAndroid) r.push(sw("turn", "Menus turn with the phone", "recirc"))
             r.push(sw("mconn", "Show connection type", "obc"), sw("mload", "Show gauge limits", "speed"))
         } else if (p === "data") {
@@ -265,7 +296,7 @@ Item {
         case "demo": return Demo.demo ? "Back to the car's own data" : "3 minutes on this theme"
         case "exithu": return "Home brings FDC2 back"
         case "data": return Apps.carData === "obd" ? "OBD-II: " + (Obd.status || "off") : "CAN bus"
-        case "menuopts": return onAndroid ? "Turning, connection and gauge limits" : "Connection and gauge limits"
+        case "menuopts": return onAndroid ? "Where it is, turning, connection and limits" : "Where it is, connection and gauge limits"
         case "bt": return "Pair a phone or an adapter"
         case "turn": return "Hold it upright: the theme stays put"
         case "firstrun": return "Goes through the setup again"
@@ -319,6 +350,8 @@ Item {
         case "calm": return Config.reduceMotion
         case "code": return CodeWidgets.all
         case "mconn": return Config.menuConnection
+        case "mplace": return Config.menuCorner
+        case "mfrom": return Config.menuFrom
         case "mload": return Config.menuLoad
         case "turn": return Apps.menusTurn
         case "shape": return Apps.boxShape
@@ -331,6 +364,7 @@ Item {
         }
         return undefined
     }
+    Timer { id: fromLater; property string to: "theme"; interval: Config.reduceMotion ? 30 : 320; onTriggered: { Config.setMenuFrom(to); sm.show(); sm.go("settings"); sm.go("menuopts") } }
     function sldText(id, v) {
         if (id === "vol") return v === 0 ? "Off" : v + "%"
         if (id === "scale") return v + "%"
@@ -360,6 +394,8 @@ Item {
         case "guides": Config.setCameraGuides(v); break
         case "calm": Config.setReduceMotion(v); break
         case "code": CodeWidgets.all = v; break
+        case "mplace": Config.setMenuCorner(v); return
+        case "mfrom": close(); fromLater.to = v; fromLater.restart(); return          // it goes, and is there the next time
         case "mconn": Config.setMenuConnection(v); break
         case "mload": Config.setMenuLoad(v); break
         case "turn": Apps.menusTurn = v; break
@@ -469,7 +505,7 @@ Item {
     }
 
     // ---------------------------------------------------------------- find: every setting, theme and app
-    readonly property var alsoKnownAs: ({ unit: "mph kmh speed unit", calm: "animation effects", mconn: "obd can bus menu", mload: "limit lag slow", source: "can obd", link: "obd adapter", data: "obd can elm327 carista", vol: "mute loud quiet",
+    readonly property var alsoKnownAs: ({ unit: "mph kmh speed unit", mplace: "move menu button corner position", mfrom: "menu side panel sheet horizontal vertical left right bottom", calm: "animation effects", mconn: "obd can bus menu", mload: "limit lag slow", source: "can obd", link: "obd adapter", data: "obd can elm327 carista", vol: "mute loud quiet",
                                           bt: "pair phone", turn: "rotate rotation portrait upright landscape", firstrun: "wizard allow microphone notifications", exithu: "launcher home", import: "usb storage", pick: "usb storage file add", scale: "zoom app size", place: "move", apps: "maps waze spotify", demo: "test" })
     function findRows(q) {
         q = q.toLowerCase()
@@ -520,7 +556,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: "#000000"
-        opacity: sm.shown ? 0.35 * (1 - sm.away) : 0
+        opacity: sm.shown ? ML.num(sm.cl, "mn_dim", 0.35, 0, 0.8) * (1 - sm.away) : 0
         visible: opacity > 0.01
         Behavior on opacity { enabled: !drawer.active && !Config.reduceMotion; NumberAnimation { duration: 220 } }
         MouseArea { anchors.fill: parent; enabled: sm.shown; onClicked: sm.close() }
@@ -537,7 +573,7 @@ Item {
         x: sm.sheet ? 0 : sm.onRight ? sm.width - width + off : -off
         y: sm.sheet ? sm.height - height + off : 0
         visible: sm.sheet ? y < sm.height : (x < sm.width && x > -width)
-        color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 1)       // solid: gauges and app names showed through the words
+        color: Qt.rgba(sm.cBg.r, sm.cBg.g, sm.cBg.b, ML.num(sm.cl, "mn_op", 1, 0.4, 1))       // solid: gauges and app names showed through the words
         Behavior on shut { NumberAnimation { duration: panel.ms; easing.type: Easing.OutCubic } }
         MouseArea { anchors.fill: parent }       // taps on the menu stay in it
 
@@ -560,10 +596,10 @@ Item {
             }
         }
 
-        Rectangle { visible: !sm.sheet; x: sm.onRight ? 0 : parent.width - width; width: 2; height: parent.height; color: Theme.accent }
-        Rectangle { visible: sm.sheet; width: parent.width; height: 2; color: Theme.accent }
+        Rectangle { visible: !sm.sheet; x: sm.onRight ? 0 : parent.width - width; width: 2; height: parent.height; color: sm.cAccent }
+        Rectangle { visible: sm.sheet; width: parent.width; height: 2; color: sm.cAccent }
         Rectangle {                              // the handle
-            color: Theme.dimText; opacity: 0.6; radius: 3; z: 2
+            color: sm.cDim; opacity: 0.6; radius: 3; z: 2
             width: sm.sheet ? sm.u * 0.1 : 4; height: sm.sheet ? 4 : sm.u * 0.1
             x: sm.sheet ? (parent.width - width) / 2 : (sm.onRight ? 7 : parent.width - width - 7)
             y: sm.sheet ? 7 : (parent.height - height) / 2
@@ -573,18 +609,19 @@ Item {
             id: head_
             y: sm.sheet ? 0 : sm.cutOut
             width: parent.width; height: Math.max(48, sm.u * 0.11)
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.accent; opacity: 0.7 }
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: sm.cAccent; opacity: 0.7 }
             Item {
                 id: backBtn
                 width: sm.stack.length > 1 ? Math.max(48, sm.u * 0.1) : sm.u * 0.028; height: parent.height
                 Accessible.ignored: sm.stack.length < 2; Accessible.role: Accessible.Button; Accessible.name: "Back"; Accessible.onPressAction: sm.back()
-                MenuIcon { visible: sm.stack.length > 1; anchors.centerIn: parent; width: sm.u * 0.044; height: width; name: "back"; color: Theme.accent; lineW: 2.4 }
+                MenuIcon { pack: sm.pack; visible: sm.stack.length > 1; anchors.centerIn: parent; width: sm.u * 0.044; height: width; name: "back"; color: sm.cAccent; lineW: 2.4 }
                 MouseArea { anchors.fill: parent; enabled: sm.stack.length > 1; onClicked: sm.back() }
             }
             Text {
+                font.family: sm.fam
                 x: backBtn.width; anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - x - tools.width - sm.u * 0.02; elide: Text.ElideRight
-                font.pixelSize: Math.max(15, sm.u * 0.044); font.bold: true; color: Theme.accent
+                font.pixelSize: Math.max(15, sm.u * 0.044); font.bold: true; color: sm.cAccent
                 text: sm.page === "find" && sm.query !== "" ? sm.query : sm.title()
             }
             Row {
@@ -597,7 +634,7 @@ Item {
                         width: Math.max(48, sm.u * 0.1); height: tools.height
                         Accessible.role: Accessible.Button; Accessible.name: modelData === "search" ? "Find a setting" : "Close the menu"
                         Accessible.onPressAction: modelData === "search" ? sm.go("find") : sm.close()
-                        MenuIcon { anchors.centerIn: parent; width: sm.u * 0.042; height: width; name: modelData; color: Theme.text; lineW: 2.2 }
+                        MenuIcon { pack: sm.pack; anchors.centerIn: parent; width: sm.u * 0.042; height: width; name: modelData; color: sm.cText; lineW: 2.2 }
                         MouseArea { anchors.fill: parent; onClicked: modelData === "search" ? sm.go("find") : sm.close() }
                     }
                 }
@@ -615,7 +652,7 @@ Item {
             Rectangle {                          // where you are in a long list
                 visible: lv.contentHeight > lv.height + 1
                 anchors.right: parent.right; anchors.rightMargin: 3
-                width: 3; radius: 2; color: Theme.accent; opacity: 0.7
+                width: 3; radius: 2; color: sm.cAccent; opacity: 0.7
                 height: Math.max(sm.u * 0.05, lv.height * lv.height / Math.max(1, lv.contentHeight))
                 y: (lv.height - height) * Math.max(0, Math.min(1, lv.contentY / Math.max(1, lv.contentHeight - lv.height)))
             }
@@ -631,22 +668,23 @@ Item {
             visible: !sm.preview && sm.page !== "find" && (Config.menuConnection || Config.menuLoad && live)
             anchors.bottom: parent.bottom; width: parent.width
             height: footCol.height + sm.u * 0.036
-            color: Qt.darker(Theme.panel, 1.15)
+            color: Qt.darker(sm.cBg, 1.15)
             Accessible.role: Accessible.StaticText
             Accessible.name: (footType.visible ? footType.text + ". " : "") + (footInfo.visible ? footInfo.text : "")
-            Rectangle { width: parent.width; height: 1; color: Theme.outline }
+            Rectangle { width: parent.width; height: 1; color: sm.cLine }
             Column {
                 id: footCol
                 x: sm.u * 0.028; y: sm.u * 0.018; width: parent.width - 2 * x; spacing: sm.u * 0.006
-                Text { id: footType; visible: Config.menuConnection; width: parent.width; elide: Text.ElideRight; color: Theme.text
+                Text { font.family: sm.fam; id: footType; visible: Config.menuConnection; width: parent.width; elide: Text.ElideRight; color: sm.cText
                        font.pixelSize: Math.max(13, sm.u * 0.03); text: !foot.live ? (foot.obd ? "OBD, not connected" : "CAN bus, not connected") : !foot.obd ? "CAN bus connected" : Obd.kind === "" ? "OBD connected. Timing your car…" : "OBD connected. Your car: " + Speeds.NAMES[Obd.kind] }
                 Text {
+                    font.family: sm.fam
                     id: footInfo
                     readonly property string best: Speeds.limitText(foot.obd ? Obd.kind : "can")
                     readonly property bool known: !foot.obd || Obd.kind !== ""
                     visible: Config.menuLoad && known && foot.live
                     width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: Math.max(12, sm.u * 0.026)
-                    color: foot.over ? Theme.warning : Theme.dimText
+                    color: foot.over ? Theme.warning : sm.cDim
                     text: !foot.over ? "Best with up to " + best + "."
                           : foot.overCar ? "This theme is over the limit: gauges may respond slower. This car is best with up to " + best + "."
                           : "This theme is a lot for this device to draw. It is best with up to " + Speeds.limitText("can") + ", and fewer moving effects."
@@ -674,7 +712,7 @@ Item {
         y: sm.height - height + (sm.sheet ? sm.dragOff : 0)
         width: wide ? sm.width : panel.width
         height: lines.length * (kh + g) + g
-        color: Qt.darker(Theme.panel, 1.15)
+        color: Qt.darker(sm.cBg, 1.15)
         MouseArea { anchors.fill: parent }       // a tap between two keys does nothing
         Column {
             y: keys.g; spacing: keys.g
@@ -692,15 +730,15 @@ Item {
                             readonly property string word: modelData === " " ? "Space" : modelData === "<" ? "Delete" : modelData === "#" ? (keys.nums ? "abc" : "123") : ""
                             width: modelData === " " ? keys.kw * 6 + keys.g * 5 : word !== "" ? keys.kw * 1.5 + keys.g * 0.5 : keys.kw
                             height: keys.kh; radius: 6
-                            color: keyTap.pressed ? Theme.accent : Theme.button
+                            color: keyTap.pressed ? sm.cAccent : sm.cBtn
                             Accessible.role: Accessible.Button; Accessible.name: word !== "" ? word : modelData; Accessible.onPressAction: press()
                             function press() {
                                 if (modelData === "#") keys.nums = !keys.nums
                                 else if (modelData === "<") sm.query = sm.query.slice(0, -1)
                                 else if (sm.query.length < 24) sm.query += modelData
                             }
-                            Text { anchors.centerIn: parent; width: parent.width - 4; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 9
-                                   font.pixelSize: key.word !== "" ? Math.min(18, keys.kh * 0.32) : keys.kh * 0.42; color: keyTap.pressed ? Theme.onAccent : Theme.text
+                            Text { font.family: sm.fam; anchors.centerIn: parent; width: parent.width - 4; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 9
+                                   font.pixelSize: key.word !== "" ? Math.min(18, keys.kh * 0.32) : keys.kh * 0.42; color: keyTap.pressed ? sm.cOn : sm.cText
                                    text: key.word !== "" ? key.word : key.modelData.toUpperCase() }
                             MouseArea { id: keyTap; anchors.fill: parent; anchors.margins: -keys.g / 2; onClicked: key.press() }
                         }

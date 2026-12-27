@@ -198,7 +198,6 @@ Item {
         id: appSide
         anchors.fill: parent
         visible: !ab.picking
-        clip: true; containmentMask: QtObject { function contains(point: point): bool { return ab.inside_(appSide, point) } }
         Image {
             id: bigIcon
             visible: !ab.covered
@@ -239,7 +238,9 @@ Item {
                   : "Tap to set up the app window"
         }
         MouseArea {
+            id: appTap
             anchors.fill: parent
+            onPressed: (m) => { if (!ab.inside_(appTap, m)) m.accepted = false }          // (containmentMask is not asked for children from Qt 6.12)
             onClicked: ab.inside ? ab.openApp(Apps.boxApp) : Apps.requestSetup()
             onPressAndHold: ab.startPicking()
         }
@@ -334,14 +335,14 @@ Item {
         id: emptySide
         anchors.fill: parent
         visible: ab.picking && ab.show !== "apps" && !ab.asked
-        clip: true; containmentMask: QtObject { function contains(point: point): bool { return ab.inside_(emptySide, point) } }
         Column {
             visible: ab.show === "icon"
             anchors.centerIn: parent; spacing: ab.u * 0.03
             MenuIcon { anchors.horizontalCenter: parent.horizontalCenter; width: ab.u * 0.26 * ab.iconK; height: width; name: "apps"; color: ab.accent; lineW: 2 }
             Text { visible: ab.wantNames; anchors.horizontalCenter: parent.horizontalCenter; font.pixelSize: ab.u * 0.06; color: ab.dim; text: "Tap to open an app" }
         }
-        MouseArea { anchors.fill: parent; enabled: ab.live; onClicked: if (!ab.tray) ab.startPicking()       // with a tray the list is a long press away
+        MouseArea { id: emptyTap; anchors.fill: parent; enabled: ab.live; onPressed: (m) => { if (!ab.inside_(emptyTap, m)) m.accepted = false }
+                    onClicked: if (!ab.tray) ab.startPicking()       // with a tray the list is a long press away
                     onPressAndHold: ab.startPicking() }
     }
 
@@ -351,7 +352,6 @@ Item {
         anchors.fill: parent
         anchors.margins: ab.pad
         visible: ab.picking && (ab.show === "apps" || ab.asked)
-        clip: true; containmentMask: QtObject { function contains(point: point): bool { return ab.inside_(listSide, point) } }
         Text {
             id: head
             width: parent.width
@@ -369,6 +369,8 @@ Item {
             anchors.bottom: foot.top; anchors.bottomMargin: ab.u * 0.02
             width: parent.width
             clip: true
+            // a list takes every press on it: not those where the window is cut away
+            containmentMask: QtObject { function contains(point: point): bool { return point.x >= 0 && point.y >= 0 && point.x <= grid.width && point.y <= grid.height && ab.inside_(grid, point) } }
             readonly property int cols: Math.max(2, Math.floor(width / (ab.u * 0.26 * ab.iconK)))
             cellWidth: width / cols
             cellHeight: cellWidth * 1.15

@@ -19,6 +19,7 @@
 //   --drive-test                 S3: play the Redline sweep through the car-data decoder; exit code 1 if it does not arrive
 //   --graphics=NAME              how the window is drawn: opengl, d3d11, d3d12, vulkan, or software (no 3D). For a PC where the
 //                                window comes up blank; the Windows Start menu has "FDC2 Studio (safe graphics)" for it.
+#include <QFontDatabase>
 #include <QCommandLineParser>
 #include <QDir>
 #include <QFile>
@@ -183,6 +184,8 @@ int main(int argc, char *argv[])
     app.setApplicationVersion(FDC2_VERSION_TEXT);
 #endif
     fdc2InstallAppFont(app);                       // plugin trial: same typeface as the car
+    for (const QFileInfo &f : QDir(QStringLiteral(":/studiofonts")).entryInfoList(QDir::Files))          // the selection to pick from (StudioFonts.js)
+        QFontDatabase::addApplicationFont(f.absoluteFilePath());
 
     QCommandLineParser parser;
     QCommandLineOption huOpt("hu-data", "Head Unit data folder to read old themes from (default /data or ~/FDC2-data/dev-data).", "dir");

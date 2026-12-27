@@ -8,6 +8,50 @@ Copyright 2011 The Michroma Project Authors (https://github.com/googlefonts/Mich
 
 Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira".
 
+Copyright (c) 2011, Matthew Desmond (http://www.madtype.com | mattdesmond@gmail.com),with Reserved Font Name Aldrich.
+
+Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont.git)
+
+Copyright (c) 2012, Brian J. Bonislawsky DBA Astigmatic (AOETI) (astigma@astigmatic.com), with Reserved Font Names "Audiowide"
+
+Copyright 2010 The Bangers Project Authors (https://github.com/googlefonts/bangers)
+
+Copyright © 2010 by Dharma Type.
+
+Copyright 2022 The Black-Ops Project Authors (https://github.com/googlefonts/googlefonts-project-template)
+
+Copyright 2023 The Bungee Project Authors (https://github.com/djrrb/Bungee)
+
+Copyright (c) 2011, Cyreal (www.cyreal.org), with Reserved Font Name "Electrolize".
+
+Copyright 2012 The Faster Project Authors (https://github.com/etunni/faster), with Reserved Font Name 'Faster'
+
+Copyright 2010 The Lobster Project Authors (https://github.com/impallari/The-Lobster-Font), with Reserved Font Name "Lobster".
+
+Copyright (c) 2011 by vernon adams (vern@newtypography.co.uk), with Reserved Font Names "Monoton"
+
+Copyright 2011 The Playball Project Authors (https://github.com/googlefonts/play-ball)
+
+Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net), with Reserved Font Name "Press Start 2P".
+
+Copyright (c) 2011, Matthew Desmond (http://www.madtype.com | mattdesmond@gmail.com),with Reserved Font Name Quantico.
+
+Copyright (c) 2012, Pablo Impallari (www.impallari.com|impallari@gmail.com),Rodrigo Fuenzalida (www.rfuenzalida.com|hello@rfuenzalida.com), with Reserved Font Name Racing Sans.
+
+Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com).
+
+Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI) (astigma@astigmatic.com), with Reserved Font Names "Righteous"
+
+Copyright (c) 2011-2012, Jovanny Lemonad (jovanny.ru), with Reserved Font Name "Russo"
+
+Copyright (c) 2012, Carrois Type Design, Ralph du Carrois (post@carrois.com www.carrois.com), with Reserved Font Name 'Share'
+
+Copyright (c) 2010, j. 'mach' wust, with Reserved Font Name UnifrakturCook. Copyright (c) 2009, Peter Wiegel.
+
+Copyright 2011, The VT323 Project Authors (peter.hull@oikoi.com)
+
+Copyright 2021 The Dots Project Authors (https://github.com/googlefonts/zen-dots)
+
 
 SIL OPEN FONT LICENSE
 

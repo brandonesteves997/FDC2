@@ -11,14 +11,14 @@ Item {
     id: row
     property var menu
     property var d: ({})                        // { k, id, label, icon, opts, lo, hi, step, sure }
-    readonly property real u: menu.u
+    readonly property real u: menu.ru
     readonly property string k: d.k || ""
     readonly property var val: menu.val(d.id || "")
     readonly property string sub: menu.sub(d.id || "")
     readonly property bool tappable: k === "nav" || k === "act" || k === "sw" || k === "rad" || k === "theme" || k === "app"
     readonly property bool asking: (k === "theme" || d.sure !== undefined) && menu.askId === d.id
     readonly property bool on: k === "rad" ? val === true : (k === "theme" && val === true)
-    readonly property real pad: u * 0.028
+    readonly property real pad: u * (menu.rowLook === "cards" ? 0.042 : 0.028)
     readonly property real lineH: Math.max(42, u * 0.092)
     readonly property real stripH: Math.max(48, u * 0.07)
 
@@ -37,30 +37,38 @@ Item {
           : k === "seg" || k === "sld" ? lineH + stripH + u * 0.016
           : Math.max(54, u * 0.115)          // never under 48, the smallest a finger hits reliably (Android's own minimum, dp)
 
+    Loader {                                    // each row on a card of its own
+        anchors.fill: parent; anchors.leftMargin: row.u * 0.012; anchors.rightMargin: row.u * 0.02; anchors.topMargin: row.u * 0.006; anchors.bottomMargin: row.u * 0.006
+        active: row.menu.rowLook === "cards" && row.k !== "head" && row.k !== "note"
+        sourceComponent: Component { ShapeCard { shape: row.menu.barShape === "pill" ? "soft" : row.menu.barShape; adjSize: 0.5; strokeW: 1; stroke: row.menu.cLine
+                                                 fill: Qt.rgba(row.menu.cBtn.r, row.menu.cBtn.g, row.menu.cBtn.b, row.menu.cBtn.a * 0.6) } }
+    }
     Rectangle {                                 // pressed / chosen
         anchors.fill: parent
         visible: row.tappable
-        color: Theme.accent
+        color: row.menu.cAccent
         opacity: tap.pressed && !row.asking ? 0.3 : (row.on ? 0.16 : 0)
     }
-    Rectangle { visible: row.on; width: 4; height: parent.height; color: Theme.accent }
-    Rectangle { visible: row.k !== "head" && row.k !== "note"; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.outline; opacity: 0.5 }
+    Rectangle { visible: row.on; width: 4; height: parent.height; color: row.menu.cAccent }
+    Rectangle { visible: row.menu.rowLook === "" && row.k !== "head" && row.k !== "note"; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: row.menu.cLine; opacity: 0.5 }
 
     Text {
+        font.family: row.menu.fam
         visible: row.k === "head"
         x: row.pad; anchors.bottom: parent.bottom; anchors.bottomMargin: row.u * 0.012
         width: parent.width - 2 * x; elide: Text.ElideRight
         font.pixelSize: Math.max(13, row.u * 0.03); font.bold: true
-        color: Theme.accent
+        color: row.menu.cAccent
         text: row.d.label || ""
     }
     Text {
+        font.family: row.menu.fam
         id: note
         visible: row.k === "note"
         x: row.pad; y: row.pad * 0.65
         width: parent.width - 2 * x; wrapMode: Text.WordWrap
         font.pixelSize: Math.max(13, row.u * 0.03); lineHeight: 1.15
-        color: Theme.dimText
+        color: row.menu.cDim
         text: row.k === "note" ? (row.sub !== "" ? row.sub : (row.d.label || "")) : ""
     }
 
@@ -78,9 +86,9 @@ Item {
             width: row.u * 0.068; height: width
             // (each part is only made for the kinds of row that show it: a page of rows opens several times quicker)
             Loader { anchors.fill: parent; active: icon.visible && row.k !== "app"; sourceComponent: Component { Item {
-                ShapeCard { anchors.fill: parent; shape: "notch"; strokeW: 1; fill: row.on ? Theme.accent : Theme.button; stroke: Theme.outline }
-                MenuIcon { anchors.centerIn: parent; width: parent.width * 0.56; height: width; lineW: 2
-                           name: row.d.icon || "layout"; color: row.on ? Theme.onAccent : Theme.text } } } }
+                ShapeCard { visible: row.menu.rowLook !== "plain"; anchors.fill: parent; shape: row.menu.boxShape; strokeW: 1; fill: row.on ? row.menu.cAccent : row.menu.cBtn; stroke: row.menu.cLine }
+                MenuIcon { pack: row.menu.pack; anchors.centerIn: parent; width: parent.width * 0.56; height: width; lineW: 2
+                           name: row.d.icon || "layout"; color: row.menu.rowLook === "plain" ? (row.on ? row.menu.cAccent : row.menu.cText) : row.on ? row.menu.cOn : row.menu.cText } } } }
             Image { anchors.fill: parent; visible: row.k === "app"; fillMode: Image.PreserveAspectFit; asynchronous: true
                     sourceSize.width: 96; sourceSize.height: 96
                     source: row.k === "app" && row.d.pic ? "file://" + row.d.pic : "" }
@@ -90,9 +98,9 @@ Item {
             x: row.textX; anchors.verticalCenter: parent.verticalCenter
             width: parent.width - x - right.width - row.pad * 1.5
             spacing: row.u * 0.004
-            Text { width: parent.width; elide: Text.ElideRight; color: Theme.text; font.bold: row.on
+            Text { font.family: row.menu.fam; width: parent.width; elide: Text.ElideRight; color: row.menu.cText; font.bold: row.on
                    font.pixelSize: Math.max(15, row.u * 0.037); text: row.d.label || "" }
-            Text { width: parent.width; elide: Text.ElideRight; visible: text !== ""; color: Theme.dimText
+            Text { font.family: row.menu.fam; width: parent.width; elide: Text.ElideRight; visible: text !== ""; color: row.menu.cDim
                    font.pixelSize: Math.max(12, row.u * 0.026); text: row.sub }
         }
         Item {                                  // what sits at the right end
@@ -103,23 +111,23 @@ Item {
             width: row.k === "sw" ? row.u * 0.1 : row.k === "sld" ? row.u * 0.15
                  : row.k === "theme" ? (menu.canRemove(row.d.id) ? Math.max(48, row.u * 0.1) : row.u * 0.03)
                  : row.k === "nav" || row.k === "rad" ? row.u * 0.05 : 0
-            Loader { anchors.centerIn: parent; active: row.k === "nav"; sourceComponent: Component { MenuIcon { width: row.u * 0.034; height: width; name: "next"; color: Theme.dimText; lineW: 2.2 } } }
-            Loader { anchors.centerIn: parent; active: row.k === "rad" && row.on; sourceComponent: Component { MenuIcon { width: row.u * 0.042; height: width; name: "check"; color: Theme.accent; lineW: 2.6 } } }
+            Loader { anchors.centerIn: parent; active: row.k === "nav"; sourceComponent: Component { MenuIcon { pack: row.menu.pack; width: row.u * 0.034; height: width; name: "next"; color: row.menu.cDim; lineW: 2.2 } } }
+            Loader { anchors.centerIn: parent; active: row.k === "rad" && row.on; sourceComponent: Component { MenuIcon { pack: row.menu.pack; width: row.u * 0.042; height: width; name: "check"; color: row.menu.cAccent; lineW: 2.6 } } }
             Loader { anchors.centerIn: parent; active: row.k === "sw"; sourceComponent: Component { Rectangle {                         // the switch
                 readonly property bool isOn: row.k === "sw" && row.val === true
                 width: row.u * 0.092; height: row.u * 0.05; radius: height / 2
-                color: isOn ? Theme.accent : Theme.button
-                border.width: 1.5; border.color: isOn ? Theme.accent : Theme.outline
+                color: isOn ? row.menu.cAccent : row.menu.cBtn
+                border.width: 1.5; border.color: isOn ? row.menu.cAccent : row.menu.cLine
                 Rectangle {
                     width: parent.height * 0.74; height: width; radius: width / 2
                     anchors.verticalCenter: parent.verticalCenter
                     x: parent.isOn ? parent.width - width - parent.height * 0.13 : parent.height * 0.13
-                    color: parent.isOn ? Theme.onAccent : Theme.dimText
+                    color: parent.isOn ? row.menu.cOn : row.menu.cDim
                     Behavior on x { enabled: !Config.reduceMotion; NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
                 }
             } } }
-            Text { visible: row.k === "sld"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                   font.pixelSize: Math.max(13, row.u * 0.034); font.bold: true; color: Theme.accent
+            Text { font.family: row.menu.fam; visible: row.k === "sld"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                   font.pixelSize: Math.max(13, row.u * 0.034); font.bold: true; color: row.menu.cAccent
                    text: row.k === "sld" ? menu.sldText(row.d.id, row.val) : "" }
         }
         MouseArea {
@@ -147,7 +155,7 @@ Item {
             sourceComponent: Component { Item {
             width: Math.max(48, row.u * 0.1); height: line.height
             Accessible.role: Accessible.Button; Accessible.name: "Remove " + (row.d.label || ""); Accessible.onPressAction: menu.askId = row.d.id
-            MenuIcon { anchors.centerIn: parent; width: row.u * 0.042; height: width; name: "trash"; color: bin.pressed ? Theme.error : Theme.dimText; lineW: 2 }
+            MenuIcon { pack: row.menu.pack; anchors.centerIn: parent; width: row.u * 0.042; height: width; name: "trash"; color: bin.pressed ? Theme.error : row.menu.cDim; lineW: 2 }
             MouseArea { id: bin; anchors.fill: parent; onClicked: menu.askId = row.d.id }
         } }
         }
@@ -162,10 +170,11 @@ Item {
         } }
         }
         Text {
+            font.family: row.menu.fam
             visible: row.asking
             x: row.textX; anchors.verticalCenter: parent.verticalCenter
             width: parent.width - x - row.u * 0.42; elide: Text.ElideRight
-            font.pixelSize: Math.max(13, row.u * 0.034); font.bold: true; color: Theme.text
+            font.pixelSize: Math.max(13, row.u * 0.034); font.bold: true; color: row.menu.cText
             text: row.k === "theme" ? row.d.label + "?" : row.d.label
         }
     }
@@ -183,13 +192,13 @@ Item {
                 required property var modelData
                 readonly property bool isOn: row.val === modelData.v
                 width: (strip.width - (strip.opts.length - 1) * strip.spacing) / Math.max(1, strip.opts.length); height: strip.height
-                shape: "notch"
+                shape: row.menu.barShape
                 Accessible.role: Accessible.RadioButton; Accessible.name: modelData.n; Accessible.checked: isOn
                 Accessible.onPressAction: if (!isOn) row.menu.set(row.d.id, modelData.v)
-                fill: segTap.pressed ? Qt.darker(Theme.accent, 1.3) : (isOn ? Theme.accent : Theme.button)
-                stroke: isOn ? Qt.lighter(Theme.accent, 1.35) : Theme.outline; strokeW: isOn ? 1.6 : 1
-                Text { anchors.centerIn: parent; width: parent.width * 0.94; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-                       font.pixelSize: Math.max(13, row.u * 0.03); font.bold: parent.isOn; color: parent.isOn ? Theme.onAccent : Theme.text; text: parent.modelData.n }
+                fill: segTap.pressed ? Qt.darker(row.menu.cAccent, 1.3) : (isOn ? row.menu.cAccent : row.menu.cBtn)
+                stroke: isOn ? Qt.lighter(row.menu.cAccent, 1.35) : row.menu.cLine; strokeW: isOn ? 1.6 : 1
+                Text { font.family: row.menu.fam; anchors.centerIn: parent; width: parent.width * 0.94; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+                       font.pixelSize: Math.max(13, row.u * 0.03); font.bold: parent.isOn; color: parent.isOn ? row.menu.cOn : row.menu.cText; text: parent.modelData.n }
                 MouseArea { id: segTap; anchors.fill: parent; onClicked: if (!parent.isOn) row.menu.set(row.d.id, parent.modelData.v) }
             }
         }
@@ -199,7 +208,7 @@ Item {
         x: row.pad; y: line.height
         width: parent.width - 2 * x; height: row.stripH
         sourceComponent: Component { TouchSlider {
-        c0: Theme.button; c1: Theme.accent
+        c0: row.menu.cBtn; c1: row.menu.cAccent
         readonly property real lo: row.d.lo || 0
         readonly property real hi: row.d.hi || 100
         value: row.k === "sld" ? ((Number(row.val) || 0) - lo) / Math.max(1, hi - lo) : 0

@@ -162,6 +162,10 @@ Window {
             if (ids.length > 0) Qt.callLater(function () { win.selId = ids[ids.length - 1]; if (ids.length > 1) win.selIds = ids })
             return
         }
+        if (p.type === "menu") {                            // one in a theme: the one there is is picked instead
+            var one = win.shapes.filter(function (o) { return o.type === "menu" })[0]
+            if (one) { selId = one.id; return }
+        }
         var n = M.newItemProps(p), r = M.defaultRect(n.style === "shift" ? "line" : p.type, win.pxW / win.pxH, p.id)     // S3k: the shift light strip starts as a thin strip
         if (p.type === "picture" && p.file) {               // S3g: the picture goes into the theme first
             var pic = Studio.useAsset("picture", p.file, "")
@@ -171,7 +175,7 @@ Window {
         if (cx >= 0) {
             r.x = Math.max(0, Math.min(1 - r.w, cx - r.w / 2))
             r.y = Math.max(0, Math.min(1 - r.h, cy - r.h / 2))
-        } else r = M.freeSpot(r, win.shapes)
+        } else if (p.type !== "menu") r = M.freeSpot(r, win.shapes)
         Layouts.setSnap(false)
         var id = Layouts.placeWidget(n.type, r.x, r.y, r.w, r.h, n.shape, n.bare, n.style, n.clip, n.fade)
         if (id !== "" && Object.keys(n.cluster).length > 0) Layouts.updateWidget(id, { cluster: n.cluster })

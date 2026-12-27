@@ -233,8 +233,13 @@ Item {
         // destroying and re-creating every widget (that made the screen flash while editing).
         Repeater {
             model: Layouts.freeWidgets.length
+            id: freeRep
             delegate: WidgetHost {
+                id: freeHost
                 required property int index
+                readonly property bool isMenu: d.type === "menu"
+                onIsMenuChanged: win.findMenu()
+                Component.onDestruction: if (win.menuHost === freeHost) win.menuHost = null
                 // S3v: the item's settings change only when ITS settings change. Layouts.changed fires for any edit
                 // anywhere, and a new copy for every item made every item on the screen rebuild and redraw (the lag
                 // when editing a theme with many items).
@@ -251,7 +256,10 @@ Item {
                 // FDC2 Studio: the item being dragged is drawn where the mouse has it (Studio.liveRect), at full speed;
                 // the layout itself only changes when the mouse is let go
                 readonly property bool liveOn: typeof Studio !== "undefined" && Studio.liveId !== "" && Studio.liveId === d.id
-                readonly property var at: liveOn ? Studio.liveRect : (win.fits && win.fitRects[index] ? win.fitRects[index] : d)
+                // the menu button in a corner chosen in the app's own settings (Menu options)
+                readonly property var corner: { var c = Config.menuCorner; if (d.type !== "menu" || c === "theme" || win.previewOnly || !win.showMenu) return null
+                                                return { x: c.charAt(1) === "r" ? 1 - d.w : 0, y: c.charAt(0) === "b" ? 1 - d.h : 0, w: d.w, h: d.h } }
+                readonly property var at: corner ? corner : liveOn ? Studio.liveRect : (win.fits && win.fitRects[index] ? win.fitRects[index] : d)
                 cfg: d
                 editor: editCtl
                 x: at.x * stage.width
@@ -292,24 +300,41 @@ Item {
         enabled: false
     }
 
-    // ---- the menu's corner tab: part of the screen, so it never turns ----
+    // ---- the menu button: the theme's own (an item of type "menu"), else a small tab in a corner. Part of the screen, so it never turns.
+    // Whichever it is, the tap is taken here, over everything ----
+    property Item menuHost: null
+    function findMenu() { Qt.callLater(function () { var f = null; for (var i = 0; i < freeRep.count; ++i) { var o = freeRep.itemAt(i); if (o && o.isMenu) f = o } win.menuHost = f }) }
+    readonly property var menuCfg: menuHost ? menuHost.cfg : ({})
+    readonly property bool menuDemo: previewOnly && !showMenu && typeof Studio !== "undefined" && menuHost !== null && Studio.showMenuFor !== "" && Studio.showMenuFor === menuCfg.id        // the Studio's canvas, while the menu's look is edited
+    onMenuDemoChanged: if (menuDemo) sideMenu.open(); else if (!showMenu && sideMenu.item) sideMenu.item.close()
     Item {
         id: cornerTab
         visible: win.showMenu && !sideMenu.shown
         z: 47
-        width: Math.max(48, win.u * 0.1); height: width
-        x: Config.menuCorner.charAt(1) === "r" ? win.width - width : 0
-        y: Config.menuCorner.charAt(0) === "b" ? win.height - height : 0
-        opacity: 0.6
+        readonly property bool own: win.menuHost !== null
+        readonly property real least: own ? 48 : Math.max(48, win.u * 0.1)
+        width: own ? Math.max(least, win.menuHost.width) : least; height: own ? Math.max(least, win.menuHost.height) : least
+        x: own ? Math.max(0, Math.min(win.width - width, win.freeX + win.menuHost.x + (win.menuHost.width - width) / 2)) : Config.menuCorner.charAt(1) === "r" ? win.width - width : 0
+        y: own ? Math.max(0, Math.min(win.height - height, win.freeY + win.menuHost.y + (win.menuHost.height - height) / 2)) : Config.menuCorner.charAt(0) === "b" ? win.height - height : 0
+        opacity: own ? 1 : 0.6
+        // the theme's own button can have any shape: the app's picture is cut by a picture of it
+        property string picFor: ""
+        function sendPic() {
+            if (!own || !win.onAndroid || win.previewOnly || !visible) return
+            var key = JSON.stringify(win.menuCfg) + Theme.text + Theme.card + Theme.accent + [win.menuHost.width, win.menuHost.height].join()
+            if (key === picFor) return
+            win.menuHost.grabToImage(function (r) { var p = Apps.maskPath().replace("appwindow_mask", "menubutton_mask"); if (r.saveToFile(p)) { cornerTab.picFor = key; Apps.setCutPicture(p) } })
+        }
         // Android draws the app window's app on top of everything here: it is told to leave this button's place free
         function tellCut() {
             if (!win.onAndroid || win.previewOnly) return
             var k = Screen.devicePixelRatio, a = mapToItem(null, 0, 0), b = mapToItem(null, width, height)
             var x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x)
-            var key = [visible, x, y, w, k].join()
+            if (own) sendPic(); else if (picFor !== "") { picFor = ""; Apps.setCutPicture("") }
+            var key = [visible, x, y, w, Math.abs(b.y - a.y), k].join()
             if (key === cutSent) return
             cutSent = key
-            Apps.setCut(Math.round(x * k), Math.round(y * k), visible ? Math.round(w * k) : 0, Math.round(w * k), Math.round(w * k * 0.18))
+            Apps.setCut(Math.round(x * k), Math.round(y * k), visible ? Math.round(w * k) : 0, Math.round(Math.abs(b.y - a.y) * k), own ? 0 : Math.round(w * k * 0.18))
         }
         property string cutSent: ""
         onVisibleChanged: tellCut()
@@ -318,9 +343,9 @@ Item {
         onWidthChanged: Qt.callLater(tellCut)
         Timer { interval: 3000; repeat: true; triggeredOnStart: true; running: win.onAndroid && !win.previewOnly; onTriggered: cornerTab.tellCut() }
         Accessible.role: Accessible.Button; Accessible.name: "Menu"; Accessible.onPressAction: sideMenu.open()
-        ShapeCard { anchors.fill: parent; shape: "notch"; fill: Theme.panel; stroke: Theme.accent; strokeW: 1 }
-        MenuIcon { anchors.centerIn: parent; width: parent.width * 0.5; height: width; name: "menu"; color: Theme.text }
-        MouseArea { anchors.fill: parent; anchors.margins: -win.u * 0.02; onClicked: sideMenu.open() }
+        ShapeCard { visible: !cornerTab.own; anchors.fill: parent; shape: "notch"; fill: Theme.panel; stroke: Theme.accent; strokeW: 1 }
+        MenuIcon { visible: !cornerTab.own; anchors.centerIn: parent; width: parent.width * 0.5; height: width; name: "menu"; color: Theme.text }
+        MouseArea { anchors.fill: parent; anchors.margins: cornerTab.own ? 0 : -win.u * 0.02; onClicked: sideMenu.open() }
     }
 
     // ---- menus and setup pages: on an upright phone they turn to face you, the theme behind stays put ----
@@ -353,7 +378,7 @@ Item {
             active: wanted
             asynchronous: !opening
             property bool opening: false
-            visible: win.showMenu
+            visible: win.showMenu || win.menuDemo
             function open() { opening = true; wanted = true; if (item) item.open() }
             function back() { if (item) item.back() }
             Timer { interval: 900; running: win.showMenu && !win.previewOnly && typeof Studio === "undefined"; onTriggered: sideMenu.wanted = true }
@@ -361,6 +386,7 @@ Item {
                 sceneTurn: win.windowTurned ? 0 : win.turn
                 cutOut: win.turn === 0 ? 0 : Apps.cutOut
                 preview: win.previewOnly
+                cfg: win.menuCfg
                 clusterTestOn: win.clusterTestOn
                 onClusterTest: (on) => win.clusterTestOn = on
             } }

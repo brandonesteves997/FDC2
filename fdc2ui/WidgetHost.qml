@@ -18,7 +18,7 @@ Item {
     readonly property Item content: contentLoader.item          // the Studio reads where its pieces are (partRects)
     property var editor: null                  // edit controller from Main.qml
     readonly property bool editing: Layouts.editing && editor !== null
-    readonly property bool isGauge: ["clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "music", "gforce", "visual", "custom", "controls", "laptimer", "gear", "dtc", "shape", "camera", "picture", "line", "scene", "cog", "label"].indexOf(cfg.type) < 0
+    readonly property bool isGauge: ["clock", "obc", "lamps", "roof", "zcar", "carplay", "volume", "music", "gforce", "visual", "custom", "controls", "laptimer", "gear", "dtc", "shape", "camera", "picture", "line", "scene", "cog", "label", "menu"].indexOf(cfg.type) < 0
     // S3: fx = { rot: degrees, edge: { h, v } or { split: true, l, r, t, b } (soft-edge distance, 1 = standard),
     //            card: card effect (see ShapeCard.fx) }
     readonly property var fx: cfg.fx || ({})
@@ -124,7 +124,7 @@ Item {
     readonly property real m: Math.min(width, height)
     // drive views (menu: Drive modes > View): Full shows everything, Focus keeps gauges and lamps, Reduced keeps speed and gear. Only on the real stage.
     readonly property bool realStage: editor !== null && !Layouts.editing && !Layouts.styling
-    readonly property bool viewShown: !realStage || Config.driveView === "full"
+    readonly property bool viewShown: !realStage || cfg.type === "menu" || Config.driveView === "full"
         || (Config.driveView === "focus" ? ["rpm", "speed", "coolant", "oil", "fuel", "volt", "throttle", "boost", "gforce", "lamps", "gear", "laptimer"].indexOf(cfg.type) >= 0
                                          : ["speed", "gear"].indexOf(cfg.type) >= 0)
     opacity: viewShown ? 1 : 0
@@ -346,6 +346,7 @@ Item {
             case "picture": return pictureC               // S3g: a picture from the theme
             case "scene": return sceneC                   // a moving scene (SceneView.qml)
             case "cog": return cogC                       // a cog wheel (CogWidget.qml)
+            case "menu": return menuC                     // the theme's menu button (MenuTab.qml)
             case "label": return labelC                   // words (LabelWidget.qml)
             case "line": return lineC                     // S3g: a straight line
             default: return gaugeC
@@ -557,6 +558,7 @@ Item {
     Component { id: labelC; Item { anchors.fill: parent
         LabelWidget { id: lbw; anchors.fill: parent; cfg: host.cfg; made: lbMade.on && Config.shaderMask }
         MadeOf { id: lbMade; cfg: host.cfg; piece: "letters"; anchors.fill: parent; mask: lbw; base: lbw.ink } } }
+    Component { id: menuC; MenuTab { anchors.fill: parent; cfg: host.cfg } }
     Component { id: infoC; InfoText { anchors.fill: parent; cfg: host.cfg } }
     Component { id: clockC; ClockWidget { anchors.fill: parent; cfg: host.cfg } }
     Component { id: tripC; TripWidget { anchors.fill: parent; cfg: host.cfg } }

@@ -643,6 +643,7 @@ QVariantMap StudioBackend::useMade(const QString &kind, const QString &file)
     QVariantMap out, rec;
     for (const QVariant &v : m_assets.value(kind).toList())
         if (v.toMap().value("file").toString() == file) rec = v.toMap();
+    if (kind == QLatin1String("lettering") && file.startsWith(QLatin1String(":/studiofonts/")) && QFile::exists(file)) rec["name"] = nm;      // one of the Studio's own
     if (rec.isEmpty() || !rec.value("problem").toString().isEmpty()) {
         setStatus(rec.isEmpty() ? QStringLiteral("It is not in your folder any more. File > Themes and parts folder > Look again.") : rec.value("name").toString() + ": " + rec.value("problem").toString());
         return {};
@@ -658,6 +659,12 @@ QVariantMap StudioBackend::useMade(const QString &kind, const QString &file)
         out["pic"] = put("pictures", "cog_" + nm, file);
     } else if (kind == QLatin1String("lettering")) {
         out["font"] = "own_" + put("fonts", nm, file);
+        // fonts tried and left again do not stay in the theme: only this one and those an item uses
+        const QByteArray used = QJsonDocument(next.layout).toJson(QJsonDocument::Compact);
+        for (auto it = next.files.begin(); it != next.files.end();) {
+            const QString b = QFileInfo(it.key()).completeBaseName();
+            it = it.key().startsWith(QLatin1String("art/fonts/")) && b != nm && !used.contains("own_" + b.toUtf8()) ? next.files.erase(it) : std::next(it);
+        }
     } else if (kind == QLatin1String("icons")) {
         const QString set = ThemePackage::slug(QFileInfo(file).fileName());
         const QVariantMap u = rec.value("urls").toMap();
@@ -1014,7 +1021,7 @@ bool StudioBackend::saveWidget(const QString &name, const QStringList &ids, cons
         QFile::remove(canvasPng);
     }
     // one gauge on its own goes to the gauges folder, anything else to the widgets
-    static const QStringList notGauges{ "shape", "picture", "line", "label", "lamps", "controls", "zcar", "gforce", "visual", "volume", "music", "carplay", "custom", "scene", "cog",
+    static const QStringList notGauges{ "shape", "picture", "line", "label", "lamps", "controls", "zcar", "gforce", "visual", "volume", "music", "carplay", "custom", "scene", "cog", "menu",
                                         "clock", "obc", "laptimer", "gear", "dtc", "camera", "roof" };
     const bool gauge = its.size() == 1 && !notGauges.contains(its.first().value("type").toString());
     const QString dir = gauge ? m_libRoot + "/gauges" : FDC2Core::codeDir(m_libRoot);

@@ -969,7 +969,7 @@ void AppLauncher::setInlineVisible(bool on)
     if (m_inlineUsed)
         QJniObject::callStaticMethod<void>(kWindowClass, "setVisible", "(Z)V", jboolean(on));
 #else
-    Q_UNUSED(on)
+    if (!on) QTimer::singleShot(40, this, [this] { emit devicePressed(QStringLiteral("hidden")); });     // as Android answers
 #endif
 }
 
@@ -977,6 +977,15 @@ void AppLauncher::setInlineVisible(bool on)
 QString AppLauncher::maskPath() const
 {
     return QFileInfo(m_file).absolutePath() + QStringLiteral("/appwindow_mask.png");
+}
+
+void AppLauncher::setCutPicture(const QString &path)
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>(kWindowClass, "setCutPicture", "(Ljava/lang/String;)V", QJniObject::fromString(path).object<jstring>());
+#else
+    qInfo("Apps: the menu button's shape %s", qPrintable(path));
+#endif
 }
 
 void AppLauncher::setCut(int x, int y, int w, int h, int k)

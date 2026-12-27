@@ -18,7 +18,7 @@
 var names = { rpm: "RPM", speed: "Speed", coolant: "Coolant", oil: "Oil", fuel: "Fuel", volt: "Battery", throttle: "Throttle",
               clock: "Clock", obc: "Trip info", lamps: "Lamps", roof: "Roof and windows", zcar: "Model", custom: "Widget", carplay: "App window",
               volume: "Volume", music: "Music player", gforce: "G-force", visual: "Visualiser", laptimer: "Lap timer", gear: "Gear", controls: "Controls",
-              scene: "Moving scene", cog: "Cog wheel", label: "Words",
+              scene: "Moving scene", cog: "Cog wheel", label: "Words", menu: "Menu button",
               boost: "Boost", shape: "Shape", camera: "Camera",
               iat: "Intake air", maf: "Airflow", baro: "Outside pressure", load: "Engine load", timing: "Ignition timing",
               runtime: "Run time", stft: "Short fuel trim", ltft: "Long fuel trim", o2: "O2 sensor", fuelp: "Fuel pressure",
@@ -48,7 +48,7 @@ var partGroupList = [
     { k: "lamps",  n: "Lamps and faults",  h: "Warning lamps, indicators, fault codes" },
     { k: "mine",   n: "Your gauges",       h: "Gauges you saved" },
     { k: "widgets", n: "Widgets",          h: "3D model, moving scene, cog, G-force, yours" },
-    { k: "media",  n: "Media and controls", h: "App window, music, volume, camera, buttons, apps tray" },
+    { k: "media",  n: "Media and controls", h: "App window, music, volume, buttons, menu" },
     { k: "shapes", n: "Shapes and lines",  h: "Cards, panels, frames, words" },
     { k: "pictures", n: "Pictures",        h: "From your pictures folder" } ]
 var groupOfType = {
@@ -58,7 +58,7 @@ var groupOfType = {
     coolant: "temp", oil: "temp", iat: "temp", cat: "temp", egt: "temp", dpft: "temp",
     boost: "press", boostcmd: "press", fuelp: "press", rail: "press", baro: "press", dpfp: "press",
     lamps: "lamps", dtc: "lamps", zcar: "widgets", gforce: "widgets", visual: "widgets", scene: "widgets", cog: "widgets", label: "shapes", custom: "widgets", camera: "media",
-    carplay: "media", volume: "media", music: "media", controls: "media", shape: "shapes", line: "shapes", picture: "pictures" }
+    carplay: "media", volume: "media", music: "media", controls: "media", menu: "media", shape: "shapes", line: "shapes", picture: "pictures" }
 // how a gauge looks when it is first added (and in its thumbnail): each reading starts with a face that suits it, so no
 // two in a group look the same. Everything can be changed in the Style tab.
 var stockLook = {
@@ -130,6 +130,7 @@ var parts = [
       kw: "music player song track album cover art spotify play pause skip next previous scrub seek vinyl record cassette tape now playing media" },
     { id: "volume", type: "volume", cat: "media", n: "Volume", h: "The volume as a bar, slider, blocks, knob, ring and more, with mute and - and + if you want them", kw: "sound audio volume mute knob slider ring loud" },
     { id: "camera", type: "camera", cat: "media", n: "Reverse camera", h: "The rear camera picture, in seven styles", kw: "camera reverse rear parking video" },
+    { id: "menu", type: "menu", cat: "media", n: "Menu button", h: "Opens FDC2's menu: your own button, and how the menu looks. One in a theme", kw: "menu button hamburger settings side panel sheet drawer look style" },
     // S3o: one Buttons part: any buttons (roof, windows, volume, brightness, climate, camera, Android, apps), any mix
     { id: "ctl_buttons", type: "controls", cat: "controls", n: "Buttons", h: "A tray of buttons: roof, windows, volume, climate, camera, Android, apps ... pick them in Style",
       kw: "buttons button tray controls roof window volume mute brightness climate fan ac camera android back home recent full screen apps favourites launcher",
@@ -240,6 +241,7 @@ function partMatches(p, flt, q) {
 function newItemProps(p) {
     var t = p.type
     if (t === "shape") return { type: t, style: "", bare: false, shape: p.shape || "rect", clip: false, fade: 0, cluster: ({}), fx: { card: "gradient" } }
+    if (t === "menu") return { type: t, style: "", bare: false, shape: "notch", clip: false, fade: 0, cluster: ({}) }
     if (t === "picture" || t === "line" || t === "scene" || t === "cog" || t === "label") return { type: t, style: "", bare: true, shape: "", clip: false, fade: 0, cluster: p.cluster ? copy(p.cluster) : ({}) }   // S3g
     var bare = ["carplay", "obc", "roof", "controls", "camera"].indexOf(t) < 0
     var o = { type: t, style: p.style ? p.style : ((t === "rpm" || t === "speed") ? "dial" : "bar"), bare: bare, shape: bare || t === "camera" || t === "controls" ? "" : (t === "carplay" ? "rect" : "slant"),
@@ -265,6 +267,7 @@ function defaultRect(t, aspect, id) {
     if (t === "zcar" || t === "carplay" || t === "custom") pick = zi("Centre", "Centre stage")
     else if (t === "scene") return { x: 0, y: 0, w: 1, h: 1 }                  // behind everything, edge to edge
     else if (t === "cog") return { x: 0.5 - 0.18 / aspect, y: 0.32, w: 0.36 / aspect, h: 0.36 }
+    else if (t === "menu") return { x: 0, y: 0, w: 0.12 / aspect, h: 0.12 }
     else if (t === "label") return { x: 0.39, y: 0.44, w: 0.22, h: 0.12 }
     else if (t === "shape" || t === "picture") pick = zi("Inner top", "Middle")
     else if (t === "line") { var lz = zi("Inner top", "Middle"); return { x: lz.x, y: lz.y + lz.h * 0.4, w: lz.w, h: Math.max(0.02, lz.h * 0.2) } }   // S3g
@@ -461,6 +464,7 @@ function itemName(o) {
     if (o.type === "line") return "Line"
     if (o.type === "scene") return "Scene: " + (cl.sc === "own" ? (cl.sc_own || {}).name || "Your own" : Scenes.get(cl.sc || "city").n)
     if (o.type === "cog") return Cogs.get(cl.cg_style || "spoke").n + (["Balance wheel", "Turbine", "Brake disc", "Ring gear"].indexOf(Cogs.get(cl.cg_style || "spoke").n) >= 0 ? "" : " cog")
+    if (o.type === "menu") return "Menu button"
     if (o.type === "label") return "Words: " + (cl.lb_text || "Label")
     if (o.type === "custom" && cl.wid) return ("" + cl.wid).charAt(0).toUpperCase() + ("" + cl.wid).slice(1)
     if (o.type === "lamps") {
@@ -945,6 +949,7 @@ var kitTexts = {
     dtc: { trayBg: "Background and code reader", track: "Behind each code, buttons", text: "Button words" },
     camera: { trayBg: "Monitor frame", accent: "Rim, corner marks, front wheels", dialText: "Speed", dimText: "Heading and car" } }
 var otherTexts = {
+    menu: { text: "Icon and word" },
     label: { text: "Letters", glow: "Neon glow" },
     laptimer: { accent: "Running time", dialText: "Stopped time", dimText: "Previous times" },
     gear: { dialText: "Gear number", dimText: "Caption", redZone: "Reverse" },
@@ -1065,6 +1070,7 @@ function colourRoles(o, models) {
         case "lamps": keys = cl.show === "lit" ? [] : ["lampOff"]; break
         case "scene": keys = cl.sc === "own" ? [] : ["scSky", "scGlow", "scLight"]; break
         case "cog": keys = (cl.cg_hub || "") !== "" || (Cogs.get(cl.cg_style || "spoke").swing && cl.cg_spring !== false) ? ["cogMetal", "cogHub"] : ["cogMetal"]; break
+        case "menu": keys = ["text", "mnBg", "mnText", "mnDim", "mnAccent", "mnBtn"].concat(cl.mn_rows === "plain" ? [] : ["mnLine"]); break
         case "label": keys = cl.lb_look === "neon" ? ["text", "glow"] : ["text"]; break
         case "line": keys = cl.glow && cl.glow !== "off" ? ["lnGlow"] : []; break
         case "shape": case "picture": keys = []; break
@@ -1100,7 +1106,7 @@ var cardInk = { pat: "cPat", tex: "cTex", fin: "cFin", vig: "cVig", glass: "cGla
 var gaugeInk = { pattern: "pattern", glow: "glow", texture: "gTex", glass: "gGlass", shimmer: "gShim", trail: "gTrail", peak: "gPeak", shift: "shLow" }
 var matNames = { cPat: "Card pattern", cPatSky: "Card pattern: sky", cPatSun: "Card pattern: sun", cGlow: "Card glow", cTex: "Card scan lines", cFin: "Card sheen", cVig: "Card edge shading",
                  cGlass: "Card glass reflection", cShim: "Card light sweep", gTex: "Scan lines", gGlass: "Glass reflection", gShim: "Light sweep", gTrail: "Needle trail",
-                 gPeak: "Highest value mark", gBezel: "Ring round the dial", btGlass: "Glass reflection", lnGlow: "Line glow", matRim: "Rim", matFix: "Screws", matThread: "Stitches", scSky: "Sky", scGlow: "Glow", scLight: "Lights", cogMetal: "Metal", cogHub: "Middle and spring" }
+                 gPeak: "Highest value mark", gBezel: "Ring round the dial", btGlass: "Glass reflection", lnGlow: "Line glow", matRim: "Rim", matFix: "Screws", matThread: "Stitches", scSky: "Sky", scGlow: "Glow", scLight: "Lights", cogMetal: "Metal", mnBg: "Background", mnText: "Words", mnDim: "Small words", mnAccent: "Main colour", mnBtn: "Icon boxes and buttons", mnLine: "Lines and edges", cogHub: "Middle and spring" }
 // is this item's card made of a material (or has it a rim)? (Materials.js)
 // the pieces of an item that can be made of a material (Made.js)
 function pieces(o) {
@@ -1117,13 +1123,14 @@ function matFx(f) { var r = {}; matKeys.forEach(function (k) { if (f && f[k] !==
 var colourGroups = [ { g: "card", n: "Card" }, { g: "face", n: "Face and pattern" }, { g: "needle", n: "Needle" },
                      { g: "fill", n: "Fill, bar and scale" }, { g: "text", n: "Text and numbers" }, { g: "warn", n: "Warnings" },
                      { g: "glow", n: "Glow" }, { g: "fx", n: "Effects" }, { g: "shift", n: "Shift lights" }, { g: "accent", n: "Highlights" },
-                     { g: "lamps", n: "Lamps" }, { g: "line", n: "Line" }, { g: "model", n: "Model" }, { g: "vis", n: "Visualiser" }, { g: "scene", n: "Scene" }, { g: "cog", n: "Cog wheel" }, { g: "made", n: "Parts" }, { g: "other", n: "Other" } ]
+                     { g: "lamps", n: "Lamps" }, { g: "line", n: "Line" }, { g: "model", n: "Model" }, { g: "vis", n: "Visualiser" }, { g: "scene", n: "Scene" }, { g: "cog", n: "Cog wheel" }, { g: "menu", n: "The menu" }, { g: "made", n: "Parts" }, { g: "other", n: "Other" } ]
 function colourGroup(k, type) {
     if (/^mo[rf]?_/.test(k)) return "made"
     switch (k) {
     case "card": case "cardBorder": case "matRim": case "matFix": case "matThread": return "card"
     case "scSky": case "scGlow": case "scLight": return "scene"
     case "cogMetal": case "cogHub": return "cog"
+    case "mnBg": case "mnText": case "mnDim": case "mnAccent": case "mnBtn": case "mnLine": return "menu"
     case "cPat": case "cPatSky": case "cPatSun": return "card"
     case "cGlow": return "glow"
     case "cTex": case "cFin": case "cVig": case "cGlass": case "cShim": case "gTex": case "gGlass": case "gShim": case "gTrail": case "gPeak": case "btGlass": return "fx"
@@ -1169,3 +1176,14 @@ function bestZone(o, aspect) {
 }
 
 buildShapeParts()
+// the menu button's ready looks (Style tab > Menu button): the card's shape and what is on it. Everything can be changed after
+var menuBtnLooks = [ { k: "tab", n: "Corner tab", p: { bare: false, shape: "notch" }, c: {} },
+                     { k: "square", n: "Square", p: { bare: false, shape: "rect" }, c: {} },
+                     { k: "round", n: "Round", p: { bare: false, shape: "oval" }, c: {} },
+                     { k: "eight", n: "Eight sides", p: { bare: false, shape: "octagon" }, c: { mb_icon: "home", mb_word: "MENU", mb_size: 1.1 } },
+                     { k: "word", n: "With a word", p: { bare: false, shape: "chamfer" }, c: { mb_word: "MENU" } },
+                     { k: "bare", n: "Icon only", p: { bare: true, shape: "" }, c: { mb_size: 1.3 } } ]
+var menuIcons = [ { k: "", n: "Lines" }, { k: "widgets", n: "Tiles" }, { k: "home", n: "Home" }, { k: "settings", n: "Settings" }, { k: "none", n: "None" } ]
+var menuFroms = [ { k: "", n: "Left" }, { k: "right", n: "Right" }, { k: "bottom", n: "Bottom" } ]
+var menuRows = [ { k: "", n: "Lines" }, { k: "cards", n: "Cards" }, { k: "plain", n: "Plain" } ]
+var menuShapes = [ { k: "", n: "Cut corners" }, { k: "soft", n: "Rounded" }, { k: "rect2", n: "Square" }, { k: "round", n: "Round" } ]

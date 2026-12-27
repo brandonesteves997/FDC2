@@ -18,6 +18,7 @@ import "qrc:/FDC2/Materials.js" as Mat
 import "qrc:/FDC2/Scenes.js" as Scenes
 import "qrc:/FDC2/Cogs.js" as Cogs
 import "qrc:/FDC2/Fonts.js" as Fonts
+import "StudioFonts.js" as SF
 import "qrc:/FDC2/Made.js" as Made
 import "qrc:/FDC2/CardLayers.js" as CL
 import "qrc:/FDC2/Moves.js" as Mv
@@ -84,7 +85,9 @@ Rectangle {
     readonly property bool adjSmooth: item !== null && item.shapeadj !== undefined && item.shapeadj !== null && item.shapeadj.smooth === true
     function adjWith(pts) { var a = { pts: pts }; if (adjSmooth) a.smooth = true; return a }
     // S3v: the canvas shows a Buttons item's sub menu open while its sub menu settings are open (Move or Style tab)
-    readonly property bool menuEditing: item !== null && type === "controls" && (((cl().variant || "full") === "menu"
+    // and the theme's menu, while its look is edited (Style tab, or its colours)
+    readonly property bool menuEditing: item !== null && (type === "menu" ? (curTab === "style" && (mnSec.open || mnBox.open)) || (curTab === "colours" && mnCols.open) : subEditing)
+    readonly property bool subEditing: item !== null && type === "controls" && (((cl().variant || "full") === "menu"
                                         && ((curTab === "layout" && subMenuSec.open) || (curTab === "style" && ctlAnimSec.open)))
                                         || (cl().tray === true && cl().at_mode === "button" && ((curTab === "layout" && traySizeSec.open) || (curTab === "style" && trayStyleSec.open))))
     Binding { target: Studio; property: "showMenuFor"; value: ins.menuEditing ? ins.itemId : "" }
@@ -347,7 +350,7 @@ Rectangle {
     property string tab: "layout"
     property string themeTab: "colours"
     property string openPart: ""                // Style tab: the design part whose styles are open ("" = the list)
-    readonly property bool hasStyle: gauge || type === "gforce" || type === "lamps" || type === "controls" || type === "zcar" || type === "visual" || type === "volume" || type === "music" || type === "carplay" || type === "custom" || type === "scene" || type === "cog" || type === "label" || M.isInfoType(type) || type === "picture" || type === "line" || Kit.has(type)   // S3g
+    readonly property bool hasStyle: gauge || type === "gforce" || type === "lamps" || type === "controls" || type === "zcar" || type === "visual" || type === "volume" || type === "music" || type === "carplay" || type === "custom" || type === "scene" || type === "cog" || type === "menu" || type === "label" || M.isInfoType(type) || type === "picture" || type === "line" || Kit.has(type)   // S3g
     readonly property var itemTabs: {
         if (!item) return []
         // S3v: Style first, then Move and size (every position, size, turn and tilt of the item and its parts)
@@ -899,6 +902,12 @@ Rectangle {
         if (k === "scLight") return Scenes.get(cl().sc || "city").c
         if (k === "cogMetal") return cl().cg_col || Mat.get(cl().cg_mat || "spun").col
         if (k === "cogHub") return cl().cg_hub === "jewel" ? "#D3123A" : "#C9A25C"
+        if (k === "mnBg") return Theme.panel
+        if (k === "mnText") return Theme.text
+        if (k === "mnDim") return Theme.dimText
+        if (k === "mnAccent") return Theme.accent
+        if (k === "mnBtn") return Theme.button
+        if (k === "mnLine") return Theme.outline
         if (k === "text" && type === "label") return Theme.text
         return Theme[k]
     }
@@ -2977,6 +2986,56 @@ Rectangle {
                 NumSlider { key: "cg_drop"; label: "Shadow behind"; lo: 0; hi: 1.2; d: 1; tip: H.tip("cog") }
                 NumSlider { key: "cg_lamp"; label: "Light comes from"; lo: -180; hi: 180; d: 0; mul: 1; dec: 0; suffix: "°"; tip: H.tip("cog") }
             }
+            // ================================================================ ITEM: the menu button, and the menu it opens
+            UiSection {
+                id: mbSec
+                open: true; title: "Menu button"
+                tip: H.tip("menubutton")
+                shown: ins.isTab("style") && ins.type === "menu"
+                note: M.nameIn(M.menuBtnLooks, ins.cl().mb_look || "tab", "Your own")
+                function look(g) { var c = M.withAll(ins.bcl(), { mb_icon: "", mb_word: "", mb_size: "", mb_look: g.k === "tab" ? "" : g.k }); for (var k in g.c) c[k] = g.c[k]; return { cluster: c, bare: g.p.bare, shape: g.p.shape } }
+                UiTiles { tip: H.tip("menubutton"); columns: 3; lift: true
+                          options: !mbSec.shown || !mbSec.open ? [] : M.menuBtnLooks.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith(mbSec.look(g)) } })
+                          current: ins.cl().mb_look || "tab"
+                          onPicked: (k) => { ins.clearTry(); ins.put(mbSec.look(M.menuBtnLooks.filter(function (g) { return g.k === k })[0])) } }
+                UiChoice { label: "Icon"; tip: H.tip("menubutton"); width: mbSec.width - 24; cfgFor: ins.clPic("mb_icon", ""); options: M.menuIcons
+                           current: ins.cl().mb_icon || ""; onPicked: (k) => ins.setCl("mb_icon", k) }
+                UiChoice { label: "Icon style"; tip: H.tip("menubutton"); visible: ins.cl().mb_icon !== "none"; width: mbSec.width - 24; cfgFor: ins.clPic("mb_pack", ""); options: M.iconStyles
+                           current: ins.cl().mb_pack || ""; onPicked: (k) => ins.setCl("mb_pack", k) }
+                UiField { id: mbWord; label: "Word (empty: icon only)"; tip: H.tip("menubutton"); width: parent.width; text: ins.type === "menu" ? "" + (ins.cl().mb_word || "") : ""; placeholder: "MENU"
+                          onDone: if (ins.type === "menu" && mbWord.text !== (ins.cl().mb_word || "")) ins.setCl("mb_word", mbWord.text) }
+                NumSlider { key: "mb_size"; label: "Icon and word size"; lo: 0.5; hi: 1.6; d: 1; tip: H.tip("menubutton") }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; text: "Its shape, edge and material: Card tab. Drag it anywhere: it always stays on top, over a running app too." }
+            }
+            UiSection {
+                id: mnSec
+                title: "The menu"
+                tip: H.tip("menulook")
+                shown: ins.isTab("style") && ins.type === "menu"
+                note: "From the " + M.nameIn(M.menuFroms, ins.cl().mn_from || "", "Left").toLowerCase() + ", " + M.nameIn(M.menuRows, ins.cl().mn_rows || "", "Lines").toLowerCase()
+                UiChoice { label: "Opens from"; tip: H.tip("menulook"); width: mnSec.width - 24; options: M.menuFroms
+                           current: ins.cl().mn_from || ""; onPicked: (k) => ins.setCl("mn_from", k) }
+                UiTiles { tip: H.tip("menulook"); columns: 3
+                          options: !mnSec.shown || !mnSec.open ? [] : M.menuRows.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ menuPic: true, bare: true, shape: "", fx: ({}), cluster: M.with1(ins.bcl(), "mn_rows", g.k) }) } })
+                          current: ins.cl().mn_rows || ""; onPicked: (k) => ins.setCl("mn_rows", k) }
+                NumSlider { visible: ins.cl().mn_from !== "bottom"; key: "mn_w"; label: "Width"; lo: 0.3; hi: 0.9; d: 0.46; tip: H.tip("menulook") }
+                NumSlider { key: "mn_text"; label: "Rows and words"; lo: 0.8; hi: 1.3; d: 1; tip: H.tip("menulook") }
+                NumSlider { key: "mn_op"; label: "Background"; lo: 0.4; hi: 1; d: 1; tip: H.tip("menulook") }
+                NumSlider { key: "mn_dim"; label: "Theme behind goes dark"; lo: 0; hi: 0.8; d: 0.35; tip: H.tip("menulook") }
+            }
+            UiSection {
+                id: mnBox
+                title: "Icons and buttons in the menu"
+                tip: H.tip("menulook")
+                shown: ins.isTab("style") && ins.type === "menu"
+                note: M.nameIn(M.menuShapes, ins.cl().mn_shape || "", "Cut corners")
+                UiTiles { tip: H.tip("menulook"); columns: 2
+                          options: !mnBox.shown || !mnBox.open ? [] : M.menuShapes.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ menuPic: true, bare: true, shape: "", fx: ({}), cluster: M.with1(ins.bcl(), "mn_shape", g.k) }) } })
+                          current: ins.cl().mn_shape || ""; onPicked: (k) => ins.setCl("mn_shape", k) }
+                UiChoice { label: "Icon style"; tip: H.tip("menulook"); width: mnBox.width - 24; options: M.iconStyles
+                           cfgFor: (function (k) { return { cfg: ins.cfgWith({ menuPic: true, bare: true, shape: "", fx: ({}), cluster: M.with1(ins.bcl(), "mn_pack", k) }) } })
+                           current: ins.cl().mn_pack || ""; onPicked: (k) => ins.setCl("mn_pack", k) }
+            }
             // ================================================================ ITEM: words
             UiSection {
                 id: lbSec
@@ -2999,14 +3058,20 @@ Rectangle {
                 title: "Lettering"
                 tip: H.tip("lettering")
                 readonly property string now: ins.cl().font || ""
-                note: now.indexOf("own_") === 0 ? now.slice(4).replace(/_/g, " ") : M.nameIn(Fonts.list, now, "Standard")
-                shown: ins.isTab("style") && ins.item !== null && (ins.gauge || ins.type === "label" || ins.type === "music" || (M.isKit(ins.item) && (ins.type !== "camera" || ["title", "speed"].some(function (p) { return Kit.shows("camera", ins.cl(), p) }))))
+                note: SF.find(now) ? SF.find(now).n : now.indexOf("own_") === 0 ? now.slice(4).replace(/_/g, " ") : M.nameIn(Fonts.list, now, "Standard")
+                shown: ins.isTab("style") && ins.item !== null && (ins.gauge || ins.type === "label" || ins.type === "menu" || ins.type === "controls" || ins.type === "volume" || ins.type === "music" || (M.isKit(ins.item) && (ins.type !== "camera" || ["title", "speed"].some(function (p) { return Kit.shows("camera", ins.cl(), p) }))))
+                property string kindPick: ""                 // the kind looked at; "" = the one the item's lettering is of
+                readonly property string kind: kindPick !== "" ? kindPick : SF.kindOf(now)
+                onNowChanged: kindPick = ""
+                UiChoice { label: "Kind"; tip: H.tip("lettering"); width: fontSec.width - 24; options: SF.kinds; current: fontSec.kind; onPicked: (k) => fontSec.kindPick = k }
+                Text { visible: fontSec.kind === "own" && ins.ownOf("lettering").length === 0; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; text: "None yet. Upload a .ttf or .otf file: it goes into this theme, so it shows on the head unit too." }
                 UiTiles { tip: H.tip("lettering"); columns: 3; lift: ins.type === "label"
-                          options: !fontSec.shown || !fontSec.open ? [] : Fonts.list.map(function (f) { return { k: f.k, n: f.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "font", f.k) }) } }).concat(ins.ownOf("lettering").map(function (f) {
+                          options: !fontSec.shown || !fontSec.open ? [] : Fonts.list.filter(function (f) { return SF.basic[f.k] === fontSec.kind }).map(function (f) { return { k: f.k, n: f.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "font", f.k) }) } }).concat(SF.list.filter(function (f) { return f.g === fontSec.kind }).map(function (f) { return { k: SF.key(f), n: f.n, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "font", "fam:" + f.f) }) } })).concat((fontSec.kind === "own" ? ins.ownOf("lettering") : []).map(function (f) {
                               return { k: "own:" + f.file, n: f.name, cfg: ins.cfgWith({ cluster: M.with1(ins.bcl(), "font", "fam:" + f.family) }) } }))
-                          current: fontSec.now.indexOf("own_") === 0 ? "own:" + (ins.ownOf("lettering").filter(function (f) { return "own_" + Studio.slugOf(f.name) === fontSec.now })[0] || {}).file : fontSec.now
-                          onPicked: (k) => { if (k.indexOf("own:") !== 0) { ins.setCl("font", k); return } var u = Studio.useMade("lettering", k.slice(4)); if (u.font) ins.setCl("font", u.font) } }
-                OwnParts { kind: "lettering"; what: "typeface" }
+                          current: SF.find(fontSec.now) ? fontSec.now : fontSec.now.indexOf("own_") === 0 ? "own:" + (ins.ownOf("lettering").filter(function (f) { return "own_" + Studio.slugOf(f.name) === fontSec.now })[0] || {}).file : fontSec.now
+                          onPicked: (k) => { var st = SF.find(k); if (st) { var sf = Studio.useMade("lettering", ":/studiofonts/" + st.file + ".ttf"); if (sf.font) ins.setCl("font", sf.font); return }
+                                             if (k.indexOf("own:") !== 0) { ins.setCl("font", k); return } var u = Studio.useMade("lettering", k.slice(4)); if (u.font) ins.setCl("font", u.font) } }
+                OwnParts { kind: "lettering"; what: "typeface"; add: "Upload a font"; onAdded: fontSec.kindPick = "own" }
                 // the scale's numbers lie in a drawing that can be made of a material
                 UiSwitch { visible: ins.numsOnMat; label: "Plain scale numbers"; hint: "They keep their own colour, not the material's"; tip: H.tip("plainnums")
                            checked: ins.cl().nums_tied !== true; onToggled: (on) => ins.setCl("nums_tied", on ? "" : true) }
@@ -3973,6 +4038,13 @@ Rectangle {
                 shown: ins.isTab("colours") && ins.rolesIn("cog").length > 0
                 note: ins.groupNote("cog")
                 RoleRows { group: "cog" }
+            }
+            UiSection {
+                id: mnCols
+                title: "The menu"; tip: H.tip("menulook"); open: true
+                shown: ins.isTab("colours") && ins.rolesIn("menu").length > 0
+                note: ins.groupNote("menu")
+                RoleRows { group: "menu" }
             }
             UiSection {
                 title: "Parts"; tip: H.tip("madeof"); open: true

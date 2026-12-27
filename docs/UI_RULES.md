@@ -147,3 +147,5 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 108. A tap is answered first: a page makes only the parts it shows, Android is asked on the side, and what moves behind a menu waits.
 109. Home shows the theme as it is with no app open. With an apps tray in the theme that is an empty window, never a second list of apps.
 110. An item only takes taps where it shows. Where its shape is cut away the tap belongs to what is seen there.
+111. The menu button and the menu are parts of the theme like any other: same tabs, tiles, sliders and colour rows. A theme without one keeps the standard corner tab.
+112. What the person sets in the app (which corner, which side) goes before what the theme says.

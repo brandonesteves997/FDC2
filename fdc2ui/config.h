@@ -38,7 +38,8 @@ class Config : public QObject
     Q_PROPERTY(bool cameraGuides READ cameraGuides NOTIFY settingsChanged)   // guide lines on the rear camera
     // S3: the camera button (Controls > Camera): shows the rear camera without reverse. Not saved: off after a restart.
     Q_PROPERTY(bool cameraManual READ cameraManual WRITE setCameraManual NOTIFY cameraChanged)
-    Q_PROPERTY(QString menuCorner READ menuCorner NOTIFY settingsChanged)   // tl | tr | bl | br
+    Q_PROPERTY(QString menuCorner READ menuCorner NOTIFY settingsChanged)   // theme | tl | tr | bl | br
+    Q_PROPERTY(QString menuFrom READ menuFrom NOTIFY settingsChanged)       // theme | left | right | bottom
     Q_PROPERTY(QString menuSide READ menuSide NOTIFY settingsChanged)       // left | right
     Q_PROPERTY(QString zcarStyle READ zcarStyle NOTIFY settingsChanged)     // Z4 graphic: wire | cartoon
     Q_PROPERTY(bool zcarSpeed READ zcarSpeed NOTIFY settingsChanged)        // speed lines
@@ -120,7 +121,12 @@ public:
     bool sportLayoutEnabled() const { return m_json.value("sport_layout_enabled").toBool(true); }
     int sportDarkenLevel() const { return qBound(1, m_json.value("sport_darken_level").toInt(2), 3); }
     bool cameraGuides() const { return m_json.value("camera_guides").toBool(true); }
-    QString menuCorner() const { return m_json.value("menu_corner").toString("tl"); }
+    QString menuCorner() const { return m_json.value("menu_corner").toString("theme"); }
+    // where the menu comes from: "theme" (as the theme has it) | left | right | bottom. Older settings kept it as a side and a layout
+    QString menuFrom() const {
+        const QString f = m_json.value("menu_from").toString();
+        return !f.isEmpty() ? f : m_json.value("menu_layout").toString() == QLatin1String("sheet") ? QStringLiteral("bottom") : m_json.value("menu_side").toString(QStringLiteral("theme"));
+    }
     QString menuSide() const { return m_json.value("menu_side").toString("left"); }
     QString zcarStyle() const { return m_json.value("zcar_style").toString("wire") == "cartoon" ? "cartoon" : "wire"; }
     bool zcarSpeed() const { return m_json.value("zcar_speed_lines").toBool(false); }
@@ -144,6 +150,7 @@ public:
     bool reduceMotion() const { return m_json.value("reduce_motion").toBool(false); }
     bool zcarScan() const { return m_json.value("zcar_scan").toBool(false); }
     Q_INVOKABLE void setMenuCorner(const QString &v);
+    Q_INVOKABLE void setMenuFrom(const QString &v);
     Q_INVOKABLE void setMenuSide(const QString &v);
     Q_INVOKABLE void setMenuLayout(const QString &v);
     Q_INVOKABLE void setIconPack(const QString &v);

@@ -48,7 +48,7 @@ function shown(o, codeReads) {
     if (t === "cog") return c.cg_by === "steady" || c.cg_by === "still" ? [] : [c.cg_by === "speed" ? "speed" : "rpm"]
     if (t === "label") return []
     if (t === "controls") return c.group === "roof" ? ["roof"] : (c.group === "window" ? ["windows"] : [])
-    if (["dtc", "shape", "picture", "line", "carplay", "volume", "music", "visual", "clock", "laptimer", "camera", "roof", "saved", ""].indexOf(t || "") >= 0) return []
+    if (["dtc", "shape", "picture", "line", "carplay", "volume", "music", "visual", "clock", "laptimer", "camera", "roof", "saved", "menu", ""].indexOf(t || "") >= 0) return []
     if (c.csw === true && c.cswsrc && c.cswsrc !== t) return [t, c.cswsrc]          // a gauge whose colours follow another reading needs both
     return [t]                                                             // a gauge: its own reading
 }

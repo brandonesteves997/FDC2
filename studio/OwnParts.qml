@@ -8,12 +8,14 @@ import "HelpText.js" as H
 Column {
     id: op
     property string kind: ""                    // the folder
+    property string add: "Add your own"
     property string what: ""                    // one of them, in a word
+    signal added()                              // one was chosen from the computer
     width: parent ? parent.width : 280
     spacing: S.sp1
     Flow {
         width: parent.width; spacing: S.sp1
-        UiButton { visible: Studio.canBrowse && op.kind !== "scenes" && op.kind !== "icons"; icon: "+"; label: "Add your own"; tip: H.tip("ownparts"); onClicked: Studio.addFromComputer(op.kind) }
+        UiButton { visible: Studio.canBrowse && op.kind !== "scenes" && op.kind !== "icons"; icon: "+"; label: op.add; tip: H.tip("ownparts"); onClicked: if (Studio.addFromComputer(op.kind) !== "") op.added() }
         UiButton { label: "Open the folder"; tip: H.tip("ownparts"); onClicked: Studio.openFolder(op.kind) }
         UiButton { label: "Look again"; tip: H.tip("ownparts"); onClicked: Studio.rescanAssets() }
     }

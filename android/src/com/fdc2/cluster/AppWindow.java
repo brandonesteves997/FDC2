@@ -311,7 +311,11 @@ public class AppWindow {
     // Hidden while the side menu covers the window (the picture would sit on top of the menu)
     public static void setVisible(boolean on) {
         visible = on;
-        ui.post(() -> { if (frame != null) frame.setVisibility(on ? View.VISIBLE : View.INVISIBLE); });
+        ui.post(() -> {
+            if (frame != null) frame.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
+            // tells FDC2 once the screen has been drawn without it (SideMenu.qml waits for that, or it would slide in underneath)
+            if (!on) android.view.Choreographer.getInstance().postFrameCallback(t -> android.view.Choreographer.getInstance().postFrameCallback(t2 -> pressed("hidden")));
+        });
     }
 
     // The card's shape with its soft edge, as a picture file (white where the app shows, see-through where it does
@@ -332,6 +336,13 @@ public class AppWindow {
     }
 
     // FDC2's menu button, in FDC2's own screen pixels (w 0 = no button there): the app's picture leaves its place free
+    private static Bitmap cutBmp;                       // a menu button of the theme's own: its shape, as a picture
+    public static void setCutPicture(String path) {
+        Bitmap b = null;
+        try { if (path != null && !path.isEmpty()) b = BitmapFactory.decodeFile(path); } catch (Throwable e) { Log.w(TAG, "menu button: " + e); }
+        final Bitmap nb = b;
+        ui.post(() -> { cutBmp = nb; if (frame != null) frame.invalidate(); });
+    }
     private static int cutX, cutY, cutW, cutH, cutK;
     public static void setCut(int left, int top, int width, int height, int corner) {
         ui.post(() -> {
@@ -413,11 +424,17 @@ public class AppWindow {
         }
         // The menu button's place (setCut): nothing of the app is drawn there, so FDC2's button shows
         private final Path tab = new Path();
-        private final Paint clear = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint clear = new Paint(Paint.ANTI_ALIAS_FLAG), out = new Paint(Paint.FILTER_BITMAP_FLAG);
         private void cutTab(Canvas c) {
             if (cutW <= 0) return;
             float l = cutX - x, t = cutY - y, r = l + cutW, b = t + cutH, k = cutK;
             if (r <= 0 || b <= 0 || l >= getWidth() || t >= getHeight()) return;
+            if (cutBmp != null) {               // three times over, so that a button that is a little see-through is still seen clearly
+                out.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
+                dst.set(l, t, r, b);
+                for (int i = 0; i < 3; ++i) c.drawBitmap(cutBmp, null, dst, out);
+                return;
+            }
             clear.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
             tab.reset();
             tab.moveTo(l + k, t); tab.lineTo(r, t); tab.lineTo(r, b - k); tab.lineTo(r - k, b); tab.lineTo(l, b); tab.lineTo(l, t + k);
