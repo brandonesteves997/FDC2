@@ -138,14 +138,12 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
   Only what the car data source gives moves. It goes back to the car by itself; tap again to stop early.
 - **Full screen:** FDC2 fills the whole screen, behind a camera cut-out too, with Android's own bars hidden (a swipe
   in from the edge shows them for a moment).
-- **Import from storage:** Menu > Themes > **Import from storage** finds FDC2 theme files (`.fdc2theme`) on
-  the device's own storage, an SD card or a USB stick, in `FDC2/themes`, `Download` or `Documents`. The first time,
-  tap **Allow access to storage**: Android opens FDC2's "All files access" switch; turn it on and come back.
+- **Import from storage:** Menu > Themes > **Import from storage** opens Android's own file screen. Pick one or more FDC2
+  theme files (`.fdc2theme`) in Downloads, on an SD card, a USB stick or a cloud drive. No permission is needed: Android
+  gives FDC2 only the files picked.
   Theme files are read and unpacked in the background: the gauges keep moving and a message says when the theme is in.
 - **A theme that stops FDC2:** if FDC2 stops twice in a row while showing a theme (within 5 seconds of it appearing),
   the next start shows the built-in Standard theme and says so. The theme stays in the Library and can be picked again.
-- **Browse:** under Import from storage, **Browse** lists the device's storage places (internal storage, SD card,
-  USB). Open folders and tap any `.fdc2theme` file to import it.
 - **Volume part (themes):** the Volume part of a theme sets Android's media volume too, and follows the head unit's own
   volume buttons within a second. Its nine styles and its settings are in FDC2 Studio. The source button is FDC2 OS only.
 - **Volume:** in the Android app the menu has a **Volume** slider instead of Sound and Phone (all the way
@@ -161,7 +159,7 @@ where other apps (Maps, Spotify ...) appear. The theme needs that widget for the
   FDC2. Without the number pad, FDC2's notification has the code box instead; it stays pinned at the top of the
   notifications until the code is in or **Cancel** is tapped.
   The first time the helper starts it also gives FDC2 its other permissions (Nearby devices for Bluetooth,
-  notifications, All files access, no battery saving) and makes FDC2 the home screen (unless the wizard's switch was
+  notifications, no battery saving) and makes FDC2 the home screen (unless the wizard's switch was
   off), so none of those ask.
   **Root:** on a head unit with root, FDC2 starts the helper with it instead: no pairing and no Wi-Fi, ever.
   **No Wi-Fi after restarts, where allowed:** if adb on the device asks before letting anyone in (`ro.adb.secure=1`),

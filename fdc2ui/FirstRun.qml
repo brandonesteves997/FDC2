@@ -57,11 +57,10 @@ Item {
     readonly property var about: ({ near: ["Nearby devices", "Finds your OBD adapter"],
                                     notify: ["Notifications", "Asks for the pairing code"],
                                     mic: ["Microphone", "Moves the music visualiser"],
-                                    files: ["Files", "Imports your themes"],
                                     over: ["Display over other apps", "Number pad for pairing"],
                                     music: ["Notification access", "Shows the song that is playing"],
                                     widgets: ["Theme widgets", "Runs code that comes in a theme"] })
-    readonly property var onPages: ["files", "over", "music"]        // switches on a page of Android's settings, not pop-ups
+    readonly property var onPages: ["over", "music"]        // switches on a page of Android's settings, not pop-ups
     function ask(id) {
         if (id === "widgets") { CodeWidgets.all = true; perms = list(); asked = Object.assign({ widgets: 1 }, asked); return }
         var a = Object.assign({}, asked), n = (a[id] || 0) + 1

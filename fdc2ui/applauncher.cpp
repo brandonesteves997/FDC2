@@ -606,40 +606,6 @@ void AppLauncher::setObdWifi(const QString &hostPort)
     emit carDataChanged();
 }
 
-bool AppLauncher::hasStorageAccess() const
-{
-#ifdef Q_OS_ANDROID
-    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
-    return QJniObject::callStaticMethod<jboolean>(kJavaClass, "hasStorageAccess",
-        "(Landroid/content/Context;)Z", ctx.object());
-#else
-    return true;
-#endif
-}
-
-QString AppLauncher::requestStorageAccess()
-{
-#ifdef Q_OS_ANDROID
-    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
-    return QJniObject::callStaticObjectMethod(kJavaClass, "requestStorageAccess",
-        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
-#else
-    return QString();
-#endif
-}
-
-QStringList AppLauncher::storageRoots()
-{
-#ifdef Q_OS_ANDROID
-    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
-    const QString s = QJniObject::callStaticObjectMethod(kJavaClass, "storageRoots",
-        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
-    return s.split('\n', Qt::SkipEmptyParts);
-#else
-    return {};
-#endif
-}
-
 void AppLauncher::refreshVolume()
 {
 #ifdef Q_OS_ANDROID
@@ -892,7 +858,7 @@ QVariantList AppLauncher::permissions() const
     s = QJniObject::callStaticObjectMethod("com/fdc2/cluster/Permissions", "state",
         "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
 #else
-    for (const char *id : { "near", "notify", "mic", "files", "over", "music" })      // desktop test only: allowed once asked for
+    for (const char *id : { "near", "notify", "mic", "over", "music" })      // desktop test only: allowed once asked for
         s += QStringLiteral("%1:%2,").arg(QLatin1String(id)).arg(m_fakePerms.contains(QLatin1String(id)) ? 1 : 0);
 #endif
     QVariantList out;

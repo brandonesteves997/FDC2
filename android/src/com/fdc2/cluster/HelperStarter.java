@@ -196,7 +196,6 @@ public class HelperStarter {
         for (String perm : new String[] { NOTIFY, "android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN",
                                           "android.permission.ACCESS_FINE_LOCATION", WSS })
             b.append("pm grant ").append(p).append(' ').append(perm).append(" 2>/dev/null; ");
-        b.append("appops set ").append(p).append(" MANAGE_EXTERNAL_STORAGE allow 2>/dev/null; ");
         b.append("appops set ").append(p).append(" SYSTEM_ALERT_WINDOW allow 2>/dev/null; ");
         b.append("appops set ").append(p).append(" RUN_ANY_IN_BACKGROUND allow 2>/dev/null; ");
         b.append("cmd notification allow_listener ").append(p).append("/com.fdc2.cluster.MediaListener >/dev/null 2>&1; ");      // the Music player

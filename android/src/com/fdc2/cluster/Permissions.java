@@ -6,10 +6,9 @@ package com.fdc2.cluster;
 //   near    Nearby devices (Android 12+), or location on older ones: finding and using a Bluetooth OBD adapter
 //   notify  notifications (Android 13+): the pairing code, "FDC2 is running"
 //   mic     the microphone: the music visualiser
-//   files   all files: importing themes from the storage or a USB stick
 //   over    display over other apps: the pairing number pad
 //   music   notification access: what is playing, for the Music player
-// near, notify and mic are Android's own pop-up questions; files, over and music are switches on a Settings screen.
+// near, notify and mic are Android's own pop-up questions; over and music are switches on a Settings screen.
 
 import android.Manifest;
 import android.app.Activity;
@@ -34,14 +33,13 @@ public class Permissions {
         return Build.VERSION.SDK_INT < 23 || ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED;
     }
 
-    // "near:1,notify:0,mic:0,files:0,over:1": only the ones this device has, 1 = allowed
+    // "near:1,notify:0,mic:0,over:1": only the ones this device has, 1 = allowed
     public static String state(Context ctx) {
         StringBuilder b = new StringBuilder();
         try {
             add(b, "near", ObdLink.granted(ctx));
             if (Build.VERSION.SDK_INT >= 33) add(b, "notify", has(ctx, NOTIFY));
             add(b, "mic", has(ctx, Manifest.permission.RECORD_AUDIO));
-            add(b, "files", AppLauncher.hasStorageAccess(ctx));
             add(b, "over", PairPad.allowed(ctx));
             add(b, "music", MediaTap.allowed(ctx));
         } catch (Throwable e) {
@@ -58,7 +56,6 @@ public class Permissions {
     // Settings, for a permission Android does not ask about any more (it stops after two refusals)
     public static void ask(Context ctx, String id) {
         try {
-            if (id.equals("files")) { AppLauncher.requestStorageAccess(ctx); return; }
             if (id.equals("over")) { PairPad.askAllowed(ctx); return; }
             if (id.equals("music")) { MediaTap.askAllowed(ctx); return; }
             if (id.equals("details")) {

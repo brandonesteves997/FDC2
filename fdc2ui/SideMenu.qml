@@ -63,7 +63,7 @@ Item {
         if (page === "root" && onAndroid) Apps.refreshVolume()
         if (page === "apps" && onAndroid) Apps.updateInline()
         if (page === "data" && onAndroid) btList = Apps.obdDevices()
-        if ((page === "import" || page === "themes") && storageOk()) Packages.scan()
+        if ((page === "import" || page === "themes") && !onAndroid && typeof Packages !== "undefined") Packages.scan()
         if (page === "codes") Obd.readCodes()
         if (page === "themes" || page === "find") weighThemes()
         if (page === "find") { query = ""; if (onAndroid && Apps.apps.length === 0) Apps.refresh() }
@@ -80,8 +80,8 @@ Item {
         heavy = h
     }
     function codeReads(o) { return CodeWidgets.info((o.cluster || {}).wid || "").reads || [] }
-    function storageOk() { return typeof Packages !== "undefined" && (!onAndroid || Apps.hasStorageAccess()) }
     function say(text, opt) { toaster.show(text, opt) }
+    function sayImporting(file) { say("Importing " + file.split("/").pop().replace(/\.(fdc2|e85)theme$/, "") + "…", { id: "import", kind: "loading" }) }
 
     // ---------------------------------------------------------------- rows
     function nav(id, label, icon) { return { k: "nav", id: id, label: label, icon: icon } }
@@ -111,22 +111,18 @@ Item {
             for (i = 0; i < ps.length; ++i) r.push({ k: "theme", id: "t|" + ps[i].key, label: ps[i].name, icon: "layout" })
             if (!preview) {
                 if (Layouts.hiddenCount() > 0) r.push(act_("restore", "Bring back the Standard theme", "plus"))
-                r.push(nav("import", "Import from storage", "plus"))
+                // Android has its own file screen; FDC2 OS lists what it finds on a stick
+                if (onAndroid) r.push(act_("pick", "Import from storage", "plus")); else r.push(nav("import", "Import from storage", "plus"))
             }
         } else if (p === "import") {
-            if (!storageOk()) {
-                r.push(note("n1", "FDC2 can't read this device's storage yet. Android opens a switch called \"All files access\": turn it on, then come back."))
-                r.push(act_("allow", "Allow access to storage", "check"))
-            } else {
-                var ut = Packages.usbThemes
-                if (ut.length === 0) r.push(note("n2", Packages.scanning ? "Looking for theme files…"
-                    : "No theme files found in Download, Documents or FDC2/themes, here or on a USB stick. Open a folder below, or plug a stick in and look again."))
-                for (i = 0; i < ut.length; ++i) r.push(act_("f|" + ut[i].file, ut[i].name, ut[i].problem ? "close" : "plus"))
-                r.push(act_("rescan", "Look again", "search"))
-                var sp = Packages.storagePlaces()
-                r.push(head("Browse"))
-                for (i = 0; i < sp.length; ++i) r.push(nav("br|" + sp[i].path, sp[i].name, "folder"))
-            }
+            var ut = Packages.usbThemes
+            if (ut.length === 0) r.push(note("n2", Packages.scanning ? "Looking for theme files…"
+                : "No theme files found in Download, Documents or FDC2/themes, here or on a USB stick. Open a folder below, or plug a stick in and look again."))
+            for (i = 0; i < ut.length; ++i) r.push(act_("f|" + ut[i].file, ut[i].name, ut[i].problem ? "close" : "plus"))
+            r.push(act_("rescan", "Look again", "search"))
+            var sp = Packages.storagePlaces()
+            r.push(head("Browse"))
+            for (i = 0; i < sp.length; ++i) r.push(nav("br|" + sp[i].path, sp[i].name, "folder"))
         } else if (p.indexOf("br|") === 0) {
             var bl = Packages.browse(p.substring(3)), nf = 0
             for (i = 0; i < bl.length; ++i) {
@@ -258,6 +254,7 @@ Item {
         switch (id) {
         case "about": return "What FDC2 is built with"
         case "themes": return themeName()
+        case "pick": return "Pick a theme file, here or on a USB stick"
         case "import": return typeof Packages !== "undefined" && Packages.usbCount > 0 ? Packages.usbCount + (Packages.usbCount === 1 ? " theme found" : " themes found") : "From this device or a USB stick"
         case "widgets": return "This theme's moving parts"
         case "apps": return Apps.inlineState === "ready" ? (Apps.boxApp.label ? "Now: " + Apps.boxApp.label : "Maps, music and the rest") : Apps.inlineState === "old-android" ? "They open full screen on this device" : appState()
@@ -381,7 +378,7 @@ Item {
         if (c === "t") { showTheme(rest); return }
         if (c === "f") {
             if (!Packages.importTheme(rest)) { say("Still importing the last one"); return }
-            say("Importing " + rest.split("/").pop().replace(/\.(fdc2|e85)theme$/, "") + "…", { id: "import", kind: "loading" })
+            sayImporting(rest)
             return
         }
         if (c === "a") {
@@ -394,7 +391,7 @@ Item {
         case "exithu": e = Apps.exitToHeadUnit(); break
         case "bt": e = Apps.openBluetooth(); break
         case "snd": e = Apps.openSoundSettings(); break
-        case "allow": e = Apps.requestStorageAccess(); if (e !== "") say("Could not ask: " + e, { kind: "error" }); return
+        case "pick": e = Packages.pick(); if (e !== "") say(e, { kind: "error" }); return
         case "rescan": Packages.scan(); saying = true; return
         case "restore": Layouts.restoreHidden(); return
         case "wreset": Config.clearWidgetOverrides(Layouts.activeKey); return
@@ -434,17 +431,24 @@ Item {
         if (key !== Layouts.activeKey) { nextTheme = key; themeTimer.restart() }
     }
     Timer { id: themeTimer; interval: Config.reduceMotion ? 30 : 280; onTriggered: { Layouts.endPreview(); Layouts.select(sm.nextTheme) } }
+    property string gotKey: ""                  // the last theme that came in
     property bool saying: false                 // "Look again" was tapped: say how many were found
     Connections {
         target: typeof Packages !== "undefined" ? Packages : null
         function onChanged() {
             if (sm.saying && !Packages.scanning) { sm.saying = false; sm.say(Packages.usbCount === 1 ? "1 theme found" : Packages.usbCount + " themes found") }
         }
+        function onImportStarted(file) { sm.sayImporting(file) }
         function onImportFinished(r) {
-            if (!r.ok) { sm.say("Not imported: " + r.error, { id: "import", kind: "error" }); return }
-            sm.say(r.name + " imported", { id: "import", kind: "ok" })
+            if (r.ok) sm.gotKey = r.key
+            var bad = r.name || (r.file ? r.file.split("/").pop() : "")
+            if (!r.ok) sm.say((bad !== "" ? bad + " not imported: " : "") + r.error, r.left > 0 ? { kind: "error" } : { id: "import", kind: "error" })
+            else if (r.left === 0) sm.say(r.name + " imported", { id: "import", kind: "ok" })
+            if (r.left > 0 || sm.gotKey === "") return          // several were chosen: the last good one is shown
+            var k = sm.gotKey
+            sm.gotKey = ""
             sm.close()
-            Layouts.endPreview(); Layouts.select(r.key)
+            Layouts.endPreview(); Layouts.select(k)
         }
     }
     Timer {                                     // the last theme stopped FDC2 twice in a row: say why another one shows
@@ -463,7 +467,7 @@ Item {
 
     // ---------------------------------------------------------------- find: every setting, theme and app
     readonly property var alsoKnownAs: ({ unit: "mph kmh speed unit", calm: "animation effects", mconn: "obd can bus menu", mload: "limit lag slow", source: "can obd", link: "obd adapter", data: "obd can elm327 carista", vol: "mute loud quiet",
-                                          bt: "pair phone", turn: "rotate rotation portrait upright landscape", firstrun: "wizard allow microphone files notifications", exithu: "launcher home", import: "usb storage", scale: "zoom app size", place: "move", apps: "maps waze spotify", demo: "test" })
+                                          bt: "pair phone", turn: "rotate rotation portrait upright landscape", firstrun: "wizard allow microphone notifications", exithu: "launcher home", import: "usb storage", pick: "usb storage file add", scale: "zoom app size", place: "move", apps: "maps waze spotify", demo: "test" })
     function findRows(q) {
         q = q.toLowerCase()
         var out = [], seen = {}

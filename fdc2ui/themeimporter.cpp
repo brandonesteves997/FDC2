@@ -1,7 +1,6 @@
 // Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #include "themeimporter.h"
 
-#include "applauncher.h"
 #include "config.h"
 #include "layoutmanager.h"
 #include "themepackage.h"
@@ -14,11 +13,20 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QVariantMap>
+#ifdef Q_OS_ANDROID
+#include <QCoreApplication>
+#include <QJniObject>
+#endif
 
 ThemeImporter::ThemeImporter(Config *config, LayoutManager *layouts, QObject *parent)
     : QObject(parent), m_cfg(config), m_layouts(layouts)
 {
     m_worker.setMaxThreadCount(1);
+    m_pickWait.setInterval(300);
+    connect(&m_pickWait, &QTimer::timeout, this, &ThemeImporter::takePicked);
+#ifdef Q_OS_ANDROID
+    QTimer::singleShot(4000, this, &ThemeImporter::takePicked);     // a small head unit can close FDC2 while its file screen is open
+#endif
 }
 
 ThemeImporter::~ThemeImporter()
@@ -46,7 +54,6 @@ QStringList ThemeImporter::stickRoots()
         roots << children(u);
     roots << children("/mnt");
     roots << QDir::homePath();                        // this device's own storage (Downloads and so on)
-    roots << AppLauncher::storageRoots();             // Android: internal storage, SD card, USB sticks
     return roots;
 }
 
@@ -63,14 +70,7 @@ QVariantList ThemeImporter::storagePlaces() const
     QVariantList out;
     QSet<QString> seen;
     const QString home = QDir::homePath();
-#ifdef Q_OS_ANDROID
-    QStringList roots = AppLauncher::storageRoots();     // Android: internal storage, SD card, USB sticks only
-    for (const QString &p : qEnvironmentVariable("FDC2_USB").split(':', Qt::SkipEmptyParts))
-        roots << p;
-#else
-    const QStringList roots = stickRoots();
-#endif
-    for (const QString &root : roots) {
+    for (const QString &root : stickRoots()) {
         const QFileInfo fi(root);
         if (!fi.isDir() || !fi.isReadable())
             continue;
@@ -79,11 +79,7 @@ QVariantList ThemeImporter::storagePlaces() const
             continue;
         seen.insert(path);
         QString name;
-        if (path == "/storage/emulated/0" || path.startsWith("/storage/emulated/"))
-            name = QStringLiteral("Internal storage");
-        else if (path.startsWith("/storage/"))
-            name = QStringLiteral("SD card or USB (%1)").arg(fi.fileName());
-        else if (path == QFileInfo(home).canonicalFilePath())
+        if (path == QFileInfo(home).canonicalFilePath())
             name = QStringLiteral("This device (home folder)");
         else if (path.endsWith("/FDC2-data/usb"))
             name = QStringLiteral("Test stick (FDC2-data/usb)");
@@ -114,7 +110,7 @@ void ThemeImporter::scan()
         return;
     m_scanning = true;
     emit busyChanged();
-    QStringList folders;                             // asking Android for its storage places is for the main thread
+    QStringList folders;
     for (const QString &root : stickRoots())
         folders << themeFolders(root);
     const QString layoutsDir = m_layouts->layoutsDir();
@@ -182,6 +178,49 @@ bool ThemeImporter::importTheme(const QString &path)
         QMetaObject::invokeMethod(this, [this, r] { finishImport(r); }, Qt::QueuedConnection);
     });
     return true;
+}
+
+QString ThemeImporter::pick()
+{
+    if (m_importing || !m_picked.isEmpty())
+        return QStringLiteral("Still importing the last one");
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    const QString e = QJniObject::callStaticObjectMethod("com/fdc2/cluster/FilePick", "open",
+        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
+    if (!e.isEmpty())
+        return e;
+#endif
+    m_pickWait.start();
+    return QString();
+}
+
+// "" = nothing chosen yet, "none", "error|why", or "ok" and one file per line
+void ThemeImporter::takePicked()
+{
+#ifdef Q_OS_ANDROID
+    const QString r = QJniObject::callStaticObjectMethod("com/fdc2/cluster/FilePick", "take", "()Ljava/lang/String;").toString();
+#else
+    const QString r = QString(qEnvironmentVariable("FDC2_FAKE_PICK", "none")).replace(';', '\n');       // desktop test only
+#endif
+    if (r.isEmpty())
+        return;
+    m_pickWait.stop();
+    if (r.startsWith(QLatin1String("error|"))) {
+        emit importFinished({ { "ok", false }, { "error", r.mid(6) }, { "left", 0 } });
+        return;
+    }
+    m_picked = r.split('\n', Qt::SkipEmptyParts).mid(1);
+    nextPicked();
+}
+
+void ThemeImporter::nextPicked()
+{
+    if (m_picked.isEmpty())
+        return;
+    const QString f = m_picked.takeFirst();
+    emit importStarted(f);
+    importTheme(f);
 }
 
 void ThemeImporter::removeTheme(const QString &key)
@@ -276,9 +315,14 @@ void ThemeImporter::finishImport(QVariantMap r)
     } else {
         qWarning("Import: %s: %s", qPrintable(r.value("file").toString()), qPrintable(r.value("error").toString()));
     }
+    const QString file = r.value("file").toString();
+    if (file.contains(QLatin1String("/cache/picked/")))
+        m_worker.start([file] { QFile::remove(file); });         // the copy the file screen made
     m_importing = false;
+    r["left"] = int(m_picked.size());
     emit busyChanged();
     emit importFinished(r);
+    nextPicked();
 }
 
 QString ThemeImporter::keyFor(const QString &id, const QString &name)

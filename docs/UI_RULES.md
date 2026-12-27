@@ -124,3 +124,4 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
     comes with it is an invented one. Car names appear only to say which car a theme is for.
 90. The installer holds the Studio and its parts. Themes and models are the person's own, or added afterwards.
 91. Everything FDC2 is built with is listed, with its licence, in About and licences in both apps (licences/list.json). FDC2 is GPL 3, so nothing closed may be built in.
+92. The app asks Android for the least it can. A file is picked on Android's own file screen, never by reading the whole storage.

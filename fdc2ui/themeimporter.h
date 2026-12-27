@@ -6,9 +6,11 @@
 //
 // Where it looks ("Import from storage"): every folder in FDC2_USB (separated by ':'), ~/FDC2-data/usb (a pretend
 // stick for PC testing, the FDC2 Studio's default export folder), /media/*, /media/*/*, /run/media/*/*, /mnt/*,
-// the home folder and, on Android, the device's storage, SD card and USB sticks. In each of those it reads
-// FDC2/themes, E85/themes (the name before December 2026), Download, Downloads, Download/FDC2/themes and Documents.
+// and the home folder. In each of those it reads FDC2/themes, E85/themes (the name before December 2026), Download, Downloads, Download/FDC2/themes and Documents.
 
+//
+// On Android it looks nowhere: pick() opens Android's own file screen and the chosen files come back as copies
+// (android/src/com/fdc2/cluster/FilePick.java), so FDC2 needs no permission to read the storage.
 //
 // Reading and unpacking theme files happens on a thread of its own, one job at a time, so the gauges keep moving
 // (a 13 MB theme takes seconds on a small head unit). scan() and importTheme() return at once; changed() and
@@ -19,6 +21,7 @@
 #include <QObject>
 #include <QStringList>
 #include <QThreadPool>
+#include <QTimer>
 #include <QVariantList>
 
 class Config;
@@ -47,6 +50,8 @@ public:
     // Imports one theme file in the background, then importFinished({ ok, key, name, error }). False = one is
     // being imported already.
     Q_INVOKABLE bool importTheme(const QString &path);
+    // Android: opens the device's own file screen; each file chosen is then imported. "" or the error text.
+    Q_INVOKABLE QString pick();
     // Deletes a theme from the Library, and an imported one's pictures and stored copy with it.
     Q_INVOKABLE void removeTheme(const QString &key);
     // Browse: the storage places on this device ({name, path}), and one folder's sub-folders and theme files
@@ -57,7 +62,8 @@ public:
 signals:
     void changed();
     void busyChanged();
-    void importFinished(const QVariantMap &result);
+    void importStarted(const QString &file);            // a file chosen on the file screen
+    void importFinished(const QVariantMap &result);     // result.left: how many of the chosen files are still to come
     void modelsAdded();         // the theme brought 3D models: the scene's lists are read again
 
 private:
@@ -67,11 +73,15 @@ private:
     static QVariantMap unpack(const QString &path, const QString &dataDir, const QString &layoutsDir,
                               const QString &packagesRoot);
     void finishImport(QVariantMap result);
+    void takePicked();
+    void nextPicked();
 
     Config *m_cfg;
     LayoutManager *m_layouts;
     QVariantList m_found;
     bool m_scanning = false, m_importing = false;
     QHash<QString, Seen> m_seen;        // only touched by the worker thread
+    QStringList m_picked;               // chosen on the file screen, still to be imported
+    QTimer m_pickWait;                  // asks whether something was chosen yet
     QThreadPool m_worker;               // one thread: a scan and an import never run at the same time
 };

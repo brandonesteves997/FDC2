@@ -171,11 +171,6 @@ public:
     Q_INVOKABLE void setBoxRect(int x, int y, int w, int h);
     // Android's Bluetooth settings in the box (full screen when the theme has no CarPlay box). "" or the error text.
     Q_INVOKABLE QString openBluetooth();
-    // Import from storage: may FDC2 read the device's storage, and asking for it ("" or the error text)
-    Q_INVOKABLE bool hasStorageAccess() const;
-    Q_INVOKABLE QString requestStorageAccess();
-    // The device's storage folders (internal, SD card, USB). Empty on the desktop.
-    static QStringList storageRoots();
     // Volume (Android's media volume): read it again, one step up/down, a level in %, mute on/off, sound settings
     Q_INVOKABLE void refreshVolume();
     Q_INVOKABLE void nudgeVolume(int dir);

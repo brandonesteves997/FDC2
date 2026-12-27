@@ -10,7 +10,6 @@
         android:hardwareAccelerated="true"
         android:label="FDC2"
         android:icon="@mipmap/ic_launcher"
-        android:requestLegacyExternalStorage="true"
         android:allowBackup="false"
         android:fullBackupOnly="false">
         <activity android:name="org.qtproject.qt.android.bindings.QtActivity"
@@ -56,6 +55,10 @@
         <activity android:name="com.fdc2.cluster.AudioTap$CaptureAsk" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true"/>
         <service android:name="com.fdc2.cluster.AudioCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
+        <!-- Import from storage: Android's own file screen (see-through itself, FilePick.java) -->
+        <activity android:name="com.fdc2.cluster.FilePick" android:exported="false"
+            android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize|uiMode|keyboard|keyboardHidden|density"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true"/>
         <!-- The Music player widget: Android only says what is playing to an app with this (MediaListener.java). FDC2 reads no
              notifications. -->
         <service android:name="com.fdc2.cluster.MediaListener" android:exported="true" android:label="FDC2 Music player"
@@ -72,9 +75,8 @@
             <category android:name="android.intent.category.LAUNCHER"/>
         </intent>
     </queries>
-    <!-- Import from storage: read theme files anywhere on the device (Android 11+ asks for "All files access") -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
+    <!-- No storage permission: Import from storage uses Android's own file screen (FilePick.java). Google Play turns down
+         "All files access" for an app that only opens files. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
