@@ -117,3 +117,6 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 85. A material can go on anything that is drawn: cards, rims, solid parts, and drawings such as rings, bars and numbers (Made.js > ink). On a drawing its lit,
     unlit and warning colours always still show, and a dark picture never makes it unreadable. A new item type names its drawings there too.
 86. Whatever has layers has the same Layers section: every layer that is on, front first, with arrows, and Bring forward / Send back in each effect's own section.
+87. A thing is chosen once. Everything about one part (its material, rim and screws) is under one part picker, never a picker per setting, and no
+    setting is offered twice under two names: a ring has one material, whether it is a plain band or has a rim shape.
+88. None, or Off, always takes the thing off again. Every list that has one is tested by picking something, then None.

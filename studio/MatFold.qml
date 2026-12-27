@@ -5,8 +5,8 @@ import "ItemModel.js" as M
 import "HelpText.js" as H
 import "qrc:/FDC2/Materials.js" as Mat
 
-// Any of the materials, your own pictures and texture zips included, for one thing: a rim (Card tab > Rim, Style tab > Rims on the
-// parts) or a gauge's face (Style tab > Face pattern). now: its material's settings; cfgOf(settings) one tile's item; put(settings, live)
+// Any of the materials, your own pictures and texture zips included, for one thing: a rim (Card tab > Rim, Style tab > Material, rim
+// and screws) or a gauge's face (Style tab > Face pattern). now: its material's settings; cfgOf(settings) one tile's item; put(settings, live)
 // keeps them.
 UiFold {
     id: rm
@@ -17,7 +17,7 @@ UiFold {
     property bool ready: false                  // the section it is in is open
     readonly property var def: Mat.get(now.mat || "")
     property string none: "Plain metal"         // what it is without one
-    tip: H.tip("rimmaterial"); label: "Rim made of"; value: now.mat_name || (def ? def.n : none)
+    tip: H.tip("rimmaterial"); label: "Rim material"; value: now.mat_name || (def ? def.n : none)
     UiTiles { tip: rm.tip; columns: 3; lift: true
               options: !(rm.ready && rm.open) ? [] : rm.insp.matTiles(function (p) { return rm.cfgOf(M.withAll({}, p)) }, rm.none)
               current: rm.now.mat_name ? "own:" + rm.now.mat_name : rm.now.mat || ""; onPicked: (k) => { var p = rm.insp.matPick(k); if (p) rm.put(M.withAll({}, p), false) } }

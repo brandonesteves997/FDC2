@@ -686,14 +686,13 @@ Rectangle {
         return l
     }
     function matPick(k) {                        // the settings for a tile that was clicked; null when it could not be used
-        if (k.indexOf("own:") !== 0) return M.withAll(noMat, { mat: k })
+        if (k.indexOf("own:") !== 0) { var n = M.copy(noMat); n.mat = k; return n }       // "" too: None has to say so
         var r = ownOf("materials").filter(function (a) { return "own:" + a.name === k })[0]; if (!r) return null
         var u = Studio.useMade("materials", r.file); return u.name === undefined ? null : matOfRec(r, u)
     }
     // ---- what the pieces inside the item are made of (cluster.mo, Made.js)
     property string madePiece: ""
     readonly property var madePieces: item ? M.pieces(item) : []
-    readonly property var madeSolid: madePieces.filter(function (k) { return !Made.isInk(ins.type, k) })
     readonly property string madeNow: madePieces.indexOf(madePiece) >= 0 ? madePiece : madePieces[0] || ""
     function moOf(c, k) { return (c && c.mo && c.mo[k]) || ({}) }
     function moWith(c, k, patch) {
@@ -716,6 +715,10 @@ Rectangle {
             p.cols = c
         }
         if (patch.rim_m !== undefined && ownColours) { var rc = M.copy(p.cols || item.cols || ({})); delete rc["mor_" + k]; if (patch.rim_m.mat) rc["mor_" + k] = Mat.rimCol(patch); p.cols = rc }
+        if (ownColours && patch.rim !== undefined && Made.hollow.indexOf(k) >= 0) {        // a ring's one material goes between flat and a rim shape: its colour goes with it
+            var was = item.cols || ({}), from = patch.rim_m && patch.rim_m.mat ? "mo_" : patch.mat ? "mor_" : ""
+            if (from !== "" && was[from + k] !== undefined && p.cols) { p.cols[(from === "mo_" ? "mor_" : "mo_") + k] = was[from + k]; delete p.cols[from + k] }
+        }
         put(p)
     }
     // the card made of a material: it takes the place of the flat effects, and brings its own colour
@@ -2863,10 +2866,8 @@ Rectangle {
                           current: ins.cl().lb_look || ""; onPicked: (k) => ins.setCl("lb_look", k) }
                 UiSwitch { label: "Bold"; tip: H.tip("words"); checked: ins.cl().lb_bold === true; onToggled: (on) => ins.setCl("lb_bold", on ? true : "") }
             }
-            UiHead { text: "Made of"; shown: ins.isTab("style") && ins.madePieces.length > 0 }
-            MadePanel { insp: ins; part: "mat"; shown: ins.isTab("style") && ins.madePieces.length > 0 }
-            MadePanel { insp: ins; part: "rim"; shown: ins.isTab("style") && ins.madeSolid.length > 0 }
-            MadePanel { insp: ins; part: "fix"; shown: ins.isTab("style") && ins.madePieces.some(function (k) { return Made.screwed.indexOf(k) >= 0 }) }
+            UiHead { text: "Materials and lettering"; shown: ins.isTab("style") && ins.madePieces.length > 0 }
+            MadePanel { insp: ins; shown: ins.isTab("style") && ins.madePieces.length > 0 }
             // the lettering: any item with words or numbers of its own
             UiSection {
                 id: fontSec
