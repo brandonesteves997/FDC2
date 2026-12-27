@@ -1,4 +1,5 @@
 import QtQuick
+import "Made.js" as Made
 import "FaceFx.js" as FX
 import "GaugeLayers.js" as GL
 import "GaugeStyles.js" as GS
@@ -57,7 +58,14 @@ WidgetBase {
     readonly property bool noData: !testing && Vehicle.avail[cfg.type] === false
     // this gauge's own limits (cfg.lim: min, max, red, low, high, divs, mark, markCol) sit over the car's normal ones
     readonly property var lim: cfg.lim || ({})
-    readonly property string limKey: JSON.stringify(lim)
+    // the printed scale moved about on its own (Move and size > Part sizes): its numbers in / out, sideways, up and down, bigger or
+    // smaller, and its marks in / out. All fractions of the gauge
+    readonly property real numSz: Math.max(0.3, Math.min(3, num(cl.art_numsz, 1)))
+    readonly property real numOutBy: artNumDist * 0.18
+    readonly property real numDx: num(cl.num_dx, 0)
+    readonly property real numDy: num(cl.num_dy, 0)
+    readonly property real markOutBy: Math.max(-1, Math.min(1, num(cl.mark_r, 0))) * 0.12
+    readonly property string limKey: JSON.stringify(lim) + (numSz !== 1 || numOutBy !== 0 || numDx !== 0 || numDy !== 0 || markOutBy !== 0 ? [numSz, numOutBy, numDx, numDy, markOutBy].join() : "")
     readonly property bool psi: cfg.type === "boost" && lim.unit === "psi"
     // S3e: the chosen car's gauge ranges (File > Car) replace these built-in ones where it gives them
     readonly property var carRange: {
@@ -1071,6 +1079,17 @@ WidgetBase {
         onTriggered: { var a = g.hist.slice(-119); a.push(g.stale ? -1 : g.value); g.hist = a }
     }
 
+    // the drawing, the numbers and the shift lights made of a material (Made.js > ink)
+    readonly property string drawPiece: { if (style === "bar" || style === "vbar" || style === "segments") return artShape === "vbar" ? "art" : "strip"
+        if (shapeLoader.sourceComponent === dialC) return ""
+        if (shapeLoader.sourceComponent === vecDialC || shapeLoader.sourceComponent === artDialC || shapeLoader.sourceComponent === artShapeC) return "art"
+        return Made.drawing(style === "dial" ? ({ round: "dial" })[pDial] || pDial : style === "digital" ? "digital" : style, cl) }
+    MadeInk { anchors.fill: parent; z: shapeLoader.z; cfg: g.cfg; piece: g.drawPiece; mask: shapeLoader; opacity: shapeLoader.opacity
+              transform: [ Scale { origin.x: g.width / 2; origin.y: g.height / 2; xScale: g.mirrorX * g.bodyS; yScale: g.mirrorY * g.bodyS }, Translate { x: g.bodyX; y: g.bodyY } ] }
+    MadeInk { anchors.fill: parent; z: textLoader.z; cfg: g.cfg; piece: "letters"; mask: textLoader; opacity: textLoader.opacity
+              transform: [ Scale { origin.x: g.width / 2; origin.y: g.height / 2; xScale: g.mirrorX; yScale: g.mirrorY }, Translate { x: g.bodyX; y: g.bodyY } ] }
+    MadeInk { anchors.fill: parent; z: shiftLayer.z; cfg: g.cfg; piece: "lights"; mask: shiftLayer; visible: shiftLayer.visible
+              transform: [ Scale { origin.x: g.width / 2; origin.y: g.height / 2; xScale: g.bodyS; yScale: g.bodyS }, Translate { x: g.bodyX; y: g.bodyY } ] }
     Loader {
         id: shapeLoader
         anchors.fill: parent
@@ -1182,6 +1201,21 @@ WidgetBase {
             onHeightChanged: requestPaint()
             onVisibleChanged: requestPaint()
         }
+    }
+    Loader {                          // the face made of a material (Style tab > Face pattern), on every gauge that is not a plain round dial
+        anchors.fill: parent; z: g.lz("pattern"); opacity: g.pBgAmt
+        active: g.dialOverlay && GL.faced(g.cl) && Config.shaderMask
+        transform: [ Scale { origin.x: g.width / 2; origin.y: g.height / 2; xScale: g.bodyS; yScale: g.bodyS }, Translate { x: g.bodyX; y: g.bodyY } ]
+        sourceComponent: Component { Item {
+            Canvas {
+                id: faceArea
+                anchors.fill: parent
+                readonly property string key: [width, height, g.bgShape, g.fitKey, g.patKey, g.mirrorX, g.mirrorY].join("|")
+                onKeyChanged: requestPaint(); Component.onCompleted: requestPaint()
+                onPaint: { var c = getContext("2d"); c.reset(); if (width < 6 || height < 6) return; c.fillStyle = "#FFFFFF"; g.regionPath(c, width, height, false, "bg"); c.fill() }
+            }
+            MadeOf { anchors.fill: parent; cfg: g.cfg; piece: "dface"; mask: faceArea; base: Theme.bg }
+        } }
     }
     Canvas {                          // face pattern (its own layer: over everything or behind the dial)
         readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
@@ -1929,7 +1963,7 @@ WidgetBase {
                     anchors.fill: parent
                     readonly property var fg: g.cl.face_grad || null
                     readonly property string fgKey: JSON.stringify(fg)
-                    visible: g.dialSrc === "" && fg !== null && fg.stops !== undefined && fg.stops.length >= 2
+                    visible: g.dialSrc === "" && !faceMade.active && fg !== null && fg.stops !== undefined && fg.stops.length >= 2
                     onFgKeyChanged: requestPaint()
                     onVisibleChanged: requestPaint()
                     onPaint: {
@@ -1952,7 +1986,7 @@ WidgetBase {
                     onColourKeyNowChanged: requestPaint()
                     id: pcv3
                     anchors.fill: parent
-                    visible: g.dialSrc === "" && g.lit3d && !faceGradCv.visible && !g.overMade
+                    visible: g.dialSrc === "" && g.lit3d && !faceGradCv.visible && !g.overMade && !faceMade.active
                     onPaint: {
                         var c = getContext("2d"); c.reset()
                         var w = width, r = w * 0.5
@@ -1972,6 +2006,18 @@ WidgetBase {
                     onWidthChanged: requestPaint()
                     Connections { target: Theme; function onChanged() { pcv3.requestPaint() } }
                     Connections { target: g; function onPDepthChanged() { pcv3.requestPaint() } }
+                }
+                Loader {                      // the dial face made of a material
+                    id: faceMade
+                    active: g.dialSrc === "" && Made.of(g.cfg, "dface") !== null
+                    anchors.fill: parent; anchors.margins: face.width * 0.0075; z: g.lz("pattern") < g.lz("gauge") ? -2 : 49; opacity: g.pBgAmt
+                    sourceComponent: Component { MadeOf { cfg: g.cfg; piece: "dface"; radius: width / 2; base: Theme.bg } }
+                }
+                Loader {                      // a ring round the dial made of a material
+                    id: bezelMade
+                    active: Made.of(g.cfg, "bezel") !== null
+                    anchors.fill: parent
+                    sourceComponent: Component { MadeOf { cfg: g.cfg; piece: "bezel"; radius: width / 2; base: g.dimColor } }
                 }
                 Item {                        // dial background part
                     anchors.fill: parent
@@ -2009,7 +2055,7 @@ WidgetBase {
                     onColourKeyNowChanged: requestPaint()
                     id: pcv5
                     anchors.fill: parent
-                    visible: g.pBezel !== "none" && g.lit3d
+                    visible: g.pBezel !== "none" && g.lit3d && !bezelMade.active
                     onPaint: {
                         var c = getContext("2d"); c.reset()
                         var w = width, r = w * 0.5, t = w * (g.pBezel === "double" ? 0.05 : 0.032)
@@ -2034,7 +2080,7 @@ WidgetBase {
                 Rectangle {                   // bezel part (flat)
                     anchors.fill: parent
                     anchors.margins: face.width * 0.005
-                    visible: g.pBezel !== "none" && !g.lit3d
+                    visible: g.pBezel !== "none" && !g.lit3d && !bezelMade.active
                     radius: width / 2
                     color: "transparent"
                     border.color: g.dimColor
@@ -2050,6 +2096,10 @@ WidgetBase {
                     }
                 }
 
+                MadeInk { anchors.fill: parent; cfg: g.cfg; piece: "scale"; mask: marksBox }
+                Item {                        // the scale: marks, numbers, red zone and marker
+                    id: marksBox
+                    anchors.fill: parent
                 Repeater {
                     model: (g.dialSrc === "" && g.pScale !== "none" && !g.madeScale) ? g.dTicks : 0   // wedge keeps small ticks
                     delegate: Rectangle {
@@ -2065,7 +2115,7 @@ WidgetBase {
                         height: g.pScale === "dots" ? width
                                 : face.width * (g.pScale === "bars" ? (major ? 0.11 : 0.07) : (major ? 0.085 : 0.05))
                         x: face.width / 2 - width / 2
-                        y: face.width * (g.numOut ? 0.11 : 0.02)        // S3g: the ticks move in when the numbers sit outside them
+                        y: face.width * ((g.numOut ? 0.11 : 0.02) - g.markOutBy)        // S3g: the ticks move in when the numbers sit outside them
                         radius: g.pScale === "bars" ? width * 0.15 : width / 2
                         color: lit ? (inRed ? g.redZone : (g.swAlong ? g.fillAt(pos) : g.tickColor))
                                    : (inRed ? Qt.tint(Theme.light ? "#FFFFFF" : "#000000", Qt.rgba(g.redZone.r, g.redZone.g, g.redZone.b, Theme.light ? 0.28 : 0.35)) : g.dimColor)
@@ -2077,12 +2127,12 @@ WidgetBase {
                     }
                 }
                 Canvas {                      // "Instrument marks" and "Raised batons": a printed scale, a mark for every step and finer ones between
-                    readonly property string key: [g.gaugeColourKey, g.pScale, g.dNums, g.dA0, g.dSpan, g.spec.min, g.maxV, g.spec.red, g.numOut, g.mirrorX, g.mirrorY, width].join("|")
+                    readonly property string key: [g.gaugeColourKey, g.limKey, g.pScale, g.dNums, g.dA0, g.dSpan, g.spec.min, g.maxV, g.spec.red, g.numOut, g.mirrorX, g.mirrorY, width].join("|")
                     anchors.fill: parent; visible: g.dialSrc === "" && g.madeScale
                     onKeyChanged: requestPaint(); onVisibleChanged: requestPaint(); Component.onCompleted: requestPaint()
                     onPaint: {
                         var c = getContext("2d"); c.reset(); if (!visible || width < 12) return
-                        var w = width, n = g.dNums, D = Math.PI / 180, sub = w < 130 ? 2 : (n > 9 ? 4 : 5), bat = g.pScale === "baton", ro = w * (g.numOut ? 0.385 : 0.49), redAt = g.spec.red >= 0 ? (g.spec.red - g.spec.min) / (g.maxV - g.spec.min) : 2
+                        var w = width, n = g.dNums, D = Math.PI / 180, sub = w < 130 ? 2 : (n > 9 ? 4 : 5), bat = g.pScale === "baton", ro = w * ((g.numOut ? 0.385 : 0.49) + g.markOutBy), redAt = g.spec.red >= 0 ? (g.spec.red - g.spec.min) / (g.maxV - g.spec.min) : 2
                         function box(a, r0, r1, t, col) { c.save(); c.translate(w / 2, w / 2); c.rotate(a); c.fillStyle = "" + col; c.fillRect(-t / 2, -r0, t, r0 - r1); c.restore() }
                         if (redAt < 1) { c.strokeStyle = "" + g.redZone; c.lineWidth = w * 0.014; c.beginPath(); c.arc(w / 2, w / 2, ro - c.lineWidth / 2, (g.dA0 + g.dSpan * redAt - 90) * D, (g.dA0 + g.dSpan - 90) * D, g.dSpan < 0); c.stroke() }
                         for (var i = 0; i <= n * sub; ++i) {
@@ -2094,10 +2144,10 @@ WidgetBase {
                             c.save(); c.translate(w / 2, w / 2); c.rotate(a); var up = Math.cos(a + 0.6) > 0
                             c.fillStyle = "" + Qt.lighter(col, up ? 1.5 : 0.9); c.fillRect(-t / 2, -ro, t / 2, L); c.fillStyle = "" + Qt.darker(col, up ? 1.5 : 1.05); c.fillRect(0, -ro, t / 2, L); c.restore()
                         }
-                        c.font = "bold " + Math.round(Math.max(6, w * (n > 9 ? 0.07 : 0.088))) + "px \"" + g.fam + "\""; c.textAlign = "center"; c.textBaseline = "middle"
+                        c.font = "bold " + Math.round(Math.max(6, w * (n > 9 ? 0.07 : 0.088) * g.numSz)) + "px \"" + g.fam + "\""; c.textAlign = "center"; c.textBaseline = "middle"
                         for (i = 0; i <= n; ++i) {
-                            var v = g.spec.min + i * (g.maxV - g.spec.min) / n, b = (g.dA0 + g.dSpan * i / n) * D, rr = g.numOut ? w * 0.44 : w * (bat ? 0.355 : 0.37), s = g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v)
-                            c.save(); c.translate(w / 2 + Math.sin(b) * rr, w / 2 - Math.cos(b) * rr); c.scale(g.mirrorX, g.mirrorY)
+                            var v = g.spec.min + i * (g.maxV - g.spec.min) / n, b = (g.dA0 + g.dSpan * i / n) * D, rr = (g.numOut ? w * 0.44 : w * (bat ? 0.355 : 0.37)) + g.numOutBy * w, s = g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v)
+                            c.save(); c.translate(w / 2 + Math.sin(b) * rr + g.numDx * w, w / 2 - Math.cos(b) * rr + g.numDy * w); c.scale(g.mirrorX, g.mirrorY)
                             if (bat) { c.fillStyle = "rgba(0,0,0,0.55)"; c.fillText(s, w * 0.004, w * 0.006) }
                             c.fillStyle = "" + (i / n >= redAt - 1e-6 ? g.redZone : g.labelColor); c.fillText(s, 0, 0); c.restore()
                         }
@@ -2143,17 +2193,19 @@ WidgetBase {
                         readonly property real a: (g.dA0 + g.dSpan * index / g.dNums) * Math.PI / 180
                         readonly property real v: g.spec.min + index * (g.maxV - g.spec.min) / g.dNums
                         width: face.width * 0.16; height: face.width * 0.1
-                        x: face.width / 2 + Math.sin(a) * face.width * (g.numOut ? 0.455 : 0.33) - width / 2      // S3g: outside the ticks
-                        y: face.width / 2 - Math.cos(a) * face.width * (g.numOut ? 0.455 : 0.33) - height / 2
+                        x: face.width / 2 + Math.sin(a) * face.width * ((g.numOut ? 0.455 : 0.33) + g.numOutBy) - width / 2 + g.numDx * face.width      // S3g: outside the ticks
+                        y: face.width / 2 - Math.cos(a) * face.width * ((g.numOut ? 0.455 : 0.33) + g.numOutBy) - height / 2 + g.numDy * face.width
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
-                        font.pixelSize: Math.max(6, face.width * (g.pScale === "wedge" ? 0.1 : 0.07))
+                        font.pixelSize: Math.max(6, face.width * (g.pScale === "wedge" ? 0.1 : 0.07) * g.numSz)
                         font.bold: g.pScale === "wedge"; font.family: g.fam
                         text: g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v)
                         color: g.labelColor
                     }
                 }
+                }
 
+                MadeInk { anchors.fill: parent; cfg: g.cfg; piece: "ring"; mask: formCv; visible: g.dialRing; opacity: g.flash }
                 Canvas {                      // "Filled ring": the scale fills behind the needle; "Marker": an arrow rides round the scale instead of a needle
                     readonly property string colourKeyNow: g.gaugeColourKey      // a colour changed: draw again
                     onColourKeyNowChanged: requestPaint()
@@ -2794,7 +2846,7 @@ WidgetBase {
                     }
                     c.stroke()
                     c.fillStyle = "" + g.labelColor
-                    c.font = Math.max(7, Math.round(R * 0.1)) + "px \"" + g.fam + "\""
+                    c.font = Math.max(7, Math.round(R * 0.1 * g.numSz)) + "px \"" + g.fam + "\""
                     c.textAlign = "center"; c.textBaseline = "middle"
                     for (k = 0; k <= g.nLab(6); ++k) {
                         var ua = k / g.nLab(6), a2 = ang(ua), v = g.spec.min + (g.maxV - g.spec.min) * ua
@@ -2802,7 +2854,7 @@ WidgetBase {
                         c.moveTo(cx + Math.cos(a2) * (R + R * 0.03), cy + Math.sin(a2) * (R + R * 0.03))
                         c.lineTo(cx + Math.cos(a2) * (R + R * 0.08), cy + Math.sin(a2) * (R + R * 0.08))
                         c.stroke()
-                        c.save(); c.translate(cx + Math.cos(a2) * (R + R * 0.17), cy + Math.sin(a2) * (R + R * 0.17)); c.scale(g.mirrorX, g.mirrorY)
+                        c.save(); c.translate(cx + Math.cos(a2) * R * (1.17 + 2 * g.numOutBy) + g.numDx * width, cy + Math.sin(a2) * R * (1.17 + 2 * g.numOutBy) + g.numDy * height); c.scale(g.mirrorX, g.mirrorY)
                         c.fillText(g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v), 0, 0)
                         c.restore()
                     }
@@ -2986,7 +3038,7 @@ WidgetBase {
                     GS.peak(c, g, { len: L, at: function (u) { var q = at(u), v = dirAt(u); return [q[0], q[1], v[0], v[1]] } }, lw * 1.3)
                     }
                     c.fillStyle = "" + g.labelColor
-                    var nfs = Math.max(7, Math.round(h * 0.08))
+                    var nfs = Math.max(7, Math.round(h * 0.08 * g.numSz))
                     c.font = nfs + "px \"" + g.fam + "\""
                     c.textAlign = "center"; c.textBaseline = "middle"
                     // S3u: each number stands off the path on its outer side (up and to the left on the slope, above the
@@ -2994,12 +3046,12 @@ WidgetBase {
                     for (var k = 0; k <= g.nLab(8); ++k) {
                         var tk = k / g.nLab(8), p = at(tk), v = g.spec.min + (g.maxV - g.spec.min) * tk, dk = dirAt(tk)
                         var txk = g.maxV >= 1000 ? "" + Math.round(v / 100) / 10 : "" + Math.round(v), tw = c.measureText(txk).width
-                        var off = lw * 0.9 + nfs * 0.7 + (tk * L <= l1 ? tw * 0.5 * Math.abs(dk[1]) : 0)
+                        var off = lw * 0.9 + nfs * 0.7 + (tk * L <= l1 ? tw * 0.5 * Math.abs(dk[1]) : 0) + g.numOutBy * h
                         var px = p[0] + dk[1] * off, py = p[1] - dk[0] * off
                         var pxk = Math.max(tw / 2 + 1, Math.min(w - tw / 2 - 1, px))
                         if (Math.abs(pxk - px) > 1) py -= lw * 1.3                  // pushed in from the edge: lift it clear of the bar's end
                         px = pxk; py = Math.max(nfs / 2 + 1, py)
-                        c.save(); c.translate(px, py); c.scale(g.mirrorX, g.mirrorY)
+                        c.save(); c.translate(px + g.numDx * w, py + g.numDy * h); c.scale(g.mirrorX, g.mirrorY)
                         c.fillText(txk, 0, 0)
                         c.restore()
                     }

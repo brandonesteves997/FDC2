@@ -4,6 +4,7 @@ import "Tilt.js" as Tilt
 import "Speeds.js" as Speeds
 import "PartKit.js" as Kit
 import "Materials.js" as Mat
+import "CardLayers.js" as CL
 import "Fonts.js" as Fonts
 import "Scenes.js" as Scenes
 
@@ -35,6 +36,9 @@ Item {
                                          glass: fx.cglass || "", vig: fx.cvig || "",
                                          vigamt: fx.cvig_amt !== undefined && fx.cvig_amt !== "" ? Number(fx.cvig_amt) : 1,
                                          shim: fx.cshim || "" })
+    // the order of the card's layers was changed (Card tab > Layers in this card): each is then drawn on its own, in that order
+    readonly property bool layered: !bare && CL.custom(fx)
+    readonly property real cardPad: { var out = ["out", "both"].indexOf(fx.cglowdir || "") >= 0 && !!fx.cglow; return matShown ? 0 : Math.max(1, out ? Math.min(width, height) * 0.08 : 0) }
     readonly property bool hasCardLayers: !!(fx.cpat || fx.ctex || fx.cfin || fx.cglow || fx.cglass || fx.cvig || fx.cshim)
     // S3g: the card's own start-up ("" none | fade | grow | drop) and 3D tilt (degrees: left / right, up / down)
     readonly property string cardStart: fx.cstart || ""
@@ -254,7 +258,7 @@ Item {
         anchors.fill: parent; active: host.matShown
         sourceComponent: MaterialCard {
             mask: matShape; fx: host.fx; col: host.cardFill
-            rimCol: host.ownCol("matRim", "#C9CED6"); fixCol: host.ownCol("matFix", "#B9BEC6"); threadCol: host.ownCol("matThread", Theme.accent)
+            rimCol: host.ownCol("matRim", Mat.rimCol(host.fx)); fixCol: host.ownCol("matFix", "#B9BEC6"); threadCol: host.ownCol("matThread", Theme.accent)
             sway: host.fx.lamp_move === true && !Config.reduceMotion && host.cfg.id !== "tile" ? Math.round(Vehicle.gLat * 70) : 0
             Behavior on sway { NumberAnimation { duration: 260 } }
         }
@@ -266,8 +270,9 @@ Item {
                                                : host.shape !== "" || host.cardFx !== "" || host.hasCardLayers || host.fx.grad !== undefined || host.fx.cardpic !== undefined)
         fx: host.matShown ? "" : host.cardFx
         grad: host.matShown ? null : host.fx.grad || null                // S3g: the card's own gradient (Card tab)
-        pic: host.fx.cardpic || null              // S3g: the card's own picture (Card tab)
-        layers: host.cardLayers
+        pic: host.layered ? null : host.fx.cardpic || null              // S3g: the card's own picture (Card tab)
+        layers: host.layered ? ({}) : host.cardLayers
+        fixPad: host.layered ? host.cardPad : -1
         anchors.fill: parent
         shape: host.shape
         fill: host.matShown ? "transparent" : host.cardFill             // over a material only its effects are drawn
@@ -281,6 +286,7 @@ Item {
         border.color: host.cardLine
         border.width: Theme.outlines ? 1 : 0
     }
+    Repeater { model: host.layered ? CL.split(host.fx, false) : []; delegate: cardPartC }
     ShapeCard {                                // S3: gauge card edge fading into a colour: on the card only, under the gauge
         cornerScale: host.rad
         visible: host.edgeTinted && host.isGauge
@@ -418,6 +424,37 @@ Item {
     ShaderEffectSource { id: gaugeSrc; visible: false; live: true; hideSource: host.gaugeMask
                          sourceItem: host.gaugeMask ? contentLoader : null
                          sourceRect: Qt.rect(-contentLoader.x, -contentLoader.y, host.width, host.height) }   // the whole tile, in the gauge's own place
+    Component {                                // one layer of the card (CardLayers.js)
+        id: cardPartC
+        Item {
+            id: cpt
+            required property string modelData
+            anchors.fill: parent
+            Loader {
+                anchors.fill: parent; active: cpt.modelData === "rim" && host.matShown
+                sourceComponent: Component { MaterialCard {
+                    mask: matShape; over: true; fx: { var f = {}; for (var k in host.fx) f[k] = host.fx[k]; delete f.drop; return f }
+                    col: host.cardFill
+                    rimCol: host.ownCol("matRim", Mat.rimCol(host.fx)); fixCol: host.ownCol("matFix", "#B9BEC6"); threadCol: host.ownCol("matThread", Theme.accent) } }
+            }
+            Loader {
+                // on a card made of a material an outward glow has room round the card
+                readonly property real room: cpt.modelData === "glow" && host.matShown ? Math.min(host.width, host.height) * 0.08 : 0
+                anchors.fill: parent; anchors.margins: -room; active: cpt.modelData !== "rim"
+                sourceComponent: Component { ShapeCard {
+                    cornerScale: host.rad; shape: host.shape; fill: "transparent"; stroke: "transparent"; fixPad: parent.room > 0 ? parent.room : host.cardPad
+                    adjPts: host.adjPts; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
+                    pic: cpt.modelData === "pic" ? host.fx.cardpic || null : null
+                    layers: CL.layersFor(host.cardLayers, cpt.modelData) } }
+            }
+        }
+    }
+    Item {                                     // the ones that lie over what is on the card
+        parent: host.cardMask || host.gaugeMask ? host : faceLayer
+        z: 5.5; width: host.width; height: host.height; opacity: host.cardOp; scale: host.cardSc
+        visible: host.layered
+        Repeater { model: host.layered ? CL.split(host.fx, true) : []; delegate: cardPartC }
+    }
     Component {
         id: maskFx
         ShaderEffect {

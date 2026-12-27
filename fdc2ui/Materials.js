@@ -28,6 +28,8 @@ var sized = ["brushed", "hammered", "knurled", "carbon", "leather", "engraved", 
 var deep = ["brushed", "spun", "hammered", "knurled", "carbon", "leather", "engraved", "sunray", "plating", "marble"]
 function find(a, k) { for (var i = 0; i < a.length; ++i) if (a[i].k === k) return a[i]; return null }
 function get(k) { return find(list, k) }
+// the usual colour of a rim: its material's, when it has one of its own (rim_m)
+function rimCol(o) { var r = o && o.rim_m && o.rim_m.mat ? o.rim_m : null; return r ? r.mat_col || get(r.mat).col : "#C9CED6" }
 function num(o, k, d) { return o && o[k] !== undefined && o[k] !== null && o[k] !== "" && isFinite(Number(o[k])) ? Number(o[k]) : d }
 // drawn with the older card effects where the graphics driver has no shaders
 function plainFx(k) { return ({ carbon: "carbon", glass: "glass", paint: "gradient" })[k] || "bevel" }

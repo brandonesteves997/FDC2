@@ -107,10 +107,13 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 78. A model can be painted, wet, polished or neon, and its soft parts (hair, tongues, scarves) really bend and flap; all of it is set in the model's own files (README in the model folder), so a theme carries it.
 79. A page, a tip or a menu is only made when it is first opened. There is one tip bubble for the whole Studio. Parts drawn on the screen carry
     nothing they do not use: a shimmer, a picture or an icon is only made for the part that has one switched on.
-80. A click outside a box that is being typed in keeps what was typed, and still does what it was clicked for (UiLetGo.qml).
+80. A click outside a box that is being typed in keeps what was typed, and still does what it was clicked for (StudioBackend::eventFilter).
 81. Downloads are used as they come: a texture or model zip is never something to extract. What was found in it is said in plain words.
 82. A job big enough for a page of its own (the Model editor) takes over the whole window, opens from the File tab, and has one way back, top left.
     It says what a part does as a sentence: it, with, which way, how far. Ready-made ones come first.
 83. Whatever the Model editor changes can be put back as it was. It never throws a model away: a removed one is moved to a folder.
 84. Help lists every setting by the name on the screen, made from the Studio's own pages (python3 tools/help/list_settings.py after changing a page;
     --check must pass before a build). An entry says the tab and the section a thing is in now.
+85. A material can go on anything that is drawn: cards, rims, solid parts, and drawings such as rings, bars and numbers (Made.js > ink). On a drawing its lit,
+    unlit and warning colours always still show, and a dark picture never makes it unreadable. A new item type names its drawings there too.
+86. Whatever has layers has the same Layers section: every layer that is on, front first, with arrows, and Bring forward / Send back in each effect's own section.

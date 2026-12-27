@@ -36,7 +36,7 @@ Canvas {
         onPaint: {
             var c = getContext("2d"); c.reset()
             if (t < 0 || mode === "") return
-            var p = sc.lastPad, w = width - 2 * p, h = height - 2 * p
+            var p = sc.fixPad >= 0 ? sc.fixPad : sc.lastPad, w = width - 2 * p, h = height - 2 * p
             if (w < 4 || h < 4) return
             c.save(); sc.trace(c, p, p, w, h); c.clip()
             var bw = Math.max(w, h) * 0.35, x0 = p - bw * 2 + t * (w + bw * 3)
@@ -103,6 +103,8 @@ Canvas {
     property real strokeW: 1
     property real cornerScale: Theme.radius      // S3e: corner rounding (0..3); items set their own, otherwise the theme's
     property bool mask: false
+    property real fixPad: -1                     // px kept free round the shape (-1: worked out from what is drawn)
+    onFixPadChanged: requestPaint()
     // the point of the shape (set per item): size multiplies how deep it goes; ts / tip / te = where along the edge the point starts, where its tip is and where it ends (0..1 of the height)
     property var adjPts: []                       // free-form outline: flat [x0, y0, x1, y1 ...] as fractions of the card (set when the points were dragged)
     onAdjPtsChanged: requestPaint()
@@ -438,6 +440,7 @@ Canvas {
         if (fx === "glow" || fx === "neon") pad = Math.max(pad, Math.min(width, height) * 0.07)     // room for the glow
         var lg = layers || ({})
         if (lg.glow && ["out", "both"].indexOf(lg.glowdir || "in") >= 0) pad = Math.max(pad, Math.min(width, height) * 0.08)  // room for an outward card glow
+        if (fixPad >= 0) pad = fixPad
         var w = width - 2 * pad, h = height - 2 * pad
         if (w < 4 || h < 4) return
         glowFor(c, pad, w, h, ["out", "both"])                 // S3: an outward card glow goes behind the card

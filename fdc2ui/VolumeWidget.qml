@@ -116,7 +116,9 @@ WidgetBase {
         onDragged: if (!push.running) push.start()
         onDropped: (v) => { push.stop(); if (Math.round(v * w.loudest) !== w.vol) w.setVol(v * w.loudest) }
         // the number in the middle: ring, knob, and big between the buttons with a fine level line under it
+        MadeInk { anchors.fill: midNum; cfg: w.cfg; piece: "letters"; mask: midNum; visible: midNum.visible }
         FitText {
+            id: midNum
             visible: (w.round || w.style === "buttons") && (w.g("num") !== "off" || w.style === "buttons")
             readonly property real d: Math.min(lev.width, lev.height)
             width: w.round ? d * (w.style === "ring" ? 0.56 : 0.4) : lev.width; height: w.round ? d * (w.style === "ring" ? 0.32 : 0.24) : Math.min(lev.height * 0.72, lev.width * 0.6)
@@ -141,6 +143,7 @@ WidgetBase {
         ink: !o && lev.shown * lev.len > w.th * 0.6 ? w.on(lev.at(0)) : w.textColor
         onPressed1: w.toggleMute()
     }
+    MadeInk { anchors.fill: barNum; cfg: w.cfg; piece: "letters"; mask: barNum; visible: barNum.visible; z: 1 }
     FitText {
         id: barNum
         readonly property var o: w.own("num")
@@ -167,7 +170,9 @@ WidgetBase {
     Placed { part: "minus"; icon: "minus"; name: "Quieter"; repeats: true; onPressed1: w.nudge(-1) }
     Placed { part: "plus"; icon: "plus"; name: "Louder"; repeats: true; onPressed1: w.nudge(1) }
     Placed { part: "src"; label: w.pretend ? "CarPlay" : Audio.sourceName; name: "Next source"; onPressed1: if (!w.pretend) Audio.nextSource() }
+    MadeInk { anchors.fill: ownNum; cfg: w.cfg; piece: "letters"; mask: ownNum; visible: ownNum.visible; z: 1 }
     FitText {
+        id: ownNum
         readonly property bool has: w.parts.indexOf("num") >= 0
         readonly property rect b: has ? w.box("num") : Qt.rect(0, 0, 1, 1)
         visible: has && w.shown_("num"); x: b.x; y: b.y + (b.height - height) / 2; width: b.width; height: b.height * (w.flat || w.round ? 0.6 : 0.8)

@@ -724,18 +724,18 @@ Window {
                     Field { label: "Engine (optional)"; placeholder: "For example M54B30"; tip: H.tip("caradd")
                             text: panel.carDraft ? panel.carDraft.engine : ""; onDone: panel.setCar1("engine", text) }
                     Column {                                    // the list and the year say how quick its OBD is; it can be changed
-                        id: cy
+                        id: carYr
                         x: 12; width: parent.width - 24; spacing: S.sp2
                         readonly property var o: CL.obdFor(panel.carDraft, 0)
                         UiDropdown { tip: H.tip("obdspeed"); label: "Year"
                             options: panel.page === "editcar" && panel.carDraft ? CL.yearOptions(panel.carDraft.brand || "", panel.carDraft.model || "") : []
-                            current: cy.o.year > 0 ? "" + cy.o.year : ""
+                            current: carYr.o.year > 0 ? "" + carYr.o.year : ""
                             onPicked: (k) => { panel.setCar1("obd", ""); panel.setCar1("year", Number(k)) } }
-                        UiChoice { visible: cy.o.year > 0; label: "OBD speed"; info: CL.SPEED_INFO
+                        UiChoice { visible: carYr.o.year > 0; label: "OBD speed"; info: CL.SPEED_INFO
                             options: CL.SPEED_OPTIONS
-                            current: cy.o.speed; onPicked: (k) => panel.setCar1("obd", k) }
-                        Text { visible: cy.o.year > 0; width: parent.width; wrapMode: Text.WordWrap; color: S.dim; font.pixelSize: S.fsSmall; text: CL.obdNote(cy.o) }
-                        Text { visible: cy.o.early; width: parent.width; wrapMode: Text.WordWrap; color: S.warn; font.pixelSize: S.fsSmall; text: CL.EARLY }
+                            current: carYr.o.speed; onPicked: (k) => panel.setCar1("obd", k) }
+                        Text { visible: carYr.o.year > 0; width: parent.width; wrapMode: Text.WordWrap; color: S.dim; font.pixelSize: S.fsSmall; text: CL.obdNote(carYr.o) }
+                        Text { visible: carYr.o.early; width: parent.width; wrapMode: Text.WordWrap; color: S.warn; font.pixelSize: S.fsSmall; text: CL.EARLY }
                     }
                     Field { label: "Redline (rpm)"; numeric: true; tip: H.tip("caradd")
                             text: panel.carDraft ? "" + panel.carDraft.redline_rpm : ""; onDone: panel.setCar1("redline_rpm", parseInt(text) || 0) }
@@ -2226,7 +2226,6 @@ Window {
         }
     }
 
-    UiLetGo { z: 100000 }
     TipBubble {}
 
     // ================================================================= the Model editor: a page of its own over everything

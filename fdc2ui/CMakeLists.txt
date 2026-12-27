@@ -38,7 +38,8 @@ if(WIN32)
 endif()
 
 
-# qmlcachegen in Qt 6.4.2 segfaults on Gauge.qml: there it is compiled when the app starts. Newer Qt (Windows, Android) does it at build time
+# qmlcachegen in Qt 6.4.2 segfaults on Gauge.qml: there it is compiled when the app starts. Newer Qt (Windows, Android) gets it ready at build
+# time, as byte code only (below), so it is the very same program on every Qt
 if(Qt6_VERSION VERSION_LESS 6.5)
     set_source_files_properties(Gauge.qml PROPERTIES QT_QML_SKIP_CACHEGEN TRUE)
 endif()
@@ -60,7 +61,7 @@ qt_add_qml_module(fdc2ui
               ActionButton.qml StepBar.qml TouchSlider.qml ClusterWindow.qml ZCar.qml
               MenuIcon.qml ShapeCard.qml EdgeShade.qml GlowFx.qml FaceFx.js GaugeStyles.js GaugeLayers.js ZcSlots.js Tilt.js Speeds.js LampFit.js ZcBehaviour.js SunMoon.js AppWindow.qml CustomWidget.qml AppBox.qml HelperSetup.qml FirstRun.qml ObdSetup.qml AppsMenu.qml SideMenu.qml MenuRow.qml Toaster.qml Controls.qml
               VolumeBar.qml VolumeWidget.qml VolumeStrip.qml CameraView.qml GForce.qml Visualiser.qml VisDefaults.js VolDefaults.js LevelView.qml LimitGlow.qml PathShape.js PathGauge.qml KeyButton.qml PlayerDefaults.js MusicWidget.qml KitWidget.qml KitPart.qml KitText.qml ClockWidget.qml TripWidget.qml GearWidget.qml LapWidget.qml FaultWidget.qml CameraWidget.qml PartKit.js LapTimer.qml GearIndicator.qml FaultCodes.qml
-              Materials.js MaterialCard.qml Made.js MadeOf.qml ClockFace.js Moves.js Mover.qml OwnScene.qml Scenes.js SceneView.qml Cogs.js CogWidget.qml Fonts.js LabelWidget.qml
+              Materials.js MaterialCard.qml Made.js MadeOf.qml MadeInk.qml CardLayers.js ClockFace.js Moves.js Mover.qml OwnScene.qml Scenes.js SceneView.qml Cogs.js CogWidget.qml Fonts.js LabelWidget.qml
               ${FDC2_QML_3D}
 )
 
@@ -75,6 +76,9 @@ else()
     message(WARNING "Qt Quick 3D not found: the Z4 widget shows the wireframe only")
 endif()
 
+if(NOT Qt6_VERSION VERSION_LESS 6.5)
+    set_target_properties(fdc2ui PROPERTIES QT_QMLCACHEGEN_ARGUMENTS "--only-bytecode")
+endif()
 if(TARGET Qt6::ShaderTools)
     qt_add_shaders(fdc2ui "fdc2-shaders" BATCHABLE PREFIX "/" FILES shaders/shapemask.frag shaders/edgefield.frag shaders/material.frag
                     shaders/scene_city.frag shaders/scene_tunnel.frag shaders/scene_road.frag shaders/scene_grid.frag shaders/scene_space.frag shaders/scene_warp.frag shaders/scene_aurora.frag)

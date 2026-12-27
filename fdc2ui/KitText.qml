@@ -47,6 +47,11 @@ Item {
             c.fillText(t.text, t.side === Text.AlignLeft ? 0 : t.side === Text.AlignRight ? t.width : t.width / 2, letters.baselineOffset)
         }
     }
+    readonly property var itemCfg: { for (var p = t.parent; p; p = p.parent) if (p.cfg !== undefined && p.cfg.cluster !== undefined) return p.cfg; return ({}) }
+    MadeInk { anchors.fill: parent; cfg: t.itemCfg; piece: "letters"; mask: figs }
+    Item {
+        id: figs
+        anchors.fill: parent
     Text {
         id: letters
         visible: !t.drawn && !t.tiled
@@ -135,5 +140,6 @@ Item {
                 Rectangle { visible: !tile.bare && t.kind === "tiles"; width: parent.width; height: Math.max(1, parent.height * 0.018); y: parent.height / 2; color: Qt.rgba(0, 0, 0, 0.45) }      // the fold
             }
         }
+    }
     }
 }

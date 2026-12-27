@@ -11,9 +11,12 @@ var names = { pattern: "Face pattern", gauge: "Gauge drawing", texture: "Screen 
               peak: "Peak marker", shimmer: "Light sweep", glass: "Glass", vignette: "Edge shading", shift: "Shift lights",
               text: "Value and label text" }
 
+// the face is made of a material (Style tab > Face pattern): it is solid, so it starts behind the drawing
+function faced(cl) { return !!(cl && cl.mo && cl.mo.dface && (cl.mo.dface.mat || cl.mo.dface.rim)) }
+
 function legacy(cl, txt, p) {                    // "under", "over" or "" from an older theme's layer setting
     cl = cl || {}
-    if (p === "pattern") return cl.bglayer === "under" ? "under" : (cl.bglayer === "top" ? "over" : "")
+    if (p === "pattern") return cl.bglayer === "under" || (faced(cl) && !cl.bglayer) ? "under" : (cl.bglayer === "top" ? "over" : "")
     if (p === "text") return (txt || {}).layer === "under" ? "under" : ""
     if (p === "shift") return cl.shiftlayer === "under" ? "under" : ""
     var v = cl["layer_" + p]
@@ -59,7 +62,7 @@ function active(cl, isRpm, has) {
         if (has && has.indexOf(p) < 0 && p !== "gauge" && p !== "text") return false
         switch (p) {
         case "gauge": case "text": return true
-        case "pattern": return on("bg", ["plain"])
+        case "pattern": return on("bg", ["plain"]) || faced(cl)
         case "texture": return on("texture", ["none"])
         case "glow": case "trail": case "peak": case "shimmer": case "glass": case "vignette": return on(p, ["off"])
         case "shift": return isRpm && on("shift", ["off"])

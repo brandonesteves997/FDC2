@@ -15,8 +15,8 @@ qt_add_qml_module(fdc2-studio
     VERSION 1.0
     QML_FILES StudioMain.qml PartsPanel.qml Inspector.qml ColourPicker.qml
               UiSection.qml UiHead.qml UiKey.qml UiSwitch.qml UiSlider.qml UiButton.qml UiChoice.qml UiField.qml UiDropdown.qml MadeFor.qml SpeedTag.qml LimitBar.qml
-              UiTip.qml TipBubble.qml UiLetGo.qml UiInfo.qml UiTabs.qml ${STUDIO_3D} ModelActions.js HelpSettings.js HelpPanel.qml ZonePicker.qml DemoPlayer.qml StudioMap.qml TestDrive.qml UiTiles.qml UiTick.qml FullPreview.qml FadeTone.qml UiFold.qml UiFoldRow.qml UiSegment.qml UiScrollBar.qml PlaceSliders.qml SlotControls.qml ModelColours.qml GradientEditor.qml PicturePicker.qml LayerSteps.qml VisSlider.qml
-              PathLayer.qml ShapePanel.qml LinePanel.qml MadePanel.qml OwnParts.qml TileHost.qml SweepPanel.qml LimitPanel.qml
+              UiTip.qml TipBubble.qml UiInfo.qml UiTabs.qml ${STUDIO_3D} ModelActions.js HelpSettings.js HelpPanel.qml ZonePicker.qml DemoPlayer.qml StudioMap.qml TestDrive.qml UiTiles.qml UiTick.qml FullPreview.qml FadeTone.qml UiFold.qml UiFoldRow.qml UiSegment.qml UiScrollBar.qml PlaceSliders.qml SlotControls.qml ModelColours.qml GradientEditor.qml PicturePicker.qml LayerSteps.qml VisSlider.qml
+              PathLayer.qml ShapePanel.qml LinePanel.qml MadePanel.qml MatFold.qml OwnParts.qml TileHost.qml SweepPanel.qml LimitPanel.qml
               ItemModel.js TiltFit.js UiStyle.js HelpText.js HelpDemos.js CarList.js
 )
 if(MSVC)

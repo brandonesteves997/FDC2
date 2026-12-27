@@ -15,7 +15,7 @@ BORING = {"cancel", "yes", "no", "reset", "remove", "close", "back", "done", "â€
 # a control with no tip of its own and no section with one: the entry its page belongs to
 PAGE = {"TestDrive.qml": "td_controls", "PartsPanel.qml": "categories", "MadeFor.qml": "obdspeed", "ModelEditor.qml": "me_test", "ModelPanel.qml": "me_pick"}
 ONE = {"Line and head": "pathline", "Thickness": "pathline", "Number size": "pathscale", "Scale": "pathscale", "Flip across": "flip", "Flip over": "flip", "Shape the box to fit this style": "music_style", "Standard shading": "design",
-       "Clear": "me_pick", "Drag a box": "me_pick", "Fit": "me_modes", "Save": "me_save", "Don't save": "me_back", "OBD speed": "obdspeed", "Show": "zceffects"}
+       "Clear": "me_pick", "Drag a box": "me_pick", "Fit": "me_modes", "Save": "me_save", "Don't save": "me_back", "OBD speed": "obdspeed", "Show": "zceffects", "Bring forward": "partlayer", "Send back": "partlayer"}
 
 def tokens(t):
     """(kind, text, position): '{' '}' and strings, with comments left out"""

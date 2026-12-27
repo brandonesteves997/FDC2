@@ -1062,10 +1062,10 @@ function pieces(o) {
     var cl = o.cluster || {}, t = o.type, c = isGauge(t) ? gaugeComp(o) : ""
     if (isGauge(t) && (c === "seg" || c.indexOf("bar") === 0) && (o.style === "bar" || o.style === "vbar" || o.style === "segments")) c = "bar"
     var kit = Kit.styled(t, cl) && t !== "music" || t === "music"
-    return Made.pieces(t, cl, c, kit ? function (k) { return Kit.get(t, cl, k) } : null, function (p) { return Kit.shows(t, cl, p) })
+    return Made.pieces(t, cl, c, kit ? function (k) { return Kit.get(t, cl, k) } : null, function (p) { return isGauge(t) ? p === "letters" && ((o.txt || {}).val !== false || labelMode(o) !== "off") : Kit.shows(t, cl, p) })
 }
 function withAll(o, patch) { var r = copy(o || {}); for (var k in patch) { if (patch[k] === "" || patch[k] === undefined) delete r[k]; else r[k] = patch[k] } return r }
-var matKeys = ["mat_pic", "mat_name", "mat_col", "mat", "mat_g", "mat_b", "mat_s", "mat_edge", "mat_sunk", "rim", "rim_w", "frame", "fix", "fix_n", "fix_s", "fix_in", "seam", "seam_in", "drop", "lamp", "lamp_move"]
+var matKeys = ["mat_pic", "mat_name", "mat_col", "mat", "mat_g", "mat_b", "mat_s", "mat_edge", "mat_sunk", "rim", "rim_w", "rim_m", "frame", "fix", "fix_n", "fix_s", "fix_in", "seam", "seam_in", "drop", "lamp", "lamp_move"]
 function madeOf(o) { var f = o ? o.fx || {} : {}; return !!o && o.bare !== true && ((f.mat || "") !== "" || (f.rim || "") !== "" || f.frame === true) }
 function matFx(f) { var r = {}; matKeys.forEach(function (k) { if (f && f[k] !== undefined && f[k] !== "") r[k] = f[k] }); return r }
 // S3v: the Colours tab's drop-downs: which part each colour belongs to

@@ -30,12 +30,18 @@ layout(std140, binding = 0) uniform buf {
     float stitch;     // px from the edge, 0 = none
     float hollow;     // 1 = only the rim is there
     float unit;       // px of the short side
+    float band;       // px: only this much round the edge is drawn, shaped as a rim (a rim made of a material), 0 = all of it
+    float over;       // 1 = only the rim and the screws (they lie over something else)
+    float ink;        // 1 = laid over a drawing (a ring, a bar, numbers): its shape and its light and dark stay
+    float lift;       // 1 = a dark picture is evened out, so a needle, a ring or a number in it can still be read
+    float inkCol;     // 0..1: how much of the drawing's own colours stays
     float maps;       // 1 = your picture came with bumps, roughness, metal and height (a texture zip)
 };
 layout(binding = 1) uniform sampler2D fieldTex;
 layout(binding = 2) uniform sampler2D ownTex;     // your own picture, repeated
 layout(binding = 3) uniform sampler2D normTex;    // its bumps (red, green) and roughness (blue)
 layout(binding = 4) uniform sampler2D hgtTex;     // its metal (red) and height (green)
+layout(binding = 5) uniform sampler2D inkTex;     // the drawing it is laid over
 
 const float PI = 3.14159265;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
@@ -109,6 +115,19 @@ vec4 screws(vec2 p) {
     return head(p, c + vec2(cos(a), sin(a)) * h, hash(vec2(i, 3.3)));
 }
 
+// a picture's own dark and light, round the brightness a thing that has to be read needs (its average is its smallest mip)
+vec3 even(vec3 c) { vec3 m = textureLod(ownTex, vec2(0.5), 12.0).rgb; float l = max(0.04, dot(m, vec3(0.3, 0.59, 0.11))); return clamp(c * (0.62 / l), 0.0, 1.35); }
+// the shape of a rim: which way it faces at t (0 its outer side .. 1 its inner side), and how much darker it is there
+vec3 profile(float t, vec2 e, vec2 q, float wide) {
+    vec2 tn, tg = vec2(-e.y, e.x); float ex = 0.0;
+    if (rimKind < 0.5) tn = e * cos(t * PI) * 1.15;
+    else if (rimKind < 1.5) tn = e * (smoothstep(0.22, 0.0, t) - smoothstep(0.80, 1.0, t)) * 1.1;
+    else if (rimKind < 2.5) { float u = t < 0.42 ? t / 0.42 : (t - 0.42) / 0.58; tn = e * (t < 0.42 ? cos(u * PI) * 1.0 : cos(u * PI) * 0.85); ex = -0.55 * smoothstep(0.05, 0.0, abs(t - 0.42)); }
+    else { bool roundish = abs(size.x - size.y) < unit * 0.1; float al = roundish ? atan(q.y, q.x) * unit * 0.5 : dot(q, tg); float w = max(3.0, wide * (rimKind < 3.5 ? 0.28 : 0.8)); if (roundish) w = PI * unit / max(8.0, floor(PI * unit / w));
+           if (rimKind > 3.5) al += (t - 0.5) * wide * 0.9; float s = sin(al / w * 2.0 * PI); tn = e * cos(t * PI) * 0.8 + tg * s * 0.75 * smoothstep(0.0, 0.2, t) * smoothstep(1.0, 0.8, t); ex = -0.25 * smoothstep(0.2, -1.0, s) * smoothstep(0.0, 0.2, t) * smoothstep(1.0, 0.8, t); }
+    return vec3(tn, ex);
+}
+
 void main() {
     vec2 full = size + 2.0 * pad, p = qt_TexCoord0 * full - pad, c = size * 0.5;
     vec2 pt = turn == 0.0 ? p : rot(-turn) * (p - c) + c;                       // where that is on the shape
@@ -138,8 +157,11 @@ void main() {
     if (edge > 0.5) { float t = clamp(din / edge, 0.0, 1.0); n.xy += e * (1.0 - t) * (1.0 - t) * 1.35 * (sunk > 0.5 ? -1.0 : 1.0); }
     float h0 = relief(pp, qq, g);
     if (kind > 4.5) { float w = 0.75; vec2 dh = vec2(relief(pp + vec2(w, 0.0), qq + vec2(w, 0.0), g) - h0, relief(pp + vec2(0.0, w), qq + vec2(0.0, w), g) - h0); if (turn != 0.0) dh = rot(turn) * dh; n.xy -= dh * bump * min(4.0, g * 0.22) ; }
+    vec3 bp = vec3(0.0); if (band > 0.5) { bp = profile(clamp(d / band, 0.0, 1.0), e, q, band); n.xy += bp.xy; }
     n = normalize(n);
-    vec3 b = col.rgb; float lit = 0.62 + 0.75 * max(0.0, dot(n, normalize(vec3(L, 1.25)))); float spec = pow(max(0.0, dot(n, normalize(vec3(L * 0.8, 1.6)))), 40.0) * shine;
+    vec3 b = col.rgb; vec3 inkc = vec3(1.0);
+    if (ink > 0.5) { vec4 it = texture(inkTex, uv); inkc = it.rgb / max(it.a, 0.004); b = mix(b * (0.12 + 0.95 * max(inkc.r, max(inkc.g, inkc.b))), kind > 14.5 ? inkc * 1.45 : inkc * 1.1, inkCol); }
+ float lit = 0.62 + 0.75 * max(0.0, dot(n, normalize(vec3(L, 1.25)))); float spec = pow(max(0.0, dot(n, normalize(vec3(L * 0.8, 1.6)))), 40.0) * shine;
     float fall = 1.0 + 0.32 * dot(q / size, L) * 2.0;                            // brighter on the lamp's side
     if (kind < 0.5) { k = b * lit * fall * 0.9 + spec * 0.12 + 0.05 * shine * smoothstep(0.35, 0.0, abs(dot(q, L) / unit - 0.25)); }                                         // satin paint
     else if (kind < 1.5) {                                                       // brushed
@@ -178,7 +200,7 @@ void main() {
         vec2 u = pp / (g * 5.0); float w = fbm(u + fbm(u * 1.7 + 3.0) * 1.6); float v = pow(1.0 - abs(2.0 * w - 1.0), 14.0) + 0.5 * pow(1.0 - abs(2.0 * fbm(u * 2.1 + 7.0) - 1.0), 18.0);
         k = b * (0.75 + 0.45 * w) * lit * fall * 0.9 + v * 0.42 * bump * mix(vec3(1.0), rimCol.rgb, 0.35); vec3 m = normalize(vec3(n.xy + q / unit * 0.6, 1.0)); k += room(reflect(vec3(0.0, 0.0, -1.0), m), 0.15) * 0.08 * shine + spec * 0.4; }
     else if (kind > 14.5 && maps > 0.5) {                                        // a texture with everything it came with
-        vec2 tv = fract(pp / (g * 14.0)); vec3 alb = texture(ownTex, tv).rgb * b, nr = texture(normTex, tv).rgb, mh = texture(hgtTex, tv).rgb;
+        vec2 tv = fract(pp / (g * 14.0)); vec3 alb = lift > 0.5 ? even(texture(ownTex, tv).rgb) * b : texture(ownTex, tv).rgb * b, nr = texture(normTex, tv).rgb, mh = texture(hgtTex, tv).rgb;
         vec2 dn = vec2(nr.r - 0.502, 0.502 - nr.g) * 2.0; if (turn != 0.0) dn = rot(turn) * dn; vec3 m = normalize(vec3(n.xy + dn * bump * 1.25, 1.0));
         vec2 Lp = turn != 0.0 ? rot(-turn) * L : L; float up = 0.0; for (int i = 1; i <= 4; ++i) up = max(up, texture(hgtTex, fract((pp + Lp * float(i) * g * 0.09) / (g * 14.0))).g - mh.g - 0.03 * float(i));
         float dark = 1.0 - clamp(up * 2.6 * bump, 0.0, 0.7);                     // what stands higher towards the light throws a shadow on it
@@ -187,12 +209,16 @@ void main() {
         float sp = pow(max(0.0, dot(m, normalize(vec3(L * 0.75, 1.5)))), mix(160.0, 5.0, sqrt(ro))) * mix(1.1, 0.10, ro);
         k = alb * (1.0 - mt) * (0.42 + 0.95 * dif * dark) * fall + mix(vec3(0.045), alb, mt) * rf * mix(1.25, 0.65, ro) * (0.55 + 0.75 * shine) * mix(1.0, dark, 0.6) + sp * shine * dark * mix(vec3(0.55), alb * 1.6, mt); }
     else if (kind > 14.5) {                                                      // your own picture
-        vec4 t = texture(ownTex, fract(pp / (g * 14.0))); vec3 pic = t.rgb + b * 0.35 * (1.0 - t.a); vec3 m = normalize(vec3(n.xy + q / unit * 0.55, 1.0));
+        vec4 t = texture(ownTex, fract(pp / (g * 14.0))); if (lift > 0.5) t.rgb = even(t.rgb); vec3 pic = t.rgb + b * 0.35 * (1.0 - t.a); vec3 m = normalize(vec3(n.xy + q / unit * 0.55, 1.0));
         k = pic * b * lit * fall * 0.98 + room(reflect(vec3(0.0, 0.0, -1.0), m), 0.3) * 0.05 * shine + spec * 0.25; }
     else {                                                                       // punched sheet: small holes
         vec2 row = vec2(0.5 * mod(floor(pp.y / (g * 0.9)), 2.0), 0.0); float r = length(fract(pp / (g * 0.9) + row) - 0.5); float hole = smoothstep(0.285, 0.25, r); if (din < g * 0.5) hole = 0.0;
         float w = q.x / unit * 1.2; k = b * (0.6 + 0.5 * exp(-w * w * 1.4) * shine) * lit * 0.95; k += spec * 0.2; k *= 1.0 - 0.94 * hole; }
 
+    if (band > 0.5) {                                                            // patterns that take no light of their own still curve with the rim
+        if (kind < 2.5 || (kind > 3.5 && kind < 4.5) || (kind > 7.5 && kind < 9.5) || kind > 13.5) k *= 0.45 + 1.0 * max(0.0, dot(normalize(vec3(bp.xy, 0.9)), normalize(vec3(L, 0.9))));
+        k *= (1.0 + bp.z) * (1.0 - 0.45 * smoothstep(0.90, 1.0, d / band)); cover *= smoothstep(band + 0.6, band - 0.6, d); }
+    if (ink > 0.5) k = mix(inkc, max(k, b * 0.5), smoothstep(0.12, 0.5, a));                    // a soft glow round the drawing stays light, it is not a surface
     if (rim > 0.5) {                                                             // the rim stands up and throws a shadow on the face
         vec2 o = p + L * rim * 0.75; if (turn != 0.0) o = rot(-turn) * (o - c) + c; vec4 fo = texture(fieldTex, clamp(o / size, 0.0, 1.0)); float od = fo.a > 0.5 ? fo.r * reach : 0.0;
         k *= 1.0 - 0.62 * smoothstep(rim * 1.25, rim * 0.55, od) - 0.25 * smoothstep(rim * 1.3, 0.0, din);
@@ -202,20 +228,15 @@ void main() {
     if (stitch > 0.5) {                                                          // stitches: a groove, and leaning threads
         float S = max(1.4, unit * 0.007 + 0.6), x = abs(din - stitch); vec2 tg = vec2(-e.y, e.x); float along = dot(q, tg) / (S * 6.0); float m = fract(along) - 0.5;
         k *= 1.0 - 0.45 * smoothstep(S * 1.9, S * 0.5, x); float yy = (din - stitch) / S; float body = smoothstep(1.0, 0.72, length(vec2(m * 2.9 + yy * 0.18, yy * 0.95)));
-        vec3 th = threadCol.rgb * (0.75 + 0.6 * max(0.0, 1.0 - abs(yy + 0.25))) * (0.85 + 0.15 * sin(m * 40.0 + yy * 4.0)); k = mix(k, th, body); }
+        vec3 th = threadCol.rgb * (0.75 + 0.6 * max(0.0, 1.0 - abs(yy + 0.25))) * (0.85 + 0.15 * sin(m * 40.0 + yy * 4.0)); k = mix(k, th, body); if (over > 0.5) { cover = max(cover, body * a); if (inRim < 0.01) k = th; } }
 
-    if (hollow > 0.5) { cover = a * inRim; k *= 1.0; }
+    if (hollow > 0.5 || over > 0.5) cover = a * inRim;
     if (inRim > 0.0) {                                                           // the rim itself
-        float t = clamp(d / rim, 0.0, 1.0); vec2 tn; vec3 base = rimCol.rgb; vec2 tg = vec2(-e.y, e.x); float ex = 0.0;
-        if (rimKind < 0.5) tn = e * cos(t * PI) * 1.15;
-        else if (rimKind < 1.5) tn = e * (smoothstep(0.22, 0.0, t) - smoothstep(0.80, 1.0, t)) * 1.1;
-        else if (rimKind < 2.5) { float u = t < 0.42 ? t / 0.42 : (t - 0.42) / 0.58; tn = e * (t < 0.42 ? cos(u * PI) * 1.0 : cos(u * PI) * 0.85); ex = -0.55 * smoothstep(0.05, 0.0, abs(t - 0.42)); }
-        else { float r = length(q); float al = abs(size.x - size.y) < unit * 0.1 ? atan(q.y, q.x) * unit * 0.5 : dot(q, tg); float w = max(3.0, rim * (rimKind < 3.5 ? 0.28 : 0.8)); if (abs(size.x - size.y) < unit * 0.1) w = PI * unit / max(8.0, floor(PI * unit / w));
-               if (rimKind > 3.5) al += (t - 0.5) * rim * 0.9; float s = sin(al / w * 2.0 * PI); tn = e * cos(t * PI) * 0.8 + tg * s * 0.75 * smoothstep(0.0, 0.2, t) * smoothstep(1.0, 0.8, t); ex = -0.25 * smoothstep(0.2, -1.0, s) * smoothstep(0.0, 0.2, t) * smoothstep(1.0, 0.8, t); }
+        float t = clamp(d / rim, 0.0, 1.0); vec3 pf = profile(t, e, q, rim); vec2 tn = pf.xy; float ex = pf.z; vec3 base = rimCol.rgb;
         vec3 m = normalize(vec3(tn + q / unit * vec2(0.18, 0.32), 0.85)); vec3 rk = metal(base, m, 0.07) * (1.0 + ex);
-        rk *= 1.0 - 0.35 * smoothstep(0.93, 1.0, t); k = mix(k, rk, hollow > 0.5 ? 1.0 : inRim); }
+        rk *= 1.0 - 0.35 * smoothstep(0.93, 1.0, t); k = mix(k, rk, hollow > 0.5 || over > 0.5 ? 1.0 : inRim); }
 
-    vec2 ps = p; vec4 s = screws(ps); if (s.a > 0.0) { float body = clamp(s.a, 0.0, 1.0); vec3 kk = k * (1.0 - body) + s.rgb; k = kk; }
+    vec2 ps = p; vec4 s = screws(ps); if (s.a > 0.0) { float body = clamp(s.a, 0.0, 1.0); vec3 kk = k * (1.0 - body) + s.rgb; if (band > 0.5 || over > 0.5) { float c1 = max(cover, body * a); k = (k * cover * (1.0 - body) + s.rgb * a) / max(c1, 0.001); cover = c1; } else k = kk; }
     k = clamp(k, 0.0, 1.0);
     float out_a = cover + sh * (1.0 - cover);
     fragColor = vec4(k * cover, out_a) * qt_Opacity;

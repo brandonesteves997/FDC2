@@ -18,6 +18,7 @@ import "qrc:/FDC2/Scenes.js" as Scenes
 import "qrc:/FDC2/Cogs.js" as Cogs
 import "qrc:/FDC2/Fonts.js" as Fonts
 import "qrc:/FDC2/Made.js" as Made
+import "qrc:/FDC2/CardLayers.js" as CL
 import "qrc:/FDC2/Moves.js" as Mv
 
 // Settings panel (S2), right of the canvas.
@@ -452,6 +453,10 @@ Rectangle {
     }
     function layerNote(p) { var a = layerActive(), pl = GL.place(cl(), txt(), p, a)
                             return pl.at <= 0 ? "" : (pl.at === pl.of ? "On top" : (pl.at === 1 ? "At the back" : "Layer " + pl.at + " of " + pl.of)) }
+    // the same for the layers of the item's card (CardLayers.js)
+    function cardLayerActive() { return item && item.bare !== true ? CL.active(fxOf(item), type === "shape") : [] }
+    function cardLayerMove(p, dir) { var o = CL.move(fxOf(item), p, dir, cardLayerActive()); if (o === null) return; clearTry(); setFx("corder", o.length ? o : "") }
+    function cardLayerNote(p) { var a = cardLayerActive(), i = a.indexOf(p); return i < 0 ? "" : i === a.length - 1 ? "On top" : i === 1 ? "At the back" : "Layer " + (i + 1) + " of " + a.length }
     // the item as the preview shows it (with an option being previewed on top)
     readonly property var shownItem: {
         if (!item) return null
@@ -551,6 +556,8 @@ Rectangle {
             trying: { var t = ins.tryTag; return t.indexOf("card:" + cp.key + "|") === 0 ? t.split("|")[1] : "" }
             onPicked: (k) => { if (k === current) return; ins.tryOrUse("card:" + cp.key + "|" + k, { fx: cp.fxFor(k) }) }
         }
+        readonly property string lay: ({ cpat: "pat", ctex: "tex", cfin: "fin", cvig: "vig", cglass: "glass", cglow: "glow", cshim: "shim" })[key] || ""
+        LayerSteps { visible: cp.lay !== "" && cp.cur !== ""; insp: ins; card: true; part: cp.lay }
     }
     // S3g: a slider for one of the card's own settings: previews while dragging, saves on letting go
     // S3v: one part's colours in the Colours tab: a row each (swatch, name, code); click a row to open its picker
@@ -668,12 +675,14 @@ Rectangle {
         p.mat_pic = used ? used.pic || "" : ""; if (!used && r.pic) p.mat_url = r.url
         return p
     }
+    readonly property var noFace: Object.assign({ rim: "", rim_w: "", rim_m: "", fix: "" }, noMat)
     readonly property var noMat: ({ mat: "", mat_name: "", mat_g: "", mat_b: "", mat_s: "", mat_edge: "", mat_col: "", mat_pic: "" })
     // the material tiles: cfgOf(patch) makes one tile's item; none: what "no material" is called ("" = None)
     function matTiles(cfgOf, none) {
         var l = [{ k: "", n: none || "None", cfg: cfgOf(noMat) }]
-        Mat.built().forEach(function (m) { l.push({ k: m.k, n: m.n, cfg: cfgOf(M.withAll(noMat, { mat: m.k })) }) })
+        // yours come first
         ownOf("materials").forEach(function (r) { l.push({ k: "own:" + r.name, n: r.name, cfg: cfgOf(matOfRec(r)) }) })
+        Mat.built().forEach(function (m) { l.push({ k: m.k, n: m.n, cfg: cfgOf(M.withAll(noMat, { mat: m.k })) }) })
         return l
     }
     function matPick(k) {                        // the settings for a tile that was clicked; null when it could not be used
@@ -684,6 +693,7 @@ Rectangle {
     // ---- what the pieces inside the item are made of (cluster.mo, Made.js)
     property string madePiece: ""
     readonly property var madePieces: item ? M.pieces(item) : []
+    readonly property var madeSolid: madePieces.filter(function (k) { return !Made.isInk(ins.type, k) })
     readonly property string madeNow: madePieces.indexOf(madePiece) >= 0 ? madePiece : madePieces[0] || ""
     function moOf(c, k) { return (c && c.mo && c.mo[k]) || ({}) }
     function moWith(c, k, patch) {
@@ -691,15 +701,21 @@ Rectangle {
         if (!o.mat && !o.rim) delete mo[k]; else mo[k] = o
         return M.with1(c, "mo", Object.keys(mo).length ? mo : "")
     }
+    property var faceFrom: null
     function setMo(k, patch) {
         clearTry()
+        if (k === "dface" && patch.mat) {                    // a face has a pattern or a material; the material goes behind the drawing
+            var fc = M.copy((item && item.cluster) || ({})); delete fc.bg; if (fc.order) fc.order = ["pattern"].concat(fc.order.filter(function (p) { return p !== "pattern" }))
+            faceFrom = fc
+        } else faceFrom = null
         if (Made.hollow.indexOf(k) >= 0) { patch = M.copy(patch); if (patch.mat) patch.rim = ""; else if (patch.rim) for (var x in noMat) patch[x] = "" }      // a frame is either a ring of a material or a rim
-        var p = { cluster: moWith((item && item.cluster) || ({}), k, patch) }
+        var p = { cluster: moWith(faceFrom || (item && item.cluster) || ({}), k, patch) }
         if (patch.mat !== undefined && ownColours) {        // it brings its own colour
             var c = M.copy(item.cols || ({})); delete c["mo_" + k]
-            if (patch.mat !== "" && Made.keeps.indexOf(k) < 0) c["mo_" + k] = patch.mat_col || Mat.get(patch.mat).col
+            if (patch.mat !== "" && (Made.keeps.indexOf(k) < 0 || Made.isInk(type, k))) c["mo_" + k] = patch.mat_col || (Mat.get(patch.mat) || { col: "#FFFFFF" }).col
             p.cols = c
         }
+        if (patch.rim_m !== undefined && ownColours) { var rc = M.copy(p.cols || item.cols || ({})); delete rc["mor_" + k]; if (patch.rim_m.mat) rc["mor_" + k] = Mat.rimCol(patch); p.cols = rc }
         put(p)
     }
     // the card made of a material: it takes the place of the flat effects, and brings its own colour
@@ -802,14 +818,14 @@ Rectangle {
         if (k === "visFill") return "#E6000000"
         if (k.indexOf("mo") === 0 && k.indexOf("_") > 0) {
             var pk = k.slice(k.indexOf("_") + 1), mt = moOf(cl(), pk)
-            if (k.indexOf("mor_") === 0) return "#C9CED6"
+            if (k.indexOf("mor_") === 0) return Mat.rimCol(mt)
             if (k.indexOf("mof_") === 0) return "#B9BEC6"
             if (mt.mat_col) return mt.mat_col
-            if (Made.keeps.indexOf(pk) < 0) return Mat.get(mt.mat || "") ? Mat.get(mt.mat).col : Theme.card
+            if (Made.keeps.indexOf(pk) < 0 || Made.isInk(type, pk)) return Mat.get(mt.mat || "") ? Mat.get(mt.mat).col : Theme.card
             return pk === "needle" ? roleColour("needle") : pk === "fill" ? roleColour("infill") : pk === "hands" ? roleColour("dialText") : pk === "line" ? Theme.accent : roleColour("text")
         }
         if (k === "card" && item && M.madeOf(item) && Mat.get(fxOf(item).mat || "")) return fxOf(item).mat_col || Mat.get(fxOf(item).mat).col      // a material's usual colour
-        if (k === "matRim") return "#C9CED6"
+        if (k === "matRim") return Mat.rimCol(fxOf(item))
         if (k === "matFix") return "#B9BEC6"
         if (k === "matThread") return Theme.accent
         if (k === "scSky") return Scenes.get(cl().sc || "city").a
@@ -1365,11 +1381,14 @@ Rectangle {
                 readonly property string comp: ins.item !== null && ins.gauge ? M.gaugeComp(ins.item) : ""
                 readonly property bool needleOn: comp === "dial"
                 readonly property bool numsOn: (comp === "artDial" || comp === "artShape") && (comp === "artDial" || ["wing", "arcbar", "vbar"].indexOf(("" + (ins.cl().art || "")).split("_")[0]) >= 0 ? (ins.cl().art_nums || "") !== "off" : ins.cl().art_nums === "on")
+                // a printed scale of its own: a round dial's (when it has numbers), and the wing's, the angled path's and a drawn shape's
+                readonly property bool scaleOn: ins.item !== null && ins.gauge && (comp === "dial" ? ["numbers", "wedge", "fine", "baton"].indexOf(M.partValue(ins.item, "scale")) >= 0 : ["wing", "step"].indexOf(comp) >= 0 || comp === "path" && (ins.cl().gp_num || "") !== "off")
+                readonly property bool marksOn: comp === "dial" && M.partValue(ins.item, "scale") !== "none"
                 readonly property bool strip: ins.item !== null && ins.item.style === "shift"
                 readonly property bool shiftOn: ins.item !== null && ins.item.type === "rpm" && (strip || ((ins.cl().shift || "off") !== "off"))
                 readonly property bool segOn: ins.item !== null && ins.gauge && M.inPieces(ins.item)
                 readonly property bool lineOn: ins.type === "line"
-                shown: ins.isTab("layout") && (needleOn || numsOn || shiftOn || segOn || lineOn)
+                shown: ins.isTab("layout") && (needleOn || numsOn || scaleOn || marksOn || shiftOn || segOn || lineOn)
                 Text { visible: partSz.needleOn; text: "Needle"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
                 Column { visible: partSz.needleOn; width: partSz.width - 24; spacing: S.sp1
                     UiSlider { from: 0; to: 90; stepBy: 2; std: 0; tip: H.tip("diallayout"); label: "Needle starts at"; width: partSz.width - 24
@@ -1383,17 +1402,32 @@ Rectangle {
                     Text { width: partSz.width - 24; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
                        text: "A needle that starts away from the centre sits only on the outer edge, like a pointer on the rim." }
                 }
-                Text { visible: partSz.numsOn; text: "Scale numbers"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
-                Column { visible: partSz.numsOn; width: partSz.width - 24; spacing: S.sp1
-                    UiSlider { from: 40; to: 250; stepBy: 1; std: 100; tip: H.tip("design"); label: "Number size"; width: parent.width
+                Text { visible: partSz.numsOn || partSz.scaleOn; text: "Scale numbers"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
+                Column { visible: partSz.numsOn || partSz.scaleOn; width: partSz.width - 24; spacing: S.sp1
+                    UiSlider { visible: partSz.comp !== "path"; from: 40; to: 250; stepBy: 1; std: 100; tip: H.tip("scalemove"); label: "Number size"; width: parent.width
                                value: (partSz.v("art_numsz", 1) - 0.4) / 2.1; valueText: Math.round(partSz.v("art_numsz", 1) * 100) + " %"
                                onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "art_numsz", Math.round((0.4 + x * 2.1) * 100) / 100) }
                                onReleased: (x) => { ins.tryProps = null; var n = Math.round((0.4 + x * 2.1) * 100) / 100; ins.setCl("art_numsz", Math.abs(n - 1) < 0.005 ? "" : n) } }
-                    UiSlider { from: -100; to: 100; stepBy: 1; std: 0; tip: H.tip("design"); label: "Number distance (in / out)"; width: parent.width
+                    UiSlider { from: -100; to: 100; stepBy: 1; std: 0; tip: H.tip("scalemove"); label: "Number distance (in / out)"; width: parent.width
                                value: (partSz.v("art_numr", 0) + 1) / 2; valueText: Math.round(partSz.v("art_numr", 0) * 100) + " %"
                                onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "art_numr", Math.round((x * 2 - 1) * 100) / 100) }
                                onReleased: (x) => { ins.tryProps = null; var n = Math.round((x * 2 - 1) * 100) / 100; ins.setCl("art_numr", Math.abs(n) < 0.005 ? "" : n) } }
+                    Repeater {
+                        model: partSz.scaleOn ? [{ k: "num_dx", n: "Numbers left / right" }, { k: "num_dy", n: "Numbers up / down" }] : []
+                        UiSlider { required property var modelData
+                                   from: -50; to: 50; stepBy: 0.5; std: 0; tip: H.tip("scalemove"); label: modelData.n; width: parent ? parent.width : 280
+                                   function at(x) { return Math.round((x - 0.5) * 200) / 200 }
+                                   value: partSz.v(modelData.k, 0) + 0.5; valueText: Math.round(partSz.v(modelData.k, 0) * 1000) / 10 + " %"
+                                   onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), modelData.k, at(x)) }
+                                   onReleased: (x) => { ins.tryProps = null; ins.setCl(modelData.k, at(x) === 0 ? "" : at(x)) } }
+                    }
                 }
+                Text { visible: partSz.marksOn; text: "Scale marks"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
+                UiSlider { visible: partSz.marksOn; from: -100; to: 100; stepBy: 1; std: 0; tip: H.tip("scalemove"); label: "Marks in / out"; width: partSz.width - 24
+                           function at(x) { return Math.round((x * 2 - 1) * 100) / 100 }
+                           value: (partSz.v("mark_r", 0) + 1) / 2; valueText: Math.round(partSz.v("mark_r", 0) * 100) + " %"
+                           onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "mark_r", at(x)) }
+                           onReleased: (x) => { ins.tryProps = null; ins.setCl("mark_r", Math.abs(at(x)) < 0.005 ? "" : at(x)) } }
                 Text { visible: partSz.shiftOn; text: "Shift lights"; color: S.dim; font.pixelSize: S.fsSmall; font.bold: true }
                 Column { visible: partSz.shiftOn; width: partSz.width - 24; spacing: S.sp1
                     UiSlider { from: 30; to: 300; stepBy: 1; std: 100; tip: H.tip("shiftlights"); label: "Light size"; width: parent.width
@@ -2118,6 +2152,7 @@ Rectangle {
                 function rowFor(k) { for (var i = 0; i < rows.length; ++i) if (rows[i].key === k) return rows[i]; return { key: k, label: "", options: [] } }
                 function currentLabel(r) {
                     var v = M.partValue(ins.item, r.key)
+                    if (r.key === "bg" && GL.faced(ins.cl())) return ins.cl().mo.dface.mat_name || (Mat.get(ins.cl().mo.dface.mat || "") || { n: "Rim" }).n
                     if (r.key === "bg" && v === "picture") return "Picture"
                     for (var i = 0; i < r.options.length; ++i) if (r.options[i].key === v) return r.options[i].label
                     return "Standard"
@@ -2130,26 +2165,43 @@ Rectangle {
                     property var row: ({ key: "", label: "", options: [] })
                     width: parent ? parent.width : 300
                     spacing: S.sp2
+                        // the face: a pattern, or a texture or material
+                        readonly property bool matOk: row.key === "bg" && ins.gauge && (ins.madePieces.indexOf("dface") >= 0 || ins.madePieces.indexOf("strip") >= 0)
+                        readonly property bool matNow: matOk && Object.keys(ins.moOf(ins.cl(), ins.madePieces.indexOf("dface") >= 0 ? "dface" : "strip")).length > 0
+                        property string pickShow: ""
+                        readonly property string show: !matOk ? "pat" : pickShow !== "" ? pickShow : matNow ? "mat" : "pat"
+                        UiSegment { visible: ed.matOk; width: ed.width; options: [{ k: "pat", n: "Patterns" }, { k: "mat", n: "Textures and materials" }]; current: ed.show; tip: H.tip("facematerial"); onPicked: (k) => ed.pickShow = k }
+                        MatFold {                // your textures, and the materials, as the face
+                            visible: ed.row.key === "bg" && ins.gauge && ed.show === "mat" && (ins.madePieces.indexOf("dface") >= 0 || ins.madePieces.indexOf("strip") >= 0); open: true; plain: true; insp: ins; ready: visible; tip: H.tip("facematerial")
+                            label: "Materials and textures"; none: "None"; now: ins.moOf(ins.cl(), pc)
+                            readonly property string pc: ins.madePieces.indexOf("dface") >= 0 ? "dface" : "strip"      // a bar gauge: the bar itself
+                            cfgOf: function (o) { var c = M.copy(ins.bcl()); if (pc === "dface") delete c.bg; return ins.cfgWith({ cluster: ins.moWith(c, pc, M.withAll(ins.noMat, o)) }) }
+                            put: function (o, live) { var p = M.withAll({}, o); for (var x in ins.noMat) if (p[x] === undefined) p[x] = ""
+                                if (live) ins.tryProps = { cluster: ins.moWith(ins.cl(), pc, p) }; else { ins.tryProps = null; ins.setMo(pc, p) } }
+                        }
                         // S3: every style as a picture in one grid (the family shows when you point at a tile)
                         UiTiles { tip: H.tip("design");
                             id: partTiles
+                            visible: ed.show === "pat"
                             readonly property string part: ed.row.key
                             function clFor(k) {
                                 var def = M.partDefault[part] || ""
-                                return M.with1(ins.bcl(), part, k === def ? "" : k)
+                                var c = M.with1(ins.bcl(), part, k === def ? "" : k)
+                                return part === "bg" && c.mo && c.mo.dface ? ins.moWith(c, "dface", ins.noFace) : c          // a pattern takes the place of a material
                             }
                             columns: ["vignette", "glow", "glass", "shimmer", "depth", "texture", "trail", "peak", "startup"].indexOf(part) >= 0 ? 2 : 3       // effects are easier to see bigger
-                            options: ed.row.options.filter(function (op) { return !(part === "shift" && op.key === "off" && ins.item && ins.item.style === "shift") }).map(function (op) {
+                            options: ed.show !== "pat" ? [] : ed.row.options.filter(function (op) { return !(part === "shift" && op.key === "off" && ins.item && ins.item.style === "shift") }).map(function (op) {
                                 return { k: op.key, n: op.label, h: op.family !== "" ? op.family : "Standard",
                                          cfg: ins.cfgWith({ cluster: partTiles.clFor(op.key) }, partTiles.moves ? { loopdemo: true } : {}) } })
                             // S3g: parts that move play on a loop in their thumbnails while this section is open
                             readonly property bool moves: ["startup", "shimmer", "shift", "trail", "peak", "stepbar", "warn", "flash", "graphv"].indexOf(part) >= 0
-                            current: M.partValue(ins.item, part)
+                            current: part === "bg" && GL.faced(ins.cl()) ? "-" : M.partValue(ins.item, part)
                             trying: { var t = ins.tryTag; return t.indexOf("part:" + part + "|") === 0 ? t.split("|")[1] : "" }
                             onPicked: (k) => { if (k === current) return; ins.tryOrUse("part:" + part + "|" + k, { cluster: clFor(k) }) }
                         }
                         // S3g: the part's own extra settings (e.g. the pattern's layer) and, for every effect, its layer
-                        readonly property bool partOn: ins.item !== null && ["off", "none", "plain", ""].indexOf(M.partValue(ins.item, ed.row.key)) < 0
+                        readonly property bool faced: ed.row.key === "bg" && GL.faced(ins.cl())
+                        readonly property bool partOn: faced || ins.item !== null && ["off", "none", "plain", ""].indexOf(M.partValue(ins.item, ed.row.key)) < 0
                         Repeater {
                             model: ed.partOn ? designSec.subRows(ed.row.key) : []
                             UiChoice {
@@ -2231,7 +2283,7 @@ Rectangle {
                                      visible: ed.partOn && ["bg", "glow", "texture", "glass", "vignette", "shimmer", "trail", "peak", "shift"].indexOf(ed.row.key) >= 0 }
                         // S3g: Pattern size (how many lines or cells fit across the face)
                         UiSlider { from: 30; to: 300; stepBy: 1; std: 100;
-                            visible: ed.row.key === "bg" && ed.partOn && (ins.cl().bg || "") !== "picture"
+                            visible: ed.row.key === "bg" && !ed.faced && ed.partOn && (ins.cl().bg || "") !== "picture"
                             width: ed.width; label: "Pattern size"; tip: H.tip("patsize")
                             readonly property real sv: ins.cl().bg_scale !== undefined && ins.cl().bg_scale !== "" ? Number(ins.cl().bg_scale) : 1
                             value: (sv - 0.3) / 2.7; valueText: Math.round(sv * 100) + " %"
@@ -2291,7 +2343,7 @@ Rectangle {
                         // instead, how strong it is: 0 % gone, 100 % full (the standard)
                         UiSlider { from: 0; to: 100; stepBy: 1; std: 100;
                             readonly property real amt: { var a = ins.cl().bg_amt; return a !== undefined && a !== null && a !== "" ? Number(a) : 1 }
-                            visible: ed.row.key === "bg" && ins.item !== null && !!ins.cl().bg && ins.cl().bg !== "plain"
+                            visible: ed.row.key === "bg" && ins.item !== null && (ed.faced || !!ins.cl().bg && ins.cl().bg !== "plain")
                             label: "Pattern strength"; tip: H.tip("patternamt")
                             value: amt; valueText: Math.round(amt * 100) + " %"
                             onMoved: (x) => ins.tryProps = { cluster: M.with1(ins.cl(), "bg_amt", Math.round(x * 100) / 100) }
@@ -2813,7 +2865,7 @@ Rectangle {
             }
             UiHead { text: "Made of"; shown: ins.isTab("style") && ins.madePieces.length > 0 }
             MadePanel { insp: ins; part: "mat"; shown: ins.isTab("style") && ins.madePieces.length > 0 }
-            MadePanel { insp: ins; part: "rim"; shown: ins.isTab("style") && ins.madePieces.length > 0 }
+            MadePanel { insp: ins; part: "rim"; shown: ins.isTab("style") && ins.madeSolid.length > 0 }
             MadePanel { insp: ins; part: "fix"; shown: ins.isTab("style") && ins.madePieces.some(function (k) { return Made.screwed.indexOf(k) >= 0 }) }
             // the lettering: any item with words or numbers of its own
             UiSection {
@@ -3393,6 +3445,12 @@ Rectangle {
                 UiTiles { tip: H.tip("cardrim"); columns: 3; lift: true
                           options: !(ins.curTab === "shape" && rimSec.open) ? [] : Mat.rims.map(function (m) { var f = M.with1(ins.baseCfg.fx || ({}), "rim", m.k); if (m.k === "") f = M.with1(f, "frame", ""); return { k: m.k, n: m.n, cfg: ins.cfgWith({ fx: f }) } })
                           current: rimSec.now; onPicked: (k) => ins.put({ fx: k === "" ? M.with1(M.with1(ins.fxOf(ins.item), "rim", ""), "frame", "") : M.with1(ins.fxOf(ins.item), "rim", k) }) }
+                MatFold { visible: rimSec.now !== ""; insp: ins; ready: ins.curTab === "shape" && rimSec.open; now: ins.fxOf(ins.item).rim_m || ({})
+                    cfgOf: function (o) { return ins.cfgWith({ fx: M.with1(ins.baseCfg.fx || ({}), "rim_m", Object.keys(o).length ? o : "") }) }
+                    put: function (o, live) { var f = M.with1(ins.fxOf(ins.item), "rim_m", Object.keys(o).length ? o : "")
+                        if (live) { ins.tryProps = { fx: f }; return }
+                        ins.tryProps = null; var p = { fx: f }; if (ins.ownColours) p.cols = M.with1((ins.item && ins.item.cols) || ({}), "matRim", o.mat ? Mat.rimCol({ rim_m: o }) : ""); ins.put(p) } }
+                LayerSteps { visible: rimSec.now !== ""; insp: ins; card: true; part: "rim" }
                 UiSwitch { visible: rimSec.now !== ""; label: "Only the rim"; hint: "Open in the middle, like a frame"; tip: H.tip("cardrim"); checked: ins.fxOf(ins.item).frame === true; onToggled: (on) => ins.setFx("frame", on ? true : "") }
                 Text { visible: rimSec.now !== ""; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; text: "How wide it is: Move and size tab > Rim, screws and stitches. Its colour: Colours tab > Card." }
             }
@@ -3522,6 +3580,31 @@ Rectangle {
                     onPlacing: (p) => ins.tryProps = { fx: M.with1(ins.fxOf(ins.item), "cardpic", full(p)) }
                     onPlaced: (p) => { ins.tryProps = null; ins.setFx("cardpic", full(p)) }
                 }
+                LayerSteps { visible: !!ins.fxOf(ins.item).cardpic; insp: ins; card: true; part: "pic" }
+            }
+            UiSection {                      // every layer of the card, front first, as Layers in this gauge in the Style tab
+                id: cardLaySec
+                title: "Layers in this card"
+                tip: H.tip("cardlayers")
+                readonly property var act: shown ? ins.cardLayerActive() : []
+                shown: ins.isTab("shape") && ins.cardOn
+                note: shown ? act.length + (act.length === 1 ? " layer" : " layers") : ""
+                Repeater {
+                    model: cardLaySec.act.slice().reverse()
+                    Row {
+                        id: clr
+                        required property string modelData
+                        width: parent ? parent.width : 280; spacing: S.sp2
+                        readonly property int at: cardLaySec.act.indexOf(modelData)
+                        Text { width: parent.width - upC.width - dnC.width - 2 * S.sp2; anchors.verticalCenter: parent.verticalCenter
+                               text: CL.names[clr.modelData] || clr.modelData; color: S.text; font.pixelSize: S.fs; elide: Text.ElideRight }
+                        UiButton { id: upC; icon: "\u25B2"; tip: H.tip("cardlayers"); enabled: clr.at > 0 && clr.at < cardLaySec.act.length - 1; onClicked: ins.cardLayerMove(clr.modelData, 1) }
+                        UiButton { id: dnC; icon: "\u25BC"; tip: H.tip("cardlayers"); enabled: clr.at > 1; onClicked: ins.cardLayerMove(clr.modelData, -1) }
+                    }
+                }
+                UiButton { visible: CL.custom(ins.fxOf(ins.item)); label: "Standard order"; tip: H.tip("cardlayers"); onClicked: ins.setFx("corder", "") }
+                Text { visible: cardLaySec.act.length < 3; width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall
+                       text: "Switch on a glow, a pattern, a rim or another effect above, then put them in the order you want here." }
             }
             UiSection {
                 id: edgeSec

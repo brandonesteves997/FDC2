@@ -33,7 +33,9 @@ KitWidget {
     KitPart {                                      // the seconds, round the outside
         id: ring
         kw: w; part: "ring"
+        MadeInk { anchors.fill: parent; cfg: w.cfg; piece: "ring"; mask: ringCv }
         Canvas {
+            id: ringCv
             anchors.fill: parent
             readonly property int s: ring.on ? w.now.getSeconds() : 0
             readonly property string key: [s, w.colourKey, width, height].join("|")

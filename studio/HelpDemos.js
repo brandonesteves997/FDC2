@@ -258,10 +258,9 @@ var demos = {
         steps: [ [900, { h: { o: 1, x: 96, y: 12, w: 108, h: 108, r: 54 }, l: { text: "Outside" } }], [900, { l: { text: "Both" } }],
                  [900, { h: { o: 0, x: 104, y: 20, w: 92, h: 92, r: 46 }, l: { text: "From the centre" } }], [900, { l: { text: "Inside" } }] ] } },
     cardlayers: { where: "right.tabs", demo: {
-        items: scr({ a: { kind: "card", x: 80, y: 24, w: 140, h: 80, col: "#2E343C" }, g: { kind: "gauge", x: 120, y: 34, w: 60, h: 60, value: 0.4 },
-                     l: { kind: "label", x: 80, y: 132, text: "Plain card", o: 1 } }),
-        steps: [ [900, { a: { col: "#3A3F48" }, l: { text: "Pattern" } }], [900, { a: { col: "#454B55" }, l: { text: "Finish" } }],
-                 [900, { a: { line: "#3D8BFD" }, l: { text: "Glow" } }], [900, { a: { col: "#2E343C", line: "" }, l: { text: "Copy from the gauge" } }] ] } },
+        items: { r: { kind: "card", x: 60, y: 30, w: 100, h: 60, col: "#8D949E", text: "rim", z: 1 }, w: { kind: "card", x: 100, y: 52, w: 100, h: 60, col: "#FF7A1A", text: "glow", z: 2 },
+                 l: { kind: "label", x: 90, y: 134, text: "the glow covers the rim", o: 1 } },
+        steps: [ [1000, {}], [500, { w: { z: 0 }, l: { text: "Send back" } }], [1200, { l: { text: "now the rim is on top" } }], [500, { w: { z: 2 }, l: { text: "Bring forward" } }] ] } },
     shapes: { where: "left.parts", demo: {
         items: { a: { kind: "card", x: 20, y: 20, w: 120, h: 70, text: "Shapes" }, s1: { kind: "shape", x: 160, y: 20, w: 60, h: 40, shape: "octagon", o: 0 },
                  s2: { kind: "shape", x: 230, y: 20, w: 60, h: 40, shape: "shield", o: 0 }, s3: { kind: "shape", x: 160, y: 80, w: 60, h: 40, shape: "tab", o: 0 },

@@ -12,8 +12,10 @@ UiSection {
     id: mp
     property var insp
     property string part: "mat"
-    readonly property var pieces: insp ? insp.madePieces : []
-    readonly property string piece: insp ? insp.madeNow : ""
+    // a drawing (a ring, a bar, numbers) takes a material only: it is left out where rims and screws are chosen
+    readonly property var pieces: !insp ? [] : part === "mat" ? insp.madePieces : insp.madeSolid
+    readonly property string piece: !insp ? "" : pieces.indexOf(insp.madeNow) >= 0 ? insp.madeNow : pieces[0] || ""
+    readonly property bool ink: insp !== null && insp !== undefined && Made.isInk(insp.type, piece)
     readonly property var mo: insp && piece !== "" ? insp.moOf(insp.cl(), piece) : ({})
     readonly property string now: part === "rim" ? mo.rim || "" : part === "fix" ? mo.fix || "" : mo.mat_name ? "own:" + mo.mat_name : mo.mat || ""
     readonly property bool made: (mo.mat || "") !== "" || (mo.rim || "") !== ""
@@ -27,7 +29,7 @@ UiSection {
     note: { if (!insp || !insp.item) return ""
             var a = pieces.filter(function (k) { var o = insp.moOf(insp.cl(), k); return part === "mat" ? (o.mat || "") !== "" : part === "rim" ? (o.rim || "") !== "" : (o.fix || "") !== "" })
             return a.length === 0 ? "None" : a.map(function (k) { return Made.name(k) }).join(", ") }
-    function cfgFor(patch) { if (hollow && patch.mat) patch.rim = ""; else if (hollow && patch.rim) patch.mat = ""; return insp.cfgWith({ cluster: insp.moWith(insp.bcl(), piece, patch) }) }
+    function cfgFor(patch) { patch = M.copy(patch); if (hollow && patch.mat) patch.rim = ""; else if (hollow && patch.rim) patch.mat = ""; return insp.cfgWith({ cluster: insp.moWith(insp.bcl(), piece, patch) }) }
     UiSegment { visible: mp.pieces.length > 1 && mp.pieces.length < 4; width: mp.width - 36; options: mp.pieces.map(function (k) { return { k: k, n: Made.name(k) } })
                 current: mp.piece; onPicked: (k) => mp.insp.madePiece = k }
     UiDropdown { visible: mp.pieces.length > 3; label: "Which part"; tip: H.tip("madeof"); options: mp.pieces.map(function (k) { return { k: k, n: Made.name(k) } }); current: mp.piece; onPicked: (k) => mp.insp.madePiece = k }
@@ -52,15 +54,20 @@ UiSection {
     }
     MoSlider { visible: mp.part === "mat" && mp.def !== null && Mat.sized.indexOf(mp.mo.mat) >= 0; label: "Pattern size"; key: "mat_g"; lo: 0.4; hi: 4; d: 1 }
     MoSlider { visible: mp.part === "mat" && mp.def !== null && (Mat.deep.indexOf(mp.mo.mat) >= 0 || (mp.mo.mat === "own" && Theme.pictures[(mp.mo.mat_pic || "") + "__n"] !== undefined)); label: "Pattern depth"; key: "mat_b"; lo: 0; hi: 2; d: 1 }
+    MoSlider { visible: mp.part === "mat" && mp.def !== null && mp.ink; label: "Keeps its own colours"; key: "ink"; lo: 0; hi: 1; d: 0.5 }
     MoSlider { visible: mp.part === "mat" && mp.def !== null; label: "Shine"; key: "mat_s"; lo: 0; hi: 2; d: 1 }
     MoSlider { visible: mp.part === "mat" && mp.def !== null; label: "Rounded edge"; key: "mat_edge"; lo: 0; hi: 0.2; d: 0.02; dec: 3 }
-    MoSlider { visible: mp.part === "mat" && mp.made && !mp.hollow; label: "Shadow behind"; key: "drop"; lo: 0; hi: 1.2; d: ["needle", "ball", "hands"].indexOf(mp.piece) >= 0 ? 0.7 : 0 }
-    UiSwitch { visible: mp.part === "mat" && mp.def !== null && !mp.hollow; label: "Pressed in"; hint: "A hollow instead of a raised part"; tip: H.tip("madeof"); checked: mp.mo.mat_sunk === true
+    MoSlider { visible: mp.part === "mat" && mp.made && !mp.hollow && !mp.ink; label: "Shadow behind"; key: "drop"; lo: 0; hi: 1.2; d: ["needle", "ball", "hands"].indexOf(mp.piece) >= 0 ? 0.7 : 0 }
+    UiSwitch { visible: mp.part === "mat" && mp.def !== null && !mp.hollow && !mp.ink; label: "Pressed in"; hint: "A hollow instead of a raised part"; tip: H.tip("madeof"); checked: mp.mo.mat_sunk === true
                onToggled: (on) => mp.insp.setMo(mp.piece, { mat_sunk: on ? true : "" }) }
     // ---- rim
     UiTiles { visible: mp.part === "rim"; tip: H.tip("madeof"); columns: 3; lift: true
               options: !(mp.part === "rim" && mp.shown && mp.open && mp.piece !== "") ? [] : Mat.rims.map(function (m) { return { k: m.k, n: m.n, cfg: mp.cfgFor({ rim: m.k }) } })
-              current: mp.now; onPicked: (k) => mp.insp.setMo(mp.piece, k === "" ? { rim: "", rim_w: "" } : { rim: k }) }
+              current: mp.now; onPicked: (k) => mp.insp.setMo(mp.piece, k === "" ? { rim: "", rim_w: "", rim_m: "" } : { rim: k }) }
+    MatFold { visible: mp.part === "rim" && (mp.mo.rim || "") !== ""; insp: mp.insp; ready: mp.shown && mp.open && mp.part === "rim"; now: mp.mo.rim_m || ({})
+                  cfgOf: function (o) { return mp.cfgFor({ rim_m: Object.keys(o).length ? o : "" }) }
+                  put: function (o, live) { var p = { rim_m: Object.keys(o).length ? o : "" }
+                      if (live) mp.insp.tryProps = { cluster: mp.insp.moWith(mp.insp.cl(), mp.piece, p) }; else { mp.insp.tryProps = null; mp.insp.setMo(mp.piece, p) } } }
     // ---- screws
     Text { visible: mp.part === "fix" && (mp.small || !mp.made); width: parent.width; wrapMode: Text.WordWrap; color: S.faint; font.pixelSize: S.fsSmall; text: mp.small ? "This part is too small for screws." : "Give this part a material or a rim first: the screws go into it." }
     UiTiles { visible: mp.part === "fix" && mp.made && !mp.small; tip: H.tip("madeof"); columns: 3; lift: true

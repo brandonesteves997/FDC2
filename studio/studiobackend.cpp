@@ -25,6 +25,7 @@
 #include <QImage>
 #include <QCursor>
 #include <QQuickItem>
+#include <QMouseEvent>
 #include <QQuickWindow>
 #include <QColor>
 #include <QCryptographicHash>
@@ -1837,6 +1838,14 @@ bool StudioBackend::eventFilter(QObject *o, QEvent *e)
 {
     if (e->type() == QEvent::MouseButtonPress && o->isWindowType()) {
         m_lastPress = double(QDateTime::currentMSecsSinceEpoch());
+        // a click outside a box that is being typed in finishes that box (its value is kept), and still does what it was clicked
+        // for. Seen here, before the window hands it out, so nothing on the page is in the way of a drag
+        if (auto *w = qobject_cast<QQuickWindow *>(o)) {
+            QQuickItem *f = w->activeFocusItem();
+            if (f && f->property("cursorPosition").isValid()
+                && !QRectF(-10, -8, f->width() + 20, f->height() + 16).contains(f->mapFromScene(static_cast<QMouseEvent *>(e)->position())))
+                f->setFocus(false);
+        }
         emit pointerDown();
     }
     return QObject::eventFilter(o, e);

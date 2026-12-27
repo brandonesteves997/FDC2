@@ -70,6 +70,7 @@ WidgetBase {
         return out
     }
 
+    MadeInk { anchors.fill: parent; cfg: vz.cfg; piece: "bars"; mask: art }
     VisualiserItem {
         id: art
         anchors.fill: parent

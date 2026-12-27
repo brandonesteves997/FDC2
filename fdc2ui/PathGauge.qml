@@ -86,7 +86,8 @@ Item {
                         if (put.some(function (q) { return Math.abs(q.x - b.x) < q.w + b.w + fs * 0.15 && Math.abs(q.y - b.y) < q.h + b.h })) return
                         if (ns !== 0 && j !== 0 && j !== n && !clear_(b)) return
                         put.push(b)
-                        c.save(); c.translate(b.x, b.y); c.scale(g.mirrorX, g.mirrorY)
+                        var sft = (ns < 0 ? -1 : 1) * g.numOutBy * r.m, bq = o.at(b.u), away = off(bq, sft)
+                        c.save(); c.translate(b.x + away[0] - bq[0] + g.numDx * w, b.y + away[1] - bq[1] + g.numDy * h); c.scale(g.mirrorX, g.mirrorY)
                         if (turn) { var ang = Math.atan2(b.p[3] * g.mirrorY, b.p[2] * g.mirrorX); if (Math.cos(ang) < -0.01) ang += Math.PI; c.rotate(ang) }
                         if (ns === 0) { c.lineWidth = Math.max(2, fs * 0.22); c.lineJoin = "round"; c.strokeStyle = "" + g.markEdge; c.strokeText(b.t, 0, 0) }
                         c.fillStyle = "" + (b.u >= redF - 1e-6 ? g.redZone : g.labelColor); c.fillText(b.t, 0, 0); c.restore()

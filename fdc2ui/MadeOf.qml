@@ -21,7 +21,7 @@ Item {
     function col(k, d) { return own && cfg.cols[k] !== undefined ? cfg.cols[k] : d }
     readonly property var def: o ? Mat.get(o.mat || "") : null
     readonly property color colour: { var c = col("mo_" + piece, o && o.mat_col ? o.mat_col : def && Made.keeps.indexOf(piece) < 0 ? def.col : base); return lit ? Qt.tint(c, Qt.rgba(litCol.r, litCol.g, litCol.b, 0.62)) : Qt.lighter(c, 1.0) }
-    readonly property color rimColour: col("mor_" + piece, "#C9CED6")
+    readonly property color rimColour: col("mor_" + piece, Mat.rimCol(o))
     readonly property color fixColour: col("mof_" + piece, "#B9BEC6")
     // a frame made of a material is a ring of it; made of a rim it is that rim
     readonly property bool hollow: Made.hollow.indexOf(piece) >= 0
@@ -40,7 +40,7 @@ Item {
                 border.color: "#FFFFFF"; border.width: mo.ring ? Math.max(2, Math.min(width, height) * Mat.num(mo.o, "rim_w", 0.07)) : 0 }
     Loader {
         anchors.fill: parent; active: mo.on && Config.shaderMask
-        sourceComponent: MaterialCard { mask: mo.mask !== null ? mo.mask : box; fx: mo.fx; col: mo.colour; rimCol: mo.rimColour; fixCol: mo.fixColour }
+        sourceComponent: MaterialCard { lift: Made.keeps.indexOf(mo.piece) >= 0; mask: mo.mask !== null ? mo.mask : box; fx: mo.fx; col: mo.colour; rimCol: mo.rimColour; fixCol: mo.fixColour }
     }
     // a graphics driver without shaders: the same colours, lit from above
     Rectangle {

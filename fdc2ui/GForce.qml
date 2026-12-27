@@ -222,6 +222,8 @@ WidgetBase {
     }
 
     // text band under the dial: value (left) and label (right); both can be hidden, resized and nudged from the Text page
+    MadeInk { cfg: gf.cfg; piece: "letters"; mask: valT; visible: valT.visible; x: valT.x + gf.tDx * gf.width; y: valT.y + gf.tDy * gf.height; width: valT.width; height: valT.height; scale: valT.scale }
+    MadeInk { cfg: gf.cfg; piece: "letters"; mask: labT; visible: labT.visible; x: labT.x + (gf.tx.ldx || 0) * gf.width; y: labT.y + (gf.tx.ldy || 0) * gf.height; width: labT.width; height: labT.height; scale: labT.scale }
     FitText {
         id: valT
         visible: gf.tVal

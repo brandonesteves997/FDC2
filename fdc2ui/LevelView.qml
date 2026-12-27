@@ -56,6 +56,8 @@ Item {
         readonly property real over: Math.min(lev.thick * 0.3, 14)
         width: lev.up ? t : lev.len + 2 * over; height: lev.up ? lev.len + 2 * over : t; radius: Math.min(width, height) / 2 * Math.max(0.2, lev.corner); x: (lev.width - width) / 2; y: (lev.height - height) / 2; base: lev.track
     }
+    property string inkPiece: "level"
+    MadeInk { x: cv.x; y: cv.y; width: cv.width; height: cv.height; cfg: lev.cfg; piece: lev.inkPiece; mask: cv; visible: cv.visible }
     Canvas {
         id: cv
         readonly property real pad: Math.ceil(Math.min(lev.width, lev.height) * 0.12)       // room for the glow

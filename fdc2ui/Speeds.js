@@ -80,6 +80,7 @@ function looks(o) {
     function on(v) { return v !== undefined && v !== null && v !== "" && v !== "off" && v !== 0 && v !== false && v !== "0" }
     for (k in c) if (/glow|scan|shim|puls|sweep/.test(k) && on(c[k])) { n += 1.5; break }
     for (k in f) if (/glow|scan|shim|puls/.test(k) && on(f[k])) { n += 1.5; break }
+    for (k in c.mo || {}) if (/^(ring|strip|trace|digits|art|lights|level|bars|letters)$/.test(k) && (o.type !== "label") && c.mo[k].mat) n += 1.5       // a drawing made of a material is lit again each time it moves
     return n
 }
 

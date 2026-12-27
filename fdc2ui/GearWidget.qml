@@ -26,7 +26,7 @@ KitWidget {
     KitPart {                                      // the revs, round the outside
         id: ring
         kw: w; part: "ring"
-        LevelView { anchors.fill: parent; style: "ring"; movable: false; smooth_: false; value: Math.min(1, w.rpm / w.maxAt); fill: w.accent; track: w.dimColor; loud: w.redZone; loudAt: w.redAt / w.maxAt; thickK: Number(w.g("thick")); glow: w.glowK }
+        LevelView { cfg: w.cfg; inkPiece: "ring"; anchors.fill: parent; style: "ring"; movable: false; smooth_: false; value: Math.min(1, w.rpm / w.maxAt); fill: w.accent; track: w.dimColor; loud: w.redZone; loudAt: w.redAt / w.maxAt; thickK: Number(w.g("thick")); glow: w.glowK }
     }
     KitPart {                                      // the gate, on its own plate or on the top of a gear knob
         id: gate
