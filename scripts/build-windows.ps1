@@ -44,6 +44,10 @@ Expand-Archive $zip -DestinationPath $py
 $short = ($PythonVersion -split '\.')[0..1] -join ''
 Set-Content (Join-Path $py "python$short._pth") "python$short.zip`n.`nsite-packages`nimport site"
 Run "numpy and OpenEXR" { python -m pip install numpy OpenEXR --target (Join-Path $py "site-packages") --only-binary=:all: --platform win_amd64 --python-version ($PythonVersion -replace '\.\d+$','') --implementation cp --no-compile --disable-pip-version-check }
+# pip adds two small unsigned programs (f2py.exe, numpy-config.exe) that the Studio never uses. They point at this build machine and are the
+# sort of file virus checkers distrust, so they are left out of the installer
+$bin = Join-Path $py "site-packages\bin"
+if (Test-Path $bin) { Remove-Item -Recurse -Force $bin }
 Get-ChildItem (Join-Path $py "site-packages") -Recurse -Directory -Filter tests | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
 # 5. start-up checks (the program with no window: needs only the Qt "offscreen" platform)
@@ -64,6 +68,10 @@ if (-not $SkipTests) {
     RunStudio "drive-test"  @("--data", $data, "--drive-test")
     Run "bundled Python has numpy" { & (Join-Path $py "python.exe") -c "import numpy, struct, json, re, zipfile, zlib, OpenEXR; print('numpy', numpy.__version__)" }
 }
+
+# nothing but the Studio itself may be an unsigned program
+$unsigned = @(Get-ChildItem $stage -Recurse -Filter *.exe | Where-Object { $_.Name -ne "fdc2-studio.exe" -and (Get-AuthenticodeSignature $_.FullName).Status -ne "Valid" })
+if ($unsigned.Count -gt 0) { Write-Warning "Unsigned programs in the installer: $($unsigned.FullName -join ', ')" }
 
 # 6. the installer
 Run "makensis" { makensis /V2 "/DVERSION=$Version" "/DSTAGE=$stage" "/DOUTFILE=$(Join-Path $dist "FDC2-Studio-Setup-$Version.exe")" (Join-Path $root "installer\fdc2-studio.nsi") }
