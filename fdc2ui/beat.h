@@ -12,7 +12,10 @@
 class Beat : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(bool hold READ hold WRITE setHold NOTIFY holdChanged)       // a menu covers the theme: what moves by itself waits
 public:
+    bool hold() const { return m_hold; }
+    void setHold(bool on) { if (on == m_hold) return; m_hold = on; sync(); emit holdChanged(); }
     explicit Beat(QObject *parent = nullptr) : QObject(parent)
     {
         m_timer.setTimerType(Qt::PreciseTimer);
@@ -24,13 +27,14 @@ public:
     Q_INVOKABLE void use(int n) { m_users = qMax(0, m_users + n); sync(); }
 
 signals:
+    void holdChanged();
     void tick(double dt);          // seconds since the last one
 
 private:
     void sync()
     {
         const Qt::ApplicationState s = QGuiApplication::applicationState();
-        const bool on = m_users > 0 && s != Qt::ApplicationSuspended && s != Qt::ApplicationHidden;
+        const bool on = m_users > 0 && !m_hold && s != Qt::ApplicationSuspended && s != Qt::ApplicationHidden;
         if (on == m_timer.isActive())
             return;
         if (on) { m_clock.start(); m_timer.start(); } else m_timer.stop();
@@ -38,4 +42,5 @@ private:
     QTimer m_timer;
     QElapsedTimer m_clock;
     int m_users = 0;
+    bool m_hold = false;
 };

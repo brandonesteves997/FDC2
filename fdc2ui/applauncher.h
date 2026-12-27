@@ -1,5 +1,6 @@
 // Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
+#include <atomic>
 // Android step 2: the CarPlay widget's box as a window for other apps (Maps, Spotify ...), and the screen shape.
 // Published to QML as "Apps". On the desktop (head unit OS and Studio) `available` is false and nothing here does
 // anything, so the CarPlay widget keeps its usual placeholder.
@@ -205,6 +206,9 @@ public:
     // x, y, w, h in screen pixels (w 0 = nothing to leave free), k: how much of its corners is cut off, in pixels
     Q_INVOKABLE void setCut(int x, int y, int w, int h, int k);
     // an app's screen is running in the window
+    // the app's picture is on the screen now (running, and no menu in front of it)
+    Q_PROPERTY(bool boxShown READ boxShown NOTIFY boxActiveChanged)
+    bool boxShown() const { return m_boxActive && m_boxOn && m_boxes > 0; }
     Q_PROPERTY(bool boxActive READ boxActive NOTIFY boxActiveChanged)
     bool boxActive() const { return m_boxActive; }
     // Android's own Home button, pressed while FDC2 is in front (from AppWindow.java, on its thread)
@@ -269,12 +273,14 @@ private:
     void applyView(const QString &pkg);
     int m_w = 0, m_h = 0;
     int m_bx = 0, m_by = 0, m_bw = 0, m_bh = 0;   // the box on screen
+    void showVolume(const QString &info);
+    std::atomic<bool> m_volAsked{ false };
     int m_vol = 9, m_volMax = 15;                 // media volume in Android's steps (desktop: a pretend value)
     bool m_volMuted = false;
     void setVolumeLevel(int level);               // level < 0: toggle mute
     QString m_inline = "unavailable", m_inlineError, m_helperStatus;
     int m_boxes = 0;
-    bool m_boxActive = false;
+    bool m_boxActive = false, m_boxOn = false;
     bool m_promptOff = false, m_homeSkip = false;
     qint64 m_fakeScanEnds = 0;          // desktop test only: the pretend adapter search
     QString m_setupStep;

@@ -522,7 +522,32 @@ Item {
     Component { id: gforceC; GForce { anchors.fill: parent; cfg: host.cfg } }
     Component { id: visualC; Visualiser { anchors.fill: parent; cfg: host.cfg } }
     Component { id: customC; CustomWidget { anchors.fill: parent; cfg: host.cfg; live: host.realStage } }
+    // Is this item covered? An app running in the app window and solid cards above it count. Looked at in a grid of points, once a
+    // second: a scene nobody can see stands still, as drawing it costs as much as one that shows.
+    property bool covered: false
+    function solid(o) {
+        if (o.cfg.type === "carplay" && o.realStage && typeof Apps !== "undefined" && Apps.boxShown) return true
+        return !o.bare && o.cardOp === 1 && o.fadeAmt <= 0.01 && o.rotation === 0 && !o.tilted && !o.mvOn && (o.matShown ? (o.fx.mat || "") !== "" && o.fx.mat !== "glass" : o.cardFill.a > 0.97 && o.shape !== "")
+    }
+    function lookCovered() {
+        var over = [], me = false, k = parent ? parent.children : []
+        for (var i = 0; i < k.length; ++i) {
+            var o = k[i]
+            if (o === host) { me = true; continue }
+            if (!o.cfg || o.edgeK === undefined || !o.visible || o.opacity < 0.99 || !(o.z > host.z || (o.z === host.z && me))) continue
+            if (solid(o)) over.push(o)
+        }
+        var seen = 0, n = 0
+        for (var a = 0.5; a < 24; ++a) for (var b = 0.5; b < 14; ++b) {
+            var x = host.x + host.width * a / 24, y = host.y + host.height * b / 14, hit = false
+            for (var j = 0; j < over.length && !hit; ++j) { var q = over[j]; hit = x >= q.x && x <= q.x + q.width && y >= q.y && y <= q.y + q.height }
+            ++n; if (!hit) ++seen
+        }
+        covered = over.length > 0 && seen < n * 0.06
+    }
+    Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: host.cfg.type === "scene" && host.realStage && host.visible; onTriggered: host.lookCovered(); onRunningChanged: if (!running) host.covered = false }
     Component { id: sceneC; SceneView {
+        hidden: host.covered
         transform: Scale { origin.x: host.width / 2; origin.y: host.height / 2; xScale: host.gcl.mirror === "x" || host.gcl.mirror === "xy" ? -1 : 1; yScale: host.gcl.mirror === "y" || host.gcl.mirror === "xy" ? -1 : 1 }
         anchors.fill: parent; cfg: host.cfg; visible: Config.shaderMask
         colA: host.ownCol("scSky", Scenes.get(host.gcl.sc || "city").a); colB: host.ownCol("scGlow", Scenes.get(host.gcl.sc || "city").b); colC: host.ownCol("scLight", Scenes.get(host.gcl.sc || "city").c)

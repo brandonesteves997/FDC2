@@ -1,5 +1,6 @@
 // Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #include "audiospectrum.h"
+#include "pauses.h"
 
 #include <QtMath>
 #include <QRandomGenerator>
@@ -118,6 +119,7 @@ void AudioSpectrum::retry()
 
 void AudioSpectrum::tick()
 {
+    Pauses::In in("the sound");
     if (m_demo) {
         readDemo(m_clock.elapsed() / 1000.0);
     } else {

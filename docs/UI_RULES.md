@@ -142,3 +142,6 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 103. The device's own Home, Back and Recents buttons do the same as the theme's buttons. An app that belongs in the app window comes back to it.
 104. Nothing shows through a running app: icons and hints of the app window are only there while no app is.
 105. What moves by itself moves on the one shared beat (OnBeat.qml), and a drawing is only made again when what it shows has changed.
+106. Nothing is drawn that nobody can see, and nothing is drawn again that has not changed. Standing still costs no drawing at all.
+107. A glide is for a real jump. Something that takes small steps by itself (a song playing, a needle that glides already) just takes them.
+108. A tap is answered first: a page makes only the parts it shows, Android is asked on the side, and what moves behind a menu waits.

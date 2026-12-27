@@ -34,6 +34,7 @@ class CodeWidgets;
 class AppLauncher;
 class ObdReader;
 class Beat;
+class Pauses;
 class LoadMeter;
 class PhoneMotion;
 class DriveSim;
@@ -82,6 +83,7 @@ public:
     StartGuard *startGuard() { return m_guard.get(); }      // null unless FDC2Options::startGuard
     ScreenProfiles &profiles() { return *m_profiles; }
     LoadMeter &load() { return *m_load; }
+    Pauses &pauses() { return *m_pauses; }
     VehicleProfiles &vehicles() { return *m_vehicles; }
     VehicleState &vehicle() { return *m_vehicle; }          // S3: the Studio's Test Drive simulator feeds it
     Projection &projection() { return *m_projection; }
@@ -106,6 +108,8 @@ private:
     std::unique_ptr<LapState> m_laps;           // the Lap timer part's stopwatch
     std::unique_ptr<TripState> m_trip;          // the trip and the gear, worked out from speed and rpm
     std::unique_ptr<ThemeImporter> m_importer;
+    std::unique_ptr<Pauses> m_pauses;           // when FDC2 stood still, and why (pauses.h)
+    int m_pace = 33;
     std::unique_ptr<Beat> m_beat;               // the clock of what moves by itself (beat.h)
     std::unique_ptr<LoadMeter> m_load;          // how hard the screen is to draw (the menu's limit bar)
     std::unique_ptr<ObdReader> m_obd;           // OBD-II adapter (the Android app's "Car data: OBD-II")

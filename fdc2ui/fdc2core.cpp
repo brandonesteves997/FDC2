@@ -26,6 +26,7 @@
 #include "drivesim.h"
 #include "obdreader.h"
 #include "beat.h"
+#include "pauses.h"
 #include "loadmeter.h"
 #include "phonemotion.h"
 #include "audio.h"
@@ -141,6 +142,19 @@ FDC2Core::FDC2Core(const FDC2Options &opt)
     // where the car data comes from: CAN bus, or an OBD-II adapter with the phone's motion sensors
     m_load = std::make_unique<LoadMeter>();
     m_beat = std::make_unique<Beat>();
+    m_pauses = std::make_unique<Pauses>();
+    if (qEnvironmentVariableIsSet("FDC2_EASY")) m_vehicle->setPace(33);        // desktop test only: what the Android app does
+#ifdef Q_OS_ANDROID
+    // each step of a needle draws the whole screen again: 30 a second, and 60 only where that costs next to nothing
+    m_vehicle->setPace(33);
+    auto pace = [this] {
+        const int s = m_load->screen();
+        if (!m_load->hold() && s > 0) m_pace = s > 30 ? 33 : s < 15 ? 16 : m_pace;
+        m_vehicle->setPace(m_beat->hold() ? 100 : m_pace);                   // a menu is in front of the needles: it goes first
+    };
+    QObject::connect(m_load.get(), &LoadMeter::changed, m_vehicle.get(), pace);
+    QObject::connect(m_beat.get(), &Beat::holdChanged, m_vehicle.get(), pace);
+#endif
     m_obd = std::make_unique<ObdReader>(m_vehicle.get());
     m_motion = std::make_unique<PhoneMotion>(m_vehicle.get());
     m_demo = std::make_unique<DriveSim>(m_vehicle.get(), m_projection.get());
@@ -374,6 +388,7 @@ void FDC2Core::publish(QQmlContext *ctx, bool editorEnabled, const QString &mode
     ctx->setContextProperty("Apps", m_apps.get());           // Android step 2 (does nothing on the desktop)
     ctx->setContextProperty("Obd", m_obd.get());
     ctx->setContextProperty("Load", m_load.get());
+    ctx->setContextProperty("Pauses", m_pauses.get());       // when FDC2 stood still, and why
     ctx->setContextProperty("Beat", m_beat.get());           // the one clock for what keeps moving
     if (modelsDir.isEmpty())
         ctx->setContextProperty("Demo", m_demo.get());       // the head unit's demo drive (menu: Demo drive)

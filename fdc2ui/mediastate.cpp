@@ -1,5 +1,6 @@
 // Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #include "mediastate.h"
+#include "pauses.h"
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -141,6 +142,7 @@ void MediaState::song(int n)
 
 void MediaState::tick()
 {
+    Pauses::In in("what is playing");
     if (m_pretend) {
         const double ms = m_clock.restart();
         if (!m_playing) return;

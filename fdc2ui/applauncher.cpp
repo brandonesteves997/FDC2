@@ -1,5 +1,6 @@
 // Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #include "applauncher.h"
+#include "pauses.h"
 
 #include <QDateTime>
 #include <QFile>
@@ -209,6 +210,7 @@ void AppLauncher::rememberPrev(const QVariantMap &app)
 
 bool AppLauncher::open(const QVariantMap &app, int x, int y, int w, int h)
 {
+    Pauses::In in("opening an app");
     const QString pkg = app.value("pkg").toString(), cls = app.value("cls").toString();
     if (pkg.isEmpty() || cls.isEmpty())
         return false;
@@ -631,21 +633,35 @@ void AppLauncher::setObdWifi(const QString &hostPort)
 void AppLauncher::refreshVolume()
 {
 #ifdef Q_OS_ANDROID
-    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
-    const QStringList v = QJniObject::callStaticObjectMethod(kJavaClass, "volumeInfo",
-        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString().split(',');
-    if (v.size() == 3) {
-        m_vol = v[0].toInt();
-        m_volMax = qMax(1, v[1].toInt());
-        m_volMuted = v[2] == "1";
-    }
+    // asked on the side: Android can take its time, and the menu must not wait for it
+    if (m_volAsked.exchange(true)) return;
+    m_worker.start([this] {
+        QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+        const QString s = QJniObject::callStaticObjectMethod(kJavaClass, "volumeInfo", "(Landroid/content/Context;)Ljava/lang/String;", ctx.object()).toString();
+        m_volAsked = false;
+        QMetaObject::invokeMethod(this, [this, s] { showVolume(s); }, Qt::QueuedConnection);
+    });
+#else
+    emit volumeChanged();
 #endif
+}
+
+void AppLauncher::showVolume(const QString &info)
+{
+    const QStringList v = info.split(',');
+    if (v.size() != 3) return;
+    const int level = v[0].toInt(), max = qMax(1, v[1].toInt());
+    const bool muted = v[2] == QLatin1String("1");
+    if (level == m_vol && max == m_volMax && muted == m_volMuted) return;
+    m_vol = level; m_volMax = max; m_volMuted = muted;
     emit volumeChanged();
 }
 
 void AppLauncher::setVolumeLevel(int level)
 {
+    Pauses::In in("setting the volume");
 #ifdef Q_OS_ANDROID
+    if (level >= 0) { m_vol = qBound(0, level, m_volMax); m_volMuted = false; emit volumeChanged(); }      // shown at once
     QJniObject ctx = QNativeInterface::QAndroidApplication::context();
     QJniObject::callStaticObjectMethod(kJavaClass, "setVolume", "(Landroid/content/Context;I)Ljava/lang/String;",
                                        ctx.object(), jint(level));
@@ -689,6 +705,7 @@ QString AppLauncher::openSoundSettings()
 
 void AppLauncher::updateInline()
 {
+    Pauses::In in("the app window's state");
     QString st = QStringLiteral("unavailable"), err, hs;
 #ifdef Q_OS_ANDROID
     QJniObject ctx = QNativeInterface::QAndroidApplication::context();
@@ -838,6 +855,7 @@ void AppLauncher::setMenusTurn(bool on)
 
 void AppLauncher::updateTurn()
 {
+    Pauses::In in("which way up the device is");
     int t = 0;
     qreal cut = 0;
     if (menusTurn()) {
@@ -945,6 +963,8 @@ bool AppLauncher::sendBack()
 
 void AppLauncher::setInlineVisible(bool on)
 {
+    if (on != m_boxOn) { m_boxOn = on; emit boxActiveChanged(); }
+    Pauses::In in("showing the app window");
 #ifdef Q_OS_ANDROID
     if (m_inlineUsed)
         QJniObject::callStaticMethod<void>(kWindowClass, "setVisible", "(Z)V", jboolean(on));

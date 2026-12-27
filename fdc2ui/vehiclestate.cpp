@@ -3,6 +3,7 @@
 #include "obdreader.h"
 
 #include <QTime>
+#include <cmath>
 
 namespace {
 constexpr qint64 kWatchdogMs = 500;     // spec: >500 ms without CAN frames = stale
@@ -13,15 +14,15 @@ constexpr double kKmhToMph = 0.621371;
 // I-Bus addresses
 constexpr quint8 IKE = 0x80, GM5 = 0x00, LSZ = 0xD0, PDC = 0x60;
 
-double approach(double cur, double target)
+double approach(double cur, double target, double k)
 {
-    cur += (target - cur) * kDecay;
+    cur += (target - cur) * k;
     return (qAbs(cur - target) < 0.3) ? target : cur;
 }
 // S3: for small numbers (boost in bar): the same easing, snapping only when very close
-double approachFine(double cur, double target)
+double approachFine(double cur, double target, double k)
 {
-    cur += (target - cur) * kDecay;
+    cur += (target - cur) * k;
     return (qAbs(cur - target) < 0.002) ? target : cur;
 }
 }
@@ -373,10 +374,12 @@ void VehicleState::tick()
     m_ibusStale = ibusStale;
     // When CAN is stale, the needles smoothly decay to 0 (spec section 2A).
     const double r0 = m_rpm, s0 = m_speed, t0 = m_throttle, b0 = m_boost;
-    m_rpm = approach(m_rpm, m_stale ? 0.0 : m_tRpm);
-    m_speed = approach(m_speed, m_stale ? 0.0 : m_tSpeed);
-    m_throttle = approach(m_throttle, m_stale ? 0.0 : m_tThrottle);
-    m_boost = approachFine(m_boost, m_stale ? 0.0 : m_tBoost);
+    const double part = 1 - std::pow(1 - kDecay, qBound(4.0, m_step.isValid() ? double(m_step.restart()) : 16.0, 100.0) / 16.0);     // the same glide at any pace
+    if (!m_step.isValid()) m_step.start();
+    m_rpm = approach(m_rpm, m_stale ? 0.0 : m_tRpm, part);
+    m_speed = approach(m_speed, m_stale ? 0.0 : m_tSpeed, part);
+    m_throttle = approach(m_throttle, m_stale ? 0.0 : m_tThrottle, part);
+    m_boost = approachFine(m_boost, m_stale ? 0.0 : m_tBoost, part);
     if (r0 != m_rpm || s0 != m_speed || t0 != m_throttle || b0 != m_boost)
         m_dirty = true;
     // S3: tell the screen only when something it shows has changed (it used to be 60 times a second regardless)

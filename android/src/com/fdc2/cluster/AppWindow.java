@@ -110,6 +110,7 @@ public class AppWindow {
     // edge shows them for a moment). Done again every few seconds, as Android shows them again after some screens.
     @SuppressWarnings("deprecation")
     private static boolean keepAliveOn;
+    private static android.view.Window barsFor;
     public static void keepFullScreen(Context ctx) {
         if (!keepAliveOn) { keepAliveOn = true; KeepAlive.start(ctx.getApplicationContext()); }   // S3r: stays ready in the background
         final Activity a = activity(ctx);
@@ -126,6 +127,13 @@ public class AppWindow {
                         lp.layoutInDisplayCutoutMode = mode;
                         win.setAttributes(lp);
                     }
+                }
+                // the rest makes Android lay the screen out again, so only when it is needed: the first time on this screen, and when a
+                // bar is showing
+                if (Build.VERSION.SDK_INT >= 30) {
+                    android.view.WindowInsets in = win.getDecorView().getRootWindowInsets();
+                    if (barsFor == win && in != null && !in.isVisible(android.view.WindowInsets.Type.navigationBars()) && !in.isVisible(android.view.WindowInsets.Type.statusBars())) return;
+                    barsFor = win;
                 }
                 if (Build.VERSION.SDK_INT >= 30) win.setDecorFitsSystemWindows(false);
                 if (Build.VERSION.SDK_INT >= 30) {

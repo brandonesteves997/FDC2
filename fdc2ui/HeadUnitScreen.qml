@@ -330,7 +330,7 @@ Item {
     readonly property bool setupOpen: helperSetup.open || obdSetup.open || firstRun.open
     onSetupOpenChanged: if (onAndroid) { Apps.updateTurn(); Apps.letWindowTurn(setupOpen) }
     Component.onCompleted: if (onAndroid) { Apps.updateTurn(); Apps.letWindowTurn(setupOpen) }
-    Timer { interval: 200; repeat: true; running: win.onAndroid && win.coverOpen; triggeredOnStart: true; onTriggered: Apps.updateTurn() }
+    Timer { interval: 500; repeat: true; running: win.onAndroid && win.coverOpen; triggeredOnStart: true; onTriggered: Apps.updateTurn() }
     Item {
         id: overlay
         anchors.centerIn: parent
@@ -413,6 +413,8 @@ Item {
     }
     // Android: an app shown inside the app window is hidden while the menu or a setup screen is open (it would cover it)
     readonly property bool coverOpen: sideMenu.shown || helperSetup.open || obdSetup.open || appsMenu.open || firstRun.open
+    readonly property bool still: coverOpen && showMenu && !previewOnly && typeof Studio === "undefined"
+    onStillChanged: Beat.hold = still
     onCoverOpenChanged: if (typeof Apps !== "undefined" && Apps.available) Apps.menuOpen = coverOpen
 
     // The device's own Home button while FDC2 is already in front: it closes what is open on top, else it does what the theme's

@@ -54,9 +54,10 @@ Item {
         if (page.indexOf("lic|") === 0) return "Licence"
         return titles[page] || ""
     }
-    function open() { stack = ["root"]; askId = ""; dragOff = 0; shown = true; enter() }
-    function close() { shown = false; askId = "" }
-    function go(p) { stack = stack.concat([p]); askId = ""; enter(); slide(1) }
+    function pressed(what) { if (typeof Pauses !== "undefined" && !preview) Pauses.at(what) }
+    function open() { pressed("opening the menu"); stack = ["root"]; askId = ""; dragOff = 0; shown = true; enter() }
+    function close() { if (shown) pressed("closing the menu"); shown = false; askId = "" }
+    function go(p) { pressed("menu page " + (titles[p] || "")); stack = stack.concat([p]); askId = ""; enter(); slide(1) }
     function push(p) { go(p) }
     function back() { askId = ""; if (stack.length > 1) { stack = stack.slice(0, -1); enter(); slide(-1) } else close() }
     function enter() {                          // what a page needs reading once when it opens (never inside a binding)
@@ -186,6 +187,7 @@ Item {
             }
             r.push(nav("about", "About and licences", "info"))
             if (typeof Startup !== "undefined" && Startup.text) { r.push(head("Last start")); r.push(note("start")) }
+            if (onAndroid && typeof Pauses !== "undefined" && Pauses.text !== "") { r.push(head("Pauses")); r.push(note("pauses")) }
         } else if (p === "about") {
             var li = Config.licences()
             r.push(note("ab0", (li.version ? "FDC2 " + li.version + ". " : "") + "Open source: you may use, share and change it under the GNU GPL 3. It comes with no warranty. FDC2 is not made or approved by any car maker. Below it is the work of others that it is built with:"))
@@ -279,6 +281,7 @@ Item {
         case "datast": return Apps.carData !== "obd" ? (onAndroid ? "The Android app can't read the CAN bus yet: that needs FDC2's own box. For live data now, choose OBD-II." : "")
                               : "Now: " + (Obd.status || "off") + (Obd.connected && Obd.protocol !== "" ? "\n" + Obd.protocol : "")
         case "start": return Startup.text
+        case "pauses": return Pauses.text
         }
         return ""
     }

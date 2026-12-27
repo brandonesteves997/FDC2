@@ -132,7 +132,7 @@ Item {
     }
     Timer { id: backTimer; interval: 600; onTriggered: if (Apps.boxApp.pkg) ab.openApp(Apps.boxApp) }
     // an app is running in the window: what is drawn here (its icon, a hint) must not show through an app that is see-through
-    readonly property bool covered: pictureShown && inside && Apps.boxActive && Apps.inlineError === "" && Apps.lastError === ""
+    readonly property bool covered: live && !picking && inside && Apps.boxActive && Apps.inlineError === "" && Apps.lastError === ""
     // the app inside closed itself (Back in its first page) and nothing is left on its screen: the app list comes back
     property int emptyFor: 0
     Connections { target: Apps; function onBoxTasksRead(n) {

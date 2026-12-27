@@ -5,7 +5,7 @@ qt_add_library(fdc2ui STATIC
     audiospectrum.cpp audiospectrum.h mediastate.cpp mediastate.h tripstate.cpp tripstate.h coveritem.cpp coveritem.h
     codewidget.cpp codewidget.h
     visualiseritem.cpp visualiseritem.h
-    vehiclestate.cpp vehiclestate.h obdreader.cpp obdreader.h phonemotion.cpp phonemotion.h loadmeter.cpp loadmeter.h beat.h drivesim.cpp drivesim.h
+    vehiclestate.cpp vehiclestate.h obdreader.cpp obdreader.h phonemotion.cpp phonemotion.h loadmeter.cpp loadmeter.h beat.h pauses.h drivesim.cpp drivesim.h
     cansource.cpp cansource.h ibussource.cpp ibussource.h
     config.cpp config.h thememanager.cpp thememanager.h
     layoutmanager.cpp layoutmanager.h buscommands.cpp buscommands.h audio.cpp audio.h

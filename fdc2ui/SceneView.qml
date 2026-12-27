@@ -14,6 +14,7 @@ Item {
     property real revs: 0           // 0..1
     property real steer: 0          // -1..1
     property bool still: false
+    property bool hidden: false     // everything that shows it is covered (WidgetHost.qml)
     property real fps: 30
     property real detail: 0.62      // share of the item's pixels each way; finds its own level below
     readonly property var cl: cfg.cluster || ({})
@@ -28,7 +29,7 @@ Item {
     property real held: 0
     property real slow: 0
     OnBeat {
-        running: !v.still && v.visible && v.width > 4
+        running: !v.still && !v.hidden && v.visible && v.width > 4
         onTick: (dt) => {
             v.held += dt
             // a slow graphics driver: draw it smaller instead of slowing everything down

@@ -162,14 +162,20 @@ WidgetBase {
                 }
                 Rectangle { anchors.centerIn: parent; width: parent.width * 0.03; height: width; radius: width / 2; color: "#0B0C0F"; border.color: Qt.rgba(1, 1, 1, 0.35) }
                 Item {                           // the arm: it moves in as the song goes on
+                    id: arm
                     x: parent.width * 0.93; y: parent.height * 0.07; width: 1; height: parent.height * 0.62
                     transformOrigin: Item.Top
                     // the needle rests on the outer edge when the song starts and stops just short of the cover when it ends
                     readonly property real done: Music.length > 0 ? Math.max(0, Math.min(1, w.at / Music.length)) : 0.3
                     function angleAt(r) { var dx = 0.43, dy = 0.43, d2 = dx * dx + dy * dy, L = 0.62      // how far to turn for the needle to be r (of the record's width) from its middle
                                           return (Math.atan2(dx, dy) - Math.acos((d2 + L * L - r * r) / (2 * Math.sqrt(d2) * L))) * 180 / Math.PI }
-                    rotation: Music.playing && !w.empty ? angleAt(0.485 - 0.235 * done) : -9
-                    Behavior on rotation { enabled: !Config.reduceMotion; NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+                    // it only glides when it is lifted, put down or sent to another place in the song. The small steps while a song plays are
+                    // just taken: a glide restarted four times a second never ends, and draws the whole screen again all the time
+                    readonly property real want: !coverBox.visible || coverBox.kind !== "vinyl" ? 0 : Music.playing && !w.empty ? angleAt(0.485 - 0.235 * done) : -9
+                    property bool glide: false
+                    onWantChanged: { if (Math.abs(want - rotation) < 0.05) return; glide = Math.abs(want - rotation) > 1.5; rotation = want }
+                    Component.onCompleted: rotation = want
+                    Behavior on rotation { enabled: arm.glide && !Config.reduceMotion; NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
                     Rectangle { x: -width / 2; width: Math.max(2, cover.width * 0.018); height: parent.height; radius: width / 2; color: "#C9CED6" }
                     Rectangle { x: -width / 2; y: parent.height - height * 0.6; width: cover.width * 0.05; height: cover.width * 0.085; radius: width * 0.2; color: "#9AA1AB" }
                     Rectangle { x: -width / 2; y: -height / 2; width: cover.width * 0.1; height: width; radius: width / 2; color: "#5B616B"; border.color: "#C9CED6"; border.width: Math.max(1, width * 0.1) }

@@ -18,6 +18,7 @@
 
 #include "fdc2core.h"
 #include "loadmeter.h"
+#include "pauses.h"
 #include "startguard.h"
 
 Q_IMPORT_QML_PLUGIN(FDC2Plugin)
@@ -64,6 +65,7 @@ int main(int argc, char *argv[])
     const qint64 loadMs = startClock.elapsed() - setupMs;
     if (auto *w = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0))) {
         core.load().watch(w);
+        core.pauses().watch(w);
         // S3r: coming back to FDC2 is quick: its pictures and drawing stay ready while another app is in front
         w->setPersistentGraphics(true);
         w->setPersistentSceneGraph(true);

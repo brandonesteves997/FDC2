@@ -17,6 +17,8 @@
 class VehicleState : public QObject
 {
     Q_OBJECT
+    // needles move 30 times a second, not 60 (a slower screen): the glide made here is all they get
+    Q_PROPERTY(bool easy READ easy NOTIFY paceChanged)
     // --- PT-CAN ---
     Q_PROPERTY(double rpm READ rpm NOTIFY changed)
     Q_PROPERTY(double speedMph READ speedMph NOTIFY changed)
@@ -184,6 +186,8 @@ public:
     void injectTelegram(const QByteArray &pkt) { processTelegram(pkt); }
     void injectObd(const QString &key, double value) { applyObd(key, value); }     // the demo / Test Drive's OBD-only readings
     void injectMotion(double steerDeg, double gLat, double gLong);                  // and the phone's steering and g-force
+    bool easy() const { return m_timer.interval() > 20; }
+    void setPace(int ms) { if (ms != m_timer.interval()) { m_timer.setInterval(ms); emit paceChanged(); } }       // how often needles move (fdc2core.cpp)
     void setDemo(bool on);            // the demo drive: on OBD with no car connected, it shows what a typical car gives
     void setExternalMuted(bool on) { m_muted = on; updateAvail(); }
     bool externalMuted() const { return m_muted; }
@@ -191,6 +195,7 @@ public:
     void setIbusInterface(const QString &name) { m_ibusName = name; }
 
 signals:
+    void paceChanged();
     void changed();
     void availChanged();
     void wantedChanged();
@@ -202,6 +207,7 @@ private:
     void processTelegram(const QByteArray &pkt);
     void applyObd(const QString &key, double value);
     void updateAvail();
+    QElapsedTimer m_step;
     bool m_muted = false, m_demo = false;
     QString m_source = QStringLiteral("can");
     QVariantMap m_avail;

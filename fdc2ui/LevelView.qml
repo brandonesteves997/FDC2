@@ -9,9 +9,13 @@ Item {
     property real value: 0                     // from outside; while a finger is on it, held shows instead
     property real held: -1
     readonly property real target: held >= 0 ? held : Math.max(0, Math.min(1, value))
-    property real shown: target
+    property real shown: 0
+    // it only glides over a real jump: small steps (a song playing) are just taken, so nothing is animated for them
+    property bool glide: false
+    onTargetChanged: { glide = Math.abs(target - shown) > 0.02; shown = target }
+    Component.onCompleted: { glide = false; shown = target }
     property bool smooth_: true
-    Behavior on shown { enabled: lev.smooth_ && lev.held < 0 && !Config.reduceMotion; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+    Behavior on shown { enabled: lev.glide && lev.smooth_ && lev.held < 0 && !Config.reduceMotion; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
     property bool up: false                    // stands upright
     readonly property bool round: style === "knob" || style === "ring"
     property bool off: false                   // muted, or nothing playing: drawn grey
@@ -65,7 +69,7 @@ Item {
         readonly property real pad: Math.ceil(Math.min(lev.width, lev.height) * 0.12)       // room for the glow
         x: -pad; y: -pad; width: lev.width + 2 * pad; height: lev.height + 2 * pad
         visible: lev.style !== "buttons"
-        readonly property string key: [Math.round(lev.shown * lev.travel * 2), lev.off, lev.style, lev.look, lev.width, lev.height, lev.up, capMade.on].join("|")
+        readonly property string key: [Math.round(lev.shown * lev.travel), lev.off, lev.style, lev.look, lev.width, lev.height, lev.up, capMade.on].join("|")
         function again() { if (visible && width > 1 && height > 1) requestPaint() }
         onKeyChanged: again()
         onVisibleChanged: again()

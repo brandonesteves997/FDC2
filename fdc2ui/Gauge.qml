@@ -875,15 +875,17 @@ WidgetBase {
     property real lateFrom: 0
     property real movedAt: 0
     onDfracChanged: { movedAt = Date.now(); if (Math.abs(Math.max(0, Math.min(1, tgt)) - dfrac) < 0.003) lateFrom = 0 }
+    // these four come here gliding already: gliding a second time would draw the whole screen 60 times a second
+    readonly property bool direct: Vehicle.easy && !testing && readSlow === "" && ["rpm", "speed", "throttle", "boost"].indexOf(cfg.type) >= 0
     onTgtChanged: {
-        if (boosting || pEase === "none") return
+        if (direct || boosting || pEase === "none") return
         var want = Math.max(0, Math.min(1, tgt)), now = Date.now()
         if (Math.abs(want - dfrac) < 0.003) { lateFrom = 0; return }
         if (lateFrom === 0) { lateFrom = now; return }
         if (now - Math.max(lateFrom, movedAt) > 160) { jump = true; dfrac = want; jump = false; lateFrom = 0 }
     }
     Behavior on dfrac {
-        enabled: !g.boosting && !g.jump && g.pEase !== "none"
+        enabled: !g.boosting && !g.direct && !g.jump && g.pEase !== "none"
         NumberAnimation {
             duration: g.pEase === "snappy" ? 90 : (g.pEase === "floaty" ? 650 : (g.pEase === "bounce" ? 520 : 240))
             easing.type: g.pEase === "snappy" ? Easing.OutQuad : (g.pEase === "floaty" ? Easing.InOutSine

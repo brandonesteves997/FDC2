@@ -76,10 +76,11 @@ Item {
             visible: (row.d.icon || "") !== "" || row.k === "app"
             x: row.pad; anchors.verticalCenter: parent.verticalCenter
             width: row.u * 0.068; height: width
-            ShapeCard { anchors.fill: parent; visible: row.k !== "app"; shape: "notch"; strokeW: 1
-                        fill: row.on ? Theme.accent : Theme.button; stroke: Theme.outline }
-            MenuIcon { anchors.centerIn: parent; visible: row.k !== "app"; width: parent.width * 0.56; height: width; lineW: 2
-                       name: row.d.icon || "layout"; color: row.on ? Theme.onAccent : Theme.text }
+            // (each part is only made for the kinds of row that show it: a page of rows opens several times quicker)
+            Loader { anchors.fill: parent; active: icon.visible && row.k !== "app"; sourceComponent: Component { Item {
+                ShapeCard { anchors.fill: parent; shape: "notch"; strokeW: 1; fill: row.on ? Theme.accent : Theme.button; stroke: Theme.outline }
+                MenuIcon { anchors.centerIn: parent; width: parent.width * 0.56; height: width; lineW: 2
+                           name: row.d.icon || "layout"; color: row.on ? Theme.onAccent : Theme.text } } } }
             Image { anchors.fill: parent; visible: row.k === "app"; fillMode: Image.PreserveAspectFit; asynchronous: true
                     sourceSize.width: 96; sourceSize.height: 96
                     source: row.k === "app" && row.d.pic ? "file://" + row.d.pic : "" }
@@ -102,12 +103,10 @@ Item {
             width: row.k === "sw" ? row.u * 0.1 : row.k === "sld" ? row.u * 0.15
                  : row.k === "theme" ? (menu.canRemove(row.d.id) ? Math.max(48, row.u * 0.1) : row.u * 0.03)
                  : row.k === "nav" || row.k === "rad" ? row.u * 0.05 : 0
-            MenuIcon { visible: row.k === "nav"; anchors.centerIn: parent; width: row.u * 0.034; height: width; name: "next"; color: Theme.dimText; lineW: 2.2 }
-            MenuIcon { visible: row.k === "rad" && row.on; anchors.centerIn: parent; width: row.u * 0.042; height: width; name: "check"; color: Theme.accent; lineW: 2.6 }
-            Rectangle {                         // the switch
-                visible: row.k === "sw"
+            Loader { anchors.centerIn: parent; active: row.k === "nav"; sourceComponent: Component { MenuIcon { width: row.u * 0.034; height: width; name: "next"; color: Theme.dimText; lineW: 2.2 } } }
+            Loader { anchors.centerIn: parent; active: row.k === "rad" && row.on; sourceComponent: Component { MenuIcon { width: row.u * 0.042; height: width; name: "check"; color: Theme.accent; lineW: 2.6 } } }
+            Loader { anchors.centerIn: parent; active: row.k === "sw"; sourceComponent: Component { Rectangle {                         // the switch
                 readonly property bool isOn: row.k === "sw" && row.val === true
-                anchors.centerIn: parent
                 width: row.u * 0.092; height: row.u * 0.05; radius: height / 2
                 color: isOn ? Theme.accent : Theme.button
                 border.width: 1.5; border.color: isOn ? Theme.accent : Theme.outline
@@ -118,7 +117,7 @@ Item {
                     color: parent.isOn ? Theme.onAccent : Theme.dimText
                     Behavior on x { enabled: !Config.reduceMotion; NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
                 }
-            }
+            } } }
             Text { visible: row.k === "sld"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                    font.pixelSize: Math.max(13, row.u * 0.034); font.bold: true; color: Theme.accent
                    text: row.k === "sld" ? menu.sldText(row.d.id, row.val) : "" }
@@ -142,21 +141,25 @@ Item {
             }
             Timer { id: holdTimer; property bool fired: false; interval: 5000; onTriggered: { fired = true; menu.go(row.d.hold) } }
         }
-        Item {                                  // a theme's bin, over the row's own tap area
-            visible: row.k === "theme" && menu.canRemove(row.d.id) && !row.asking
+        Loader {                                // a theme's bin, over the row's own tap area
+            active: row.k === "theme" && menu.canRemove(row.d.id) && !row.asking
             anchors.right: parent.right
-            width: Math.max(48, row.u * 0.1); height: parent.height
+            sourceComponent: Component { Item {
+            width: Math.max(48, row.u * 0.1); height: line.height
             Accessible.role: Accessible.Button; Accessible.name: "Remove " + (row.d.label || ""); Accessible.onPressAction: menu.askId = row.d.id
             MenuIcon { anchors.centerIn: parent; width: row.u * 0.042; height: width; name: "trash"; color: bin.pressed ? Theme.error : Theme.dimText; lineW: 2 }
             MouseArea { id: bin; anchors.fill: parent; onClicked: menu.askId = row.d.id }
+        } }
         }
-        Row {                                   // "are you sure", in the row itself
-            visible: row.asking
+        Loader {                                // "are you sure", in the row itself
+            active: row.asking
             anchors.right: parent.right; anchors.rightMargin: row.pad; anchors.verticalCenter: parent.verticalCenter
+            sourceComponent: Component { Row {
             spacing: row.pad * 0.6
             ActionButton { width: row.u * 0.2; height: Math.max(48, row.u * 0.078); danger: true; label: row.k === "theme" ? "Delete" : (row.d.sure || "Yes")
-                           onClicked: { menu.askId = ""; menu.confirmed(row.d.id) } }
+                           onClicked: { var m = row.menu, id = row.d.id; m.askId = ""; m.confirmed(id) } }
             ActionButton { width: row.u * 0.16; height: Math.max(48, row.u * 0.078); label: "Keep"; onClicked: menu.askId = "" }
+        } }
         }
         Text {
             visible: row.asking
@@ -191,14 +194,16 @@ Item {
             }
         }
     }
-    TouchSlider {
-        visible: row.k === "sld"
+    Loader {
+        active: row.k === "sld"
         x: row.pad; y: line.height
         width: parent.width - 2 * x; height: row.stripH
+        sourceComponent: Component { TouchSlider {
         c0: Theme.button; c1: Theme.accent
         readonly property real lo: row.d.lo || 0
         readonly property real hi: row.d.hi || 100
         value: row.k === "sld" ? ((Number(row.val) || 0) - lo) / Math.max(1, hi - lo) : 0
         onMoved: (v) => { var st = row.d.step || 1, n = lo + Math.round(v * (hi - lo) / st) * st; if (n !== row.val) row.menu.set(row.d.id, n) }
+    } }
     }
 }
