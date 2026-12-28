@@ -111,6 +111,8 @@ public:
     QVariantMap favourites() const { return m_favs; }
     Q_INVOKABLE void setFavourite(const QString &itemId, int slot, const QVariantMap &app);
     Q_INVOKABLE void removeFavourite(const QString &itemId, int slot);
+    // what is needed to find a fault on this device, as a text file in Download (the helper collects it): then reportSaved
+    Q_INVOKABLE void saveReport(const QString &own);
     Q_INVOKABLE QVariantMap appByPkg(const QString &pkg) const;      // the installed app (with its icon now)
     // an app button's plus: the next app chosen in the menu's app list becomes that favourite
     Q_INVOKABLE void requestFavourite(const QString &itemId, int slot) { emit favouritePickRequested(itemId, slot); }
@@ -233,6 +235,7 @@ public:
 
 signals:
     void boxActiveChanged();
+    void reportSaved(const QString &where, const QString &error);
     void boxTasksRead(int n);              // apps on the window's screen (-1 = not known), every few seconds
     void devicePressed(const QString &what);
     void appsChanged();

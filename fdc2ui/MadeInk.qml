@@ -13,7 +13,7 @@ Loader {
     readonly property var o: Made.of(cfg, piece)
     readonly property color colour: { var c = (cfg.palette || "") !== "" && cfg.cols ? cfg.cols["mo_" + piece] : undefined, d = o ? Mat.get(o.mat || "") : null
                                       return c !== undefined ? c : o && o.mat_col ? o.mat_col : d ? d.col : "#FFFFFF" }
-    active: o !== null && (o.mat || "") !== "" && mask !== null && Config.shaderMask && width > 3 && height > 3
+    active: o !== null && (o.mat || "") !== "" && mask !== null && Config.materials && width > 3 && height > 3
     enabled: false
     sourceComponent: Component { MaterialCard { mask: mi.mask; fx: mi.o || ({}); col: mi.colour; ink: true; inkCol: Mat.num(mi.o || ({}), "ink", 0.5) } }
 }

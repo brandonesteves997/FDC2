@@ -32,25 +32,31 @@ Item {
                        if (w.d.swing) w.beat = (w.beat + h * (1.2 + Math.abs(w.pace) * 1.6)) % 1000; else w.at = (w.at + w.pace * h) % 1 }
     }
     readonly property real angle: num("cg_phase", 0) + (d.swing ? 125 * Math.sin(beat * Math.PI * 2) : at * 360)
+    // On a phone or head unit the cog is drawn anew only every few degrees and turned as a picture in between: its light and shadow
+    // stay where they are, for a fraction of the work
+    property real drawnAt: 0
+    readonly property real most: Qt.platform.os === "android" || w.testTurn ? 12 : 0
+    property bool testTurn: false
+    onAngleChanged: if (Math.abs(angle - drawnAt) > most) drawnAt = angle
     readonly property real size: Math.min(width, height)
     Item {
         anchors.centerIn: parent; width: w.size; height: width
         Image {                                  // your own shape (the cogs folder): a picture, see-through round it
             id: ownShp
             anchors.fill: parent; source: w.own ? w.cl.cg_url || Theme.pictures[w.cl.cg_pic || ""] || "" : ""; sourceSize: Qt.size(Math.max(8, Math.round(width)), Math.max(8, Math.round(width))); fillMode: Image.PreserveAspectFit; smooth: true
-            visible: w.own; rotation: Config.shaderMask ? 0 : w.angle
+            visible: w.own; rotation: Config.materials ? 0 : w.angle
         }
         Canvas {
             id: shp
-            anchors.fill: parent; visible: !Config.shaderMask && !w.own
-            rotation: Config.shaderMask ? 0 : w.angle
-            readonly property string key: [w.d.k, w.teeth, w.arms, width].join("|")
+            anchors.fill: parent; visible: !Config.materials && !w.own
+            rotation: Config.materials ? 0 : w.angle
+            readonly property string key: [w.d.k, w.teeth, w.arms, width, Config.materials].join("|")
             onKeyChanged: requestPaint()
             onPaint: { var c = getContext("2d"); c.reset(); if (width < 6) return; c.translate(width / 2, height / 2); Cogs.draw(c, w.d.k, width / 2 - 1, w.teeth, w.arms)
-                       if (!Config.shaderMask) { c.globalCompositeOperation = "source-in"; var g = c.createLinearGradient(-width / 2, -width / 2, width / 2, width / 2); g.addColorStop(0, "" + Qt.lighter(w.metal, 1.5)); g.addColorStop(0.5, "" + w.metal); g.addColorStop(1, "" + Qt.darker(w.metal, 1.9)); c.fillStyle = g; c.fillRect(-width / 2, -width / 2, width, width) } }
+                       if (!Config.materials) { c.globalCompositeOperation = "source-in"; var g = c.createLinearGradient(-width / 2, -width / 2, width / 2, width / 2); g.addColorStop(0, "" + Qt.lighter(w.metal, 1.5)); g.addColorStop(0.5, "" + w.metal); g.addColorStop(1, "" + Qt.darker(w.metal, 1.9)); c.fillStyle = g; c.fillRect(-width / 2, -width / 2, width, width) } }
         }
-        Loader { anchors.fill: parent; active: Config.shaderMask
-                 sourceComponent: MaterialCard { mask: w.own ? ownShp : shp; col: w.metal; turn: w.angle
+        Loader { anchors.fill: parent; active: Config.materials
+                 sourceComponent: MaterialCard { rotation: w.angle - w.drawnAt; mask: w.own ? ownShp : shp; col: w.metal; turn: w.drawnAt
                                                  fx: ({ mat: w.mat, mat_pic: w.cl.cg_mpic || "", mat_url: w.cl.cg_murl || "", mat_g: w.num("cg_g", 1), mat_b: w.num("cg_b", 1), mat_s: w.num("cg_s", 1), mat_edge: w.num("cg_edge", 0.03), drop: w.num("cg_drop", 1), lamp: w.num("cg_lamp", 0) }) } }
         Canvas {                                 // the hairspring of a balance wheel
             anchors.centerIn: parent; width: parent.width * 0.62; height: width; visible: w.d.swing === true && w.cl.cg_spring !== false

@@ -303,6 +303,19 @@ void AppLauncher::setBoxRect(int x, int y, int w, int h)
 #endif
 }
 
+void AppLauncher::saveReport(const QString &own)
+{
+#ifdef Q_OS_ANDROID
+    m_worker.start([this, own] {
+        const QString r = QJniObject::callStaticObjectMethod(kWindowClass, "report", "(Ljava/lang/String;)Ljava/lang/String;", QJniObject::fromString(own).object<jstring>()).toString();
+        QMetaObject::invokeMethod(this, [this, r] { emit reportSaved(r.startsWith('/') ? r : QString(), r.startsWith('/') ? QString() : r); }, Qt::QueuedConnection);
+    });
+#else
+    qInfo("Report: %s", qPrintable(own));
+    emit reportSaved(QStringLiteral("/storage/emulated/0/Download/FDC2-report.txt"), QString());
+#endif
+}
+
 // The app that really shows in the window: Home inside it can open another one, a link can. The menu, Full screen and Close all go by it
 void AppLauncher::boxShows(const QString &pkg)
 {

@@ -40,13 +40,13 @@ Item {
     Rectangle { id: box; anchors.fill: parent; visible: mo.on && mo.mask === null && !flat.visible; radius: Math.min(mo.radius, width / 2, height / 2); color: mo.ring ? "transparent" : "#FFFFFF"
                 border.color: "#FFFFFF"; border.width: mo.ring ? Math.max(2, Math.min(width, height) * Mat.num(mo.o, "rim_w", 0.07)) : 0 }
     Loader {
-        anchors.fill: parent; active: mo.on && Config.shaderMask
+        anchors.fill: parent; active: mo.on && Config.materials
         sourceComponent: MaterialCard { lift: Made.keeps.indexOf(mo.piece) >= 0; mask: mo.mask !== null ? mo.mask : box; fx: mo.fx; col: mo.colour; rimCol: mo.rimColour; fixCol: mo.fixColour }
     }
     // a graphics driver without shaders: the same colours, lit from above
     Rectangle {
         id: flat
-        anchors.fill: parent; visible: mo.on && !Config.shaderMask && mo.mask === null; radius: Math.min(mo.radius, width / 2, height / 2)
+        anchors.fill: parent; visible: mo.on && !Config.materials && mo.mask === null; radius: Math.min(mo.radius, width / 2, height / 2)
         gradient: Gradient { GradientStop { position: 0; color: mo.hollow ? "transparent" : Qt.lighter(mo.colour, 1.35) } GradientStop { position: 1; color: mo.hollow ? "transparent" : Qt.darker(mo.colour, 1.35) } }
         border.color: mo.ring ? mo.colour : mo.o && (mo.o.rim || "") !== "" ? mo.rimColour : "transparent"; border.width: Math.max(1, Math.min(width, height) * Mat.num(mo.o || ({}), "rim_w", 0.07))
     }

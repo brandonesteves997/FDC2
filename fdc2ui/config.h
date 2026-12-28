@@ -17,6 +17,8 @@ class Config : public QObject
     Q_OBJECT
     Q_PROPERTY(QString dataDir READ dataDir CONSTANT)
     Q_PROPERTY(bool shaderMask READ shaderMask CONSTANT)   // true when built with the shape-mask shader
+    // cards and pieces made of a material can be drawn: false once this device's graphics chip has turned their shader down (headunit/main.cpp)
+    Q_PROPERTY(bool materials READ materials NOTIFY settingsChanged)
     Q_PROPERTY(QString layoutPreset READ layoutPreset NOTIFY layoutPresetChanged)
     Q_PROPERTY(QString theme READ theme NOTIFY themeChanged)
     Q_PROPERTY(QString speedUnit READ speedUnit NOTIFY settingsChanged)
@@ -81,6 +83,8 @@ public:
         return false;
 #endif
     }
+    bool materials() const { return shaderMask() && !m_noMaterials; }
+    void setNoMaterials(bool no) { if (no != m_noMaterials) { m_noMaterials = no; emit settingsChanged(); } }
     QString layoutPreset() const { return m_json.value("layout_preset").toString("bmw_cluster"); }
     // Folder holding the theme folders. config.json "themes_path" (empty = <dataDir>/themes).
     QString themesDir() const;
@@ -217,5 +221,6 @@ private:
     QString m_dir;
     int m_startRotation = 0;
     bool m_startDual = false;
+    bool m_noMaterials = false;
     QJsonObject m_json;
 };

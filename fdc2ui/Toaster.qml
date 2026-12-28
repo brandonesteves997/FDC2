@@ -77,7 +77,7 @@ Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, ts.width - ts.u * 0.17)
-                    elide: Text.ElideRight
+                    fontSizeMode: Text.HorizontalFit; minimumPixelSize: Math.round(ts.u * 0.024); elide: Text.ElideRight
                     font.pixelSize: Math.max(15, ts.u * 0.036); font.bold: true
                     color: Theme.text
                     text: card.text

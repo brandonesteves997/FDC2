@@ -225,10 +225,16 @@ public class MediaTap {
         return s != null && (s.getState() == PlaybackState.STATE_PLAYING || s.getState() == PlaybackState.STATE_BUFFERING);
     }
 
-    // the one that is playing; else the one that was; else the first Android lists that has a song
+    private static boolean named(MediaController c) {
+        MediaMetadata m = c.getMetadata();
+        return m != null && !text(m, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE).isEmpty();
+    }
+
+    // the one that is playing (one that says what, before one that does not: CarPlay apps can have two); else the one that was; else the first Android lists that has a song
     private static void pick() {
         MediaController best = null;
-        for (MediaController c : all) if (plays(c)) { best = c; break; }
+        for (MediaController c : all) if (plays(c) && named(c)) { best = c; break; }
+        if (best == null) for (MediaController c : all) if (plays(c)) { best = c; break; }
         if (best == null && all.contains(now)) best = now;
         if (best == null) for (MediaController c : all) if (c.getMetadata() != null) { best = c; break; }
         boolean other = best != now;

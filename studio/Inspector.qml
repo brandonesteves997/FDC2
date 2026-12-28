@@ -2930,7 +2930,7 @@ Rectangle {
                                              p.cluster = M.with1(p.cluster, "sc_own", "")
                                              if (ins.ownColours) { p.palette = ""; p.cols = ({}) } ins.put(p) } }
                 OwnParts { kind: "scenes"; what: "scene" }
-                Text { visible: !Config.shaderMask; width: parent.width; wrapMode: Text.WordWrap; color: S.warn; font.pixelSize: S.fsSmall; text: "This computer cannot draw moving scenes. The car or your device still can." }
+                Text { visible: !Config.materials; width: parent.width; wrapMode: Text.WordWrap; color: S.warn; font.pixelSize: S.fsSmall; text: "This computer cannot draw moving scenes. The car or your device still can." }
             }
             UiSection {
                 id: scMove

@@ -43,6 +43,7 @@ public class VirtualDisplayService extends Binder {
     static final int TX_WATCH = 11;             // in: FDC2's screen "pkg/cls": an app of the box picked in Recents goes back (one way)
     static final int TX_WATCH_END = 12;         // FDC2 is in front again   out: the app that was put back ("" = none)
     static final int TX_COUNT = 13;             // out: how many apps the box's screen holds (-1 = not known)
+    static final int TX_REPORT = 18;            // in: what FDC2 has to say itself   out: the report's path, or why there is none
     static final int TX_WHOLE = 17;             // FDC2 opens an app on the whole screen itself: it stays there (one way)
     static final int TX_NOTES = 16;             // out: the last things that happened to apps that left the box, newest first
     static final int TX_THEMES = 14;            // out: the theme files on this device and its USB sticks: "path\tbytes\tchanged (ms)" per line
@@ -124,6 +125,9 @@ public class VirtualDisplayService extends Binder {
                 if (reply != null) reply.writeString(p);
                 return true;
             }
+            case TX_REPORT:
+                if (reply != null) reply.writeString(report(data.readString()));
+                return true;
             case TX_WHOLE:
                 full("*");
                 return true;
@@ -145,7 +149,7 @@ public class VirtualDisplayService extends Binder {
                 return true;
             }
             case TX_COUNT:
-                if (reply != null) { reply.writeInt(count()); reply.writeString(topOfBox()); }
+                if (reply != null) { reply.writeInt(count()); reply.writeString(topOfBox()); reply.writeInt(took); }
                 return true;
             case TX_ROTATION_RESTORE:
                 restoreRotation();
@@ -312,6 +316,65 @@ public class VirtualDisplayService extends Binder {
         if (x.length < 3 || y.length < 3 || !x[0].equals(y[0]) || !x[1].equals(y[1])) return false;
         return !x[1].equals("android") && !x[1].equals("google") && !x[1].equals("fdc2");
     }
+    private volatile int took = 0;
+    // Apps that show the phone's own screen (CarPlay, Android Auto): they come up when the phone connects, whatever is showing
+    private static final java.util.regex.Pattern LINK = java.util.regex.Pattern.compile(
+        "carletter|phoneconnect|zjinnova|zlink|tlink|carplay|androidauto|android\\.auto|autokit|carlink|phonemirror|speedplay|easyconn|carbit|hicar|carlife");
+    static boolean isLink(String pkg) { return LINK.matcher(pkg.toLowerCase(java.util.Locale.ROOT)).find(); }
+    // Android's own questions and the car's own pictures (reversing camera, video in) stay on the whole screen
+    private static boolean neverBox(String pkg) {
+        String p = pkg.toLowerCase(java.util.Locale.ROOT);
+        return p.startsWith("com.android.") || p.equals("android") || p.contains("permission") || p.contains("installer") || p.contains("fdc2")
+            || p.contains("camera") || p.contains("backcar") || p.contains("reverse") || p.contains("avin") || p.contains("radar");
+    }
+    // An icon can be a small app that only opens the real one (this is how CarPlay starts on many head units: com.imotor.phoneconnect opens
+    // com.carletter.car). What comes up over FDC2 in the seconds after an app was opened in the box belongs with it.
+    private boolean joins(String pkg, long now) {
+        if (homes().contains(pkg) || neverBox(pkg) || !(now - launchedAt < 20000 || isLink(pkg))) return false;
+        boxPkgs.add(pkg);
+        note(pkg + (isLink(pkg) ? " shows the phone: it goes in the app window" : " was opened by the app in the window: it goes with it"));
+        return true;
+    }
+
+    // ---- the report (Menu > Settings > Save a report) ----
+    // What this device is, what the phone-link apps are made of, and which music is known to Android: head units differ in all of it.
+    // Nothing from messages, contacts or accounts. It stays on the device until the person sends it.
+    private static String cut(String title, String cmd, int most) {
+        String t = "";
+        try {
+            java.lang.Process p = Runtime.getRuntime().exec(new String[] { "sh", "-c", cmd + " 2>&1 | head -c " + most });
+            java.io.InputStream in = p.getInputStream();
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[16384];
+            for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
+            t = o.toString("UTF-8");
+        } catch (Throwable e) { t = "" + e; }
+        return "\n===== " + title + "\n" + t + "\n";
+    }
+    private String report(String own) {
+        StringBuilder r = new StringBuilder("FDC2 report, " + new java.util.Date() + "\n" + own + "\nApp window:\n" + notes() + "\n");
+        r.append(cut("device", "getprop | grep -E 'ro.product.(model|board|name)|ro.board.platform|ro.hardware|ro.build.version.(release|sdk)|ro.product.cpu.abilist|ro.opengles.version'", 3000));
+        r.append(cut("graphics", "dumpsys SurfaceFlinger | grep -m3 -E 'GLES|EGL implementation'", 4000));
+        r.append(cut("memory", "head -3 /proc/meminfo; cat /proc/loadavg", 500));
+        r.append(cut("screens", "dumpsys activity activities | grep -E 'Display #|Task\\{|Hist |topResumed|mResumed'", 14000));
+        r.append(cut("music known to Android", "dumpsys media_session", 24000));
+        for (String l : cut("", "pm list packages", 60000).split("\n")) {
+            String p = l.startsWith("package:") ? l.substring(8).trim() : "";
+            if (!p.isEmpty() && p.matches("[A-Za-z0-9_.]+") && (isLink(p) || p.contains("imotor") || p.toLowerCase(java.util.Locale.ROOT).contains("btmusic"))) {
+                r.append(cut("app " + p, "dumpsys package " + p, 14000));
+            }
+        }
+        r.append(cut("messages between apps", "dumpsys activity broadcasts | grep -iE 'carletter|imotor|zlink|music|media|metadata|playstate|nowplaying' | grep -oE '(act|cmp|pkg)=[^ }]+' | sort | uniq -c | sort -rn", 9000));
+        r.append(cut("log", "logcat -d -t 6000 | grep -iE 'fdc2|carletter|imotor|phoneconnect|shader|opengl|mali|powervr|adreno' | tail -400", 60000));
+        try {
+            java.io.File f = new java.io.File("/storage/emulated/0/Download/FDC2-report.txt");
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(r.toString().getBytes("UTF-8")); }
+            return f.getPath();
+        } catch (Throwable e) {
+            return "" + e;
+        }
+    }
+
     private boolean ofBox(String pkg) {
         if (homes().contains(pkg)) return false;
         synchronized (boxPkgs) { for (String p : boxPkgs) if (sameApp(p, pkg)) return true; }
@@ -334,7 +397,8 @@ public class VirtualDisplayService extends Binder {
                         if ("com.fdc2.cluster.MainActivity".equals(t.cls)) fdc = t;
                         else if (top == null && !t.pkg.equals("com.fdc2.cluster") && !t.pkg.equals("com.android.systemui")) top = t;
                     }
-                    if (top == null || !ofBox(top.pkg)) {
+                    boolean here = fdcAt > 0 && now - fdcAt < 3000 && !fullPkg.equals("*");          // FDC2 was what showed until just now
+                    if (top == null || !(ofBox(top.pkg) || here && joins(top.pkg, now))) {
                         if (fdc != null) { fdcAt = now; if (top == null && now - fullAt > 5000) fullPkg = ""; }
                         if (top != null && now - fdcAt < 3000 && !top.pkg.equals(over)) note(top.pkg + "/" + top.cls + " came up over FDC2");
                         over = top == null ? "" : top.pkg;
@@ -347,9 +411,14 @@ public class VirtualDisplayService extends Binder {
                     if (q == null) pulls.put(top.pkg, q = new java.util.ArrayDeque<>());
                     while (!q.isEmpty() && now - q.peekFirst() > 15000) q.pollFirst();
                     if (q.size() >= 4) { note(top.pkg + " keeps opening on the whole screen, left there"); full(top.pkg); continue; }
+                    // moved as it is, and if that does not hold it is opened in the box from the start
+                    int box = display.getDisplay().getDisplayId();
+                    String how = "moved back", bad = "";
+                    if (q.size() % 2 == 0) move(top.id, box);
+                    else { bad = launchOn(box, top.pkg + "/" + top.cls); how = "opened again in the window"; }
                     q.addLast(now);
-                    move(top.id, display.getDisplay().getDisplayId());
-                    note(top.pkg + "/" + top.cls + " opened on the whole screen, moved back");
+                    ++took;
+                    note(top.pkg + "/" + top.cls + " opened on the whole screen, " + how + (bad.isEmpty() ? "" : " (" + bad + ")"));
                     boxPkg = top.pkg;
                     launchOn(0, "com.fdc2.cluster/com.fdc2.cluster.MainActivity");
                     fdcAt = android.os.SystemClock.elapsedRealtime();

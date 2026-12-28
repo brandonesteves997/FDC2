@@ -430,6 +430,23 @@ public class AppWindow {
     private static volatile int tasks = -1;
     private static volatile String topPkg = "", notes = "";
     public static String boxTop() { return topPkg; }                // the app that shows in the window ("" = not known)
+    private static volatile int lastTook = 0;                       // how many apps the helper has put in the window by itself
+    // Menu > Settings > Save a report: the file's path, or why not
+    public static String report(String own) {
+        IBinder s = service;
+        if (s == null) return "the app window's helper is not running";
+        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+        try {
+            data.writeString(own);
+            s.transact(VirtualDisplayService.TX_REPORT, data, reply, 0);
+            String r = reply.readString();
+            return r == null || r.isEmpty() ? "no answer" : r;
+        } catch (Throwable e) {
+            return e.toString();
+        } finally {
+            data.recycle(); reply.recycle();
+        }
+    }
     public static String notes() { return notes; }                  // apps that left the window by themselves, and what was done
     private static volatile int asks = 0;               // counted up when an app is opened: an answer from before it is dropped
     public static int boxTasks() {
@@ -443,6 +460,8 @@ public class AppWindow {
                 int n = reply.readInt();
                 String top = reply.readString();
                 if (mine == asks) { tasks = n; topPkg = top == null ? "" : top; }
+                int took = reply.readInt();
+                if (took != lastTook) { boolean more = took > lastTook; lastTook = took; if (more) pressed("took"); }
                 Parcel d2 = Parcel.obtain(), r2 = Parcel.obtain();
                 try { if (s.transact(VirtualDisplayService.TX_NOTES, d2, r2, 0)) { String t = r2.readString(); notes = t == null ? "" : t; } }
                 finally { d2.recycle(); r2.recycle(); }

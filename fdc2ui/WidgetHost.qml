@@ -23,11 +23,12 @@ Item {
     // S3: fx = { rot: degrees, edge: { h, v } or { split: true, l, r, t, b } (soft-edge distance, 1 = standard),
     //            card: card effect (see ShapeCard.fx) }
     readonly property var fx: cfg.fx || ({})
-    readonly property string cardFx: fx.card || (matOn && !Config.shaderMask ? Mat.plainFx(fx.mat) : "")
+    readonly property string cardFx: fx.card || (matOn && !Config.materials ? Mat.plainFx(fx.mat) : "")
     // what the card is made of (fx.mat, fx.rim, fx.frame ...; Materials.js, MaterialCard.qml): it takes the place of the flat fill
     readonly property var matDef: Mat.get(fx.mat || "")
     readonly property bool matOn: !bare && (matDef !== null || (fx.rim || "") !== "" || fx.frame === true)
-    readonly property bool matShown: matOn && Config.shaderMask
+    readonly property bool matShown: matOn && Config.materials
+    readonly property bool plainFrame: matOn && !matShown && fx.frame === true        // only a frame, without its shader: a line round nothing
     readonly property string itemFont: Theme.fonts[gcl.font || ""] || Fonts.family(gcl.font || "")          // the item's lettering (FitText, KitText and the gauges ask for it)
     function ownCol(k, d) { var c = ownCard ? cfg.cols || ({}) : ({}); return c[k] !== undefined ? c[k] : d }
     // the colours of the card's own layers, when the item has its own (Colours tab)
@@ -277,20 +278,20 @@ Item {
         cornerScale: host.rad
         adjPts: host.adjPts; flipX: host.flipX; flipY: host.flipY; adjSmooth: host.adjSmooth; adjSize: host.adjSize; adjTs: host.adjTs; adjTip: host.adjTip; adjTe: host.adjTe
         visible: !host.bare && (host.matShown ? host.hasCardLayers || host.fx.cardpic !== undefined
-                                               : host.shape !== "" || host.cardFx !== "" || host.hasCardLayers || host.fx.grad !== undefined || host.fx.cardpic !== undefined)
-        fx: host.matShown ? "" : host.cardFx
-        grad: host.matShown ? null : host.fx.grad || null                // S3g: the card's own gradient (Card tab)
+                                               : host.plainFrame || host.shape !== "" || host.cardFx !== "" || host.hasCardLayers || host.fx.grad !== undefined || host.fx.cardpic !== undefined)
+        fx: host.matShown || host.plainFrame ? "" : host.cardFx
+        grad: host.matShown || host.plainFrame ? null : host.fx.grad || null                // S3g: the card's own gradient (Card tab)
         pic: host.layered ? null : host.fx.cardpic || null              // S3g: the card's own picture (Card tab)
         layers: host.layered ? ({}) : host.cardLayers
         inks: host.cardInks
         fixPad: host.layered ? host.cardPad : -1
         anchors.fill: parent
         shape: host.shape
-        fill: host.matShown ? "transparent" : host.cardFill             // over a material only its effects are drawn
-        stroke: Theme.outlines && !host.matShown ? host.cardLine : "transparent"
+        fill: host.matShown || host.plainFrame ? "transparent" : host.matOn && host.fx.mat === "glass" ? Qt.alpha(host.cardFill, 0.14) : host.cardFill             // over a material only its effects are drawn; glass is see-through without its shader too
+        stroke: host.plainFrame ? host.ownCol("matRim", Mat.rimCol(host.fx)) : Theme.outlines && !host.matShown ? host.cardLine : "transparent"
     }
     Rectangle {
-        visible: !host.bare && !host.matShown && host.shape === "" && host.cardFx === "" && !host.hasCardLayers
+        visible: !host.bare && !host.matShown && !host.plainFrame && host.shape === "" && host.cardFx === "" && !host.hasCardLayers
         anchors.fill: parent
         radius: host.cr
         color: host.cardFill
@@ -552,13 +553,13 @@ Item {
     Component { id: sceneC; SceneView {
         hidden: host.covered
         transform: Scale { origin.x: host.width / 2; origin.y: host.height / 2; xScale: host.gcl.mirror === "x" || host.gcl.mirror === "xy" ? -1 : 1; yScale: host.gcl.mirror === "y" || host.gcl.mirror === "xy" ? -1 : 1 }
-        anchors.fill: parent; cfg: host.cfg; visible: Config.shaderMask
+        anchors.fill: parent; cfg: host.cfg; visible: Config.materials
         colA: host.ownCol("scSky", Scenes.get(host.gcl.sc || "city").a); colB: host.ownCol("scGlow", Scenes.get(host.gcl.sc || "city").b); colC: host.ownCol("scLight", Scenes.get(host.gcl.sc || "city").c)
         speed: host.cfg.id === "tile" ? 40 : Vehicle.speedMph; revs: Vehicle.rpm / 7000; steer: Math.max(-1, Math.min(1, Vehicle.gLat * 1.6))
         still: Config.reduceMotion; fps: host.cfg.id === "tile" ? 8 : 30; detail: host.cfg.id === "tile" ? 1 : 0.62 } }
     Component { id: cogC; CogWidget { anchors.fill: parent; cfg: host.cfg } }
     Component { id: labelC; Item { anchors.fill: parent
-        LabelWidget { id: lbw; anchors.fill: parent; cfg: host.cfg; made: lbMade.on && Config.shaderMask }
+        LabelWidget { id: lbw; anchors.fill: parent; cfg: host.cfg; made: lbMade.on && Config.materials }
         MadeOf { id: lbMade; cfg: host.cfg; piece: "letters"; anchors.fill: parent; mask: lbw; base: lbw.ink } } }
     Component { id: menuC; MenuTab { anchors.fill: parent; cfg: host.cfg } }
     Component { id: infoC; InfoText { anchors.fill: parent; cfg: host.cfg } }
@@ -601,7 +602,7 @@ Item {
         MadeOf { id: lnMade; z: 1; cfg: host.cfg; piece: "line"; anchors.fill: parent; mask: lineCv; base: lineCv.col }
         Canvas {
             id: lineCv
-            readonly property bool made: lnMade.on && Config.shaderMask
+            readonly property bool made: lnMade.on && Config.materials
             onMadeChanged: requestPaint()
             anchors.fill: parent
             readonly property var lcl: host.cfg.cluster || ({})

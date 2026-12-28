@@ -116,8 +116,10 @@ vec4 screws(vec2 p) {
     return head(p, c + vec2(cos(a), sin(a)) * h, hash(vec2(i, 3.3)));
 }
 
+// (reached with a bias: asking for that mip by name, textureLod, needs an extension some head units' graphics chips do not have, and
+// then nothing at all made of a material was drawn)
 // a picture's own dark and light, round the brightness a thing that has to be read needs (its average is its smallest mip)
-vec3 even(vec3 c) { vec3 m = textureLod(ownTex, vec2(0.5), 12.0).rgb; float l = max(0.04, dot(m, vec3(0.3, 0.59, 0.11))); return clamp(c * (0.62 / l), 0.0, 1.35); }
+vec3 even(vec3 c) { vec3 m = texture(ownTex, qt_TexCoord0, 14.0).rgb; float l = max(0.04, dot(m, vec3(0.3, 0.59, 0.11))); return clamp(c * (0.62 / l), 0.0, 1.35); }
 // the shape of a rim: which way it faces at t (0 its outer side .. 1 its inner side), and how much darker it is there
 vec3 profile(float t, vec2 e, vec2 q, float wide) {
     vec2 tn, tg = vec2(-e.y, e.x); float ex = 0.0;

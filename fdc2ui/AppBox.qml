@@ -165,6 +165,8 @@ Item {
         target: Apps
         // the device's Recents button: an app of this window was picked there, and is back in it
         function onDevicePressed(what) {
+            // an app came up over FDC2 by itself (CarPlay, when the phone connects) and was put in the window: show it there
+            if (ab.live && what === "took") { ab.restored = true; ab.asked = false; ab.picking = false; ab.reportRect(); return }
             if (!ab.live || what.indexOf("picked:") !== 0) return
             var a = Apps.apps.filter(function (o) { return o.pkg === what.slice(7) })
             if (a.length) ab.openApp(a[0])

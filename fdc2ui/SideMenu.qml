@@ -23,6 +23,7 @@ Item {
     property bool shown: false
     property bool preview: false                // in the FDC2 Studio's previews: themes can be seen but not switched
     signal clusterTest(bool on)
+    signal themePicked(string key)              // the screen puts it on (HeadUnitScreen > showTheme)
     property bool clusterTestOn: false
 
     property int sceneTurn: 0                    // how far the menu is turned on the glass (a finger's movement is measured there)
@@ -82,6 +83,8 @@ Item {
         show()
     }
     Timer { id: late; interval: 300; onTriggered: sm.gone() }
+    Connections { target: sm.onAndroid ? Apps : null
+                  function onReportSaved(where, error) { sm.say(error === "" ? "In Download: " + where.split("/").pop() : "Not saved: " + error, { id: "report", kind: error === "" ? "ok" : "error" }) } }
     Connections { target: sm.onAndroid && sm.waiting ? Apps : null; function onDevicePressed(what) { if (what === "hidden") sm.gone() } }
     function gone() { if (!waiting) return; waiting = false; late.stop(); show() }
     function show() { pressed("opening the menu"); stack = ["root"]; askId = ""; dragOff = 0; shown = true; enter() }
@@ -219,6 +222,8 @@ Item {
             r.push(nav("about", "About and licences", "info"))
             if (typeof Startup !== "undefined" && Startup.text) { r.push(head("Last start")); r.push(note("start")) }
             if (onAndroid && typeof Pauses !== "undefined" && Pauses.text !== "") { r.push(head("Pauses")); r.push(note("pauses")) }
+            if (typeof Startup !== "undefined" && Startup.graphics) { r.push(head("Graphics")); r.push(note("graphics")) }
+            if (onAndroid && Apps.inlineState === "ready") r.push(act_("report", "Save a report", "folder"))
             if (onAndroid && Apps.boxNotes !== "") { r.push(head("App window")); r.push(note("boxnotes")) }
         } else if (p === "about") {
             var li = Config.licences()
@@ -317,6 +322,8 @@ Item {
         case "start": return Startup.text
         case "pauses": return Pauses.text
         case "boxnotes": return Apps.boxNotes
+        case "graphics": return Startup.graphics
+        case "report": return "For finding a fault: a file in Download"
         }
         return ""
     }
@@ -445,6 +452,11 @@ Item {
         case "obdwiz": close(); Apps.requestObdSetup(); return
         case "codes": Obd.readCodes(); say("Reading the fault codes…"); return
         case "tonereset": Audio.resetTone(); return
+        case "report":
+            say("Saving the report…", { id: "report", kind: "loading" })
+            Apps.saveReport("Last start: " + (typeof Startup !== "undefined" ? Startup.text + "\nGraphics: " + Startup.graphics : "") + "\nPauses:\n" + (typeof Pauses !== "undefined" ? Pauses.text : "")
+                            + "\nTheme: " + themeName() + "\nMusic: " + Music.status + ", " + Music.pkg + "\nOBD: " + Obd.status)
+            return
         case "pjcp": Projection.simulate("carplay"); return
         case "pjaa": Projection.simulate("androidauto"); return
         case "pjoff": Projection.disconnectNow(); return
@@ -473,7 +485,7 @@ Item {
         close()
         if (key !== Layouts.activeKey) { nextTheme = key; themeTimer.restart() }
     }
-    Timer { id: themeTimer; interval: Config.reduceMotion ? 30 : 280; onTriggered: { Layouts.endPreview(); Layouts.select(sm.nextTheme) } }
+    Timer { id: themeTimer; interval: Config.reduceMotion ? 30 : 280; onTriggered: sm.themePicked(sm.nextTheme) }
     property string gotKey: ""                  // the last theme that came in
     property bool saying: false                 // "Look again" was tapped: say how many were found
     Connections {
@@ -491,8 +503,8 @@ Item {
             if (r.left > 0 || sm.gotKey === "") return          // several were chosen: the last good one is shown
             var k = sm.gotKey
             sm.gotKey = ""
-            sm.close()
-            Layouts.endPreview(); Layouts.select(k)
+            sm.close()                                          // the one that shows already too: it may have changed
+            sm.nextTheme = k; themeTimer.restart()
         }
     }
     Timer {                                     // the last theme stopped FDC2 twice in a row: say why another one shows

@@ -155,3 +155,7 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 116. A colour set changes colours. Pictures, lettering and icons stay as they were.
 117. Choices in one strip share one text size, small enough for the longest. Nothing is cut off with dots.
 118. The app in the app window stays inside the rim of its card.
+119. A theme is never shown with parts missing. What this device's graphics chip can't draw is drawn plainly instead, and Settings says so.
+120. Changing the theme is answered at once: the menu closes, the old theme goes, and the new one comes up item by item.
+121. An app opened by the app in the window belongs in the window too. The reversing camera and Android's own questions never do.
+122. What differs from head unit to head unit goes in one report, saved on the device when the person asks. FDC2 sends it nowhere.

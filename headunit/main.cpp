@@ -2,7 +2,11 @@
 // FDC2 head unit: the in-car app. Theme editing is switched off here (EditorEnabled = false);
 // themes are designed in the FDC2 Studio and copied in by USB.
 #include <QGuiApplication>
+#include <atomic>
+#include <functional>
 #include <memory>
+#include <QOpenGLContext>
+#include <QOpenGLFunctions>
 #ifdef Q_OS_ANDROID
 #include <QtCore/qcoreapplication_platform.h>
 #endif
@@ -42,6 +46,21 @@ static qint64 processAgeMs()
     return qint64((nowS - startS) * 1000.0);
 }
 
+// What the graphics chip says when it turns a shader down. With the one for materials every card made of one would be missing, and it
+// would be tried again for every picture, half a second each time: that was a whole theme with nothing but numbers, and a menu that crept.
+// So it is noted once, materials are drawn plainly from then on (Config.materials), and Menu > Settings says so.
+static QtMessageHandler s_say = nullptr;
+static std::function<void(const QString &)> s_graphics;
+static void sayAndLook(QtMsgType type, const QMessageLogContext &ctx, const QString &text)
+{
+    if (s_say)
+        s_say(type, ctx, text);
+    static std::atomic<bool> had{ false };
+    if ((type == QtWarningMsg || type == QtCriticalMsg) && text.contains(QLatin1String("shader"), Qt::CaseInsensitive) && text.contains(QLatin1String("Failed to"))
+        && (text.contains(QLatin1String("rimKind")) || text.contains(QLatin1String("link"))) && !had.exchange(true) && s_graphics)
+        s_graphics(text.section(QStringLiteral("Source"), 0, 0).simplified().left(300));
+}
+
 int main(int argc, char *argv[])
 {
     QElapsedTimer startClock;
@@ -60,6 +79,16 @@ int main(int argc, char *argv[])
     // S3r: how long the last start took, for Menu > Settings (finding what is slow on a head unit)
     auto *startup = new QQmlPropertyMap(&app);
     startup->insert(QStringLiteral("text"), QString());
+    startup->insert(QStringLiteral("graphics"), QString());
+    s_graphics = [startup, &core](const QString &why) {                       // from the drawing thread
+        QMetaObject::invokeMethod(startup, [startup, &core, why] {
+            core.config().setNoMaterials(true);
+            startup->insert(QStringLiteral("graphics"), startup->value(QStringLiteral("graphics")).toString() + QStringLiteral("\nCan't draw materials: ") + why);
+        }, Qt::QueuedConnection);
+    };
+    s_say = qInstallMessageHandler(sayAndLook);
+    if (qEnvironmentVariableIsSet("FDC2_FAKE_NO_MATERIALS"))                  // desktop test only
+        QTimer::singleShot(6000, startup, [] { qWarning("Failed to link shader program: test"); });
     startup->insert(QStringLiteral("done"), false);         // HeadUnitScreen: every item of the theme is up
     engine.rootContext()->setContextProperty(QStringLiteral("Startup"), startup);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
@@ -77,6 +106,16 @@ int main(int argc, char *argv[])
             w->setProperty("lastLook", QUrl::fromLocalFile(look).toString());
         core.load().watch(w);
         core.pauses().watch(w);
+        auto known = std::make_shared<bool>(false);
+        QObject::connect(w, &QQuickWindow::beforeRendering, startup, [startup, known] {       // on the drawing thread: the chip's name, once
+            if (*known) return;
+            *known = true;
+            if (QOpenGLContext *c = QOpenGLContext::currentContext()) {
+                const QString t = QString::fromLatin1(reinterpret_cast<const char *>(c->functions()->glGetString(GL_RENDERER))) + QStringLiteral(", ")
+                    + QString::fromLatin1(reinterpret_cast<const char *>(c->functions()->glGetString(GL_VERSION)));
+                QMetaObject::invokeMethod(startup, [startup, t] { startup->insert(QStringLiteral("graphics"), t + startup->value(QStringLiteral("graphics")).toString()); }, Qt::QueuedConnection);
+            }
+        }, Qt::DirectConnection);
         // S3r: coming back to FDC2 is quick: its pictures and drawing stay ready while another app is in front
         w->setPersistentGraphics(true);
         w->setPersistentSceneGraph(true);
@@ -130,5 +169,7 @@ int main(int argc, char *argv[])
         w->showFullScreen();
     }
 #endif
-    return app.exec();
+    const int r = app.exec();
+    s_graphics = nullptr;
+    return r;
 }

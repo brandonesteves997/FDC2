@@ -30,6 +30,12 @@ Item {
     Timer { interval: 700; running: win.inCar && win.built >= win.allOf; onTriggered: win.later = true }
     // The theme's items come up one after another, each as soon as it is made: a big theme on a slow head unit is not a long wait for all
     // of them together. Only while starting.
+    // Changing the theme goes the same way: the old one is taken off first, and the menu can close meanwhile.
+    function showTheme(key) {
+        if (inCar && key !== Layouts.activeKey) built = 0
+        Layouts.endPreview()
+        Layouts.select(key)
+    }
     readonly property int allOf: 1000000
     property int built: inCar ? 0 : allOf
     Timer {
@@ -37,7 +43,7 @@ Item {
         onTriggered: {
             if (++win.built < Layouts.freeWidgets.length) return
             win.built = win.allOf
-            if (typeof Startup !== "undefined") Startup.done = true
+            if (typeof Startup !== "undefined" && !Startup.done) Startup.done = true
         }
     }
 
@@ -413,6 +419,7 @@ Item {
                 cutOut: win.turn === 0 ? 0 : Apps.cutOut
                 preview: win.previewOnly
                 cfg: win.menuCfg
+                onThemePicked: (key) => win.showTheme(key)
                 clusterTestOn: win.clusterTestOn
                 onClusterTest: (on) => win.clusterTestOn = on
             } }

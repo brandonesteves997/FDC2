@@ -22,7 +22,7 @@ void main() {
         float t = float(k) * 0.2617994;
         vec2 v = vec2(cos(t), sin(t));
         float lo = 0.0, hi = reach; bool hit = false;
-        for (int i = 1; i <= 8; ++i) { float r = reach * float(i) / 8.0; if (!hit && inside(p + v * r) < cut) { hit = true; hi = r; lo = reach * float(i - 1) / 8.0; } }
+        for (int i = 1; i <= 8; ++i) { float r = reach * float(i) / 8.0; if (inside(p + v * r) < cut) { hit = true; hi = r; lo = reach * float(i - 1) / 8.0; break; } }
         if (hit) {
             for (int j = 0; j < 5; ++j) { float m = (lo + hi) * 0.5; if (inside(p + v * m) < cut) hi = m; else lo = m; }
             float h = (lo + hi) * 0.5;

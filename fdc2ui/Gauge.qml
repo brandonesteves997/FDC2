@@ -194,7 +194,7 @@ WidgetBase {
     // the numbers of the scale. Over a drawing made of a material they are kept back and drawn plain on top (GaugeNums.qml), so the
     // material does not break them up; cluster.nums_tied lets them take it too. o: { font, col, al, rot, edge, ew, sh }
     readonly property string numPiece: shapeLoader.sourceComponent === dialC ? "scale" : drawPiece === "strip" ? "strip" : ""
-    readonly property bool numsFree: cl.nums_tied !== true && numPiece !== "" && Config.shaderMask && (((cl.mo || ({}))[numPiece] || ({})).mat || "") !== ""
+    readonly property bool numsFree: cl.nums_tied !== true && numPiece !== "" && Config.materials && (((cl.mo || ({}))[numPiece] || ({})).mat || "") !== ""
     property var numList: []
     property var numTmp: []
     property string numKey: ""
@@ -609,7 +609,7 @@ WidgetBase {
     readonly property real frac: stale ? 0 : Math.max(0, Math.min(1, (value - spec.min) / (maxV - spec.min)))
     // ---- cluster designer parts (theme block "cluster"; missing = the built-in look)
     readonly property var cl: cfg.cluster || ({})      // this widget's own gauge design (set in its Edit page); empty = built-in look
-    readonly property bool overMade: cfg.bare === false && !!cfg.fx && (cfg.fx.mat || "") !== "" && Config.shaderMask      // its card is made of a material: that is the face
+    readonly property bool overMade: cfg.bare === false && !!cfg.fx && (cfg.fx.mat || "") !== "" && Config.materials      // its card is made of a material: that is the face
     readonly property bool madeScale: pScale === "fine" || pScale === "baton"
     readonly property string fam: Fonts.of(g.parent) || Qt.application.font.family      // the item's own lettering
     readonly property bool solidNeedle: ["sword", "leaf", "open", "tail"].indexOf(pNeedle) >= 0
@@ -2308,7 +2308,7 @@ WidgetBase {
                     visible: g.needleSrc === "" && g.pDialForm !== "marker"
                     anchors.fill: parent
                     opacity: g.flash
-                    readonly property bool made: needleMade.on && Config.shaderMask      // only its outline: the material does the rest
+                    readonly property bool made: needleMade.on && Config.materials      // only its outline: the material does the rest
                     onMadeChanged: requestPaint()
                     onPaint: {
                         var c = getContext("2d"); c.reset()
