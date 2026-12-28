@@ -33,7 +33,12 @@ void LoadMeter::watch(QQuickWindow *w)
         m_drawNs += m_done - m_from;
     }, Qt::DirectConnection);
     connect(w, &QQuickWindow::frameSwapped, this, [this] {        // waiting for the screen is not work
-        m_waitNs += m_clock.nsecsElapsed() - m_done;
+        const qint64 at = m_clock.nsecsElapsed();
+        m_waitNs += at - m_done;
+        const double gap = double(at - m_swapAt) / 1e6;
+        m_swapAt = at;
+        ++m_frames;
+        if (gap > m_paceMs * 1.7 && gap < 400) ++m_late;
         m_sameThread = QThread::currentThread() == thread();
     }, Qt::DirectConnection);
     m_timer.start();
@@ -42,6 +47,9 @@ void LoadMeter::watch(QQuickWindow *w)
 void LoadMeter::tick()
 {
     const double span = double(m_second.nsecsElapsed());
+    // frames that came too late, while something kept moving: three seconds in a row with one in four, and the pace is too fast here
+    const int frames = m_frames.exchange(0), late = m_late.exchange(0);
+    m_behind = !m_hold && m_skip <= 0 && frames >= 9 && late * 4 > frames ? m_behind + 1 : 0;
     m_second.restart();
     const double draw = m_drawNs.exchange(0), wait = m_waitNs.exchange(0), busy = qMax(0.0, double(m_busyNs) - (m_sameThread ? wait : 0.0));
     m_busyNs = 0;

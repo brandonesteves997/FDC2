@@ -117,6 +117,23 @@ public class MediaTap {
         return o.toString();
     }
 
+    // Menu > Settings: every app Android knows music from, and what it says about it. Head units differ, CarPlay apps above all
+    public static String seen() {
+        StringBuilder b = new StringBuilder(notes);
+        return b.length() == 0 ? (status.equals("noaccess") ? "FDC2 may not see what is playing yet" : "No app tells Android that it plays something") : b.toString();
+    }
+    private static volatile String notes = "";
+    private static void look() {
+        StringBuilder b = new StringBuilder();
+        for (MediaController c : all) {
+            MediaMetadata m = c.getMetadata();
+            PlaybackState s = c.getPlaybackState();
+            b.append(b.length() > 0 ? "\n" : "").append(c.getPackageName()).append(plays(c) ? ": playing, " : s == null ? ": says nothing, " : ": not playing, ")
+             .append(named(c) ? "gives the song" : m == null ? "gives no song" : "gives a song without a name");
+        }
+        notes = b.toString();
+    }
+
     // what: toggle, next, prev, seek (to ms)
     public static void control(Context ctx, String what, long ms) {
         try {
@@ -232,6 +249,7 @@ public class MediaTap {
 
     // the one that is playing (one that says what, before one that does not: CarPlay apps can have two); else the one that was; else the first Android lists that has a song
     private static void pick() {
+        look();
         MediaController best = null;
         for (MediaController c : all) if (plays(c) && named(c)) { best = c; break; }
         if (best == null) for (MediaController c : all) if (plays(c)) { best = c; break; }

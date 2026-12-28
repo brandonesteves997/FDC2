@@ -159,3 +159,5 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 120. Changing the theme is answered at once: the menu closes, the old theme goes, and the new one comes up item by item.
 121. An app opened by the app in the window belongs in the window too. The reversing camera and Android's own questions never do.
 122. What differs from head unit to head unit goes in one report, saved on the device when the person asks. FDC2 sends it nowhere.
+123. What moves is moved, never drawn anew: a needle or a cog is one picture that turns. Its shadow is a picture of its own and stays below it.
+124. A needle takes about as long to a reading as the readings are apart, and keeps its speed from one to the next. An even slower pace looks better than a fast one with gaps.

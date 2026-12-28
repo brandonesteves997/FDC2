@@ -109,7 +109,7 @@ private:
     std::unique_ptr<TripState> m_trip;          // the trip and the gear, worked out from speed and rpm
     std::unique_ptr<ThemeImporter> m_importer;
     std::unique_ptr<Pauses> m_pauses;           // when FDC2 stood still, and why (pauses.h)
-    int m_pace = 33;
+    int m_pace = 33, m_slowest = 0;
     std::unique_ptr<Beat> m_beat;               // the clock of what moves by itself (beat.h)
     std::unique_ptr<LoadMeter> m_load;          // how hard the screen is to draw (the menu's limit bar)
     std::unique_ptr<ObdReader> m_obd;           // OBD-II adapter (the Android app's "Car data: OBD-II")

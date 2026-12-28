@@ -66,7 +66,7 @@ Item {
         id: note
         visible: row.k === "note"
         x: row.pad; y: row.pad * 0.65
-        width: parent.width - 2 * x; wrapMode: Text.WordWrap
+        width: parent.width - 2 * x; wrapMode: Text.Wrap
         font.pixelSize: Math.max(13, row.u * 0.03); lineHeight: 1.15
         color: row.menu.cDim
         text: row.k === "note" ? (row.sub !== "" ? row.sub : (row.d.label || "")) : ""

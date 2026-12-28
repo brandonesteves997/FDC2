@@ -336,13 +336,37 @@ public class VirtualDisplayService extends Binder {
         return true;
     }
 
+    // ---- the whole picture for CarPlay and Android Auto (BoxRefresh.java says why) ----
+    private String linkIn = "";                                // the phone-link app last seen in the box, and when
+    private long linkAt = 0, linkDue = 0;
+    private void refreshLink(java.util.List<Task> list, long now) {
+        int box = display.getDisplay().getDisplayId();
+        String in = "";
+        for (Task t : list) if (t.display == box && t.shown && isLink(t.pkg)) { in = t.pkg; break; }
+        if (!in.isEmpty()) {
+            if (!in.equals(linkIn) || now - linkAt > 7000) linkDue = now + 1200;          // it has just come in; covered by us it is away for 2 s
+            linkIn = in; linkAt = now;
+        }
+        if (linkDue == 0 || now < linkDue) return;
+        linkDue = 0;
+        if (in.isEmpty()) return;
+        try {
+            java.lang.Process p = Runtime.getRuntime().exec(new String[] { "am", "start", "--display", String.valueOf(box), "-f", "0x18810000",     // new, multiple, not in Recents, no animation
+                "-n", "com.fdc2.cluster/com.fdc2.cluster.BoxRefresh" });
+            int r = p.waitFor();
+            linkAt = android.os.SystemClock.elapsedRealtime();
+            note(r == 0 ? "asked " + in + " for its whole picture" : "could not refresh " + in);
+            focusBack(2200);
+        } catch (Throwable e) { note("could not refresh " + in + ": " + e); }
+    }
+
     // ---- the report (Menu > Settings > Save a report) ----
     // What this device is, what the phone-link apps are made of, and which music is known to Android: head units differ in all of it.
     // Nothing from messages, contacts or accounts. It stays on the device until the person sends it.
     private static String cut(String title, String cmd, int most) {
         String t = "";
         try {
-            java.lang.Process p = Runtime.getRuntime().exec(new String[] { "sh", "-c", cmd + " 2>&1 | head -c " + most });
+            java.lang.Process p = Runtime.getRuntime().exec(new String[] { "sh", "-c", "(" + cmd + ") 2>&1 | timeout 7 head -c " + most });
             java.io.InputStream in = p.getInputStream();
             java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
             byte[] b = new byte[16384];
@@ -351,28 +375,41 @@ public class VirtualDisplayService extends Binder {
         } catch (Throwable e) { t = "" + e; }
         return "\n===== " + title + "\n" + t + "\n";
     }
+    // written after every part: what is there is kept even if the rest never comes
     private String report(String own) {
+        String path = "/storage/emulated/0/Download/FDC2-report.txt";
+        long until = android.os.SystemClock.elapsedRealtime() + 25000;
         StringBuilder r = new StringBuilder("FDC2 report, " + new java.util.Date() + "\n" + own + "\nApp window:\n" + notes() + "\n");
-        r.append(cut("device", "getprop | grep -E 'ro.product.(model|board|name)|ro.board.platform|ro.hardware|ro.build.version.(release|sdk)|ro.product.cpu.abilist|ro.opengles.version'", 3000));
-        r.append(cut("graphics", "dumpsys SurfaceFlinger | grep -m3 -E 'GLES|EGL implementation'", 4000));
-        r.append(cut("memory", "head -3 /proc/meminfo; cat /proc/loadavg", 500));
-        r.append(cut("screens", "dumpsys activity activities | grep -E 'Display #|Task\\{|Hist |topResumed|mResumed'", 14000));
-        r.append(cut("music known to Android", "dumpsys media_session", 24000));
-        for (String l : cut("", "pm list packages", 60000).split("\n")) {
+        String bad = put(path, r);
+        if (!bad.isEmpty()) return bad;
+        String links = "", all = cut("", "pm list packages", 60000);
+        for (String l : all.split("\n")) {
             String p = l.startsWith("package:") ? l.substring(8).trim() : "";
-            if (!p.isEmpty() && p.matches("[A-Za-z0-9_.]+") && (isLink(p) || p.contains("imotor") || p.toLowerCase(java.util.Locale.ROOT).contains("btmusic"))) {
-                r.append(cut("app " + p, "dumpsys package " + p, 14000));
-            }
+            if (p.matches("[A-Za-z0-9_.]+") && isLink(p)) links += " " + p;
         }
-        r.append(cut("messages between apps", "dumpsys activity broadcasts | grep -iE 'carletter|imotor|zlink|music|media|metadata|playstate|nowplaying' | grep -oE '(act|cmp|pkg)=[^ }]+' | sort | uniq -c | sort -rn", 9000));
-        r.append(cut("log", "logcat -d -t 6000 | grep -iE 'fdc2|carletter|imotor|phoneconnect|shader|opengl|mali|powervr|adreno' | tail -400", 60000));
-        try {
-            java.io.File f = new java.io.File("/storage/emulated/0/Download/FDC2-report.txt");
-            try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(r.toString().getBytes("UTF-8")); }
-            return f.getPath();
-        } catch (Throwable e) {
-            return "" + e;
+        java.util.List<String[]> parts = new java.util.ArrayList<>();
+        parts.add(new String[] { "music known to Android", "dumpsys -t 4 media_session", "24000" });
+        parts.add(new String[] { "device", "getprop | grep -E 'ro.product.(model|board|name)|ro.board.platform|ro.hardware|ro.build.version.(release|sdk)|ro.product.cpu.abilist'; head -3 /proc/meminfo; cat /proc/loadavg", "4000" });
+        parts.add(new String[] { "phone-link apps", "echo" + links + "; pm list packages | grep -iE 'imotor|music|bt|radio'", "4000" });
+        parts.add(new String[] { "screens", "dumpsys -t 4 activity activities | grep -E 'Display #|Task\\{|Hist |topResumed|mResumed'", "14000" });
+        int n = 0;
+        for (String p : links.trim().split(" ")) if (!p.isEmpty() && n++ < 4) {
+            parts.add(new String[] { "what " + p + " answers to", "dumpsys -t 4 package " + p + " | sed -n '1,/^Packages:/p'", "12000" });
+            parts.add(new String[] { "the notice " + p + " shows", "dumpsys -t 4 notification --noredact | grep -A 45 'NotificationRecord.*pkg=" + p + "'", "8000" });
         }
+        parts.add(new String[] { "messages between apps", "dumpsys -t 4 activity broadcasts | grep -iE 'carletter|imotor|zlink|music|media|metadata|playstate|nowplaying' | grep -oE '(act|cmp|pkg)=[^ }]+' | sort | uniq -c | sort -rn", "9000" });
+        parts.add(new String[] { "log", "logcat -d -t 4000 | grep -iE 'fdc2|carletter|imotor|phoneconnect|shader|mali' | tail -300", "50000" });
+        for (String[] p : parts) {
+            if (android.os.SystemClock.elapsedRealtime() > until) { r.append("\n(the rest took too long)\n"); break; }
+            r.append(cut(p[0], p[1], Integer.parseInt(p[2])));
+            put(path, r);
+        }
+        put(path, r);
+        return path;
+    }
+    private static String put(String path, StringBuilder r) {
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(path)) { o.write(r.toString().getBytes("UTF-8")); return ""; }
+        catch (Throwable e) { return "" + e; }
     }
 
     private boolean ofBox(String pkg) {
@@ -392,7 +429,9 @@ public class VirtualDisplayService extends Binder {
                     if (display == null) return;
                     now = android.os.SystemClock.elapsedRealtime();
                     Task top = null, fdc = null;
-                    for (Task t : tasks()) {
+                    java.util.List<Task> list = tasks();
+                    refreshLink(list, now);
+                    for (Task t : list) {
                         if (t.display != 0 || !t.shown) continue;
                         if ("com.fdc2.cluster.MainActivity".equals(t.cls)) fdc = t;
                         else if (top == null && !t.pkg.equals("com.fdc2.cluster") && !t.pkg.equals("com.android.systemui")) top = t;
@@ -492,6 +531,7 @@ public class VirtualDisplayService extends Binder {
             if (c == null) try { c = (android.content.ComponentName) t.getClass().getField("topActivity").get(t); } catch (Throwable ignored) { }
             if (c == null) continue;                  // an empty holder of Android's own
             k.pkg = c.getPackageName(); k.cls = c.getClassName();
+            if (k.cls.endsWith(".BoxRefresh")) continue;
             try { k.shown = t.getClass().getField("visible").getBoolean(t); } catch (Throwable ignored) { }
             out.add(k);
         }

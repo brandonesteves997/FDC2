@@ -20,14 +20,15 @@ class VehicleState : public QObject
     // needles move 30 times a second, not 60 (a slower screen): the glide made here is all they get
     Q_PROPERTY(bool easy READ easy NOTIFY paceChanged)
     // --- PT-CAN ---
-    Q_PROPERTY(double rpm READ rpm NOTIFY changed)
-    Q_PROPERTY(double speedMph READ speedMph NOTIFY changed)
-    Q_PROPERTY(double throttle READ throttle NOTIFY changed)
+    // these four glide between two readings, so they have a signal of their own: nothing else is worked out again for each step
+    Q_PROPERTY(double rpm READ rpm NOTIFY moved)
+    Q_PROPERTY(double speedMph READ speedMph NOTIFY moved)
+    Q_PROPERTY(double throttle READ throttle NOTIFY moved)
     Q_PROPERTY(double coolant READ coolant NOTIFY changed)
     Q_PROPERTY(double oil READ oil NOTIFY changed)
     // S3: boost from an add-on pressure sensor (the 2.5i has none). Relative to the air outside, in bar:
     // below 0 = vacuum, above 0 = boost. boostFitted turns true once the sensor's message has been seen.
-    Q_PROPERTY(double boost READ boost NOTIFY changed)
+    Q_PROPERTY(double boost READ boost NOTIFY moved)
     Q_PROPERTY(bool boostFitted READ boostFitted NOTIFY changed)
     Q_PROPERTY(double steer READ steer NOTIFY changed)
     Q_PROPERTY(bool sport READ sport NOTIFY changed)
@@ -197,12 +198,21 @@ public:
 signals:
     void paceChanged();
     void changed();
+    void moved();                         // rpm, speed, throttle or boost took a step
+    void ticked();                        // the needles' clock: what moves by itself takes its step now too (beat.h), one drawing for both
     void availChanged();
     void wantedChanged();
     void volumeButton(int dir);           // steering-wheel volume key on the I-Bus: +1 up, -1 down
 
 private:
     void tick();
+    // One reading on its way from the car's last answer to the newest. An OBD adapter answers a few times a second, unevenly: a needle that
+    // hurries to each answer and waits for the next one stutters. So it is given about as long as the answers are apart, and it
+    // keeps its speed from one answer into the next.
+    struct Glide { double v = 0, gap = 0; qint64 at = 0; };
+    Glide m_gRpm, m_gSpeed, m_gThrottle, m_gBoost;
+    void heard(Glide &g);
+    void glide(double &cur, double to, Glide &g, double dt, double part, double close);
     void processFrame(quint32 id, const QByteArray &data);
     void processTelegram(const QByteArray &pkt);
     void applyObd(const QString &key, double value);

@@ -16,6 +16,7 @@ class MediaState : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QString status READ status NOTIFY changed)            // off | noaccess | none | last (the last song, nothing open now) | on
+    Q_PROPERTY(QString seen READ seen NOTIFY changed)                // Menu > Settings: which apps tell Android what they play
     Q_PROPERTY(bool pretendNone READ pretendNone WRITE setPretendNone NOTIFY changed)      // the Studio: show it with nothing playing
     Q_PROPERTY(bool hasSong READ hasSong NOTIFY changed)
     Q_PROPERTY(bool playing READ playing NOTIFY changed)
@@ -34,6 +35,7 @@ class MediaState : public QObject
 public:
     explicit MediaState(const QString &dataDir, QObject *parent = nullptr);
     QString status() const { return m_none ? QStringLiteral("last") : m_status; }
+    QString seen() const;
     bool pretendNone() const { return m_none; }
     void setPretendNone(bool on) { if (on == m_none) return; m_none = on; emit changed(); }
     bool hasSong() const { return !m_title.isEmpty(); }

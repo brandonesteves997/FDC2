@@ -223,6 +223,7 @@ Item {
             if (typeof Startup !== "undefined" && Startup.text) { r.push(head("Last start")); r.push(note("start")) }
             if (onAndroid && typeof Pauses !== "undefined" && Pauses.text !== "") { r.push(head("Pauses")); r.push(note("pauses")) }
             if (typeof Startup !== "undefined" && Startup.graphics) { r.push(head("Graphics")); r.push(note("graphics")) }
+            if (onAndroid && Music.seen !== "") { r.push(head("Music")); r.push(note("music")) }
             if (onAndroid && Apps.inlineState === "ready") r.push(act_("report", "Save a report", "folder"))
             if (onAndroid && Apps.boxNotes !== "") { r.push(head("App window")); r.push(note("boxnotes")) }
         } else if (p === "about") {
@@ -323,6 +324,7 @@ Item {
         case "pauses": return Pauses.text
         case "boxnotes": return Apps.boxNotes
         case "graphics": return Startup.graphics
+        case "music": return Music.seen
         case "report": return "For finding a fault: a file in Download"
         }
         return ""
@@ -455,7 +457,7 @@ Item {
         case "report":
             say("Saving the report…", { id: "report", kind: "loading" })
             Apps.saveReport("Last start: " + (typeof Startup !== "undefined" ? Startup.text + "\nGraphics: " + Startup.graphics : "") + "\nPauses:\n" + (typeof Pauses !== "undefined" ? Pauses.text : "")
-                            + "\nTheme: " + themeName() + "\nMusic: " + Music.status + ", " + Music.pkg + "\nOBD: " + Obd.status)
+                            + "\nTheme: " + themeName() + "\nMusic: " + Music.status + ", " + Music.pkg + "\n" + Music.seen + "\nOBD: " + Obd.status)
             return
         case "pjcp": Projection.simulate("carplay"); return
         case "pjaa": Projection.simulate("androidauto"); return

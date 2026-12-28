@@ -20,10 +20,14 @@ public:
     {
         m_timer.setTimerType(Qt::PreciseTimer);
         m_timer.setInterval(33);
-        connect(&m_timer, &QTimer::timeout, this, [this] { emit tick(qMin(0.25, m_clock.restart() / 1000.0)); });
+        connect(&m_timer, &QTimer::timeout, this, [this] { go(); });
         if (auto *app = qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
             connect(app, &QGuiApplication::applicationStateChanged, this, [this] { sync(); });
     }
+    // The needles have a clock too (VehicleState). Where that one is as slow as this one, this one goes along with it: two clocks side by
+    // side had the screen drawn twice as often as needed, and never evenly.
+    void setFollow(bool on) { if (on == m_follow) return; m_follow = on; sync(); }
+    void step() { if (m_follow && m_on) go(); }
     Q_INVOKABLE void use(int n) { m_users = qMax(0, m_users + n); sync(); }
 
 signals:
@@ -31,16 +35,20 @@ signals:
     void tick(double dt);          // seconds since the last one
 
 private:
+    void go() { emit tick(qMin(0.25, m_clock.restart() / 1000.0)); }
     void sync()
     {
         const Qt::ApplicationState s = QGuiApplication::applicationState();
         const bool on = m_users > 0 && !m_hold && s != Qt::ApplicationSuspended && s != Qt::ApplicationHidden;
-        if (on == m_timer.isActive())
+        if (on && !m_on) m_clock.start();
+        m_on = on;
+        const bool own = on && !m_follow;
+        if (own == m_timer.isActive())
             return;
-        if (on) { m_clock.start(); m_timer.start(); } else m_timer.stop();
+        if (own) m_timer.start(); else m_timer.stop();
     }
     QTimer m_timer;
     QElapsedTimer m_clock;
     int m_users = 0;
-    bool m_hold = false;
+    bool m_hold = false, m_follow = false, m_on = false;
 };

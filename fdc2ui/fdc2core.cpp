@@ -143,16 +143,24 @@ FDC2Core::FDC2Core(const FDC2Options &opt)
     m_load = std::make_unique<LoadMeter>();
     m_beat = std::make_unique<Beat>();
     m_pauses = std::make_unique<Pauses>();
+    QObject::connect(m_vehicle.get(), &VehicleState::ticked, m_beat.get(), [this] { m_beat->step(); });
+    QObject::connect(m_vehicle.get(), &VehicleState::paceChanged, m_beat.get(), [this] { m_beat->setFollow(m_vehicle->easy()); });
     if (qEnvironmentVariableIsSet("FDC2_EASY")) m_vehicle->setPace(33);        // desktop test only: what the Android app does
 #ifdef Q_OS_ANDROID
     // each step of a needle draws the whole screen again: 30 a second, and 60 only where that costs next to nothing
     m_vehicle->setPace(33);
     auto pace = [this] {
         const int s = m_load->screen();
-        if (!m_load->hold() && s > 0) m_pace = s > 30 ? 33 : s < 15 ? 16 : m_pace;
+        if (!m_load->hold() && s > 0) m_pace = s > 30 ? qMax(33, m_pace) : s < 15 ? qMin(16, m_pace) : m_pace;
+        if (m_load->behind()) m_slowest = m_pace >= 33 ? 50 : 33;            // an even 20 a second looks better than 30 with gaps
+        m_pace = qMax(m_pace, m_slowest);
+        m_load->setPace(m_pace);
         m_vehicle->setPace(m_beat->hold() ? 100 : m_pace);                   // a menu is in front of the needles: it goes first
     };
     QObject::connect(m_load.get(), &LoadMeter::changed, m_vehicle.get(), pace);
+    QObject::connect(m_layouts.get(), &LayoutManager::changed, m_vehicle.get(), [this, was = QString()]() mutable {
+        if (was != m_layouts->activeKey()) { was = m_layouts->activeKey(); m_slowest = 0; m_pace = 33; }
+    });      // another theme may do better
     QObject::connect(m_beat.get(), &Beat::holdChanged, m_vehicle.get(), pace);
 #endif
     m_obd = std::make_unique<ObdReader>(m_vehicle.get());

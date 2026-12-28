@@ -210,6 +210,14 @@ void MediaState::toggle()
     if (m_pretend) { m_playing = !m_playing; m_clock.restart(); emit changed(); return; }
     control("toggle");
 }
+QString MediaState::seen() const
+{
+#ifdef Q_OS_ANDROID
+    return QJniObject::callStaticObjectMethod(kTap, "seen", "()Ljava/lang/String;").toString();
+#else
+    return qEnvironmentVariable("FDC2_FAKE_SEEN");
+#endif
+}
 QString MediaState::like()
 {
 #ifdef Q_OS_ANDROID

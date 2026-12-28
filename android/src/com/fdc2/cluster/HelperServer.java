@@ -24,7 +24,7 @@ import java.lang.reflect.Method;
 public class HelperServer {
     static final String TAG = "FDC2-HS";
     // Bumped when the helper's transactions change; FDC2 stops a helper with another version
-    public static final int VERSION = 12;     // 12: apps that open another app (CarPlay), the report. 11: theme files, apps kept in the box for as long as they are open. 10: the device's buttons go to FDC2 again after a touch in the box
+    public static final int VERSION = 13;     // 13: CarPlay shows its whole picture, a quicker report. 12: apps that open another app (CarPlay), the report. 11: theme files, apps kept in the box for as long as they are open. 10: the device's buttons go to FDC2 again after a touch in the box
     // (9: apps picked in Recents go back into the box, how many apps the box holds)
     // (8: apps that jump to the main screen are moved back into the box)
     // (7: Close all, stopping apps)

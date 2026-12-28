@@ -44,6 +44,10 @@
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
+        <!-- Covers a phone-link app in the app window for a moment, so it asks the phone for the whole picture (BoxRefresh.java). Opened by
+             the helper, which is the shell user, so it has to be open to others; it does nothing else -->
+        <activity android:name="com.fdc2.cluster.BoxRefresh" android:exported="true" android:taskAffinity="com.fdc2.cluster.refresh"
+            android:excludeFromRecents="true" android:noHistory="true" android:label="FDC2" android:theme="@android:style/Theme.Black.NoTitleBar"/>
         <!-- Apps inside the app window: FDC2's helper (HelperServer, run as the shell user) hands FDC2 its connection
              through this. Only the shell user may call it (HelperProvider.java checks too). -->
         <provider android:name="com.fdc2.cluster.HelperProvider"

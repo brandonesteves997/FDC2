@@ -17,13 +17,7 @@ constexpr quint8 IKE = 0x80, GM5 = 0x00, LSZ = 0xD0, PDC = 0x60;
 double approach(double cur, double target, double k)
 {
     cur += (target - cur) * k;
-    return (qAbs(cur - target) < 0.3) ? target : cur;
-}
-// S3: for small numbers (boost in bar): the same easing, snapping only when very close
-double approachFine(double cur, double target, double k)
-{
-    cur += (target - cur) * k;
-    return (qAbs(cur - target) < 0.002) ? target : cur;
+    return cur;
 }
 }
 
@@ -32,6 +26,7 @@ VehicleState::VehicleState(QObject *parent) : QObject(parent)
     m_clock.start();
     updateAvail();
     connect(&m_timer, &QTimer::timeout, this, &VehicleState::tick);
+    m_timer.setTimerType(Qt::PreciseTimer);
     m_timer.start(16);
 }
 
@@ -226,19 +221,42 @@ void VehicleState::setObd(const QString &key, double value)
         applyObd(key, value);
 }
 
+void VehicleState::heard(Glide &g)
+{
+    const double ms = double(m_clock.elapsed() - g.at);
+    g.at = m_clock.elapsed();
+    if (ms < 1500)                                       // longer than that: it was away
+        g.gap = g.gap <= 0 ? ms : g.gap + (ms - g.gap) * 0.25;
+}
+
+void VehicleState::glide(double &cur, double to, Glide &g, double dt, double part, double close)
+{
+    if (m_source != QLatin1String("obd") || g.gap < 60) {
+        cur = approach(cur, to, part);                   // CAN bus: a new value every few hundredths of a second
+        g.v = 0;
+    } else {                                             // a spring that never swings past, for this gap between two answers
+        const double w = 2.0 / (qBound(0.07, g.gap * 0.00055, 0.45)), x = w * dt, e = 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x);
+        const double off = cur - to, t = (g.v + w * off) * dt;
+        g.v = (g.v - w * t) * e;
+        cur = to + (off + t) * e;
+        if ((off > 0) != (cur > to)) { cur = to; g.v = 0; }
+    }
+    if (qAbs(cur - to) < close && qAbs(g.v) < close * 20) { cur = to; g.v = 0; }
+}
+
 void VehicleState::applyObd(const QString &k, double v)
 {
     m_lastObd = m_clock.elapsed();
     m_dirty = true;
-    if (k == QLatin1String("rpm")) m_tRpm = v;
-    else if (k == QLatin1String("speed")) m_tSpeed = v * kKmhToMph;          // OBD gives km/h
-    else if (k == QLatin1String("throttle")) m_tThrottle = v;
+    if (k == QLatin1String("rpm")) { m_tRpm = v; heard(m_gRpm); }
+    else if (k == QLatin1String("speed")) { m_tSpeed = v * kKmhToMph; heard(m_gSpeed); }          // OBD gives km/h
+    else if (k == QLatin1String("throttle")) { m_tThrottle = v; heard(m_gThrottle); }
     else if (k == QLatin1String("coolant")) { m_coolant = v; m_overheat = v >= 118; }
     else if (k == QLatin1String("oil")) m_oil = v;
     else if (k == QLatin1String("fuel")) m_fuel = v;
     else if (k == QLatin1String("volt")) m_volt = v;
     else if (k == QLatin1String("ext")) m_ext = int(qRound(v));
-    else if (k == QLatin1String("boost")) { m_tBoost = qBound(-1.0, v, 3.0); m_boostSeen = true; }   // bar above outside air
+    else if (k == QLatin1String("boost")) { m_tBoost = qBound(-1.0, v, 3.0); m_boostSeen = true; heard(m_gBoost); }   // bar above outside air
     else if (k == QLatin1String("mil")) m_mil = v > 0.5;
     else if (k == QLatin1String("ign")) m_ign = int(v);
     else if (k == QLatin1String("iat")) m_iat = v;
@@ -374,14 +392,16 @@ void VehicleState::tick()
     m_ibusStale = ibusStale;
     // When CAN is stale, the needles smoothly decay to 0 (spec section 2A).
     const double r0 = m_rpm, s0 = m_speed, t0 = m_throttle, b0 = m_boost;
-    const double part = 1 - std::pow(1 - kDecay, qBound(4.0, m_step.isValid() ? double(m_step.restart()) : 16.0, 100.0) / 16.0);     // the same glide at any pace
+    const double ms = qBound(4.0, m_step.isValid() ? double(m_step.restart()) : 16.0, 100.0);
+    const double part = 1 - std::pow(1 - kDecay, ms / 16.0);     // the same glide at any pace
     if (!m_step.isValid()) m_step.start();
-    m_rpm = approach(m_rpm, m_stale ? 0.0 : m_tRpm, part);
-    m_speed = approach(m_speed, m_stale ? 0.0 : m_tSpeed, part);
-    m_throttle = approach(m_throttle, m_stale ? 0.0 : m_tThrottle, part);
-    m_boost = approachFine(m_boost, m_stale ? 0.0 : m_tBoost, part);
+    glide(m_rpm, m_stale ? 0.0 : m_tRpm, m_gRpm, ms / 1000, part, 0.3);
+    glide(m_speed, m_stale ? 0.0 : m_tSpeed, m_gSpeed, ms / 1000, part, 0.02);
+    glide(m_throttle, m_stale ? 0.0 : m_tThrottle, m_gThrottle, ms / 1000, part, 0.05);
+    glide(m_boost, m_stale ? 0.0 : m_tBoost, m_gBoost, ms / 1000, part, 0.002);
+    emit ticked();
     if (r0 != m_rpm || s0 != m_speed || t0 != m_throttle || b0 != m_boost)
-        m_dirty = true;
+        emit moved();
     // S3: tell the screen only when something it shows has changed (it used to be 60 times a second regardless)
     if (m_dirty) {
         m_dirty = false;
