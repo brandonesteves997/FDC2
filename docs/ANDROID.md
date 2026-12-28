@@ -220,7 +220,7 @@ Shows the song from whichever app is playing (Spotify, YouTube Music, Bluetooth 
 and moving through the song where the app allows it.
 
 - **Notification access:** Android only tells an app what is playing if it has this switch. FDC2 uses it for the song and does
-  not read your notifications. FDC2's own helper turns it on by itself. Without the helper: Menu > Settings > Setup and
+  not read what your notifications say, only the link to the player on a music app's own one. FDC2's own helper turns it on by itself. Without the helper: Menu > Settings > Setup and
   permissions > Notification access, then switch FDC2 on.
 - **The switch is grey** (Android 13 and later, for apps not from the Play Store): open Android's page for FDC2 (App info),
   tap the three dots at the top right, then **Allow restricted settings**. Go back and switch it on.

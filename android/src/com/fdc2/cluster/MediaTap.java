@@ -48,6 +48,13 @@ public class MediaTap {
     private static volatile byte[] cover = new byte[0];
     private static volatile int stamp;                           // goes up with every new cover
     private static String coverOf = "";
+    // a song told by the helper instead (AppWindow.songs): an app Android lists no player for
+    private static volatile boolean told, toldPlays;
+    private static volatile long toldPos, toldAt;
+    private static volatile int news;                            // how often a song or its state has changed while listening
+    private static volatile long newsAt;
+    private static final java.util.regex.Pattern LINK = java.util.regex.Pattern.compile("carletter|phoneconnect|zjinnova|zlink|tlink|carplay|androidauto|android\\.auto|autokit|carlink|speedplay|easyconn|carbit|hicar|carlife");
+    private static boolean link(String p) { return LINK.matcher(p.toLowerCase(java.util.Locale.ROOT)).find(); }
 
     private static ComponentName listener(Context c) { return new ComponentName(c, MediaListener.class); }
 
@@ -93,7 +100,7 @@ public class MediaTap {
         if (handler == null) return;
         handler.post(new Runnable() { public void run() {
             try { if (sessions != null) sessions.removeOnActiveSessionsChangedListener(changed); } catch (Throwable e) { Log.w(TAG, "stop: " + e); }
-            drop(); now = null; state = null; sessions = null;
+            handler.removeCallbacks(check); drop(); now = null; state = null; sessions = null; told = false;
         } });
     }
 
@@ -105,9 +112,9 @@ public class MediaTap {
     public static String info() {
         JSONObject o = new JSONObject();
         try {
-            PlaybackState s = state;
-            boolean playing = s != null && (s.getState() == PlaybackState.STATE_PLAYING || s.getState() == PlaybackState.STATE_BUFFERING);
-            long pos = s == null ? 0 : s.getPosition();
+            PlaybackState s = told ? null : state;
+            boolean playing = playing();
+            long pos = told ? toldPos + (toldPlays ? SystemClock.elapsedRealtime() - toldAt : 0) : s == null ? 0 : s.getPosition();
             if (s != null && s.getState() == PlaybackState.STATE_PLAYING && s.getLastPositionUpdateTime() > 0)
                 pos += (long) ((SystemClock.elapsedRealtime() - s.getLastPositionUpdateTime()) * s.getPlaybackSpeed());
             o.put("title", title); o.put("artist", artist); o.put("album", album); o.put("app", label); o.put("pkg", pkg);
@@ -126,36 +133,90 @@ public class MediaTap {
     private static void look() {
         StringBuilder b = new StringBuilder();
         for (MediaController c : all) {
-            MediaMetadata m = c.getMetadata();
+            MediaMetadata m = metaOf(c);
             PlaybackState s = c.getPlaybackState();
             b.append(b.length() > 0 ? "\n" : "").append(c.getPackageName()).append(plays(c) ? ": playing, " : s == null ? ": says nothing, " : ": not playing, ")
              .append(named(c) ? "gives the song" : m == null ? "gives no song" : "gives a song without a name");
         }
+        if (told) b.append(b.length() > 0 ? "\n" : "").append(pkg).append(": not on Android's list, read by the helper");
+        if (b.length() > 0) b.append("\nChanged ").append(news).append(" times").append(news > 0 ? ", last " + (SystemClock.elapsedRealtime() - newsAt) / 1000 + " s ago" : "")
+                             .append(". Buttons: ").append(lastPress.isEmpty() ? "none pressed yet" : lastPress);
         notes = b.toString();
     }
+    private static volatile boolean heard;                       // sound comes out of the device (a CarPlay app's own word is often old)
+    private static boolean playing() {
+        PlaybackState s = state;
+        if (link(pkg)) return heard;
+        return told ? toldPlays : s != null && (s.getState() == PlaybackState.STATE_PLAYING || s.getState() == PlaybackState.STATE_BUFFERING);
+    }
 
-    // what: toggle, next, prev, seek (to ms)
-    public static void control(Context ctx, String what, long ms) {
+    // what: toggle, next, prev, seek (to ms). Android's own way (0) is enough for a music app. CarPlay and Android Auto apps on head units
+    // often leave it out and listen to media keys instead, each in its own way. So a press is followed: did the music stop, or the song
+    // change? If it did not the next way is tried, and the one that worked is kept for that app.
+    //   0 the player's own controls  1 a media key to that player  2 a media key to Android  3 a media key to the app's own screen (the helper)
+    private static final int WAYS = 4;
+    private static volatile String lastPress = "";
+    private static int pressNo, guess;
+    private static android.content.SharedPreferences ways() { return app.getSharedPreferences("music_ways", Context.MODE_PRIVATE); }
+    public static void control(final Context ctx, final String what, final long ms) {
+        if (app == null) app = ctx.getApplicationContext();
+        if (handler == null) { press(what, 2, -1, false, ""); return; }
+        handler.post(new Runnable() { public void run() {
+            ++pressNo;
+            try {
+                if (what.equals("seek")) { MediaController c = now; if (c != null && !told) c.getTransportControls().seekTo(ms); return; }
+                String who = pkg.isEmpty() ? AppWindow.boxTop() : pkg;
+                int known = ways().getInt(who, -1);
+                attempt(what, who, known >= 0 ? known : now == null || told ? (link(who) ? 3 : 2) : guess % WAYS, known >= 0, 0, pressNo, !sounding());
+            } catch (Throwable e) { Log.w(TAG, what + ": " + e); }
+        } });
+    }
+    private static boolean sounding() {
+        try { return ((AudioManager) app.getSystemService(Context.AUDIO_SERVICE)).isMusicActive(); } catch (Throwable e) { return playing(); }
+    }
+    private static void attempt(final String what, final String who, final int way, final boolean known, final int tried, final int no, final boolean wantOn) {
+        final String song = title + "|" + artist;
+        final boolean toggle = what.equals("toggle"), did = press(what, way, wantOn ? 1 : 0, now != null && !told, who);
+        lastPress = what + " by way " + way;
+        // how long until it shows: the sound of a phone comes through a second or so later
+        handler.postDelayed(new Runnable() { public void run() {
+            if (no != pressNo) return;                            // pressed again meanwhile
+            refresh();
+            boolean worked = did && (toggle ? sounding() == wantOn || news > 0 && playing() == wantOn : !song.equals(title + "|" + artist));
+            lastPress = what + " by way " + way + (worked ? ": worked" : ": nothing seen");
+            look();
+            Log.i(TAG, lastPress + " (" + who + ")");
+            if (worked) { if (!known) ways().edit().putInt(who, way).apply(); return; }
+            if (known && toggle) ways().edit().remove(who).apply();
+            // a second try only where it can't do harm: not a second skip when this app never tells of a new song
+            if (tried < WAYS - 1 && (toggle || what.equals("next") && news > 1 && !known)) attempt(what, who, (way + 1) % WAYS, false, tried + 1, no, wantOn);
+            else if (!known) guess = way + 1;                     // the next press goes another way
+        } }, toggle ? 2200 : 2600);
+    }
+    // on: 1 play, 0 pause, -1 whichever
+    private static boolean press(String what, int way, int on, boolean has, String who) {
         try {
             MediaController c = now;
-            if (c != null) {
-                MediaController.TransportControls t = c.getTransportControls();
-                PlaybackState s = state;
-                if (what.equals("next")) t.skipToNext();
-                else if (what.equals("prev")) t.skipToPrevious();
-                else if (what.equals("seek")) t.seekTo(ms);
-                else if (s != null && s.getState() == PlaybackState.STATE_PLAYING) t.pause();
-                else t.play();
-                return;
-            }
-            // nothing is open: the media key wakes the app that played last, where that app allows it
             int key = what.equals("next") ? KeyEvent.KEYCODE_MEDIA_NEXT : what.equals("prev") ? KeyEvent.KEYCODE_MEDIA_PREVIOUS
-                    : what.equals("toggle") ? KeyEvent.KEYCODE_MEDIA_PLAY : 0;
-            if (key == 0) return;
-            AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                    : on == 1 ? KeyEvent.KEYCODE_MEDIA_PLAY : on == 0 ? KeyEvent.KEYCODE_MEDIA_PAUSE : KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+            if (way == 0) {
+                if (!has || c == null) return false;
+                MediaController.TransportControls t = c.getTransportControls();
+                if (what.equals("next")) t.skipToNext(); else if (what.equals("prev")) t.skipToPrevious(); else if (on == 1) t.play(); else t.pause();
+                return true;
+            }
+            if (way == 1) {
+                if (!has || c == null) return false;
+                c.dispatchMediaButtonEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
+                c.dispatchMediaButtonEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
+                return true;
+            }
+            if (way == 3) return AppWindow.mediaKey(who, what.equals("toggle") ? KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE : key);
+            AudioManager am = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
             am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
             am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
-        } catch (Throwable e) { Log.w(TAG, what + ": " + e); }
+            return true;
+        } catch (Throwable e) { Log.w(TAG, what + ": " + e); return false; }
     }
 
     // Likes the song that is playing, in the app that plays it (YouTube Music, Spotify ...). Android has no one way for it: some apps take
@@ -215,24 +276,113 @@ public class MediaTap {
             sessions = (MediaSessionManager) app.getSystemService(Context.MEDIA_SESSION_SERVICE);
             sessions.addOnActiveSessionsChangedListener(changed, listener(app), handler);
             take(sessions.getActiveSessions(listener(app)));
+            handler.removeCallbacks(check);
+            handler.postDelayed(check, 1000);
         } catch (SecurityException e) { status = "noaccess"; }
         catch (Throwable e) { status = "failed"; Log.w(TAG, "listen: " + e); }
     }
 
-    private static void drop() {
-        for (int i = 0; i < all.size(); ++i) try { all.get(i).unregisterCallback(calls.get(i)); } catch (Throwable e) { Log.w(TAG, "drop: " + e); }
-        all.clear(); calls.clear();
+    // Android says when a song changes, and most apps do it right. Some CarPlay apps take themselves off the list of active players or
+    // change the song without a word, and the player here then kept the first song for good. So it is looked up every two seconds as well.
+    private static final Runnable check = new Runnable() { public void run() {
+        if (status.equals("off") || sessions == null) return;
+        try { refresh(); } catch (Throwable e) { Log.w(TAG, "check: " + e); }
+        handler.postDelayed(this, 2000);
+    } };
+    private static int round;
+    private static void refresh() {
+        if (sessions == null) return;
+        if (++round % 2 == 0) try { take(sessions.getActiveSessions(listener(app))); } catch (Throwable e) { Log.w(TAG, "sessions: " + e); }
+        if (round % 3 == 0) metas.clear(); else metas.remove(now);
+        heard = sounding();
+        pick();
+        MediaController c = now;
+        // nobody here says what plays although something does: ask the helper, which sees every player there is
+        boolean blind = c == null || !named(c) || !plays(c);
+        if (!blind) told = false;
+        else if (round % 2 == 0 && (sounding() || link(AppWindow.boxTop()) || told)) hear(AppWindow.songs());
+        if (told || c == null) return;
+        MediaMetadata m = metaOf(c);
+        if (m != null && (!text(m, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE).equals(title) || cover.length == 0 && round % 3 == 0)) read(m);
     }
 
+    // what each player last said about its song: asking for it brings the whole cover along each time
+    private static final java.util.IdentityHashMap<MediaController, MediaMetadata> metas = new java.util.IdentityHashMap<>();
+    private static MediaMetadata metaOf(MediaController c) {
+        if (!metas.containsKey(c)) metas.put(c, c.getMetadata());
+        return metas.get(c);
+    }
+
+    private static void hear(String songs) {
+        String best = null;
+        for (String l : songs.split("\n")) {
+            String[] f = l.split("\t", 4);
+            if (f.length < 4) continue;
+            boolean have = false;                               // a player of our own is as good or better
+            for (MediaController c : all) if (c.getPackageName().equals(f[0]) && named(c)) have = true;
+            if (have) continue;
+            if (f[1].equals("1")) { best = l; break; }
+            if (best == null && link(f[0]) && (now == null || !named(now))) best = l;
+        }
+        if (best == null) { if (told) { told = false; if (now == null && !status.equals("off")) status = "none"; } return; }
+        String[] f = best.split("\t", 4);
+        // Android joins them with commas: the title, the artist, the album
+        String[] t = f[3].split(", ", 3);
+        String a = t.length > 1 && !t[1].equals("null") ? t[1] : "";
+        boolean on = f[1].equals("1");
+        long at = 0;
+        try { at = Long.parseLong(f[2]); } catch (Throwable ignored) { }
+        if (!told || !t[0].equals(title) || !a.equals(artist) || on != toldPlays) changedNow();
+        if (!told || at != toldPos || on != toldPlays) { toldPos = at; toldAt = SystemClock.elapsedRealtime(); }
+        toldPlays = on;
+        if (!t[0].equals(title) || !a.equals(artist)) { cover = new byte[0]; ++stamp; coverOf = ""; length = 0; }
+        title = t[0]; artist = a; album = t.length > 2 && !t[2].equals("null") ? t[2] : ""; pkg = f[0]; label = nameOf(pkg);
+        told = true;
+        if (!status.equals("off")) status = "on";
+        look();
+    }
+    private static void changedNow() { ++news; newsAt = SystemClock.elapsedRealtime(); }
+    private static String nameOf(String p) {
+        try { return "" + app.getPackageManager().getApplicationLabel(app.getPackageManager().getApplicationInfo(p, 0)); } catch (Throwable e) { return ""; }
+    }
+
+    private static void drop() {
+        for (int i = 0; i < all.size(); ++i) try { all.get(i).unregisterCallback(calls.get(i)); } catch (Throwable e) { Log.w(TAG, "drop: " + e); }
+        all.clear(); calls.clear(); metas.clear();
+    }
+
+    private static boolean has(android.media.session.MediaSession.Token t) {
+        for (MediaController c : all) if (c.getSessionToken().equals(t)) return true;
+        return false;
+    }
+    private static void add(final MediaController c) {
+        MediaController.Callback b = new MediaController.Callback() {
+            @Override public void onPlaybackStateChanged(PlaybackState s) { if (now == c && s != null && (state == null || s.getState() != state.getState())) changedNow(); pick(); }
+            @Override public void onMetadataChanged(MediaMetadata m) { metas.put(c, m); if (now == c) read(m); else pick(); }
+            @Override public void onSessionDestroyed() { gone(c); pick(); }
+        };
+        try { c.registerCallback(b, handler); all.add(c); calls.add(b); } catch (Throwable e) { Log.w(TAG, "session: " + e); }
+    }
+    private static void gone(MediaController c) {
+        int i = all.indexOf(c);
+        if (i < 0) return;
+        try { c.unregisterCallback(calls.get(i)); } catch (Throwable ignored) { }
+        all.remove(i); calls.remove(i); metas.remove(c);
+        if (now == c) { now = null; state = null; }
+    }
+    // The active players, in Android's order. One that is no longer active is kept for as long as its app has it: it still tells its songs
+    // and takes presses. Then those hanging on a music app's own notice (MediaListener.java)
     private static void take(List<MediaController> list) {
         if (status.equals("off")) return;
-        drop();
-        if (list != null) for (final MediaController c : list) {
-            MediaController.Callback b = new MediaController.Callback() {
-                @Override public void onPlaybackStateChanged(PlaybackState s) { pick(); }
-                @Override public void onMetadataChanged(MediaMetadata m) { if (now == c) read(m); else pick(); }
-            };
-            try { c.registerCallback(b, handler); all.add(c); calls.add(b); } catch (Throwable e) { Log.w(TAG, "session: " + e); }
+        int n = all.size();
+        if (list != null) for (MediaController c : list) if (!has(c.getSessionToken())) add(c);
+        for (android.media.session.MediaSession.Token t : MediaListener.players()) if (!has(t)) try { add(new MediaController(app, t)); } catch (Throwable e) { Log.w(TAG, "notice: " + e); }
+        // two from one app (it made a new one and left the old one lying about): the active one counts
+        if (list != null) for (int i = all.size() - 1; i >= 0; --i) {
+            MediaController c = all.get(i);
+            boolean active = false, other = false;
+            for (MediaController l : list) if (l.getPackageName().equals(c.getPackageName())) { other = true; active |= l.getSessionToken().equals(c.getSessionToken()); }
+            if (other && !active) gone(c);
         }
         pick();
     }
@@ -243,7 +393,7 @@ public class MediaTap {
     }
 
     private static boolean named(MediaController c) {
-        MediaMetadata m = c.getMetadata();
+        MediaMetadata m = metaOf(c);
         return m != null && !text(m, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE).isEmpty();
     }
 
@@ -254,12 +404,12 @@ public class MediaTap {
         for (MediaController c : all) if (plays(c) && named(c)) { best = c; break; }
         if (best == null) for (MediaController c : all) if (plays(c)) { best = c; break; }
         if (best == null && all.contains(now)) best = now;
-        if (best == null) for (MediaController c : all) if (c.getMetadata() != null) { best = c; break; }
+        if (best == null) for (MediaController c : all) if (metaOf(c) != null) { best = c; break; }
         boolean other = best != now;
         now = best;
         state = best == null ? null : best.getPlaybackState();
-        if (best == null) { if (!status.equals("off")) status = "none"; return; }
-        if (other) read(best.getMetadata());
+        if (best == null) { if (!status.equals("off") && !told) status = "none"; return; }
+        if (other) read(metaOf(best));
     }
 
     private static String text(MediaMetadata m, String... keys) {
@@ -272,12 +422,14 @@ public class MediaTap {
         if (m == null || c == null) return;
         String t = text(m, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
         if (t.isEmpty()) return;                                 // between two songs some apps send an empty one
+        if (!t.equals(title)) changedNow();
+        told = false;
         artist = text(m, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
         album = text(m, MediaMetadata.METADATA_KEY_ALBUM);
         title = t;
         length = m.getLong(MediaMetadata.METADATA_KEY_DURATION);
         pkg = c.getPackageName();
-        try { label = "" + app.getPackageManager().getApplicationLabel(app.getPackageManager().getApplicationInfo(pkg, 0)); } catch (Throwable e) { label = ""; }
+        label = nameOf(pkg);
         if (!status.equals("off")) status = "on";
         art(m, pkg + "|" + title + "|" + artist);
     }

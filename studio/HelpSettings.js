@@ -96,7 +96,7 @@ var settings = {
     "me_way": ["Which way"],
     "me_wheel": ["Is it a wheel?", "Which one"],
     "menubutton": ["Menu button", "Icon", "Icon style", "Word (empty: icon only)", "Icon and word size"],
-    "menulook": ["The menu", "Opens from", "Width", "Rows and words", "Background", "Theme behind goes dark", "Icons and buttons in the menu", "Icon style"],
+    "menulook": ["The menu", "Icon on the Menu button", "Opens from", "Width", "Rows and words", "Background", "Theme behind goes dark", "Icons and buttons in the menu", "Icon style"],
     "modeleditor": ["Open in the Model editor", "Model editor"],
     "movement": ["Movement", "What it does", "Moved by", "How much", "The other way"],
     "music_bar": ["Scrub bar", "Design", "Thickness", "How many pieces", "Gap between them", "Handle", "Glow"],

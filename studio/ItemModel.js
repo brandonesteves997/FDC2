@@ -8,6 +8,7 @@
 .import "qrc:/FDC2/Scenes.js" as Scenes
 .import "qrc:/FDC2/Cogs.js" as Cogs
 .import "qrc:/FDC2/Made.js" as Made
+.import "qrc:/FDC2/MenuLook.js" as ML
 // FDC2 Studio item model (S2): what can be placed, which settings each item has, and the rules that keep
 // every option relevant to the item being edited. Pure functions over an item's settings
 // ({ type, style, cluster, lim, txt, shape, ... } as LayoutManager.currentShapes() returns them), so the
@@ -130,10 +131,9 @@ var parts = [
       kw: "music player song track album cover art spotify play pause skip next previous scrub seek vinyl record cassette tape now playing media" },
     { id: "volume", type: "volume", cat: "media", n: "Volume", h: "The volume as a bar, slider, blocks, knob, ring and more, with mute and - and + if you want them", kw: "sound audio volume mute knob slider ring loud" },
     { id: "camera", type: "camera", cat: "media", n: "Reverse camera", h: "The rear camera picture, in seven styles", kw: "camera reverse rear parking video" },
-    { id: "menu", type: "menu", cat: "media", n: "Menu button", h: "Opens FDC2's menu: your own button, and how the menu looks. One in a theme", kw: "menu button hamburger settings side panel sheet drawer look style" },
     // S3o: one Buttons part: any buttons (roof, windows, volume, brightness, climate, camera, Android, apps), any mix
-    { id: "ctl_buttons", type: "controls", cat: "controls", n: "Buttons", h: "A tray of buttons: roof, windows, volume, climate, camera, Android, apps ... pick them in Style",
-      kw: "buttons button tray controls roof window volume mute brightness climate fan ac camera android back home recent full screen apps favourites launcher",
+    { id: "ctl_buttons", type: "controls", cat: "controls", n: "Buttons", h: "A tray of buttons: roof, windows, volume, climate, camera, Android, apps, FDC2's menu ... pick them in Style",
+      kw: "menu button hamburger settings side panel sheet drawer buttons button tray controls roof window volume mute brightness climate fan ac camera android back home recent full screen apps favourites launcher",
       cluster: { group: "android", variant: "full", look: "oem", buttons: ["aback", "ahome", "afull"] } },
     // S3v: the apps tray: every app on the device, in the theme's button look. Always showing in its own space, or
     // one button that opens it out like a sub menu (Style tab > Apps tray > Opens from a button)
@@ -378,7 +378,7 @@ var ctlFull = { roof: ["ropen", "rclose"], window: ["wdu", "wdd", "wpu", "wpd"],
                 climate: ["ctemp", "cfan", "cac", "crecirc", "cdef"], camera: ["cam"], android: ["aback", "ahome", "arecent", "aexit"],
                 apps: ["app1", "app2", "app3", "app4"] }
 function ctlAllButtons() {
-    var out = []
+    var out = [ { k: "amenu", n: "Menu: open FDC2's menu" } ]
     ctlGroups.forEach(function (g) { if (g.k !== "apps") (ctlButtons[g.k] || []).forEach(function (b) { out.push({ k: b.k, n: g.n + ": " + b.n }) }) })
     for (var i = 1; i <= 8; ++i) out.push({ k: "app" + i, n: "Apps: app " + i })
     return out
@@ -1063,6 +1063,7 @@ function colourRoles(o, models) {
         case "controls": keys = cl.look === "retro" ? ["accent", "text", "track", "dimText"] : ["accent", "text", "track"]
                          if (cl.bglow && cl.bglow !== "off") keys.push("glow")
                          if (cl.bglass && cl.bglass !== "off") keys.push("btGlass")
+                         if (ML.opens({ type: t, cluster: cl })) keys = keys.concat(["mnBg", "mnText", "mnDim", "mnAccent", "mnBtn"], cl.mn_rows === "plain" ? [] : ["mnLine"])
                          if (cl.tray === true) keys = keys.concat(["dimText", "trayBg"]).filter(function (x, i, a) { return a.indexOf(x) === i }); break
         case "carplay": keys = ["accent", "text", "dimText"]; break
         case "custom": keys = ["accent", "needle", "dialText", "text", "dimText", "track", "redZone", "warningZone"]; break

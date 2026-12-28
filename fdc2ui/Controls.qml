@@ -150,7 +150,7 @@ WidgetBase {
     readonly property var groupName: ({ roof: "ROOF", window: "WINDOWS", volume: "VOLUME", bright: "BRIGHTNESS", climate: "CLIMATE", camera: "CAMERA", android: "ANDROID", apps: "APPS" })
     readonly property bool topOpen: Vehicle.top === 1 || Vehicle.top === 2
     // S3k: buttons that are not in any standard set but can be added in the Studio's Button setup
-    readonly property var knownKeys: { var a = ["rtoggle", "wtoggle", "afull"]; for (var g in fullKeys) a = a.concat(fullKeys[g])
+    readonly property var knownKeys: { var a = ["rtoggle", "wtoggle", "afull", "alist", "amenu"]; for (var g in fullKeys) a = a.concat(fullKeys[g])
                                        for (var i = 1; i <= 8; ++i) if (a.indexOf("app" + i) < 0) a.push("app" + i); return a }
     // the tray's set: its own buttons (cluster.buttons: any buttons from any set, in its order) or the group's
     readonly property var setKeys: {
@@ -187,6 +187,7 @@ WidgetBase {
         case "aexit": return "exithu"
         case "afull": return "fullscr"
         case "alist": return "widgets"
+        case "amenu": return cl.mb_icon && cl.mb_icon !== "none" ? cl.mb_icon : "menu"
         case "atray": return cl.at_icon || "widgets"
         case "menu": return groupIcon[group]
         case "close": return "close"
@@ -222,6 +223,7 @@ WidgetBase {
         case "aexit": return "HEAD UNIT"
         case "afull": return "FULL SCREEN"
         case "alist": return "ALL APPS"
+        case "amenu": return "MENU"
         case "atray": return cl.at_label !== undefined ? String(cl.at_label) : "APPS"
         case "menu": return (cl.buttons && cl.buttons.length) ? "MENU" : groupName[group]
         case "close": return "CLOSE"
@@ -293,6 +295,7 @@ WidgetBase {
         case "aexit": android("exit"); break
         case "afull": android("full"); break
         case "alist": if (typeof Apps !== "undefined" && Apps.available) Apps.requestAppsMenu(); break     // S3v
+        case "amenu": { var top = c.parent; while (top && typeof top.openMenu !== "function") top = top.parent; if (top) top.openMenu(); break }      // FDC2's own menu (HeadUnitScreen.qml)
         case "atray": trayOpen = !trayOpen; trayLetter = ""; trayQuery = ""; break
         default:
             if (isPkg(k)) { trayLaunch(k); break }

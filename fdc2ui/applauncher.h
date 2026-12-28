@@ -175,7 +175,8 @@ public:
     // Opens the head unit's own home screen (the launcher FDC2 replaced). Returns "" or the error text.
     Q_INVOKABLE QString exitToHeadUnit();
     // The CarPlay box on screen, in screen pixels (AppBox.qml keeps it up to date). Used by openBluetooth().
-    Q_INVOKABLE void setBoxRect(int x, int y, int w, int h);
+    // lean: the window's four corners on the screen ("x,y,..." from the top left, clockwise) when its item is turned or tilted, else ""
+    Q_INVOKABLE void setBoxRect(int x, int y, int w, int h, const QString &lean = QString());
     // Android's Bluetooth settings in the box (full screen when the theme has no CarPlay box). "" or the error text.
     Q_INVOKABLE QString openBluetooth();
     // Volume (Android's media volume): read it again, one step up/down, a level in %, mute on/off, sound settings

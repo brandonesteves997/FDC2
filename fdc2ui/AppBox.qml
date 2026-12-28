@@ -35,7 +35,7 @@ Item {
     // to AppWindow.java), so it looks as the box does in the Studio. Then the picture covers the whole item and the
     // cut does the rest. A turned item keeps the plain clear area instead.
     readonly property var host: hostOf()
-    readonly property bool maskOn: live && host !== null && Number((host.fx || {}).rot || 0) === 0 && (host.clipOn || host.fadeAmt > 0.01 || rimIn > 0)
+    readonly property bool maskOn: live && host !== null && (host.clipOn || host.fadeAmt > 0.01 || rimIn > 0)
     // the rim of the item's own card: Android draws the app on top of everything here, so it stays inside the rim or it would cover it
     readonly property real rimIn: { var f = host !== null ? host.fx || {} : {}
                                     return host !== null && host.matShown === true && ((f.rim || "") !== "" || f.frame === true)
@@ -83,8 +83,28 @@ Item {
         if (x1 - x0 < 20 || y1 - y0 < 20) return [box, 0, 0, box.width, box.height]
         return [h, x0, y0, x1 - x0, y1 - y0]
     }
+    // An item that is turned, tilted or laid onto four corners: where the window's own corners are on the screen, clockwise from the top
+    // left. null = it stands straight.
+    function corners() {
+        var h = host, ca = clearArea(), it = ca[0]
+        if (h === null || !h.tilted && (h.rotation % 360) === 0) return null
+        var pts = [[ca[1], ca[2]], [ca[1] + ca[3], ca[2]], [ca[1] + ca[3], ca[2] + ca[4]], [ca[1], ca[2] + ca[4]]]
+        return pts.map(function (q) {
+            var p = it === h ? Qt.point(q[0], q[1]) : it.mapToItem(h, q[0], q[1])
+            // a tilted item is drawn off screen with a margin that is squeezed in and stretched out again: that stretch does not move anything
+            if (h.tilted) p = Qt.point(h.width / 2 + (p.x - h.width / 2) * h.width / (h.width + 2 * h.tiltPad), h.height / 2 + (p.y - h.height / 2) * h.height / (h.height + 2 * h.tiltPad))
+            return h.mapToItem(null, p.x, p.y)
+        })
+    }
     function screenRect() {
         var dpr = Screen.devicePixelRatio
+        var c = corners()
+        if (c !== null) {                    // left and top of the box round the corners, and the window's own flat size
+            var far = function (a, b) { return Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)) }
+            return { x: Math.floor(Math.min(c[0].x, c[1].x, c[2].x, c[3].x) * dpr), y: Math.floor(Math.min(c[0].y, c[1].y, c[2].y, c[3].y) * dpr),
+                     w: Math.round((far(c[0], c[1]) + far(c[3], c[2])) / 2 * dpr), h: Math.round((far(c[0], c[3]) + far(c[1], c[2])) / 2 * dpr),
+                     lean: c.map(function (p) { return (p.x * dpr).toFixed(1) + "," + (p.y * dpr).toFixed(1) }).join(",") }
+        }
         var ca = clearArea(), it = ca[0]
         var pts = [it.mapToItem(null, ca[1], ca[2]), it.mapToItem(null, ca[1] + ca[3], ca[2]),
                    it.mapToItem(null, ca[1], ca[2] + ca[4]), it.mapToItem(null, ca[1] + ca[3], ca[2] + ca[4])]
@@ -93,14 +113,14 @@ Item {
         var l = xs[1], r = xs[2], t = ys[1], b = ys[2]
         if (r - l < 10) { l = xs[0]; r = xs[3] }
         if (b - t < 10) { t = ys[0]; b = ys[3] }
-        return { x: Math.round(l * dpr), y: Math.round(t * dpr), w: Math.round((r - l) * dpr), h: Math.round((b - t) * dpr) }
+        return { x: Math.round(l * dpr), y: Math.round(t * dpr), w: Math.round((r - l) * dpr), h: Math.round((b - t) * dpr), lean: "" }
     }
     function openApp(app) {
         if (!live) return
         Apps.updateInline()                  // inside the window if FDC2's helper runs now, else the setup wizard
         if (inside) restored = true          // else it comes back by itself once the helper runs
         var r = screenRect()
-        Apps.setBoxRect(r.x, r.y, r.w, r.h)
+        Apps.setBoxRect(r.x, r.y, r.w, r.h, r.lean)
         sendMask()
         if (Apps.open(app, r.x, r.y, r.w, r.h))
             picking = false
@@ -140,10 +160,14 @@ Item {
     Timer { interval: 3000; running: ab.live; repeat: true; onTriggered: Apps.updateInline() }
     // S3k: after Full screen, coming back to FDC2 (Home, or Back out of the app) puts the app back in the window
     property bool wentFull: false
+    property real fullSince: 0
+    // on the way to the whole screen FDC2 can be told that it is in front once more: only what comes later is a coming back
+    Timer { id: fullCheck; interval: 3500; onTriggered: if (ab.live && ab.wentFull && Qt.application.state === Qt.ApplicationActive) { ab.wentFull = false; Apps.restoreRotation(); backTimer.restart() } }
     Connections {
         target: Qt.application
         function onStateChanged() {
             if (ab.live && ab.wentFull && Qt.application.state === Qt.ApplicationActive) {
+                if (Date.now() - ab.fullSince < 3500) { fullCheck.restart(); return }
                 ab.wentFull = false
                 Apps.restoreRotation()
                 backTimer.restart()
@@ -181,7 +205,7 @@ Item {
             if (what === "home") ab.goHome()
             else if (what === "full") {                     // S3k: the app in the window opens on the whole screen
                 if (ab.picking || !Apps.boxApp.pkg) return
-                if (Apps.fullScreen() === "") ab.wentFull = true
+                if (Apps.fullScreen() === "") { ab.fullSince = Date.now(); ab.wentFull = true }
             }
             else if (what === "recent") { if (Apps.prevApp.pkg) ab.openApp(Apps.prevApp) }
             else if (what === "back") {
@@ -191,7 +215,7 @@ Item {
         }
     }
     // keep Apps told where the box is, so Settings > Bluetooth can open in it too
-    function reportRect() { if (live) { var r = screenRect(); Apps.setBoxRect(r.x, r.y, r.w, r.h); sendMask() } }
+    function reportRect() { if (live) { var r = screenRect(); Apps.setBoxRect(r.x, r.y, r.w, r.h, r.lean); sendMask() } }
     onWidthChanged: rectTimer.restart()
     onHeightChanged: rectTimer.restart()
     Timer { id: rectTimer; interval: 1500; running: ab.live; repeat: true; onTriggered: ab.reportRect() }      // the picture follows the box if the theme moves it

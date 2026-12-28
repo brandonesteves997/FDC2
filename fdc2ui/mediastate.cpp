@@ -160,7 +160,7 @@ void MediaState::tick()
     }
     if (st != QLatin1String("on")) {
         const QString now = st == QLatin1String("noaccess") ? st : m_title.isEmpty() ? QStringLiteral("none") : QStringLiteral("last");
-        if (now != m_status || m_playing) { m_status = now; m_playing = false; m_seek = false; emit changed(); }
+        if (now != m_status || m_playing) { m_status = now; m_playing = false; m_seek = false; m_pos = 0; emit changed(); emit moved(); }
         return;
     }
     const QJsonObject o = QJsonDocument::fromJson(QJniObject::callStaticObjectMethod(kTap, "info", "()Ljava/lang/String;").toString().toUtf8()).object();

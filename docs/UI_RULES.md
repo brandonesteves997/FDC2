@@ -161,3 +161,7 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 122. What differs from head unit to head unit goes in one report, saved on the device when the person asks. FDC2 sends it nowhere.
 123. What moves is moved, never drawn anew: a needle or a cog is one picture that turns. Its shadow is a picture of its own and stays below it.
 124. A needle takes about as long to a reading as the readings are apart, and keeps its speed from one to the next. An even slower pace looks better than a fast one with gaps.
+125. Whatever opens or does something is a button like the others: picked in the same list, for a set, a single button or a sub menu. No part of its own for it.
+126. An app in the window lies as the item lies: turned, tilted or on four corners, and a tap lands on what is seen.
+127. What was put on the whole screen on purpose stays there until the person comes back to FDC2.
+128. A press is followed: when nothing came of it another way is tried, and the way that worked is remembered for that app.

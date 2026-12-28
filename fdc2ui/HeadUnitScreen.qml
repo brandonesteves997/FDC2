@@ -1,6 +1,7 @@
 // Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import QtQuick.Window
+import "MenuLook.js" as ML
 
 // The head-unit screen itself (moved out of Main.qml in phase S1 so the FDC2 Studio can show the very
 // same screen on its canvas). Step 6 widget engine: the screen is built from the active layout preset
@@ -269,8 +270,12 @@ Item {
                 id: freeHost
                 required property int index
                 readonly property bool isMenu: d.type === "menu"
+                readonly property bool opensMenu: ML.opens(d)          // or one of its buttons does
+                readonly property bool onlyMenu: ML.alone(d)
                 onIsMenuChanged: win.findMenu()
-                Component.onDestruction: if (win.menuHost === freeHost) win.menuHost = null
+                onOpensMenuChanged: win.findMenu()
+                onOnlyMenuChanged: win.findMenu()
+                Component.onDestruction: { if (win.menuHost === freeHost) win.menuHost = null; if (win.menuKeeper === freeHost) win.menuKeeper = null }
                 // S3v: the item's settings change only when ITS settings change. Layouts.changed fires for any edit
                 // anywhere, and a new copy for every item made every item on the screen rebuild and redraw (the lag
                 // when editing a theme with many items).
@@ -334,16 +339,26 @@ Item {
 
     // ---- the menu button: the theme's own (an item of type "menu"), else a small tab in a corner. Part of the screen, so it never turns.
     // Whichever it is, the tap is taken here, over everything ----
+    // Or any button of the theme's Buttons items (its key amenu, Controls.qml): pressed like the others. One that stands alone is kept clear of
+    // the app window too (menuHost); one in a set or a sub menu only makes the corner tab needless.
     property Item menuHost: null
-    function findMenu() { Qt.callLater(function () { var f = null; for (var i = 0; i < freeRep.count; ++i) { var o = freeRep.itemAt(i); if (o && o.isMenu) f = o } win.menuHost = f }) }
-    readonly property var menuCfg: menuHost ? menuHost.cfg : ({})
-    readonly property bool menuDemo: previewOnly && !showMenu && typeof Studio !== "undefined" && menuHost !== null && Studio.showMenuFor !== "" && Studio.showMenuFor === menuCfg.id        // the Studio's canvas, while the menu's look is edited
+    property Item menuKeeper: null                 // where the menu's look is kept (MenuLook.js > owner)
+    function findMenu() { Qt.callLater(function () {
+        var f = null, a = null, k = null
+        for (var i = 0; i < freeRep.count; ++i) { var o = freeRep.itemAt(i); if (!o) continue; if (o.isMenu) f = o; if (a === null && o.onlyMenu) a = o; if (k === null && o.opensMenu) k = o }
+        win.menuHost = f || a; win.menuKeeper = f || k }) }
+    function openMenu() { if (win.showMenu) sideMenu.open() }
+    readonly property var menuCfg: menuKeeper ? menuKeeper.cfg : ({})
+    readonly property bool cornerAsked: Config.menuCorner !== "theme"
+    readonly property bool menuDemo: previewOnly && !showMenu && typeof Studio !== "undefined" && menuKeeper !== null && Studio.showMenuFor !== "" && Studio.showMenuFor === "look:" + menuCfg.id        // the Studio's canvas, while the menu's look is edited
     onMenuDemoChanged: if (menuDemo) sideMenu.open(); else if (!showMenu && sideMenu.item) sideMenu.item.close()
     Item {
         id: cornerTab
-        visible: win.showMenu && !sideMenu.shown
+        visible: win.showMenu && !sideMenu.shown && (own || win.menuKeeper === null || win.cornerAsked)
         z: 47
-        readonly property bool own: win.menuHost !== null
+        // a button of a Buttons item takes its own presses; it can't be moved to a corner, so asking for one brings the tab
+        readonly property bool button: win.menuHost !== null && !win.menuHost.isMenu
+        readonly property bool own: win.menuHost !== null && !(button && win.cornerAsked)
         readonly property real least: own ? 48 : Math.max(48, win.u * 0.1)
         width: own ? Math.max(least, win.menuHost.width) : least; height: own ? Math.max(least, win.menuHost.height) : least
         x: own ? Math.max(0, Math.min(win.width - width, win.freeX + win.menuHost.x + (win.menuHost.width - width) / 2)) : Config.menuCorner.charAt(1) === "r" ? win.width - width : 0
@@ -377,7 +392,7 @@ Item {
         Accessible.role: Accessible.Button; Accessible.name: "Menu"; Accessible.onPressAction: sideMenu.open()
         ShapeCard { visible: !cornerTab.own; anchors.fill: parent; shape: "notch"; fill: Theme.panel; stroke: Theme.accent; strokeW: 1 }
         MenuIcon { visible: !cornerTab.own; anchors.centerIn: parent; width: parent.width * 0.5; height: width; name: "menu"; color: Theme.text }
-        MouseArea { anchors.fill: parent; anchors.margins: cornerTab.own ? 0 : -win.u * 0.02; onClicked: sideMenu.open() }
+        MouseArea { enabled: !(cornerTab.own && cornerTab.button); anchors.fill: parent; anchors.margins: cornerTab.own ? 0 : -win.u * 0.02; onClicked: sideMenu.open() }
     }
 
     // ---- menus and setup pages: on an upright phone they turn to face you, the theme behind stays put ----

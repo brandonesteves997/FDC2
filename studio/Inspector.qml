@@ -17,6 +17,7 @@ import "qrc:/FDC2/PartKit.js" as Kit
 import "qrc:/FDC2/Materials.js" as Mat
 import "qrc:/FDC2/Scenes.js" as Scenes
 import "qrc:/FDC2/Cogs.js" as Cogs
+import "qrc:/FDC2/MenuLook.js" as ML
 import "qrc:/FDC2/Fonts.js" as Fonts
 import "StudioFonts.js" as SF
 import "qrc:/FDC2/Made.js" as Made
@@ -98,11 +99,14 @@ Rectangle {
     function adjWith(pts) { var a = { pts: pts }; if (adjSmooth) a.smooth = true; return a }
     // S3v: the canvas shows a Buttons item's sub menu open while its sub menu settings are open (Move or Style tab)
     // and the theme's menu, while its look is edited (Style tab, or its colours)
-    readonly property bool menuEditing: item !== null && (type === "menu" ? (curTab === "style" && (mnSec.open || mnBox.open)) || (curTab === "colours" && mnCols.open) : subEditing)
+    readonly property bool menuEditing: item !== null && (menuLooking || subEditing)
+    // this item opens FDC2's menu and keeps its look (one item in a theme does)
+    readonly property bool keepsMenu: item !== null && ML.opens(item) && (ML.owner(Layouts.freeWidgets) || { id: "" }).id === item.id
+    readonly property bool menuLooking: keepsMenu && ((curTab === "style" && (mnSec.open || mnBox.open)) || (curTab === "colours" && mnCols.open))
     readonly property bool subEditing: item !== null && type === "controls" && (((cl().variant || "full") === "menu"
                                         && ((curTab === "layout" && subMenuSec.open) || (curTab === "style" && ctlAnimSec.open)))
                                         || (cl().tray === true && cl().at_mode === "button" && ((curTab === "layout" && traySizeSec.open) || (curTab === "style" && trayStyleSec.open))))
-    Binding { target: Studio; property: "showMenuFor"; value: ins.menuEditing ? ins.itemId : "" }
+    Binding { target: Studio; property: "showMenuFor"; value: ins.menuLooking ? "look:" + ins.itemId : ins.subEditing ? ins.itemId : "" }
     // S3v: a shape point being dragged (Card tab or on screen). Only the dots and the outline follow the pointer on
     // every move; the item's own preview (the whole panel and the card drawn again) catches up 5 times a second, and
     // the shape is kept when the dot is let go. Before, every pointer move redrew all of it, which got slow with
@@ -1281,10 +1285,10 @@ Rectangle {
             UiSection {
                 id: ctiltSec
                 // S3v: 3D tilt for every item (not only the card), always around its centre: two sliders, up to
-                // practically edge-on. Not for the app window (apps can't lean with it).
+                // practically edge-on. The app window too: the apps in it lean with it.
                 title: "3D tilt"
                 tip: H.tip("cardtilt")
-                shown: ins.isTab("layout") && ins.type !== "carplay"
+                shown: ins.isTab("layout")
                 readonly property var ang: ins.item ? Tilt.angles(ins.item) : [0, 0]
                 readonly property bool laid: ins.item !== null && Tilt.quad(ins.item) !== null
                 note: laid ? "Matched" : ang[0] === 0 && ang[1] === 0 ? "Off" : Math.round(ang[0]) + "° / " + Math.round(ang[1]) + "°"
@@ -3023,12 +3027,15 @@ Rectangle {
                 id: mnSec
                 title: "The menu"
                 tip: H.tip("menulook")
-                shown: ins.isTab("style") && ins.type === "menu"
+                shown: ins.isTab("style") && ins.keepsMenu
                 note: "From the " + M.nameIn(M.menuFroms, ins.cl().mn_from || "", "Left").toLowerCase() + ", " + M.nameIn(M.menuRows, ins.cl().mn_rows || "", "Lines").toLowerCase()
+                UiChoice { visible: ins.type === "controls"; label: "Icon on the Menu button"; tip: H.tip("menulook"); width: parent.width; options: M.menuIcons.filter(function (o) { return o.k !== "none" })
+                           cfgFor: (function (k) { var c = M.with1(ins.bcl(), "mb_icon", k); c.variant = "single"; c.button = "amenu"; return { cfg: ins.cfgWith({ cluster: c }) } })
+                           current: ins.cl().mb_icon || ""; onPicked: (k) => ins.setCl("mb_icon", k) }
                 UiChoice { label: "Opens from"; tip: H.tip("menulook"); width: parent.width; options: M.menuFroms
                            current: ins.cl().mn_from || ""; onPicked: (k) => ins.setCl("mn_from", k) }
                 UiTiles { tip: H.tip("menulook"); columns: 3
-                          options: !mnSec.shown || !mnSec.open ? [] : M.menuRows.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ menuPic: true, bare: true, shape: "", fx: ({}), cluster: M.with1(ins.bcl(), "mn_rows", g.k) }) } })
+                          options: !mnSec.shown || !mnSec.open ? [] : M.menuRows.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ type: "menu", menuPic: true, bare: true, shape: "", fx: ({}), cluster: M.with1(ins.bcl(), "mn_rows", g.k) }) } })
                           current: ins.cl().mn_rows || ""; onPicked: (k) => ins.setCl("mn_rows", k) }
                 NumSlider { visible: ins.cl().mn_from !== "bottom"; key: "mn_w"; label: "Width"; lo: 0.3; hi: 0.9; d: 0.46; tip: H.tip("menulook") }
                 NumSlider { key: "mn_text"; label: "Rows and words"; lo: 0.8; hi: 1.3; d: 1; tip: H.tip("menulook") }
@@ -3039,13 +3046,13 @@ Rectangle {
                 id: mnBox
                 title: "Icons and buttons in the menu"
                 tip: H.tip("menulook")
-                shown: ins.isTab("style") && ins.type === "menu"
+                shown: ins.isTab("style") && ins.keepsMenu
                 note: M.nameIn(M.menuShapes, ins.cl().mn_shape || "", "Cut corners")
                 UiTiles { tip: H.tip("menulook"); columns: 2
-                          options: !mnBox.shown || !mnBox.open ? [] : M.menuShapes.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ menuPic: true, bare: true, shape: "", fx: ({}), cluster: M.with1(ins.bcl(), "mn_shape", g.k) }) } })
+                          options: !mnBox.shown || !mnBox.open ? [] : M.menuShapes.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ type: "menu", menuPic: true, bare: true, shape: "", fx: ({}), cluster: M.with1(ins.bcl(), "mn_shape", g.k) }) } })
                           current: ins.cl().mn_shape || ""; onPicked: (k) => ins.setCl("mn_shape", k) }
                 UiChoice { label: "Icon style"; tip: H.tip("menulook"); width: parent.width; options: M.iconStyles
-                           cfgFor: (function (k) { return { cfg: ins.cfgWith({ menuPic: true, bare: true, shape: "", fx: ({}), cluster: M.with1(ins.bcl(), "mn_pack", k) }) } })
+                           cfgFor: (function (k) { return { cfg: ins.cfgWith({ type: "menu", menuPic: true, bare: true, shape: "", fx: ({}), cluster: M.with1(ins.bcl(), "mn_pack", k) }) } })
                            current: ins.cl().mn_pack || ""; onPicked: (k) => ins.setCl("mn_pack", k) }
             }
             // ================================================================ ITEM: words
@@ -3209,7 +3216,7 @@ Rectangle {
                     function resize(n) {
                         var a = list.slice(), own = M.ctlButtonsNow({ group: ins.cl().group || "roof" })
                         while (a.length > n) a.pop()
-                        while (a.length < n) a.push(own.filter(function (x) { return a.indexOf(x) < 0 })[0] || all.filter(function (b) { return a.indexOf(b.k) < 0 })[0].k)
+                        while (a.length < n) a.push(own.filter(function (x) { return a.indexOf(x) < 0 })[0] || all.filter(function (b) { return b.k !== "amenu" && a.indexOf(b.k) < 0 })[0].k)
                         setList(a)
                     }
                     Row {
@@ -4053,8 +4060,8 @@ Rectangle {
             }
             UiSection {
                 id: mnCols
-                title: "The menu"; tip: H.tip("menulook"); open: true
-                shown: ins.isTab("colours") && ins.rolesIn("menu").length > 0
+                title: "The menu"; tip: H.tip("menulook"); open: ins.type === "menu"
+                shown: ins.isTab("colours") && ins.keepsMenu && ins.rolesIn("menu").length > 0
                 note: ins.groupNote("menu")
                 RoleRows { group: "menu" }
             }

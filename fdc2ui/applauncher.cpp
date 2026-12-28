@@ -289,10 +289,12 @@ QString AppLauncher::exitToHeadUnit()
 #endif
 }
 
-void AppLauncher::setBoxRect(int x, int y, int w, int h)
+void AppLauncher::setBoxRect(int x, int y, int w, int h, const QString &lean)
 {
     m_bx = x; m_by = y; m_bw = w; m_bh = h;
+    if (qEnvironmentVariableIsSet("FDC2_SAY_BOX")) qInfo("Box: %d,%d %dx%d lean %s", x, y, w, h, qPrintable(lean));
 #ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>(kWindowClass, "setLean", "(Ljava/lang/String;)V", QJniObject::fromString(lean).object<jstring>());
     if (m_inlineUsed) {                           // the app's picture follows the window (screen shape, theme). Said every time: Android
                                                   // may have missed it the first time (FDC2 was behind the file screen), and then an unseen
                                                   // picture stayed in the old place and took the taps there

@@ -47,6 +47,8 @@ public class AppWindow {
     private static TextureView view;
     private static MaskFrame frame;                 // holds the picture and cuts it to the card's shape and soft edge
     private static Bitmap maskBmp;
+    private static Lean lean;                       // round the frame: lays it onto the item's four corners when the item is turned or tilted
+    private static float[] quad;                    // those corners in FDC2's screen pixels: top left, top right, bottom right, bottom left; null = straight
     private static int offX, offY;                  // where FDC2's own drawing starts inside the screen's content area                  // the card's shape as a picture (white = shown), from FDC2's screen
     private static Surface surface;
     private static volatile IBinder service;
@@ -163,7 +165,7 @@ public class AppWindow {
         return new int[] { q[0] - r[0], q[1] - r[1] };
     }
     private static SurfaceView findSurface(View v) {
-        if (v == null || v == frame) return null;
+        if (v == null || v == lean) return null;
         if (v instanceof SurfaceView) return (SurfaceView) v;
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
@@ -180,8 +182,8 @@ public class AppWindow {
             if (view.getContext() != activity(c) || !view.isAttachedToWindow()) {
                 Log.i(TAG, "FDC2's screen was rebuilt: new picture");
                 place(c, x, y, w, h);
-            } else if (frame != null && frame.getParent() instanceof ViewGroup) {
-                int[] o = qtOffset((ViewGroup) frame.getParent());
+            } else if (lean != null && lean.getParent() instanceof ViewGroup) {
+                int[] o = qtOffset((ViewGroup) lean.getParent());
                 if (o[0] != offX || o[1] != offY) place(c, x, y, w, h);     // FDC2's screen moved (rotation, bars)
             }
         });
@@ -338,9 +340,81 @@ public class AppWindow {
     public static void move(Context ctx, int left, int top, int width, int height) {
         ui.post(() -> {
             // told again every second or so: only when it is not there already
-            if (view == null || left == x && top == y && width == w && height == h && frame != null && Math.abs(frame.getX() - (x + offX)) < 1) return;
+            if (view == null || left == x && top == y && width == w && height == h && lean != null && Math.abs(lean.getX() - (x + offX)) < 1) return;
             place(ctx, left, top, width, height);
         });
+    }
+
+    // The item is turned, tilted or laid onto four corners: where the window's corners are ("" = it stands straight). Said before
+    // open() and move(), whose left and top are then those of the box round the corners, and width and height the window's own size.
+    public static void setLean(String corners) {
+        float[] q = null;
+        try {
+            String[] s = corners == null || corners.isEmpty() ? new String[0] : corners.split(",");
+            if (s.length == 8) { q = new float[8]; for (int i = 0; i < 8; ++i) q[i] = Float.parseFloat(s[i]); }
+        } catch (Throwable e) { q = null; }
+        final float[] nq = q;
+        ui.post(() -> {
+            if (java.util.Arrays.equals(nq, quad)) return;
+            quad = nq;
+            if (lean != null && appCtx != null && w > 0) place(appCtx, x, y, w, h);
+        });
+    }
+
+    // Holds the window's frame. Straight, it is only its place on the screen. Leaned, it is the box round the four corners, the frame (drawn
+    // off screen first, so already cut to its shape) is drawn onto them in perspective, and every touch is taken back to where it is in the flat app.
+    static class Lean extends FrameLayout {
+        private android.graphics.Matrix to, from;
+        Lean(Context c) { super(c); setWillNotDraw(false); setClipChildren(false); setClipToPadding(false); }
+        void corners(float[] q, int left, int top, int fw, int fh) {
+            android.graphics.Matrix m = null, b = null;
+            if (q != null) {
+                float[] d = new float[8];
+                for (int i = 0; i < 8; ++i) d[i] = q[i] - (i % 2 == 0 ? left : top);
+                m = new android.graphics.Matrix(); b = new android.graphics.Matrix();
+                if (!m.setPolyToPoly(new float[] { 0, 0, fw, 0, fw, fh, 0, fh }, 0, d, 0, 4) || !m.invert(b)) m = b = null;
+            }
+            to = m; from = b;
+            invalidate();
+        }
+        boolean leaned() { return to != null; }
+        @Override protected void dispatchDraw(Canvas c) {
+            if (to == null || frame == null) { super.dispatchDraw(c); return; }
+            boolean cut = frame.cuts(getWidth(), getHeight());
+            int all = cut ? c.saveLayer(0, 0, getWidth(), getHeight(), null) : c.save();
+            c.save();
+            c.concat(to);
+            super.dispatchDraw(c);
+            c.restore();
+            if (cut) frame.cutTab(c, getWidth(), getHeight());                       // the menu button stands straight
+            c.restoreToCount(all);
+        }
+        private boolean mine;
+        @Override public boolean dispatchTouchEvent(MotionEvent ev) {
+            if (to == null || frame == null) return super.dispatchTouchEvent(ev);
+            int n = ev.getPointerCount(), act = ev.getActionMasked();
+            float[] p = new float[] { ev.getX(), ev.getY() };
+            if (act == MotionEvent.ACTION_DOWN) {
+                boolean tab = frame.onTab(p[0], p[1]);
+                from.mapPoints(p);
+                mine = !tab && frame.getVisibility() == View.VISIBLE && p[0] >= 0 && p[1] >= 0 && p[0] < w && p[1] < h;
+            }
+            if (!mine) return false;
+            MotionEvent.PointerProperties[] pp = new MotionEvent.PointerProperties[n];
+            MotionEvent.PointerCoords[] pc = new MotionEvent.PointerCoords[n];
+            for (int i = 0; i < n; ++i) {
+                ev.getPointerProperties(i, pp[i] = new MotionEvent.PointerProperties());
+                ev.getPointerCoords(i, pc[i] = new MotionEvent.PointerCoords());
+                float[] q = new float[] { pc[i].x, pc[i].y };
+                from.mapPoints(q);
+                pc[i].x = q[0]; pc[i].y = q[1];
+            }
+            MotionEvent flat = MotionEvent.obtain(ev.getDownTime(), ev.getEventTime(), ev.getAction(), n, pp, pc, ev.getMetaState(), ev.getButtonState(),
+                                                  ev.getXPrecision(), ev.getYPrecision(), ev.getDeviceId(), ev.getEdgeFlags(), ev.getSource(), ev.getFlags());
+            boolean used = frame.dispatchTouchEvent(flat);
+            flat.recycle();
+            return used;
+        }
     }
 
     // Hidden while the side menu covers the window (the picture would sit on top of the menu)
@@ -447,6 +521,24 @@ public class AppWindow {
             data.recycle(); reply.recycle();
         }
     }
+    // The songs Android knows of, playing or not: "app\tplaying (1/0)\tplace (ms)\ttitle, artist, album" per line (MediaTap.java)
+    static String songs() {
+        IBinder s = service;
+        if (s == null || !s.isBinderAlive()) return "";
+        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+        try { String r = s.transact(VirtualDisplayService.TX_SONGS, data, reply, 0) ? reply.readString() : ""; return r == null ? "" : r; }
+        catch (Throwable e) { return ""; }
+        finally { data.recycle(); reply.recycle(); }
+    }
+    // A media key as if pressed in that app's own screen, wherever it shows. CarPlay apps listen for the steering wheel's keys there
+    static boolean mediaKey(String app, int key) {
+        IBinder s = service;
+        if (s == null || !s.isBinderAlive()) return false;
+        Parcel data = Parcel.obtain();
+        data.writeString(app); data.writeInt(key);
+        transactOneWay(s, VirtualDisplayService.TX_MEDIA_KEY, data);
+        return true;
+    }
     public static String notes() { return notes; }                  // apps that left the window by themselves, and what was done
     private static volatile int asks = 0;               // counted up when an app is opened: an answer from before it is dropped
     public static int boxTasks() {
@@ -491,10 +583,10 @@ public class AppWindow {
         // The menu button's place (setCut): nothing of the app is drawn there, so FDC2's button shows
         private final Path tab = new Path();
         private final Paint clear = new Paint(Paint.ANTI_ALIAS_FLAG), out = new Paint(Paint.FILTER_BITMAP_FLAG);
-        private void cutTab(Canvas c) {
-            if (cutW <= 0) return;
+        boolean cuts(int bw, int bh) { return cutW > 0 && cutX - x + cutW > 0 && cutY - y + cutH > 0 && cutX - x < bw && cutY - y < bh; }
+        void cutTab(Canvas c, int bw, int bh) {
+            if (!cuts(bw, bh)) return;
             float l = cutX - x, t = cutY - y, r = l + cutW, b = t + cutH, k = cutK;
-            if (r <= 0 || b <= 0 || l >= getWidth() || t >= getHeight()) return;
             if (cutBmp != null) {               // three times over, so that a button that is a little see-through is still seen clearly
                 out.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
                 dst.set(l, t, r, b);
@@ -507,19 +599,20 @@ public class AppWindow {
             tab.close();
             c.drawPath(tab, clear);
         }
-        private boolean onTab(float px, float py) {
+        boolean onTab(float px, float py) {
             return cutW > 0 && px >= cutX - x && px < cutX - x + cutW && py >= cutY - y && py < cutY - y + cutH;
         }
         boolean drawn;                                  // the app has drawn into the picture since it was made
         void setMask(Bitmap b) { mask = b; invalidate(); }
         @Override protected void dispatchDraw(Canvas c) {
-            if (mask == null) { super.dispatchDraw(c); cutTab(c); return; }
+            boolean straight = lean == null || !lean.leaned();
+            if (mask == null) { super.dispatchDraw(c); if (straight) cutTab(c, getWidth(), getHeight()); return; }
             // this frame is already drawn off screen (its hardware layer), so the cut is made straight on it
             super.dispatchDraw(c);
             src.set(0, 0, mask.getWidth(), mask.getHeight());
             dst.set(0, 0, getWidth(), getHeight());
             c.drawBitmap(mask, src, dst, paint);
-            cutTab(c);
+            if (straight) cutTab(c, getWidth(), getHeight());
         }
         private int alphaAt(float px, float py) {
             if (mask == null || getWidth() <= 0 || getHeight() <= 0) return 255;
@@ -529,7 +622,7 @@ public class AppWindow {
         }
         @Override public boolean dispatchTouchEvent(MotionEvent ev) {
             // with no picture yet there is nothing here to touch: it goes to what FDC2 shows in this place
-            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) passing = !drawn || onTab(ev.getX(), ev.getY()) || alphaAt(ev.getX(), ev.getY()) < 110;
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) passing = !drawn || (lean == null || !lean.leaned()) && onTab(ev.getX(), ev.getY()) || alphaAt(ev.getX(), ev.getY()) < 110;
             if (passing) return false;
             return super.dispatchTouchEvent(ev);
         }
@@ -538,9 +631,7 @@ public class AppWindow {
     // Take the picture away; the app keeps running on its display until FDC2 closes
     public static void close() {
         ui.post(() -> {
-            if (frame != null && frame.getParent() instanceof ViewGroup) ((ViewGroup) frame.getParent()).removeView(frame);
-            frame = null;
-            view = null;
+            dropPicture();
         });
     }
 
@@ -568,6 +659,13 @@ public class AppWindow {
         ui.post(AppWindow::resizeDisplay);          // the app redraws at the new size
     }
 
+    private static void dropPicture() {
+        if (lean != null && lean.getParent() instanceof ViewGroup) ((ViewGroup) lean.getParent()).removeView(lean);
+        lean = null;
+        frame = null;
+        view = null;
+    }
+
     private static void place(Context ctx, int left, int top, int width, int height) {
         if (width < 10 || height < 10) return;
         x = left; y = top; w = width; h = height;
@@ -578,9 +676,7 @@ public class AppWindow {
         // FDC2's screen was rebuilt (Android recreated it, after Back or Home): the old picture belongs to the old
         // screen, so start a new one there (the app keeps running on its display meanwhile)
         if (view != null && (view.getContext() != a || !view.isAttachedToWindow())) {
-            if (frame != null && frame.getParent() instanceof ViewGroup) ((ViewGroup) frame.getParent()).removeView(frame);
-            frame = null;
-            view = null;
+            dropPicture();
         }
         if (view == null) {
             if (a == null) { lastError = "no screen to draw on"; return; }
@@ -609,12 +705,23 @@ public class AppWindow {
             frame = new MaskFrame(a);
             frame.addView(view, new FrameLayout.LayoutParams(dw, dh, android.view.Gravity.CENTER));
             frame.setMask(maskBmp);
-            root.addView(frame, new FrameLayout.LayoutParams(w, h));
+            lean = new Lean(a);
+            lean.addView(frame, new FrameLayout.LayoutParams(w, h));
+            root.addView(lean, new FrameLayout.LayoutParams(w, h));
             frame.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
         }
         ViewGroup.LayoutParams lp = frame.getLayoutParams();
         lp.width = w; lp.height = h;
         frame.setLayoutParams(lp);
+        int bw = w, bh = h;                        // the box round the four corners
+        if (quad != null) {
+            bw = (int) Math.ceil(Math.max(Math.max(quad[0], quad[2]), Math.max(quad[4], quad[6])) - x) + 1;
+            bh = (int) Math.ceil(Math.max(Math.max(quad[1], quad[3]), Math.max(quad[5], quad[7])) - y) + 1;
+        }
+        ViewGroup.LayoutParams blp = lean.getLayoutParams();
+        blp.width = Math.max(1, bw); blp.height = Math.max(1, bh);
+        lean.setLayoutParams(blp);
+        lean.corners(quad, x, y, w, h);
         FrameLayout.LayoutParams vlp = (FrameLayout.LayoutParams) view.getLayoutParams();     // the app's screen, in the middle
         if (vlp.width != dw || vlp.height != dh) {
             vlp.width = dw; vlp.height = dh; vlp.gravity = android.view.Gravity.CENTER;
@@ -624,10 +731,10 @@ public class AppWindow {
         view.setTranslationY(vy * h * 0.5f);
         // FDC2's own drawing may start inside the screen's edge (a phone's status bar or camera cutout): the box's
         // place is measured from there, so the picture is moved by the same amount
-        int[] o = qtOffset((ViewGroup) frame.getParent());
+        int[] o = qtOffset((ViewGroup) lean.getParent());
         offX = o[0]; offY = o[1];
-        frame.setX(x + offX);
-        frame.setY(y + offY);
+        lean.setX(x + offX);
+        lean.setY(y + offY);
         if (resized && view.getSurfaceTexture() != null) {
             view.getSurfaceTexture().setDefaultBufferSize(dw, dh);
             resizeDisplay();

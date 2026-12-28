@@ -93,8 +93,8 @@
                 <data android:pathPattern=".*\\..*\\.fdc2theme"/>
             </intent-filter>
         </activity>
-        <!-- The Music player widget: Android only says what is playing to an app with this (MediaListener.java). FDC2 reads no
-             notifications. -->
+        <!-- The Music player widget: Android only says what is playing to an app with this (MediaListener.java). FDC2 never
+             reads what a notification says. -->
         <service android:name="com.fdc2.cluster.MediaListener" android:exported="true" android:label="FDC2 Music player"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>

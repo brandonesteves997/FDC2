@@ -43,6 +43,8 @@ public class VirtualDisplayService extends Binder {
     static final int TX_WATCH = 11;             // in: FDC2's screen "pkg/cls": an app of the box picked in Recents goes back (one way)
     static final int TX_WATCH_END = 12;         // FDC2 is in front again   out: the app that was put back ("" = none)
     static final int TX_COUNT = 13;             // out: how many apps the box's screen holds (-1 = not known)
+    static final int TX_SONGS = 19;             // out: the songs Android knows of (songs())
+    static final int TX_MEDIA_KEY = 20;         // in: app, key code (one way)
     static final int TX_REPORT = 18;            // in: what FDC2 has to say itself   out: the report's path, or why there is none
     static final int TX_WHOLE = 17;             // FDC2 opens an app on the whole screen itself: it stays there (one way)
     static final int TX_NOTES = 16;             // out: the last things that happened to apps that left the box, newest first
@@ -123,6 +125,17 @@ public class VirtualDisplayService extends Binder {
                 String p = picked;
                 picked = "";
                 if (reply != null) reply.writeString(p);
+                return true;
+            }
+            case TX_SONGS:
+                if (reply != null) reply.writeString(songs());
+                return true;
+            case TX_MEDIA_KEY: {
+                String app = data.readString();
+                int k = data.readInt(), at = -1;
+                if (!(k == 85 || k == 87 || k == 88 || k == 126 || k == 127)) return true;             // play/pause, next, previous, play, pause
+                for (Task t : tasks()) if (at < 0 && t.shown && sameApp(t.pkg, app)) at = t.display;
+                key(k, at == 0 ? 0 : -1);
                 return true;
             }
             case TX_REPORT:
@@ -336,6 +349,32 @@ public class VirtualDisplayService extends Binder {
         return true;
     }
 
+    // An app on the whole screen on purpose: it, and what belongs to it (the icon's own small app and the CarPlay app it opens)
+    private boolean isFull(String pkg) {
+        String f = fullPkg;
+        return !f.isEmpty() && (f.equals("*") || sameApp(f, pkg) || isLink(f) && isLink(pkg));
+    }
+
+    // Android's own list of media sessions, also those whose app says they are not active: other apps are not told of these
+    private static final java.util.regex.Pattern STATE = java.util.regex.Pattern.compile("state=PlaybackState \\{state=(?:[A-Z_]+\\()?(\\d+)\\)?, position=(-?\\d+)");
+    private static String songs() {
+        StringBuilder out = new StringBuilder();
+        String pkg = "", state = "0", at = "0";
+        for (String l : cut("", "dumpsys -t 3 media_session | grep -E 'package=|state=PlaybackState|metadata:'", 24000).split("\n")) {
+            l = l.trim();
+            if (l.startsWith("package=")) { pkg = l.substring(8).trim(); state = "0"; at = "0"; continue; }
+            java.util.regex.Matcher m = STATE.matcher(l);
+            if (m.find()) { state = m.group(1); at = m.group(2); continue; }
+            int d = l.indexOf("description=");
+            if (l.startsWith("metadata:") && d > 0 && !pkg.isEmpty()) {
+                String t = l.substring(d + 12).trim();
+                if (!t.isEmpty() && !t.startsWith("null"))
+                    out.append(pkg).append('\t').append(state.equals("3") || state.equals("6") ? 1 : 0).append('\t').append(at).append('\t').append(t).append('\n');
+            }
+        }
+        return out.toString();
+    }
+
     // ---- the whole picture for CarPlay and Android Auto (BoxRefresh.java says why) ----
     private String linkIn = "";                                // the phone-link app last seen in the box, and when
     private long linkAt = 0, linkDue = 0;
@@ -351,13 +390,27 @@ public class VirtualDisplayService extends Binder {
         linkDue = 0;
         if (in.isEmpty()) return;
         try {
-            java.lang.Process p = Runtime.getRuntime().exec(new String[] { "am", "start", "--display", String.valueOf(box), "-f", "0x18810000",     // new, multiple, not in Recents, no animation
-                "-n", "com.fdc2.cluster/com.fdc2.cluster.BoxRefresh" });
-            int r = p.waitFor();
+            int r = cover(box);
             linkAt = android.os.SystemClock.elapsedRealtime();
             note(r == 0 ? "asked " + in + " for its whole picture" : "could not refresh " + in);
             focusBack(2200);
         } catch (Throwable e) { note("could not refresh " + in + ": " + e); }
+    }
+
+    private static int cover(int screen) throws Exception {
+        return Runtime.getRuntime().exec(new String[] { "am", "start", "--display", String.valueOf(screen), "-f", "0x18810000",     // new, multiple, not in Recents, no animation
+            "-n", "com.fdc2.cluster/com.fdc2.cluster.BoxRefresh" }).waitFor();
+    }
+    // the same on the whole screen, once it has settled there
+    private void coverFull(final String pkg) {
+        linkIn = ""; linkDue = 0;
+        if (!isLink(pkg)) return;
+        new Thread(() -> {
+            try {
+                Thread.sleep(1200);
+                for (Task t : tasks()) if (t.display == 0 && t.shown && isLink(t.pkg)) { cover(0); note(t.pkg + " on the whole screen, asked for its whole picture"); return; }
+            } catch (Throwable e) { note("could not refresh " + pkg + ": " + e); }
+        }, "fdc2-cover").start();
     }
 
     // ---- the report (Menu > Settings > Save a report) ----
@@ -436,15 +489,15 @@ public class VirtualDisplayService extends Binder {
                         if ("com.fdc2.cluster.MainActivity".equals(t.cls)) fdc = t;
                         else if (top == null && !t.pkg.equals("com.fdc2.cluster") && !t.pkg.equals("com.android.systemui")) top = t;
                     }
-                    boolean here = fdcAt > 0 && now - fdcAt < 3000 && !fullPkg.equals("*");          // FDC2 was what showed until just now
-                    if (top == null || !(ofBox(top.pkg) || here && joins(top.pkg, now))) {
+                    boolean here = fdcAt > 0 && now - fdcAt < 3000 && !fullPkg.equals("*") && now - fullAt > 5000;          // FDC2 was what showed until just now
+                    if (top == null || !isFull(top.pkg) && !(ofBox(top.pkg) || here && joins(top.pkg, now))) {
                         if (fdc != null) { fdcAt = now; if (top == null && now - fullAt > 5000) fullPkg = ""; }
                         if (top != null && now - fdcAt < 3000 && !top.pkg.equals(over)) note(top.pkg + "/" + top.cls + " came up over FDC2");
                         over = top == null ? "" : top.pkg;
                         continue;
                     }
                     over = top.pkg;
-                    if (!fullPkg.isEmpty() && (fullPkg.equals("*") || sameApp(fullPkg, top.pkg))) continue;
+                    if (isFull(top.pkg)) continue;
                     if (now - fdcAt > 3000) continue;                                      // opened from somewhere else
                     java.util.ArrayDeque<Long> q = pulls.get(top.pkg);
                     if (q == null) pulls.put(top.pkg, q = new java.util.ArrayDeque<>());
@@ -591,7 +644,10 @@ public class VirtualDisplayService extends Binder {
         String want = comp.split("/")[0];
         Task t = boxTop();
         full(t != null ? t.pkg : want);
-        if (t == null || sameApp(t.pkg, want)) return launchOn(0, comp);
+        ++focusNo;                                              // a touch in the box just before: the screen is not given back to FDC2 now
+        note((t != null ? t.pkg : want) + " put on the whole screen");
+        coverFull(t != null ? t.pkg : want);
+        if (t == null || !isLink(t.pkg) && sameApp(t.pkg, want)) return launchOn(0, comp);
         boxPkgs.add(t.pkg);
         move(t.id, 0);
         atm.getClass().getMethod("setFocusedTask", int.class).invoke(atm, t.id);
@@ -621,7 +677,7 @@ public class VirtualDisplayService extends Binder {
                     Thread.sleep(400);
                     for (Task t : tasks()) {
                         if (mine != watchNo || display == null) return;
-                        if (t.display != 0 || !t.shown || !boxPkgs.contains(t.pkg) || homes().contains(t.pkg) || fullPkg.equals("*") || !fullPkg.isEmpty() && sameApp(t.pkg, fullPkg)) continue;
+                        if (t.display != 0 || !t.shown || !boxPkgs.contains(t.pkg) || homes().contains(t.pkg) || isFull(t.pkg)) continue;
                         picked = t.pkg;
                         move(t.id, display.getDisplay().getDisplayId());
                         Log.i(TAG, t.pkg + " was picked in Recents: back in the box");
