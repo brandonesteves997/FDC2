@@ -77,6 +77,7 @@ public class HelperStarter {
     private static final String CHANNEL = "fdc2_pair";
     private static final int NOTE_ID = 4714;
     static final String ACTION_PAIR = "com.fdc2.cluster.PAIR_CODE";
+    static final String ACTION_AGAIN = "com.fdc2.cluster.HELPER_AGAIN";
     static final String ACTION_CANCEL = "com.fdc2.cluster.PAIR_CANCEL";
     private static final String WSS = "android.permission.WRITE_SECURE_SETTINGS";
     private static final String NOTIFY = "android.permission.POST_NOTIFICATIONS";
@@ -139,13 +140,16 @@ public class HelperStarter {
 
     // S3r: the helper stopped (on some head units it goes when Wi-Fi does): start it again, at most every 8 s.
     // Without Wi-Fi this goes through adb on 127.0.0.1:5555, which FDC2 switches on the first time each start-up.
-    private static long lastTry;
+    private static long lastTry, lastScan = -1000000;
+    private static volatile boolean quiet;
     public static void maybeRestart(Context ctx) {
         if (busy || !(paired(ctx) || rootWorked(ctx)) || AppWindow.helperReady()) return;
         long now = android.os.SystemClock.elapsedRealtime();
         if (now - lastTry < 8000) return;
         lastTry = now;
+        quiet = true;                                       // by itself, over and over: a short look, and the ports only every few minutes
         start(ctx);
+        quiet = false;
     }
 
     // Wireless debugging only works on Wi-Fi: each time Wi-Fi connects, start the helper if it isn't running
@@ -175,13 +179,16 @@ public class HelperStarter {
         if (AppWindow.helperReady()) { status = ""; return; }
         if (busy) return;
         busy = true;
+        final boolean byItself = quiet;
         status = "Starting the helper...";
         work().post(() -> {
             try {
+                gently = byItself;
                 status = doStart(app);
             } catch (Throwable e) {
                 status = "Could not start: " + e.getMessage();
             } finally {
+                gently = false;
                 busy = false;
             }
             Log.i(TAG, "start: " + (status.isEmpty() ? "ok" : status));
@@ -257,7 +264,8 @@ public class HelperStarter {
                 Adb a = new Adb(ctx);
                 status = "Connecting to Wireless debugging\u2026";
                 try {
-                    if (a.connectTls(ctx, 10000)) { adb = a; viaTls = true; }
+                    if (connectWireless(ctx, a)) { adb = a; viaTls = true; }
+                    else why = "wifi";
                 } catch (AdbPairingRequiredException e) {
                     why = "pair";
                 } catch (Throwable e) {
@@ -277,8 +285,9 @@ public class HelperStarter {
             if (adb == null) {
                 if (Build.VERSION.SDK_INT < 30) return "Android 10: start it from a computer (see the right side)";
                 if (why.equals("pair") || !paired(ctx)) { setPaired(ctx, false); return "Pair FDC2 with Wireless debugging first"; }
-                return "Could not connect to Wireless debugging. Check it is still on and Wi-Fi is connected, then tap "
-                       + "START NOW" + (tlsError.isEmpty() ? "" : " (" + tlsError + ")");
+                if (wirelessOff(ctx)) return "Wireless debugging is off. Switch it on again in Developer options, then tap Try again (or Start now in FDC2). The pairing is kept.";
+                Log.w(TAG, "no way in: " + tlsError);
+                return "FDC2 is paired, but can't reach Wireless debugging. Switch Wireless debugging off and on again, wait five seconds, then tap Try again (or Start now in FDC2).";
             }
             // S3r: switch on adb on 127.0.0.1:5555 too (until the head unit restarts) and start the helper through that.
             // adb restarting (switching modes, or Wi-Fi going away on some head units) stops everything started
@@ -306,8 +315,8 @@ public class HelperStarter {
                 }
                 if (adb == null) {                                 // no luck: back through Wireless debugging, as before
                     Adb a = new Adb(ctx);
-                    if (a.connectTls(ctx, 10000)) adb = a;
-                    else return "Could not connect again after switching adb on: tap START NOW";
+                    if (connectWireless(ctx, a)) adb = a;
+                    else return "Almost there: the connection dropped while starting. Tap Try again (or Start now in FDC2).";
                 }
             }
             status = "Starting the helper\u2026";
@@ -323,6 +332,93 @@ public class HelperStarter {
         }
         for (int i = 0; i < 40 && !AppWindow.helperReady(); ++i) Thread.sleep(150);
         return AppWindow.helperReady() ? "" : "The helper started but did not answer";
+    }
+
+    // ---- finding Wireless debugging on this device ----
+    // It listens on a port that is another one each time it is switched on, and Android announces that port on the network (mDNS). The
+    // announcement often does not come: some phones drop it seconds after pairing, some routers hold it back, and the library looks once and
+    // says nothing when that fails. So it is listened for from before the pairing on, looked for again and again, and in the end the
+    // port is found without it, by asking this device's own ports which of them is adb.
+    private static boolean gently;                      // on the worker thread: this start is one FDC2 tries by itself
+    private static volatile String hintHost = "";
+    private static volatile int hintPort = -1;
+    private static AdbMdns listenForPort(Context ctx) {
+        AdbMdns m = new AdbMdns(ctx, AdbMdns.SERVICE_TYPE_TLS_CONNECT, (h, p) -> {
+            if (h != null && p > 0) { hintHost = h.getHostAddress(); hintPort = p; Log.i(TAG, "Wireless debugging announced on port " + p); }
+            else hintPort = -1;
+        });
+        try { m.start(); } catch (Throwable e) { Log.w(TAG, "listening for the port: " + e); }
+        return m;
+    }
+    private static boolean tryPort(Adb a, String host, int port) throws AdbPairingRequiredException {
+        try { return a.connect(host, port); }
+        catch (AdbPairingRequiredException e) { throw e; }
+        catch (Throwable e) { Log.i(TAG, host + ":" + port + ": " + e); return false; }
+    }
+    private static boolean connectWireless(Context ctx, Adb a) throws AdbPairingRequiredException, InterruptedException {
+        AdbPairingRequiredException refused = null;
+        for (int round = 0; round < (gently ? 1 : 3); ++round) {
+            AdbMdns m = listenForPort(ctx);
+            try {
+                for (int i = 0; i < 25 && hintPort <= 0; ++i) Thread.sleep(200);
+                int p = hintPort;
+                String h = hintHost;
+                try { if (p > 0 && (tryPort(a, "127.0.0.1", p) || tryPort(a, h, p))) return true; }
+                catch (AdbPairingRequiredException e) { refused = e; }
+            } finally {
+                try { m.stop(); } catch (Throwable ignored) { }
+            }
+            hintPort = -1;
+            if (wirelessOff(ctx)) break;
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (gently && now - lastScan < 180000) break;
+            lastScan = now;
+            status = "Looking for Wireless debugging\u2026";
+            for (int q : adbPorts()) {
+                try { if (tryPort(a, "127.0.0.1", q)) return true; }
+                catch (AdbPairingRequiredException e) { refused = e; }
+            }
+            if (refused != null) throw refused;
+            Thread.sleep(1500);
+        }
+        return false;
+    }
+    // Android says that the switch is off (some do not tell: then this is false)
+    private static boolean wirelessOff(Context ctx) {
+        try { return Settings.Global.getInt(ctx.getContentResolver(), "adb_wifi_enabled") == 0; } catch (Throwable e) { return false; }
+    }
+    // This device's own open ports that answer as adb's encrypted door does (it says STLS). Only 127.0.0.1: nothing goes onto the network
+    private static java.util.List<Integer> adbPorts() throws InterruptedException {
+        final java.util.List<Integer> out = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        final AtomicInteger next = new AtomicInteger(30000);
+        Thread[] t = new Thread[32];
+        for (int i = 0; i < t.length; ++i) {
+            t[i] = new Thread(() -> {
+                for (int p; (p = next.getAndIncrement()) <= 65535; )
+                    try (java.net.Socket s = new java.net.Socket()) {
+                        s.connect(new java.net.InetSocketAddress("127.0.0.1", p), 250);
+                        s.setSoTimeout(1200);
+                        s.getOutputStream().write(hello());
+                        byte[] b = new byte[4];
+                        InputStream in = s.getInputStream();
+                        int n = 0;
+                        for (int k; n < 4 && (k = in.read(b, n, 4 - n)) > 0; ) n += k;
+                        if (n == 4 && new String(b, StandardCharsets.US_ASCII).equals("STLS")) { out.add(p); Log.i(TAG, "adb found on port " + p); }
+                    } catch (Throwable ignored) { }
+            }, "fdc2-ports");
+            t[i].start();
+        }
+        for (Thread x : t) x.join(25000);
+        return new java.util.ArrayList<>(out);
+    }
+    // adb's own first message: CNXN, protocol version, largest message, "host::"
+    static byte[] hello() {
+        byte[] d = "host::\0".getBytes(StandardCharsets.US_ASCII);
+        int sum = 0;
+        for (byte x : d) sum += x & 0xff;
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(24 + d.length).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.putInt(0x4e584e43).putInt(0x01000001).putInt(1024 * 1024).putInt(d.length).putInt(sum).putInt(~0x4e584e43).put(d);
+        return b.array();
     }
 
     private static String shell(Adb adb, String cmd) throws Exception {
@@ -483,8 +579,13 @@ public class HelperStarter {
         PairPad.status(status, false, false);
         work().post(() -> {
             String result;
+            AdbMdns ahead = null;
+            boolean paired = false;
             try {
+                hintPort = -1;
+                ahead = listenForPort(app);                       // from now on: some phones stop announcing it once the pairing page has closed
                 result = doPair(app, code);
+                paired = result.isEmpty();
                 if (result.isEmpty()) {
                     notice(app, "FDC2: paired", "Starting the helper\u2026", false);
                     PairPad.status("Paired. Starting the app window\u2026", false, false);
@@ -492,13 +593,16 @@ public class HelperStarter {
                     if (result.isEmpty()) result = "Done: apps now open inside the app window";
                 }
             } catch (Throwable e) {
-                result = "Pairing failed: " + e;
+                result = (paired ? "Paired, but the app window did not start: " : "Pairing failed: ") + e;
+            } finally {
+                if (ahead != null) try { ahead.stop(); } catch (Throwable ignored) { }
             }
             Log.i(TAG, "pair: " + result);
             status = result.startsWith("Done") ? "" : result;
             busy = false;
             boolean ok = result.startsWith("Done");
-            notice(app, "FDC2", result, !ok);
+            again = !ok && paired;                                // paired already: the code is not asked for a second time
+            notice(app, "FDC2", result, !ok && !paired);
             PairPad.status(result, ok, !ok && (result.contains("6 digits") || result.contains("efused")));
             if (ok) work().postDelayed(() -> backToFdc2(app), 1500);      // S3v: straight back, Settings closes behind
         });
@@ -546,6 +650,26 @@ public class HelperStarter {
         }
     }
 
+    // Try again on the notification: paired, but the helper did not start
+    private static volatile boolean again;
+    static void tryAgain(Context ctx) {
+        final Context app = ctx.getApplicationContext();
+        if (busy) return;
+        busy = true;
+        again = false;
+        status = "Connecting to Wireless debugging\u2026";
+        notice(app, "FDC2", status, false);
+        work().post(() -> {
+            String r;
+            try { r = AppWindow.helperReady() ? "" : doStart(app); } catch (Throwable e) { r = "Could not start: " + e.getMessage(); }
+            status = r;
+            busy = false;
+            again = !r.isEmpty() && paired(app);
+            notice(app, "FDC2", r.isEmpty() ? "Done: apps now open inside the app window" : r, !r.isEmpty() && !paired(app));
+            if (r.isEmpty()) work().postDelayed(() -> backToFdc2(app), 1500);
+        });
+    }
+
     // ---- the notification (with a box for the code) ----
     static void notice(Context ctx, String title, String text, boolean askCode) {
         try {
@@ -576,6 +700,11 @@ public class HelperStarter {
                         PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? 0x04000000 /* FLAG_IMMUTABLE */ : 0));
                 b.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", cx).build());
             }
+            if (again && !askCode) {
+                PendingIntent ag = PendingIntent.getBroadcast(ctx, 3, new Intent(ctx, PairReceiver.class).setAction(ACTION_AGAIN),
+                        PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? 0x04000000 /* FLAG_IMMUTABLE */ : 0));
+                b.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_rotate, "Try again", ag).build());
+            }
             nm.notify(NOTE_ID, b.build());
         } catch (Throwable e) {
             Log.w(TAG, "notification: " + e);
@@ -585,6 +714,7 @@ public class HelperStarter {
     public static class PairReceiver extends BroadcastReceiver {
         @Override public void onReceive(Context ctx, Intent intent) {
             if (ACTION_CANCEL.equals(intent.getAction())) { cancelPairing(ctx); return; }
+            if (ACTION_AGAIN.equals(intent.getAction())) { tryAgain(ctx); return; }
             Bundle r = RemoteInput.getResultsFromIntent(intent);
             CharSequence code = r != null ? r.getCharSequence("code") : null;
             if (code != null) pairWithCode(ctx, code.toString());

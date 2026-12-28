@@ -167,3 +167,4 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 128. A press is followed: when nothing came of it another way is tried, and the way that worked is remembered for that app.
 129. A 3D scene is drawn once on the canvas and once in the preview. Lists of choices show a photo of it, never the scene again.
 130. The logo goes with the first picture, or after nine seconds at the latest. Nothing Android refuses may stop the set-up: every such step has another way, named on its page.
+131. A message that something failed says what to do next in plain words, with the button for it. No program text in it, and nothing already done is asked for again.
