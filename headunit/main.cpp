@@ -121,6 +121,16 @@ int main(int argc, char *argv[])
         w->setPersistentSceneGraph(true);
         struct Steps { int at = 0; qint64 first = 0, read = 0, build = 0; };
         auto st = std::make_shared<Steps>();
+        // The logo goes with the first picture, whenever that comes. It used to go only when that picture was there before the screen had been
+        // made: on a slow start, or under a permission question of Android, it was not, and the logo stayed for good with FDC2 running behind it.
+        auto logoGone = [gone = std::make_shared<bool>(false)] {
+            if (*gone) return;
+            *gone = true;
+#ifdef Q_OS_ANDROID
+            QNativeInterface::QAndroidApplication::hideSplashScreen(150);
+#endif
+            qInfo("Start: the logo is gone");
+        };
         auto build = [=, &startClock, &engine, &app] {
             if (st->at != 0) return;
             st->at = 1;
@@ -135,10 +145,8 @@ int main(int argc, char *argv[])
             st->at = 2;
         };
         QObject::connect(w, &QQuickWindow::frameSwapped, &app, [=, &core]() {
+            logoGone();
             if (st->at == 0) {
-#ifdef Q_OS_ANDROID
-                QNativeInterface::QAndroidApplication::hideSplashScreen(150);      // the logo goes once FDC2 has drawn
-#endif
                 QTimer::singleShot(0, w, build);
                 return;
             }
@@ -157,6 +165,7 @@ int main(int argc, char *argv[])
         });
         // a screen that is off or covered draws nothing: go on without the first picture
         QTimer::singleShot(2500, w, build);
+        QTimer::singleShot(9000, w, logoGone);              // and never longer than this
     }
 #ifdef Q_OS_ANDROID
     // Android: the whole screen, the camera cut-out and the bars' places included. Qt (6.9 on) keeps a window out of

@@ -163,7 +163,8 @@ Item {
                           + "and connect to it.\n\nTap Open Wi-Fi, connect, then press Home to come back here.",
                     pad: "When you pair, FDC2 shows a big number pad over Settings for the 6-digit code, so you "
                          + "don't have to find it in the notifications.\n\nTap Open settings, switch FDC2 on (\"Display "
-                         + "over other apps\", or \"Appear on top\"), then press Back to come back here.",
+                         + "over other apps\", or \"Appear on top\"), then press Back to come back here.\n\nDoes Android say \"App was denied access\"? Tap Use notification below: "
+                         + "it does the same job without this switch.",
                     notify: "In the next step you type a pairing code into FDC2's notification.\n\nTap Allow, then "
                             + "Allow in the question that appears.",
                     pair: hs.st === "starting"

@@ -66,7 +66,8 @@ Item {
         var a = Object.assign({}, asked), n = (a[id] || 0) + 1
         a[id] = n; asked = a; still = 0
         // Android stops showing its question after two refusals: then FDC2's own Settings page is the way
-        Apps.askPermission(n > 2 && onPages.indexOf(id) < 0 ? "details" : id)
+        // (from Android 13 these two pages refuse an app that did not come from the Play Store: the way to allow it is on that page too)
+        Apps.askPermission(n > 2 && onPages.indexOf(id) < 0 || n > 1 && onPages.indexOf(id) >= 0 ? "details" : id)
     }
     function askNext() {
         if (!CodeWidgets.all) ask("widgets")
@@ -174,7 +175,8 @@ Item {
                     required property var modelData
                     h: Math.max(56, fr.u * 0.115)
                     label: (fr.about[modelData.id] || [modelData.id])[0]
-                    detail: (fr.about[modelData.id] || ["", ""])[1]
+                    detail: modelData.ok || !fr.asked[modelData.id] || fr.onPages.indexOf(modelData.id) < 0 ? (fr.about[modelData.id] || ["", ""])[1]
+                            : modelData.id === "over" ? "Denied? Skip it: pairing works without" : "Denied? The app window turns it on later"
                     width: permGrid.cell
                     state_: modelData.ok ? "ok" : "Allow"
                     onTapped: { fr.running = false; fr.ask(modelData.id) }

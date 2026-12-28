@@ -822,7 +822,26 @@ Rectangle {
         // the picture shows the choice, square on: a leaning or matched item's options were drawn leaning too, hard to compare
         if (c.fx && (c.fx.quad || c.fx.tiltlr || c.fx.tiltud || c.fx.rot)) { c.fx = M.copy(c.fx); delete c.fx.quad; delete c.fx.tiltlr; delete c.fx.tiltud; delete c.fx.rot }
         for (var e in (extra || {})) c[e] = extra[e]
+        // a 3D scene is drawn once, in the preview; the tiles show a photo of it. Opening Shape used to build the whole road, car and
+        // props eighteen times over, and the Studio stood still for as long as that took
+        if (c.type === "zcar" && c.menuPic !== true) c.still = modelStill
         return c
+    }
+    property string modelStill: ""
+    property var stillGrab: null                      // holds the photo: it goes when this does
+    readonly property string stillKey: type === "zcar" ? itemId + JSON.stringify(bcl()) : ""
+    onStillKeyChanged: { if (stillKey === "") { modelStill = ""; stillGrab = null } else stillTimer.restart() }
+    Timer {
+        id: stillTimer
+        interval: 700
+        property int tries: 0
+        function sceneIn(o) { if (!o) return null; if (o.driverUnits !== undefined && o.fixedView !== undefined) return o; var c = o.children || []; for (var i = 0; i < c.length; ++i) { var f = sceneIn(c[i]); if (f) return f } return null }
+        onTriggered: {
+            if (ins.type !== "zcar") return
+            var z = sceneIn(bigShow), key = ins.stillKey
+            if (!z || z.width < 8 || z.height < 8 || !z.visible || !z.grabToImage(function (r) { if (ins.stillKey !== key) return; ins.stillGrab = r; ins.modelStill = "" + r.url }, Qt.size(200, Math.round(200 * z.height / z.width))))
+                if (++tries < 12) restart(); else tries = 0
+        }
     }
 
     // the look as shown (with a slider being dragged on top), so values beside sliders follow the drag
@@ -1120,6 +1139,7 @@ Rectangle {
             x: 12; width: parent.width - 24; height: ins.previewNow; radius: S.radius
             color: Theme.bg; border.color: ins.tryTag !== "" ? S.warn : (ins.testOn ? S.accent : S.line); border.width: ins.testOn ? 2 : 1; clip: true
             WidgetHost {
+                id: bigShow
                 anchors.centerIn: parent
                 width: Math.min(parent.width - 16, (parent.height - 16) * ins.itemAspect)
                 height: width / ins.itemAspect

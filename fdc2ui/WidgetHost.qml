@@ -331,7 +331,7 @@ Item {
             switch (host.cfg.type) {
             case "lamps": return lampsC
             case "roof": return roofC
-            case "zcar": return zcarC
+            case "zcar": return host.cfg.still !== undefined ? stillC : zcarC
             case "carplay": return carplayC
             case "volume": return volumeC
             case "music": return musicC
@@ -516,6 +516,7 @@ Item {
     Component { id: lampsC; TellTales { anchors.fill: parent; cfg: host.cfg } }
     Component { id: roofC; RoofPanel { anchors.fill: parent; cfg: host.cfg } }
     Component { id: carplayC; AppWindow { anchors.fill: parent; cfg: host.cfg; live: host.editor !== null } }
+    Component { id: stillC; Image { anchors.fill: parent; source: host.cfg.still; fillMode: Image.PreserveAspectCrop; clip: true; smooth: true } }       // the Studio's lists of choices: a photo of the 3D scene, not the scene itself again
     Component { id: zcarC; ZCar { anchors.fill: parent; cfg: host.cfg } }
     Component { id: volumeC; VolumeWidget { anchors.fill: parent; anchors.margins: host.cfg.bare === true ? 0 : Math.min(host.width, host.height) * 0.09; cfg: host.cfg } }
     Component { id: musicC; MusicWidget { anchors.fill: parent; cfg: host.cfg } }
