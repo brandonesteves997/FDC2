@@ -128,8 +128,38 @@ jobs:
             -DANDROID_NDK_ROOT="$ANDROID_HOME/ndk/${NDK_VERSION}" \
             -DCMAKE_BUILD_TYPE=Release      # Debug left FDC2's own code unoptimised and the app debuggable
 
+      # Android's own build tools (about 200 files), kept between runs too: they come from the same busy sites
+      - name: Kept copies of Android's build tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ env.QT_VERSION }}-${{ matrix.abi }}
+          restore-keys: gradle-${{ env.QT_VERSION }}-
+
+      # A site that turns GitHub away (429) is not a fault in FDC2: the build tries again by itself, every other time with Google's copy of
+      # Maven Central. Anything else that goes wrong stops it at once.
       - name: Build the APK
-        run: cmake --build build --target apk
+        run: |
+          mkdir -p ~/.gradle/init.d
+          for try in 1 2 3 4; do
+            if [ $((try % 2)) = 0 ]; then
+              cat > ~/.gradle/init.d/fdc2-mirror.gradle <<'END'
+          def swap = { r ->
+              if (r instanceof MavenArtifactRepository && r.url?.host in ['repo.maven.apache.org', 'repo1.maven.org'])
+                  r.url = uri('https://maven-central.storage-download.googleapis.com/maven2')
+          }
+          gradle.beforeProject { p -> p.buildscript.repositories.all(swap); p.repositories.all(swap) }
+          END
+            else rm -f ~/.gradle/init.d/fdc2-mirror.gradle; fi
+            if cmake --build build --target apk 2>&1 | tee apk.log; then exit 0; fi
+            grep -qE "status code (429|50[0-9])|Too Many Requests|Could not (GET|HEAD)|Connection (reset|timed out)|Read timed out" apk.log || exit 1
+            [ "$try" = 4 ] && break
+            echo "A download site is busy: trying again in $((try * 40)) s"; sleep $((try * 40))
+          done
+          echo "::error::A download site is still busy. Wait an hour, then press Re-run failed jobs. FDC2 itself is fine."
+          exit 1
 
       - name: Collect and sign
         env:

@@ -65,6 +65,30 @@
         <activity android:name="com.fdc2.cluster.FilePick" android:exported="false"
             android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize|uiMode|keyboard|keyboardHidden|density"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true"/>
+        <!-- a theme file opened or shared in any file app -->
+        <activity android:name="com.fdc2.cluster.FilePick$Take" android:exported="true" android:label="FDC2"
+            android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize|uiMode|keyboard|keyboardHidden|density"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:host="*"/>
+                <data android:mimeType="*/*"/>
+                <data android:pathPattern=".*\\.fdc2theme"/>
+                <data android:pathPattern=".*\\..*\\.fdc2theme"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="file"/>
+                <data android:host="*"/>
+                <data android:pathPattern=".*\\.fdc2theme"/>
+                <data android:pathPattern=".*\\..*\\.fdc2theme"/>
+            </intent-filter>
+        </activity>
         <!-- The Music player widget: Android only says what is playing to an app with this (MediaListener.java). FDC2 reads no
              notifications. -->
         <service android:name="com.fdc2.cluster.MediaListener" android:exported="true" android:label="FDC2 Music player"

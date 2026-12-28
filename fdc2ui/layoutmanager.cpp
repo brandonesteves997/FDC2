@@ -475,12 +475,29 @@ bool LayoutManager::saveThemeBlock()
 
 // A colour preset was picked (THEME button / old list): its colours (and graphics folder) are copied
 // into the active theme and stored in the layout file.
+// A colour set on a theme: its background picture stays, and so does the folder its pictures and its own lettering come from (with the
+// set's own folder there instead, both were gone the moment a colour set was tried)
+QJsonObject LayoutManager::withColoursOf(const QString &key, const QJsonObject &keep) const
+{
+    QJsonObject b = m_theme->presetTheme(key), look = b.value("look").toObject();
+    const QJsonObject was = keep.value("look").toObject();
+    if (!keep.value("graphics").toString().isEmpty())
+        b.insert("graphics", keep.value("graphics"));
+    for (const char *k : { "bg_picture", "bg_pic_place" }) {
+        look.remove(QLatin1String(k));
+        if (was.contains(QLatin1String(k)))
+            look.insert(QLatin1String(k), was.value(QLatin1String(k)));
+    }
+    b.insert("look", look);
+    return b;
+}
+
 void LayoutManager::onPresetPicked(const QString &key)
 {
     if (!m_theme || key.isEmpty())
         return;
     const QJsonObject keep = m_themeObj;
-    m_themeObj = m_theme->presetTheme(key);
+    m_themeObj = withColoursOf(key, keep);
     if (keep.contains("night_tint"))
         m_themeObj.insert("night_tint", keep.value("night_tint"));
     // S2: a colour set changes colours only; the theme's icon pack and its own night palette stay
@@ -1728,7 +1745,7 @@ void LayoutManager::previewPreset(const QString &key)
         return;
     if (m_previewBackup.isEmpty())
         m_previewBackup = m_themeObj;
-    m_themeObj = m_theme->presetTheme(key);
+    m_themeObj = withColoursOf(key, m_previewBackup);
     publishTheme();
 }
 

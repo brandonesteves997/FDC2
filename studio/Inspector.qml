@@ -77,6 +77,18 @@ Rectangle {
     // S3e: the speed unit plus the chosen car's ranges, for the gauge limit sliders: when the car or its ranges
     // change, everything worked out from them is worked out again
     readonly property string limUnit: { M.setCar(Vehicles.ranges); return Config.speedUnit + "|" + JSON.stringify(Vehicles.ranges) }
+    // a look copied in another theme can be set in lettering this one does not have yet: it is added, from the Studio's own or your folder
+    function bringFonts(look) {
+        var need = {}, m = JSON.stringify(look || {}).match(/"own_[a-z0-9_-]+"/g) || []
+        for (var i = 0; i < m.length; ++i) need[m[i].slice(1, -1)] = true
+        for (var k in need) {
+            if (Theme.fonts[k]) continue
+            var st = SF.list.filter(function (f) { return SF.key(f) === k })[0]
+            var own = ins.ownOf("lettering").filter(function (f) { return "own_" + Studio.slugOf(f.name) === k })[0]
+            if (st) Studio.useMade("lettering", ":/studiofonts/" + st.file + ".ttf")
+            else if (own) Studio.useMade("lettering", own.file)
+        }
+    }
     property var lookClip: null                 // copied look (design, text, colours)
     // ---- S3e: card shape points ----
     property bool ptsOnScreen: false            // the dots are edited on the canvas (StudioMain draws them there)
@@ -1071,9 +1083,9 @@ Rectangle {
             UiButton { label: "Copy look"; tip: H.tip("copylook")
                        onClicked: ins.lookClip = M.lookOf(ins.item) }
             UiButton { visible: ins.lookClip !== null; enabled: M.lookFits(ins.lookClip, ins.item); label: "Paste look"; tip: H.tip("copylook")
-                       onClicked: ins.put(M.lookPut(ins.lookClip, ins.item, false)) }
+                       onClicked: { ins.put(M.lookPut(ins.lookClip, ins.item, false)); ins.bringFonts(ins.lookClip) } }
             UiButton { visible: ins.lookClip !== null; enabled: M.lookFits(ins.lookClip, ins.item); label: "Paste look and size"; tip: H.tip("copylook")
-                       onClicked: ins.put(M.lookPut(ins.lookClip, ins.item, true)) }
+                       onClicked: { ins.put(M.lookPut(ins.lookClip, ins.item, true)); ins.bringFonts(ins.lookClip) } }
             UiButton { visible: ins.gauge; label: "To all gauges"; tip: H.tip("lookall")
                        onClicked: {
                            var all = Layouts.currentShapes(), lk = { cluster: ins.item.cluster || ({}), txt: ins.item.txt || ({}), palette: ins.item.palette || "", cols: ins.item.cols || ({}) }
@@ -2998,9 +3010,9 @@ Rectangle {
                           options: !mbSec.shown || !mbSec.open ? [] : M.menuBtnLooks.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith(mbSec.look(g)) } })
                           current: ins.cl().mb_look || "tab"
                           onPicked: (k) => { ins.clearTry(); ins.put(mbSec.look(M.menuBtnLooks.filter(function (g) { return g.k === k })[0])) } }
-                UiChoice { label: "Icon"; tip: H.tip("menubutton"); width: mbSec.width - 24; cfgFor: ins.clPic("mb_icon", ""); options: M.menuIcons
+                UiChoice { label: "Icon"; tip: H.tip("menubutton"); width: parent.width; cfgFor: ins.clPic("mb_icon", ""); options: M.menuIcons
                            current: ins.cl().mb_icon || ""; onPicked: (k) => ins.setCl("mb_icon", k) }
-                UiChoice { label: "Icon style"; tip: H.tip("menubutton"); visible: ins.cl().mb_icon !== "none"; width: mbSec.width - 24; cfgFor: ins.clPic("mb_pack", ""); options: M.iconStyles
+                UiChoice { label: "Icon style"; tip: H.tip("menubutton"); visible: ins.cl().mb_icon !== "none"; width: parent.width; cfgFor: ins.clPic("mb_pack", ""); options: M.iconStyles
                            current: ins.cl().mb_pack || ""; onPicked: (k) => ins.setCl("mb_pack", k) }
                 UiField { id: mbWord; label: "Word (empty: icon only)"; tip: H.tip("menubutton"); width: parent.width; text: ins.type === "menu" ? "" + (ins.cl().mb_word || "") : ""; placeholder: "MENU"
                           onDone: if (ins.type === "menu" && mbWord.text !== (ins.cl().mb_word || "")) ins.setCl("mb_word", mbWord.text) }
@@ -3013,7 +3025,7 @@ Rectangle {
                 tip: H.tip("menulook")
                 shown: ins.isTab("style") && ins.type === "menu"
                 note: "From the " + M.nameIn(M.menuFroms, ins.cl().mn_from || "", "Left").toLowerCase() + ", " + M.nameIn(M.menuRows, ins.cl().mn_rows || "", "Lines").toLowerCase()
-                UiChoice { label: "Opens from"; tip: H.tip("menulook"); width: mnSec.width - 24; options: M.menuFroms
+                UiChoice { label: "Opens from"; tip: H.tip("menulook"); width: parent.width; options: M.menuFroms
                            current: ins.cl().mn_from || ""; onPicked: (k) => ins.setCl("mn_from", k) }
                 UiTiles { tip: H.tip("menulook"); columns: 3
                           options: !mnSec.shown || !mnSec.open ? [] : M.menuRows.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ menuPic: true, bare: true, shape: "", fx: ({}), cluster: M.with1(ins.bcl(), "mn_rows", g.k) }) } })
@@ -3032,7 +3044,7 @@ Rectangle {
                 UiTiles { tip: H.tip("menulook"); columns: 2
                           options: !mnBox.shown || !mnBox.open ? [] : M.menuShapes.map(function (g) { return { k: g.k, n: g.n, cfg: ins.cfgWith({ menuPic: true, bare: true, shape: "", fx: ({}), cluster: M.with1(ins.bcl(), "mn_shape", g.k) }) } })
                           current: ins.cl().mn_shape || ""; onPicked: (k) => ins.setCl("mn_shape", k) }
-                UiChoice { label: "Icon style"; tip: H.tip("menulook"); width: mnBox.width - 24; options: M.iconStyles
+                UiChoice { label: "Icon style"; tip: H.tip("menulook"); width: parent.width; options: M.iconStyles
                            cfgFor: (function (k) { return { cfg: ins.cfgWith({ menuPic: true, bare: true, shape: "", fx: ({}), cluster: M.with1(ins.bcl(), "mn_pack", k) }) } })
                            current: ins.cl().mn_pack || ""; onPicked: (k) => ins.setCl("mn_pack", k) }
             }

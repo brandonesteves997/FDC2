@@ -58,7 +58,7 @@ endif()
 qt_add_qml_module(fdc2ui
     URI FDC2
     VERSION 1.0
-    QML_FILES Main.qml HeadUnitScreen.qml FitText.qml WidgetBase.qml WidgetHost.qml WidgetRegion.qml Gauge.qml
+    QML_FILES Main.qml HeadUnitScreen.qml LaterPage.qml FitText.qml WidgetBase.qml WidgetHost.qml WidgetRegion.qml Gauge.qml
               TellTales.qml TelltaleArt.js RoofPanel.qml InfoText.qml PdcPanel.qml
               ActionButton.qml StepBar.qml TouchSlider.qml ClusterWindow.qml ZCar.qml
               MenuIcon.qml ShapeCard.qml EdgeShade.qml GlowFx.qml FaceFx.js GaugeStyles.js GaugeLayers.js ZcSlots.js Tilt.js Speeds.js LampFit.js ZcBehaviour.js SunMoon.js AppWindow.qml CustomWidget.qml AppBox.qml HelperSetup.qml FirstRun.qml ObdSetup.qml AppsMenu.qml SideMenu.qml MenuRow.qml Toaster.qml Controls.qml

@@ -75,7 +75,7 @@ WidgetBase {
             readonly property bool long_: line.runs && implicitWidth > line.width && !Config.reduceMotion
             width: long_ ? implicitWidth : line.width; height: line.height
             text: line.text; color: line.ink; elide: long_ || line.whole ? Text.ElideNone : Text.ElideRight; fontSizeMode: line.whole ? Text.HorizontalFit : Text.FixedSize; minimumPixelSize: 4
-            font.pixelSize: Math.max(8, line.height * 0.76); font.bold: line.strong
+            font.pixelSize: Math.max(4, line.height * 0.76); font.bold: line.strong
             verticalAlignment: Text.AlignVCenter; horizontalAlignment: long_ ? Text.AlignLeft : line.side
             onTextChanged: { run.stop(); x = 0; if (long_) run.restart() }
             onLong_Changed: { run.stop(); x = 0; if (long_) run.restart() }

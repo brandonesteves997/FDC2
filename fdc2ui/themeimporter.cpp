@@ -1,6 +1,8 @@
 // Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 #include "themeimporter.h"
 
+#include <algorithm>
+
 #include "config.h"
 #include "layoutmanager.h"
 #include "themepackage.h"
@@ -10,6 +12,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QRegularExpression>
 #include <QSet>
 #include <QVariantMap>
@@ -26,6 +29,9 @@ ThemeImporter::ThemeImporter(Config *config, LayoutManager *layouts, QObject *pa
     connect(&m_pickWait, &QTimer::timeout, this, &ThemeImporter::takePicked);
 #ifdef Q_OS_ANDROID
     QTimer::singleShot(4000, this, &ThemeImporter::takePicked);     // a small head unit can close FDC2 while its file screen is open
+    // back in front: a theme file may have been opened with FDC2 in a file app
+    if (auto *app = qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
+        connect(app, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState s) { if (s == Qt::ApplicationActive) m_pickWait.start(); });
 #endif
 }
 
@@ -110,6 +116,19 @@ void ThemeImporter::scan()
         return;
     m_scanning = true;
     emit busyChanged();
+#ifdef Q_OS_ANDROID
+    // FDC2 may not read the storage itself; its helper looks (VirtualDisplayService.java > themeFiles)
+    m_worker.start([this] {
+        QVariantList found = fromHelper(QJniObject::callStaticObjectMethod("com/fdc2/cluster/AppWindow", "themeFiles", "()Ljava/lang/String;").toString());
+        QMetaObject::invokeMethod(this, [this, found] { scanned(found); }, Qt::QueuedConnection);
+    });
+    return;
+#else
+    if (qEnvironmentVariableIsSet("FDC2_FAKE_THEMES")) {            // desktop test only: the helper's answer
+        scanned(fromHelper(qEnvironmentVariable("FDC2_FAKE_THEMES")));
+        return;
+    }
+#endif
     QStringList folders;
     for (const QString &root : stickRoots())
         folders << themeFolders(root);
@@ -117,12 +136,32 @@ void ThemeImporter::scan()
     m_worker.start([this, folders, layoutsDir] {
         const QVariantList found = readFolders(folders, layoutsDir, &m_seen);
         QMetaObject::invokeMethod(this, [this, found] {
-            m_found = found;
-            m_scanning = false;
-            emit busyChanged();
-            emit changed();
+            scanned(found);
         }, Qt::QueuedConnection);
     });
+}
+
+void ThemeImporter::scanned(const QVariantList &found)
+{
+    m_found = found;
+    m_scanning = false;
+    emit busyChanged();
+    emit changed();
+}
+
+// "path<tab>bytes<tab>changed (ms)" per line, newest first
+QVariantList ThemeImporter::fromHelper(const QString &lines)
+{
+    QVariantList out;
+    for (const QString &line : lines.split('\n', Qt::SkipEmptyParts)) {
+        const QStringList f = line.split('\t');
+        const QFileInfo fi(f.value(0));
+        out << QVariantMap{ { "file", f.value(0) }, { "name", fi.completeBaseName().replace('_', ' ') }, { "problem", QString() }, { "installed", false },
+                            { "changed", f.value(2).toLongLong() },
+                            { "when", QDateTime::fromMSecsSinceEpoch(f.value(2).toLongLong()).toString(QStringLiteral("d MMM, HH:mm")) } };
+    }
+    std::stable_sort(out.begin(), out.end(), [](const QVariant &a, const QVariant &b) { return a.toMap().value("changed").toLongLong() > b.toMap().value("changed").toLongLong(); });
+    return out;
 }
 
 // Worker thread.
@@ -174,7 +213,20 @@ bool ThemeImporter::importTheme(const QString &path)
     emit busyChanged();
     const QString dataDir = m_cfg->dataDir(), layoutsDir = m_layouts->layoutsDir(), packagesRoot = m_cfg->packagesRoot();
     m_worker.start([this, path, dataDir, layoutsDir, packagesRoot] {
-        const QVariantMap r = unpack(path, dataDir, layoutsDir, packagesRoot);
+        QString file = path;
+#ifdef Q_OS_ANDROID
+        if (path.startsWith(QLatin1String("/storage/"))) {          // one the helper found: it hands the file over
+            QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+            file = QJniObject::callStaticObjectMethod("com/fdc2/cluster/FilePick", "fetch", "(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;",
+                                                      ctx.object(), QJniObject::fromString(path).object<jstring>()).toString();
+            if (!file.startsWith('/')) {
+                const QVariantMap bad{ { "ok", false }, { "file", path }, { "error", file.mid(file.indexOf('|') + 1) } };
+                QMetaObject::invokeMethod(this, [this, bad] { finishImport(bad); }, Qt::QueuedConnection);
+                return;
+            }
+        }
+#endif
+        const QVariantMap r = unpack(file, dataDir, layoutsDir, packagesRoot);
         QMetaObject::invokeMethod(this, [this, r] { finishImport(r); }, Qt::QueuedConnection);
     });
     return true;
@@ -206,6 +258,12 @@ void ThemeImporter::takePicked()
     if (r.isEmpty())
         return;
     m_pickWait.stop();
+    if (r == QLatin1String("idle"))
+        return;
+    if (r == QLatin1String("none")) {
+        emit nothingPicked();
+        return;
+    }
     if (r.startsWith(QLatin1String("error|"))) {
         emit importFinished({ { "ok", false }, { "error", r.mid(6) }, { "left", 0 } });
         return;

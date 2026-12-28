@@ -1,6 +1,7 @@
 // Copyright (C) 2026 brandonesteves997. Part of FDC2. SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import QtQuick.Window
+import "Materials.js" as Mat
 
 // What the app window (AppWindow.qml) shows on Android. Pick an app (Maps, Spotify ...) and it runs inside this
 // box at exactly its size (AppWindow.java and FDC2's helper). Until the helper is set up, tapping the box opens the
@@ -34,9 +35,13 @@ Item {
     // to AppWindow.java), so it looks as the box does in the Studio. Then the picture covers the whole item and the
     // cut does the rest. A turned item keeps the plain clear area instead.
     readonly property var host: hostOf()
-    readonly property bool maskOn: live && host !== null && Number((host.fx || {}).rot || 0) === 0 && (host.clipOn || host.fadeAmt > 0.01)
+    readonly property bool maskOn: live && host !== null && Number((host.fx || {}).rot || 0) === 0 && (host.clipOn || host.fadeAmt > 0.01 || rimIn > 0)
+    // the rim of the item's own card: Android draws the app on top of everything here, so it stays inside the rim or it would cover it
+    readonly property real rimIn: { var f = host !== null ? host.fx || {} : {}
+                                    return host !== null && host.matShown === true && ((f.rim || "") !== "" || f.frame === true)
+                                           ? Math.ceil(Math.max(2, Math.min(host.width, host.height) * Mat.num(f, "rim_w", 0.07))) : 0 }
     readonly property string maskKey: !maskOn ? "" : JSON.stringify([host.shape, host.flipX, host.flipY, host.fadeAmt, host.edgeK, host.adjPts, host.adjSize, host.adjTs,
-                                                                    host.adjTip, host.adjTe, host.adjSmooth, host.rad, Math.round(host.width), Math.round(host.height)])
+                                                                    host.adjTip, host.adjTe, host.adjSmooth, host.rad, rimIn, Math.round(host.width), Math.round(host.height)])
     property string maskSent: "-"
     function sendMask() {
         if (!live) return
@@ -54,7 +59,7 @@ Item {
         id: maskCard
         x: -30000; y: 0
         visible: ab.maskOn
-        width: ab.host ? ab.host.width : 0; height: ab.host ? ab.host.height : 0
+        width: ab.host ? ab.host.width - 2 * ab.rimIn : 0; height: ab.host ? ab.host.height - 2 * ab.rimIn : 0
         alphaMask: true
         cornerScale: ab.host ? ab.host.rad : 1
         shape: !ab.host || ab.host.shape === "" ? "rect" : ab.host.shape
@@ -67,7 +72,7 @@ Item {
     }
     function clearArea() {                  // [item, x, y, w, h] in that item's own space
         var h = hostOf()
-        if (h && maskOn) return [h, 0, 0, h.width, h.height]        // cut to the shape: the whole item
+        if (h && maskOn) return [h, rimIn, rimIn, h.width - 2 * rimIn, h.height - 2 * rimIn]        // cut to the shape: the whole item, inside its rim
         if (!h || h.fadeAmt <= 0.01) return [box, 0, 0, box.width, box.height]
         var k = h.edgeK && h.edgeK.length === 4 ? h.edgeK : [1, 1, 1, 1], span = Math.min(0.48, h.fadeAmt * 0.5)
         var l = h.width * span * 0.5 * k[0], r = h.width * span * 0.5 * k[1], t = h.height * span * 0.5 * k[2], b = h.height * span * 0.5 * k[3]
@@ -104,7 +109,8 @@ Item {
     function goHome() {
         Apps.refresh()
         favFor = ""
-        asked = false
+        // nothing shows there without an app: pressed once more, Home brings the app list up
+        asked = picking && !asked && show !== "apps" && !tray
         picking = true
     }
     // the item is a rectangle, the window may not be: a tap where its shape is cut away belongs to what shows there

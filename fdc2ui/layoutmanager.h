@@ -170,6 +170,7 @@ signals:
     void stylingChanged();
 
 private:
+    QJsonObject withColoursOf(const QString &key, const QJsonObject &keep) const;
     void seedDefaults();
     void migrateFiles();                              // adds the \"theme\" block to older layout files
     QJsonObject migratedTheme(const QString &key);    // paired colour preset (built-ins) or the user's theme

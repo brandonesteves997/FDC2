@@ -15,6 +15,7 @@ import "Scenes.js" as Scenes
 Item {
     id: host
     property var cfg: ({})
+    property bool go: true                                      // false = not its turn yet while FDC2 starts (HeadUnitScreen > built)
     readonly property Item content: contentLoader.item          // the Studio reads where its pieces are (partRects)
     property var editor: null                  // edit controller from Main.qml
     readonly property bool editing: Layouts.editing && editor !== null
@@ -312,6 +313,7 @@ Item {
 
     Loader {
         id: contentLoader
+        active: host.go
         readonly property real pad: host.bare ? (host.cfg.type === "custom" || host.cfg.type === "scene" ? 0 : host.m * 0.01) : host.m * (0.04 + 0.012 * host.rad)
         anchors.fill: parent
         // win [x, y, w, h]: this item is one piece of a bigger one (Split into separate items): the whole is laid out round it

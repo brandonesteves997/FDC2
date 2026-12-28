@@ -240,6 +240,37 @@ public class AppWindow {
         }
     }
 
+    // ---- theme files, through the helper (Import from storage) ----
+    // null = the helper is not running, or did not answer
+    public static String themeFiles() {
+        IBinder s = service;
+        if (s == null) return null;
+        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+        try {
+            return s.transact(VirtualDisplayService.TX_THEMES, data, reply, 0) ? reply.readString() : null;
+        } catch (Throwable e) {
+            Log.w(TAG, "theme files: " + e);
+            return null;
+        } finally {
+            data.recycle(); reply.recycle();
+        }
+    }
+    static java.io.InputStream openTheme(String path) {
+        IBinder s = service;
+        if (s == null) return null;
+        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+        try {
+            data.writeString(path);
+            if (!s.transact(VirtualDisplayService.TX_OPEN_THEME, data, reply, 0) || reply.readInt() != 1) return null;
+            return new android.os.ParcelFileDescriptor.AutoCloseInputStream(android.os.ParcelFileDescriptor.CREATOR.createFromParcel(reply));
+        } catch (Throwable e) {
+            Log.w(TAG, "theme file: " + e);
+            return null;
+        } finally {
+            data.recycle(); reply.recycle();
+        }
+    }
+
     public static String lastError() { return lastError; }
     public static boolean active() { return displayId >= 0; }
 
@@ -256,7 +287,7 @@ public class AppWindow {
     private static void openTarget(Context ctx, String target, int left, int top, int width, int height) {
         appCtx = ctx.getApplicationContext();
         pending = target;
-        ++asks; tasks = -1;
+        ++asks; tasks = -1; topPkg = "";
         lastError = "";
         ui.post(() -> {
             place(ctx, left, top, width, height);
@@ -305,7 +336,11 @@ public class AppWindow {
 
     // The app window moved or changed size (screen shape, theme)
     public static void move(Context ctx, int left, int top, int width, int height) {
-        ui.post(() -> { if (view != null) place(ctx, left, top, width, height); });
+        ui.post(() -> {
+            // told again every second or so: only when it is not there already
+            if (view == null || left == x && top == y && width == w && height == h && frame != null && Math.abs(frame.getX() - (x + offX)) < 1) return;
+            place(ctx, left, top, width, height);
+        });
     }
 
     // Hidden while the side menu covers the window (the picture would sit on top of the menu)
@@ -361,6 +396,11 @@ public class AppWindow {
     // screen: the helper puts it back in the window. Only where FDC2 is the home screen, as otherwise the app may have been
     // opened from another home screen, on purpose; and not after FDC2 itself opened something (onPurpose).
     private static volatile long purposeAt = -100000;
+    // FDC2 itself is opening something on the whole screen: the helper leaves it there (it moves apps back that came up by themselves)
+    static void wholeScreenIsFine() {
+        IBinder s = service;
+        if (s != null) transactOneWay(s, VirtualDisplayService.TX_WHOLE, null);
+    }
     static void onPurpose() { purposeAt = android.os.SystemClock.uptimeMillis(); }
     static void away(Context ctx) {
         final IBinder s = service;
@@ -388,6 +428,9 @@ public class AppWindow {
 
     // How many apps are on the window's screen (-1 = not known). Gives the last answer and asks again in the background
     private static volatile int tasks = -1;
+    private static volatile String topPkg = "", notes = "";
+    public static String boxTop() { return topPkg; }                // the app that shows in the window ("" = not known)
+    public static String notes() { return notes; }                  // apps that left the window by themselves, and what was done
     private static volatile int asks = 0;               // counted up when an app is opened: an answer from before it is dropped
     public static int boxTasks() {
         final IBinder s = service;
@@ -398,7 +441,11 @@ public class AppWindow {
             try {
                 s.transact(VirtualDisplayService.TX_COUNT, data, reply, 0);
                 int n = reply.readInt();
-                if (mine == asks) tasks = n;
+                String top = reply.readString();
+                if (mine == asks) { tasks = n; topPkg = top == null ? "" : top; }
+                Parcel d2 = Parcel.obtain(), r2 = Parcel.obtain();
+                try { if (s.transact(VirtualDisplayService.TX_NOTES, d2, r2, 0)) { String t = r2.readString(); notes = t == null ? "" : t; } }
+                finally { d2.recycle(); r2.recycle(); }
             } catch (Throwable e) {
                 tasks = -1;
             } finally {
@@ -444,6 +491,7 @@ public class AppWindow {
         private boolean onTab(float px, float py) {
             return cutW > 0 && px >= cutX - x && px < cutX - x + cutW && py >= cutY - y && py < cutY - y + cutH;
         }
+        boolean drawn;                                  // the app has drawn into the picture since it was made
         void setMask(Bitmap b) { mask = b; invalidate(); }
         @Override protected void dispatchDraw(Canvas c) {
             if (mask == null) { super.dispatchDraw(c); cutTab(c); return; }
@@ -461,7 +509,8 @@ public class AppWindow {
             return Color.alpha(mask.getPixel(mx, my));
         }
         @Override public boolean dispatchTouchEvent(MotionEvent ev) {
-            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) passing = onTab(ev.getX(), ev.getY()) || alphaAt(ev.getX(), ev.getY()) < 110;
+            // with no picture yet there is nothing here to touch: it goes to what FDC2 shows in this place
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) passing = !drawn || onTab(ev.getX(), ev.getY()) || alphaAt(ev.getX(), ev.getY()) < 110;
             if (passing) return false;
             return super.dispatchTouchEvent(ev);
         }
@@ -519,6 +568,7 @@ public class AppWindow {
             view = new TextureView(a);
             view.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
                 @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int sw, int sh) {
+                    if (frame != null) frame.drawn = false;
                     st.setDefaultBufferSize(dw, dh);
                     surface = new Surface(st);
                     createDisplay();
@@ -533,7 +583,7 @@ public class AppWindow {
                     surface = null;
                     return true;
                 }
-                @Override public void onSurfaceTextureUpdated(SurfaceTexture st) {}
+                @Override public void onSurfaceTextureUpdated(SurfaceTexture st) { if (frame != null) frame.drawn = true; }
             });
             view.setOnTouchListener((v, ev) -> { sendTouch(ev); return true; });
             ViewGroup root = (ViewGroup) a.findViewById(android.R.id.content);

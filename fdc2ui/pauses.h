@@ -32,7 +32,7 @@ public:
         m_ping.start();
         if (auto *app = qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
             m_front = app->applicationState() >= Qt::ApplicationInactive;
-            connect(app, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState s) { m_front = s >= Qt::ApplicationInactive; m_seen = m_clock.elapsed(); });
+            connect(app, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState s) { m_front = s >= Qt::ApplicationInactive; m_seen = m_stateAt = m_clock.elapsed(); });
         }
         m_thread = QThread::create([this] { look(); });
         m_thread->start(QThread::LowPriority);
@@ -81,6 +81,8 @@ private:
     }
     void note(qint64 ms, const QString &why)
     {
+        // Android stops FDC2 while another app fills the screen: coming back from that is not a pause
+        if (m_stateAt > 0 && m_clock.elapsed() - m_stateAt < 1000) return;
         const bool near = !m_last.isEmpty() && m_clock.elapsed() - m_lastAt < ms + 1500;
         m_list.prepend(QStringLiteral("%1  %2 s  %3%4").arg(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss"))).arg(ms / 1000.0, 0, 'f', 1)
                            .arg(why, near ? QStringLiteral(" (") + m_last + QLatin1Char(')') : QString()));
@@ -95,6 +97,6 @@ private:
     std::atomic<qint64> m_seen{ 0 }, m_from{ -1 };
     std::atomic<int> m_stage{ 0 };
     QString m_last;
-    qint64 m_lastAt = 0;
+    qint64 m_lastAt = 0, m_stateAt = 0;
     QStringList m_list;
 };

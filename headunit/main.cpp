@@ -8,7 +8,9 @@
 #endif
 #include "appfont.h"
 #include <QQmlApplicationEngine>
+#include <QQmlComponent>
 #include <QQmlContext>
+#include <QTimer>
 #include <QUrl>
 #include <QQuickWindow>
 #include <QElapsedTimer>
@@ -16,6 +18,7 @@
 #include <QQmlPropertyMap>
 #include <QtQml/qqmlextensionplugin.h>
 
+#include "config.h"
 #include "fdc2core.h"
 #include "loadmeter.h"
 #include "pauses.h"
@@ -57,33 +60,64 @@ int main(int argc, char *argv[])
     // S3r: how long the last start took, for Menu > Settings (finding what is slow on a head unit)
     auto *startup = new QQmlPropertyMap(&app);
     startup->insert(QStringLiteral("text"), QString());
+    startup->insert(QStringLiteral("done"), false);         // HeadUnitScreen: every item of the theme is up
     engine.rootContext()->setContextProperty(QStringLiteral("Startup"), startup);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
                      &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
+    // Two steps, so something is up as early as can be: the window with a dim picture of how it looked last time (Main.qml), and once
+    // that is on the screen the screen itself. The steps are timed apart, which tells what is slow on a head unit:
+    //   reading  = loading the program's screens (slow only if they had to be prepared on the device: they are built in ready-made)
+    //   screen   = making the screen itself; theme = its dials and other items, one after another
     const qint64 setupMs = startClock.elapsed();
     engine.load(QUrl(QStringLiteral("qrc:/FDC2/Main.qml")));
-    const qint64 loadMs = startClock.elapsed() - setupMs;
+    const qint64 windowMs = startClock.elapsed() - setupMs;
     if (auto *w = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0))) {
+        const QString look = core.config().dataDir() + QStringLiteral("/last_look.png");
+        if (QFile::exists(look))
+            w->setProperty("lastLook", QUrl::fromLocalFile(look).toString());
         core.load().watch(w);
         core.pauses().watch(w);
         // S3r: coming back to FDC2 is quick: its pictures and drawing stay ready while another app is in front
         w->setPersistentGraphics(true);
         w->setPersistentSceneGraph(true);
-        auto shown = std::make_shared<bool>(false);
-        QObject::connect(w, &QQuickWindow::frameSwapped, &app, [=, &startClock, &core]() {
-            if (*shown) return;
-            *shown = true;
-            const qint64 firstMs = startClock.elapsed() - setupMs - loadMs;
-            const QString t = QStringLiteral("%1 s (loading the app %2 s, set-up %3 s, theme %4 s, first picture %5 s)")
-                .arg((beforeMain + startClock.elapsed()) / 1000.0, 0, 'f', 1).arg(beforeMain / 1000.0, 0, 'f', 1)
-                .arg(setupMs / 1000.0, 0, 'f', 1).arg(loadMs / 1000.0, 0, 'f', 1).arg(firstMs / 1000.0, 0, 'f', 1);
+        struct Steps { int at = 0; qint64 first = 0, read = 0, build = 0; };
+        auto st = std::make_shared<Steps>();
+        auto build = [=, &startClock, &engine, &app] {
+            if (st->at != 0) return;
+            st->at = 1;
+            st->first = startClock.elapsed();
+            auto *part = new QQmlComponent(&engine, QUrl(QStringLiteral("qrc:/FDC2/HeadUnitScreen.qml")), &app);
+            st->read = startClock.elapsed() - st->first;
+            if (part->isError())
+                for (const QQmlError &e : part->errors()) qWarning("%s", qPrintable(e.toString()));
+            w->setProperty("screenPart", QVariant::fromValue(part));
+            st->build = startClock.elapsed() - st->first - st->read;
+            if (!w->property("ready").toBool()) { QCoreApplication::exit(1); return; }
+            st->at = 2;
+        };
+        QObject::connect(w, &QQuickWindow::frameSwapped, &app, [=, &core]() {
+            if (st->at == 0) {
+#ifdef Q_OS_ANDROID
+                QNativeInterface::QAndroidApplication::hideSplashScreen(150);      // the logo goes once FDC2 has drawn
+#endif
+                QTimer::singleShot(0, w, build);
+                return;
+            }
+            if (st->at != 2) return;
+            st->at = 3;
+            core.startGuard()->onScreen();
+        }, Qt::QueuedConnection);
+        QObject::connect(startup, &QQmlPropertyMap::valueChanged, &app, [=, &startClock](const QString &key) {
+            if (key != QLatin1String("done")) return;
+            auto s = [](qint64 ms) { return QString::number(ms / 1000.0, 'f', 1); };
+            const qint64 all = startClock.elapsed();
+            const QString t = QStringLiteral("%1 s, something on the screen after %2 s (loading the app %3, set-up %4, window %5, reading %6, screen %7, theme %8)")
+                .arg(s(beforeMain + all), s(beforeMain + st->first), s(beforeMain), s(setupMs), s(windowMs), s(st->read), s(st->build), s(all - st->first - st->read - st->build));
             startup->insert(QStringLiteral("text"), t);
             qInfo("Startup: %s", qPrintable(t));
-            core.startGuard()->onScreen();
-#ifdef Q_OS_ANDROID
-            QNativeInterface::QAndroidApplication::hideSplashScreen(250);      // the logo goes once FDC2 has drawn
-#endif
-        }, Qt::QueuedConnection);
+        });
+        // a screen that is off or covered draws nothing: go on without the first picture
+        QTimer::singleShot(2500, w, build);
     }
 #ifdef Q_OS_ANDROID
     // Android: the whole screen, the camera cut-out and the bars' places included. Qt (6.9 on) keeps a window out of

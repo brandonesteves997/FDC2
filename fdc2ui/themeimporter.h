@@ -62,6 +62,7 @@ public:
 signals:
     void changed();
     void busyChanged();
+    void nothingPicked();                               // the file screen closed without handing a file over
     void importStarted(const QString &file);            // a file chosen on the file screen
     void importFinished(const QVariantMap &result);     // result.left: how many of the chosen files are still to come
     void modelsAdded();         // the theme brought 3D models: the scene's lists are read again
@@ -72,6 +73,8 @@ private:
     static QVariantList readFolders(const QStringList &folders, const QString &layoutsDir, QHash<QString, Seen> *seen);
     static QVariantMap unpack(const QString &path, const QString &dataDir, const QString &layoutsDir,
                               const QString &packagesRoot);
+    static QVariantList fromHelper(const QString &lines);
+    void scanned(const QVariantList &found);
     void finishImport(QVariantMap result);
     void takePicked();
     void nextPicked();

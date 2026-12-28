@@ -104,6 +104,7 @@ public class AppLauncher {
     private static String start(Context ctx, Intent i) {
         try {
             AppWindow.onPurpose();
+            AppWindow.wholeScreenIsFine();
             ctx.startActivity(i);
             return "";
         } catch (Throwable e) {

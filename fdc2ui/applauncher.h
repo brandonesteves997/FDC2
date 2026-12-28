@@ -50,6 +50,9 @@ class AppLauncher : public QObject
     // (pair with Wireless debugging once), "off" (paired, not running), "pc-only" (Android 10), "old-android";
     // on the desktop always "unavailable". inlineError: why the last try did not work ("" = fine).
     Q_PROPERTY(QString inlineState READ inlineState NOTIFY inlineChanged)
+    // apps that left the window by themselves and what was done about it, newest first (Menu > Settings)
+    Q_PROPERTY(QString boxNotes READ boxNotes NOTIFY inlineChanged)
+    QString boxNotes() const { return m_notes; }
     Q_PROPERTY(QString inlineError READ inlineError NOTIFY inlineChanged)
     // Menu > App window > App size: the app inside the window drawn at this % of normal (50 ... 100)
     Q_PROPERTY(int appScale READ appScale WRITE setAppScale NOTIFY appScaleChanged)
@@ -283,7 +286,8 @@ private:
     int m_vol = 9, m_volMax = 15;                 // media volume in Android's steps (desktop: a pretend value)
     bool m_volMuted = false;
     void setVolumeLevel(int level);               // level < 0: toggle mute
-    QString m_inline = "unavailable", m_inlineError, m_helperStatus;
+    QString m_inline = "unavailable", m_inlineError, m_helperStatus, m_notes;
+    void boxShows(const QString &pkg);
     QImage m_maskImg;
     int m_boxes = 0;
     bool m_boxActive = false, m_boxOn = false;

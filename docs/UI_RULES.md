@@ -145,7 +145,13 @@ Kowalski's interface rules (press feedback, tips). Magic UI is left out: its eff
 106. Nothing is drawn that nobody can see, and nothing is drawn again that has not changed. Standing still costs no drawing at all.
 107. A glide is for a real jump. Something that takes small steps by itself (a song playing, a needle that glides already) just takes them.
 108. A tap is answered first: a page makes only the parts it shows, Android is asked on the side, and what moves behind a menu waits.
-109. Home shows the theme as it is with no app open. With an apps tray in the theme that is an empty window, never a second list of apps.
+109. Home shows the theme as it is with no app open. With an apps tray in the theme that is an empty window, never a second list of apps. Where the window is empty and there is no tray, a second press shows the list.
 110. An item only takes taps where it shows. Where its shape is cut away the tap belongs to what is seen there.
 111. The menu button and the menu are parts of the theme like any other: same tabs, tiles, sliders and colour rows. A theme without one keeps the standard corner tab.
 112. What the person sets in the app (which corner, which side) goes before what the theme says.
+113. Something is on the screen as early as can be. What the person does not see at the start (setup pages, reverse camera, second screen) is made after the theme, and the theme's items come up one by one.
+114. No other app is trusted to answer. When one gives nothing back, FDC2 says so and offers a way that does not need it.
+115. An app that belongs in the app window is put back there for as long as it runs. If it will not have it, it is left alone, and the menu says what happened.
+116. A colour set changes colours. Pictures, lettering and icons stay as they were.
+117. Choices in one strip share one text size, small enough for the longest. Nothing is cut off with dots.
+118. The app in the app window stays inside the rim of its card.

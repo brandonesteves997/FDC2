@@ -204,7 +204,7 @@ function onObd(p) {
 }
 // S3n: the tag by an item's name in the Inspector: which car data can drive it ("" = needs no car data)
 function sourceTag(o) {
-    if (!o || ["shape", "picture", "line", "label", "carplay", "volume", "music", "visual", "clock", "laptimer", "camera"].indexOf(o.type) >= 0) return ""
+    if (!o || ["shape", "picture", "line", "label", "carplay", "volume", "music", "visual", "clock", "laptimer", "camera", "menu"].indexOf(o.type) >= 0) return ""
     if (o.type === "controls" && ["android", "apps", "camera", "media"].indexOf((o.cluster || {}).group) >= 0) return ""
     var c = onCan(o), d = onObd(o)
     return c && d !== "" ? "OBD/CAN" : (c ? "CAN BUS" : (d !== "" ? "OBD" : ""))

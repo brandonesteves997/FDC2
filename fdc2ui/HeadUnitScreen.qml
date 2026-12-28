@@ -23,6 +23,24 @@ Item {
     Timer { interval: 500; running: true; onTriggered: win.modePrev = win.modeNow }
     readonly property bool editorOn: allowEditor && typeof EditorEnabled !== "undefined" && EditorEnabled === true   // false in the head unit (themes are designed in the FDC2 Studio)
 
+    // The start: the theme comes first. What is not on the screen then (the setup pages, the All apps page, the reverse camera) is made a
+    // moment later, a bit at a time, or at once when it is asked for before that. The Studio's canvas never needs any of it.
+    property bool later: false
+    readonly property bool inCar: showMenu && !previewOnly && typeof Studio === "undefined"
+    Timer { interval: 700; running: win.inCar && win.built >= win.allOf; onTriggered: win.later = true }
+    // The theme's items come up one after another, each as soon as it is made: a big theme on a slow head unit is not a long wait for all
+    // of them together. Only while starting.
+    readonly property int allOf: 1000000
+    property int built: inCar ? 0 : allOf
+    Timer {
+        interval: 1; repeat: true; running: win.built < win.allOf
+        onTriggered: {
+            if (++win.built < Layouts.freeWidgets.length) return
+            win.built = win.allOf
+            if (typeof Startup !== "undefined") Startup.done = true
+        }
+    }
+
     readonly property real u: Math.min(width, height)
     property bool clusterTestOn: false        // SETTINGS > CLUSTER TEST: show the cluster as an ordinary window
     property color backlight: Theme.backlight
@@ -201,18 +219,25 @@ Item {
             color: Theme.dimText
         }
         // With reverse_camera_enabled the camera replaces the viewport while in reverse
-        CameraView {
+        // Made a moment after the start, or at once when the car goes into reverse before that (they were built at every start, unseen)
+        Loader {
             anchors.fill: parent
-            words: false                    // the picture says it; the heading sat under the menu button
-            visible: !Layouts.editing && ((Vehicle.reverse && Config.reverseCameraEnabled) || Config.cameraManual)
+            readonly property bool on: !Layouts.editing && ((Vehicle.reverse && Config.reverseCameraEnabled) || Config.cameraManual)
+            active: on || win.later
+            asynchronous: !on
+            visible: on
+            sourceComponent: Component { CameraView { words: false } }     // the picture says it; the heading sat under the menu button
         }
         // PDC bars: always shown in reverse (over the camera or the viewport)
-        PdcPanel {
+        Loader {
+            active: visible || win.later
+            asynchronous: !visible
             visible: Vehicle.reverse && !Layouts.editing
             // over the camera: at the top, clear of the guide lines
             readonly property bool over: Config.reverseCameraEnabled
             x: parent.width * (over ? 0.3 : 0.04); width: parent.width * (over ? 0.4 : 0.92)
             y: over ? parent.height * 0.05 : parent.width * 0.04; height: over ? parent.height * 0.26 : parent.height - 2 * y
+            sourceComponent: Component { PdcPanel { } }
         }
     }
 
@@ -261,6 +286,7 @@ Item {
                                                 return { x: c.charAt(1) === "r" ? 1 - d.w : 0, y: c.charAt(0) === "b" ? 1 - d.h : 0, w: d.w, h: d.h } }
                 readonly property var at: corner ? corner : liveOn ? Studio.liveRect : (win.fits && win.fitRects[index] ? win.fitRects[index] : d)
                 cfg: d
+                go: index < win.built
                 editor: editCtl
                 x: at.x * stage.width
                 y: at.y * stage.height
@@ -381,7 +407,7 @@ Item {
             visible: win.showMenu || win.menuDemo
             function open() { opening = true; wanted = true; if (item) item.open() }
             function back() { if (item) item.back() }
-            Timer { interval: 900; running: win.showMenu && !win.previewOnly && typeof Studio === "undefined"; onTriggered: sideMenu.wanted = true }
+            Timer { interval: 400; running: win.inCar && win.later; onTriggered: sideMenu.wanted = true }
             sourceComponent: Component { SideMenu {
                 sceneTurn: win.windowTurned ? 0 : win.turn
                 cutOut: win.turn === 0 ? 0 : Apps.cutOut
@@ -399,42 +425,38 @@ Item {
             z: 49
             readonly property bool open: item !== null && item.open
             property bool again: false
-            active: win.showMenu && typeof Apps !== "undefined" && Apps.available && (Apps.setupStep !== "done" || again)
-            sourceComponent: FirstRun { helper: helperSetup; obdWizard: obdSetup; onFinished: firstRun.again = false }
+            property var ask: null                 // the page asked for, while this is still being made
+            readonly property bool due: win.showMenu && typeof Apps !== "undefined" && Apps.available && (Apps.setupStep !== "done" || again)
+            active: due && helperSetup.item !== null && obdSetup.item !== null       // it hands over to those two
+            sourceComponent: FirstRun { helper: helperSetup.item; obdWizard: obdSetup.item; onFinished: firstRun.again = false }
+            onLoaded: if (ask) { item.show(ask[0], ask[1]); ask = null }
+            function show(at, alone) { ask = [at, alone]; again = true; if (item && ask) { item.show(at, alone); ask = null } }
             Connections {
                 target: typeof Apps !== "undefined" ? Apps : null
-                function onFirstRunRequested() { firstRun.again = true; firstRun.item.show("allow") }
+                function onFirstRunRequested() { firstRun.show("allow", false) }
             }
             // a theme with a small program in it, and nobody has been asked yet: the permissions page opens by itself, once
             readonly property bool asks: typeof Apps !== "undefined" && Apps.available && Apps.setupStep === "done" && !again && win.showMenu && typeof Studio === "undefined"
                                          && !CodeWidgets.answered && Layouts.freeWidgets.some(function (o) { return o.type === "custom" && CodeWidgets.info((o.cluster || {}).wid || "").allowed === false })
             onAsksChanged: if (asks) askSoon.restart()
-            Timer { id: askSoon; interval: 1500; running: firstRun.asks; onTriggered: if (firstRun.asks) { firstRun.again = true; firstRun.item.show("allow", true) } }
+            Timer { id: askSoon; interval: 1500; running: firstRun.asks; onTriggered: if (firstRun.asks) firstRun.show("allow", true) }
         }
-
         // ---- Android app: the setup wizard for apps inside the app window (pairing with Wireless debugging) ----
-        HelperSetup {
-            id: helperSetup
-            hold: true
-            anchors.fill: parent
-            z: 48
-            menuOpen: sideMenu.shown
-        }
+        LaterPage { host: win; anchors.fill: parent;  id: helperSetup; wanted: firstRun.due; z: 48; sourceComponent: Component { HelperSetup { hold: true; menuOpen: sideMenu.shown } } }
 
         // ---- Android app, S3v: the All apps menu (the All apps button, and picking a favourite app button's app) ----
-        AppsMenu {
-            id: appsMenu
-            anchors.fill: parent
-            z: 47
-            menuOpen: sideMenu.shown
-        }
+        LaterPage { host: win; anchors.fill: parent;  id: appsMenu; z: 47; sourceComponent: Component { AppsMenu { menuOpen: sideMenu.shown } } }
 
         // ---- Android app, S3v: the OBD setup wizard (find the adapter, connect, check the car answers) ----
-        ObdSetup {
-            id: obdSetup
-            anchors.fill: parent
-            z: 48
-            menuOpen: sideMenu.shown
+        LaterPage { host: win; anchors.fill: parent;  id: obdSetup; wanted: firstRun.due; z: 48; sourceComponent: Component { ObdSetup { menuOpen: sideMenu.shown } } }
+
+        // asked for before they were made: make them now, and pass it on (once made they hear it themselves)
+        Connections {
+            target: win.onAndroid && !win.previewOnly && win.showMenu ? Apps : null
+            function onSetupRequested() { if (!helperSetup.item) helperSetup.get().show(true) }
+            function onObdSetupRequested() { if (!obdSetup.item) obdSetup.get().show() }
+            function onAppsMenuRequested() { if (!appsMenu.item) appsMenu.get().show("", 0) }
+            function onFavouritePickRequested(itemId, slot) { if (!appsMenu.item) appsMenu.get().show(itemId, slot) }
         }
     }
     // Android: an app shown inside the app window is hidden while the menu or a setup screen is open (it would cover it)
@@ -479,7 +501,7 @@ Item {
 
     // ---- layout change: quick fade through the background colour ----
     readonly property string layoutKey: Layouts.activeKey
-    onLayoutKeyChanged: layoutFade.restart()
+    onLayoutKeyChanged: if (built >= allOf) layoutFade.restart()          // not while starting: the theme comes up by itself then
     Rectangle {
         id: layoutFade
         anchors.fill: parent
@@ -496,9 +518,9 @@ Item {
     }
 
     // ---- second display: instrument cluster (dual display ON + a second screen, or the test window) ----
-    ClusterWindow {
-        visible: !win.previewOnly && ((Config.dualDisplay && Qt.application.screens.length > 1) || win.clusterTestOn)
-        onUserClosed: win.clusterTestOn = false
+    Loader {
+        active: !win.previewOnly && ((Config.dualDisplay && Qt.application.screens.length > 1) || win.clusterTestOn)
+        sourceComponent: Component { ClusterWindow { visible: true; onUserClosed: win.clusterTestOn = false } }
     }
     // gauges near their limit light up the edges of the whole screen here (Gauge.qml > LimitGlow)
     readonly property Item limitLayer: limitTop

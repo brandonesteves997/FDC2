@@ -291,17 +291,32 @@ QString AppLauncher::exitToHeadUnit()
 
 void AppLauncher::setBoxRect(int x, int y, int w, int h)
 {
-    const bool moved = x != m_bx || y != m_by || w != m_bw || h != m_bh;
     m_bx = x; m_by = y; m_bw = w; m_bh = h;
 #ifdef Q_OS_ANDROID
-    if (moved && m_inlineUsed) {                  // the app's picture follows the window (screen shape, theme)
+    if (m_inlineUsed) {                           // the app's picture follows the window (screen shape, theme). Said every time: Android
+                                                  // may have missed it the first time (FDC2 was behind the file screen), and then an unseen
+                                                  // picture stayed in the old place and took the taps there
         QJniObject ctx = QNativeInterface::QAndroidApplication::context();
         QJniObject::callStaticMethod<void>(kWindowClass, "move", "(Landroid/content/Context;IIII)V", ctx.object(),
                                            jint(x), jint(y), jint(w), jint(h));
     }
-#else
-    Q_UNUSED(moved)
 #endif
+}
+
+// The app that really shows in the window: Home inside it can open another one, a link can. The menu, Full screen and Close all go by it
+void AppLauncher::boxShows(const QString &pkg)
+{
+    if (pkg.isEmpty() || pkg == m_box.value("pkg").toString())
+        return;
+    const QVariantMap app = appByPkg(pkg);
+    if (app.isEmpty())
+        return;
+    qInfo("Apps: the window shows %s now", qPrintable(pkg));
+    rememberPrev(app);
+    m_box = app;
+    pushRecent(app);
+    save();
+    emit boxAppChanged();
 }
 
 // A settings screen inside the app window (true), when the helper runs
@@ -721,6 +736,13 @@ void AppLauncher::updateInline()
 #ifdef Q_OS_ANDROID
     const bool act = QJniObject::callStaticMethod<jboolean>(kWindowClass, "active", "()Z");
     emit boxTasksRead(QJniObject::callStaticMethod<jint>(kWindowClass, "boxTasks", "()I"));
+    boxShows(QJniObject::callStaticObjectMethod(kWindowClass, "boxTop", "()Ljava/lang/String;").toString());
+    const QString notes = QJniObject::callStaticObjectMethod(kWindowClass, "notes", "()Ljava/lang/String;").toString();
+#else
+    const QString notes = qEnvironmentVariable("FDC2_FAKE_NOTES");
+#endif
+    if (notes != m_notes) { m_notes = notes; emit inlineChanged(); }
+#ifdef Q_OS_ANDROID
 #else
     const bool act = qEnvironmentVariableIsSet("FDC2_FAKE_BOX");
 #endif

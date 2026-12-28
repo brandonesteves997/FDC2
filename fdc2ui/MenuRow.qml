@@ -186,6 +186,10 @@ Item {
         width: parent.width - 2 * x; height: row.stripH
         spacing: row.u * 0.008
         readonly property var opts: row.k === "seg" ? (row.d.opts || []) : []
+        // one size for all of them, small enough for the longest
+        FontMetrics { id: segM; font.family: row.menu.fam; font.pixelSize: 40; font.bold: true }
+        readonly property real fs: { var most = 1, n = Math.max(1, opts.length); for (var i = 0; i < opts.length; ++i) most = Math.max(most, segM.advanceWidth("" + opts[i].n))
+                                     return Math.max(10, Math.min(Math.max(13, row.u * 0.03), (width - (n - 1) * spacing) / n * 0.86 / most * 40)) }
         Repeater {
             model: strip.opts
             ShapeCard {                         // the same shape and edge as every button (ActionButton)
@@ -198,7 +202,7 @@ Item {
                 fill: segTap.pressed ? Qt.darker(row.menu.cAccent, 1.3) : (isOn ? row.menu.cAccent : row.menu.cBtn)
                 stroke: isOn ? Qt.lighter(row.menu.cAccent, 1.35) : row.menu.cLine; strokeW: isOn ? 1.6 : 1
                 Text { font.family: row.menu.fam; anchors.centerIn: parent; width: parent.width * 0.94; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-                       font.pixelSize: Math.max(13, row.u * 0.03); font.bold: parent.isOn; color: parent.isOn ? row.menu.cOn : row.menu.cText; text: parent.modelData.n }
+                       font.pixelSize: strip.fs; font.bold: parent.isOn; color: parent.isOn ? row.menu.cOn : row.menu.cText; text: parent.modelData.n }
                 MouseArea { id: segTap; anchors.fill: parent; onClicked: if (!parent.isOn) row.menu.set(row.d.id, parent.modelData.v) }
             }
         }

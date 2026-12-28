@@ -32,7 +32,15 @@ Column {
         head.key.forceActiveFocus()
         at = options.findIndex(function (o) { return o.k === current })
     }
-    onOpenChanged: if (!open) { at = -1; if (byMouse) { byMouse = false; head.key.focus = false } }
+    // opened low down in a panel: the panel moves up far enough to show the list (but never its name off the top)
+    function reveal() {
+        var f = parent; while (f && (f.contentY === undefined || f.contentHeight === undefined)) f = f.parent
+        if (!f || !open) return
+        var y = mapToItem(f.contentItem, 0, 0).y
+        f.contentY = Math.max(f.contentY, Math.max(0, Math.min(y - 8, y + height + 12 - f.height, f.contentHeight - f.height)))
+    }
+    Timer { id: revealIn; interval: 60; onTriggered: dd.reveal() }
+    onOpenChanged: if (open) revealIn.restart(); else { at = -1; if (byMouse) { byMouse = false; head.key.focus = false } }
     function nameOf(k) { for (var i = 0; i < options.length; ++i) if (options[i].k === k) return options[i]; return null }
 
     UiFoldRow {

@@ -62,7 +62,7 @@ Item {
     property var btList: []                     // paired Bluetooth devices, read when the page opens
     property string query: ""                   // the find page's letters
 
-    readonly property var titles: ({ root: "Menu", menuopts: "Menu options", themes: "Themes", import: "Import from storage", widgets: "Widgets", apps: "Apps", sound: "Sound",
+    readonly property var titles: ({ root: "Menu", menuopts: "Menu options", themes: "Themes", import: "Import", widgets: "Widgets", apps: "Apps", sound: "Sound",
                                      phone: "Phone", settings: "Settings", data: "Car data", reads: "What it can read", codes: "Fault codes",
                                      installer: "Screen fitting", about: "About and licences", find: "Find" })
     function title() {
@@ -93,7 +93,7 @@ Item {
         if (page === "root" && onAndroid) Apps.refreshVolume()
         if (page === "apps" && onAndroid) Apps.updateInline()
         if (page === "data" && onAndroid) btList = Apps.obdDevices()
-        if ((page === "import" || page === "themes") && !onAndroid && typeof Packages !== "undefined") Packages.scan()
+        if ((page === "import" || page === "themes" && !onAndroid) && typeof Packages !== "undefined") Packages.scan()
         if (page === "codes") Obd.readCodes()
         if (page === "themes" || page === "find") weighThemes()
         if (page === "find") { query = ""; if (onAndroid && Apps.apps.length === 0) Apps.refresh() }
@@ -142,14 +142,16 @@ Item {
             if (!preview) {
                 if (Layouts.hiddenCount() > 0) r.push(act_("restore", "Bring back the Standard theme", "plus"))
                 // Android has its own file screen; FDC2 OS lists what it finds on a stick
-                if (onAndroid) r.push(act_("pick", "Import from storage", "plus")); else r.push(nav("import", "Import from storage", "plus"))
+                // (with its helper running, FDC2 on Android lists what it finds too: many head units' own file apps never hand a file over)
+                if (onAndroid && Apps.inlineState !== "ready") r.push(act_("pick", "Import from storage", "plus")); else r.push(nav("import", "Import from storage", "plus"))
             }
         } else if (p === "import") {
             var ut = Packages.usbThemes
-            if (ut.length === 0) r.push(note("n2", Packages.scanning ? "Looking for theme files…"
+            if (ut.length === 0) r.push(note("n2", Packages.scanning ? "Looking for theme files…" : onAndroid ? "No theme files found on this device or a USB stick. Copy them on, then look again."
                 : "No theme files found in Download, Documents or FDC2/themes, here or on a USB stick. Open a folder below, or plug a stick in and look again."))
             for (i = 0; i < ut.length; ++i) r.push(act_("f|" + ut[i].file, ut[i].name, ut[i].problem ? "close" : "plus"))
             r.push(act_("rescan", "Look again", "search"))
+            if (onAndroid) { r.push(act_("pick", "Choose in the file app", "folder")); return r }
             var sp = Packages.storagePlaces()
             r.push(head("Browse"))
             for (i = 0; i < sp.length; ++i) r.push(nav("br|" + sp[i].path, sp[i].name, "folder"))
@@ -217,6 +219,7 @@ Item {
             r.push(nav("about", "About and licences", "info"))
             if (typeof Startup !== "undefined" && Startup.text) { r.push(head("Last start")); r.push(note("start")) }
             if (onAndroid && typeof Pauses !== "undefined" && Pauses.text !== "") { r.push(head("Pauses")); r.push(note("pauses")) }
+            if (onAndroid && Apps.boxNotes !== "") { r.push(head("App window")); r.push(note("boxnotes")) }
         } else if (p === "about") {
             var li = Config.licences()
             r.push(note("ab0", (li.version ? "FDC2 " + li.version + ". " : "") + "Open source: you may use, share and change it under the GNU GPL 3. It comes with no warranty. FDC2 is not made or approved by any car maker. Below it is the work of others that it is built with:"))
@@ -279,7 +282,7 @@ Item {
         if (c === "f") {
             var ut = Packages.usbThemes
             for (i = 0; i < ut.length; ++i)
-                if (ut[i].file === rest) return ut[i].problem ? "Can't be used: " + ut[i].problem : ((ut[i].installed ? "In Themes already: updates it" : "New") + "   " + folderOf(rest))
+                if (ut[i].file === rest) return ut[i].problem ? "Can't be used: " + ut[i].problem : (ut[i].when ? folderOf(rest) + ", " + ut[i].when : ((ut[i].installed ? "In Themes already: updates it" : "New") + "   " + folderOf(rest)))
             return "Theme file"
         }
         if (id.indexOf("br|") === 0) return page === "import" ? id.substring(3) : ""
@@ -287,7 +290,7 @@ Item {
         switch (id) {
         case "about": return "What FDC2 is built with"
         case "themes": return themeName()
-        case "pick": return "Pick a theme file, here or on a USB stick"
+        case "pick": return page === "import" ? "For a file that is not in the list" : "Pick a theme file, here or on a USB stick"
         case "import": return typeof Packages !== "undefined" && Packages.usbCount > 0 ? Packages.usbCount + (Packages.usbCount === 1 ? " theme found" : " themes found") : "From this device or a USB stick"
         case "widgets": return "This theme's moving parts"
         case "apps": return Apps.inlineState === "ready" ? (Apps.boxApp.label ? "Now: " + Apps.boxApp.label : "Maps, music and the rest") : Apps.inlineState === "old-android" ? "They open full screen on this device" : appState()
@@ -313,6 +316,7 @@ Item {
                               : "Now: " + (Obd.status || "off") + (Obd.connected && Obd.protocol !== "" ? "\n" + Obd.protocol : "")
         case "start": return Startup.text
         case "pauses": return Pauses.text
+        case "boxnotes": return Apps.boxNotes
         }
         return ""
     }
@@ -477,6 +481,7 @@ Item {
         function onChanged() {
             if (sm.saying && !Packages.scanning) { sm.saying = false; sm.say(Packages.usbCount === 1 ? "1 theme found" : Packages.usbCount + " themes found") }
         }
+        function onNothingPicked() { sm.say("No file came back. Try a different file app, or open the theme file there and choose FDC2") }
         function onImportStarted(file) { sm.sayImporting(file) }
         function onImportFinished(r) {
             if (r.ok) sm.gotKey = r.key

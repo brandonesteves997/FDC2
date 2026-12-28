@@ -43,6 +43,10 @@ public class VirtualDisplayService extends Binder {
     static final int TX_WATCH = 11;             // in: FDC2's screen "pkg/cls": an app of the box picked in Recents goes back (one way)
     static final int TX_WATCH_END = 12;         // FDC2 is in front again   out: the app that was put back ("" = none)
     static final int TX_COUNT = 13;             // out: how many apps the box's screen holds (-1 = not known)
+    static final int TX_WHOLE = 17;             // FDC2 opens an app on the whole screen itself: it stays there (one way)
+    static final int TX_NOTES = 16;             // out: the last things that happened to apps that left the box, newest first
+    static final int TX_THEMES = 14;            // out: the theme files on this device and its USB sticks: "path\tbytes\tchanged (ms)" per line
+    static final int TX_OPEN_THEME = 15;        // in: one of those paths   out: 1 and the file, open for reading, or 0
     static final int TX_KEY = 6;        // in: key code, display id (-1 = the app window's display) (one way)
     static final int TX_DESTROY = 16777115;      // "stop": the helper process exits (16777114 in aidl terms)
     static final int TX_DESTROY_AIDL = 16777114;
@@ -63,6 +67,23 @@ public class VirtualDisplayService extends Binder {
     public VirtualDisplayService(Context context) {
         ctx = new ShellContext(context != null ? context : systemContext());
         Log.i(TAG, "helper started, uid " + Process.myUid());
+        prepareOnce();
+    }
+
+    // Android runs a newly installed app's Java slowly until it has prepared it, some night while the device charges: a head unit that is
+    // off with the car never does. So it is asked for once after each install, a minute after the start so it is in nobody's way.
+    private static void prepareOnce() {
+        new Thread(() -> {
+            try {
+                Thread.sleep(60000);
+                String at = sh("dumpsys package com.fdc2.cluster | grep -m1 lastUpdateTime").trim(), done = "/data/local/tmp/fdc2_prepared";
+                if (at.isEmpty() || at.equals(sh("cat " + done + " 2>/dev/null"))) return;
+                Log.i(TAG, "preparing FDC2: " + sh("cmd package compile -m speed com.fdc2.cluster"));
+                sh("echo '" + at.replaceAll("[^A-Za-z0-9=: -]", "") + "' > " + done);
+            } catch (Throwable e) {
+                Log.w(TAG, "preparing: " + e);
+            }
+        }, "fdc2-prepare").start();
     }
 
     @Override
@@ -89,7 +110,7 @@ public class VirtualDisplayService extends Binder {
             case TX_LAUNCH_MAIN: {
                 String comp = data.readString();
                 if (data.dataAvail() >= 4) lockRotation(data.readInt());     // landscape stays landscape on the whole screen
-                String err = launchOn(0, comp);
+                String err = fullScreen(comp);
                 if (reply != null) reply.writeString(err);
                 return true;
             }
@@ -103,8 +124,28 @@ public class VirtualDisplayService extends Binder {
                 if (reply != null) reply.writeString(p);
                 return true;
             }
+            case TX_WHOLE:
+                full("*");
+                return true;
+            case TX_NOTES:
+                if (reply != null) reply.writeString(notes());
+                return true;
+            case TX_THEMES:
+                if (reply != null) reply.writeString(themeFiles());
+                return true;
+            case TX_OPEN_THEME: {
+                String path = data.readString();
+                android.os.ParcelFileDescriptor f = null;
+                try { if (isTheme(path)) f = android.os.ParcelFileDescriptor.open(new java.io.File(path), android.os.ParcelFileDescriptor.MODE_READ_ONLY); }
+                catch (Throwable e) { Log.w(TAG, "theme file: " + e); }
+                if (reply != null) {
+                    reply.writeInt(f != null ? 1 : 0);
+                    if (f != null) f.writeToParcel(reply, android.os.Parcelable.PARCELABLE_WRITE_RETURN_VALUE);
+                }
+                return true;
+            }
             case TX_COUNT:
-                if (reply != null) reply.writeInt(count());
+                if (reply != null) { reply.writeInt(count()); reply.writeString(topOfBox()); }
                 return true;
             case TX_ROTATION_RESTORE:
                 restoreRotation();
@@ -235,45 +276,127 @@ public class VirtualDisplayService extends Binder {
         else boxPkg = "";
         String err = launchOn(id, component);
         focusBack(1500);
-        if (err.isEmpty() && !component.startsWith("action:")) keepInBox(component.split("/")[0], id);
+        if (err.isEmpty()) { launchedAt = android.os.SystemClock.elapsedRealtime(); fullPkg = ""; pulls.remove(boxPkg); startGuard(); }
         return err;
     }
 
-    // S3r: some apps (CarPlay / Android Auto apps on head units especially) open their own screen on the main
-    // display straight after starting, taking it over. For a few seconds after an app starts in the box, any task of
-    // that app that turns up on the main display is moved back onto the box's display (at most twice: an app that
-    // insists on the main screen is left there).
-    private void keepInBox(final String pkg, final int boxId) {
-        new Thread(() -> {
-            int moved = 0;
-            try {
-                Object atm = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null);
-                for (int i = 0; i < 16 && moved < 2; ++i) {
-                    Thread.sleep(400);
+    // Some apps (CarPlay and Android Auto apps on head units above all) open screens of their own on the main display, taking it over:
+    // straight after starting, or minutes later, when the phone connects. So for as long as the box is there, a screen of an app opened
+    // in the box that comes up over FDC2 by itself is moved back into the box. Left alone:
+    //   - an app put on the whole screen with the theme's Full screen button (fullPkg)
+    //   - an app opened from another home screen: FDC2 was not what was showing just before
+    //   - one that will not have it: moved back four times in fifteen seconds
+    // The last few things that happened are kept for the menu (TX_NOTES): apps like that differ from head unit to head unit.
+    private volatile String fullPkg = "";                      // "*" = anything
+    private volatile long fullAt = 0;
+    private void full(String pkg) { fullAt = android.os.SystemClock.elapsedRealtime(); fullPkg = pkg; }
+    private volatile long launchedAt = 0;
+    private Thread guard;
+    private final java.util.Map<String, java.util.ArrayDeque<Long>> pulls = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.ArrayDeque<String> notes = new java.util.ArrayDeque<>();
+    private void note(String s) {
+        Log.i(TAG, s);
+        synchronized (notes) {
+            if (!notes.isEmpty() && notes.peekFirst().endsWith("  " + s)) return;
+            notes.addFirst(new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date()) + "  " + s);
+            while (notes.size() > 6) notes.removeLast();
+        }
+    }
+    private String notes() { synchronized (notes) { return android.text.TextUtils.join("\n", notes); } }
+
+    // the same app, or a part of it with a package of its own (com.zjinnova.zlink, com.zjinnova.zlinkcar). Not for Android's and
+    // Google's: those share a name and are separate apps
+    static boolean sameApp(String a, String b) {
+        if (a.equals(b)) return true;
+        String[] x = a.split("\\."), y = b.split("\\.");
+        if (x.length < 3 || y.length < 3 || !x[0].equals(y[0]) || !x[1].equals(y[1])) return false;
+        return !x[1].equals("android") && !x[1].equals("google") && !x[1].equals("fdc2");
+    }
+    private boolean ofBox(String pkg) {
+        if (homes().contains(pkg)) return false;
+        synchronized (boxPkgs) { for (String p : boxPkgs) if (sameApp(p, pkg)) return true; }
+        return false;
+    }
+    private synchronized void startGuard() {
+        if (guard != null && guard.isAlive()) return;
+        guard = new Thread(() -> {
+            long fdcAt = 0;                                    // when FDC2 was last what showed
+            String over = "";
+            while (display != null) {
+                try {
+                    long now = android.os.SystemClock.elapsedRealtime();
+                    Thread.sleep(now - launchedAt < 15000 || now - fdcAt < 3000 && fdcAt > 0 && !over.isEmpty() ? 350 : 800);
                     if (display == null) return;
-                    java.util.List<?> tasks;
-                    boolean newApi = true;
-                    try { tasks = (java.util.List<?>) atm.getClass().getMethod("getAllRootTaskInfos").invoke(atm); }      // Android 12+
-                    catch (NoSuchMethodException e) { newApi = false; tasks = (java.util.List<?>) atm.getClass().getMethod("getAllStackInfos").invoke(atm); }
-                    for (Object t : tasks) {
-                        int disp = t.getClass().getField("displayId").getInt(t);
-                        if (disp != 0) continue;
-                        android.content.ComponentName top = null, base = null;
-                        try { top = (android.content.ComponentName) t.getClass().getField("topActivity").get(t); } catch (Throwable ignored) { }
-                        try { base = (android.content.ComponentName) t.getClass().getField("baseActivity").get(t); } catch (Throwable ignored) { }
-                        boolean ours = (top != null && pkg.equals(top.getPackageName())) || (base != null && pkg.equals(base.getPackageName()));
-                        if (!ours) continue;
-                        int tid = t.getClass().getField(newApi ? "taskId" : "stackId").getInt(t);
-                        if (newApi) atm.getClass().getMethod("moveRootTaskToDisplay", int.class, int.class).invoke(atm, tid, boxId);
-                        else atm.getClass().getMethod("moveStackToDisplay", int.class, int.class).invoke(atm, tid, boxId);
-                        ++moved;
-                        Log.i(TAG, pkg + " opened on the main screen: moved back into the box (" + tid + ")");
+                    now = android.os.SystemClock.elapsedRealtime();
+                    Task top = null, fdc = null;
+                    for (Task t : tasks()) {
+                        if (t.display != 0 || !t.shown) continue;
+                        if ("com.fdc2.cluster.MainActivity".equals(t.cls)) fdc = t;
+                        else if (top == null && !t.pkg.equals("com.fdc2.cluster") && !t.pkg.equals("com.android.systemui")) top = t;
                     }
+                    if (top == null || !ofBox(top.pkg)) {
+                        if (fdc != null) { fdcAt = now; if (top == null && now - fullAt > 5000) fullPkg = ""; }
+                        if (top != null && now - fdcAt < 3000 && !top.pkg.equals(over)) note(top.pkg + "/" + top.cls + " came up over FDC2");
+                        over = top == null ? "" : top.pkg;
+                        continue;
+                    }
+                    over = top.pkg;
+                    if (!fullPkg.isEmpty() && (fullPkg.equals("*") || sameApp(fullPkg, top.pkg))) continue;
+                    if (now - fdcAt > 3000) continue;                                      // opened from somewhere else
+                    java.util.ArrayDeque<Long> q = pulls.get(top.pkg);
+                    if (q == null) pulls.put(top.pkg, q = new java.util.ArrayDeque<>());
+                    while (!q.isEmpty() && now - q.peekFirst() > 15000) q.pollFirst();
+                    if (q.size() >= 4) { note(top.pkg + " keeps opening on the whole screen, left there"); full(top.pkg); continue; }
+                    q.addLast(now);
+                    move(top.id, display.getDisplay().getDisplayId());
+                    note(top.pkg + "/" + top.cls + " opened on the whole screen, moved back");
+                    boxPkg = top.pkg;
+                    launchOn(0, "com.fdc2.cluster/com.fdc2.cluster.MainActivity");
+                    fdcAt = android.os.SystemClock.elapsedRealtime();
+                } catch (InterruptedException e) {
+                    return;
+                } catch (Throwable e) {
+                    note("could not move it back: " + (e.getCause() != null ? e.getCause() : e));
+                    try { Thread.sleep(3000); } catch (InterruptedException x) { return; }
                 }
-            } catch (Throwable e) {
-                Log.w(TAG, "keeping " + pkg + " in the box: " + e);
             }
-        }, "fdc2-keep").start();
+        }, "fdc2-keep");
+        guard.start();
+    }
+
+    // ---- theme files (Import from storage) ----
+    // FDC2 may not look through the storage itself, and many head units' own file apps never hand a file back. This helper may read it.
+    private static boolean isTheme(String p) {
+        if (p == null || !p.startsWith("/storage/") || p.contains("/../")) return false;
+        String l = p.toLowerCase(java.util.Locale.ROOT);
+        return l.endsWith(".fdc2theme") || l.endsWith(".e85theme");
+    }
+    private static String themeFiles() {
+        java.util.ArrayDeque<java.io.File> todo = new java.util.ArrayDeque<>();
+        java.util.Map<java.io.File, Integer> deep = new java.util.HashMap<>();
+        java.io.File own = new java.io.File("/storage/emulated/0");
+        todo.add(own); deep.put(own, 0);
+        java.io.File[] sticks = new java.io.File("/storage").listFiles();
+        if (sticks != null) for (java.io.File s : sticks)
+            if (!s.getName().equals("self") && !s.getName().equals("emulated")) { todo.add(s); deep.put(s, 0); }
+        StringBuilder out = new StringBuilder();
+        long until = android.os.SystemClock.elapsedRealtime() + 4000;
+        int found = 0;
+        while (!todo.isEmpty() && found < 200 && android.os.SystemClock.elapsedRealtime() < until) {
+            java.io.File d = todo.poll();
+            int k = deep.remove(d);
+            java.io.File[] in = d.listFiles();
+            if (in == null) continue;
+            for (java.io.File f : in) {
+                String n = f.getName();
+                if (n.startsWith(".")) continue;
+                if (isTheme(f.getPath()) && f.isFile()) {
+                    out.append(f.getPath()).append('\t').append(f.length()).append('\t').append(f.lastModified()).append('\n');
+                    ++found;
+                } else if (k < 4 && !(k == 0 && n.equals("Android")) && f.isDirectory()) { todo.add(f); deep.put(f, k + 1); }
+            }
+        }
+        return out.toString();
     }
 
     // ---- what is on which screen ----
@@ -344,6 +467,28 @@ public class VirtualDisplayService extends Binder {
         }, "fdc2-focus").start();
     }
 
+    // The app that shows in the box now: not always the one FDC2 opened there (Home inside it, a link that opens another app)
+    private Task boxTop() throws Exception {
+        if (display == null) return null;
+        int id = display.getDisplay().getDisplayId();
+        for (Task t : tasks()) if (t.display == id && t.shown && (t.pkg.equals(boxPkg) || !homes().contains(t.pkg))) return t;
+        return null;
+    }
+    private String topOfBox() {
+        try { Task t = boxTop(); return t == null ? "" : t.pkg; } catch (Throwable e) { return ""; }
+    }
+    // the app that shows goes onto the whole screen as it is; comp is the one FDC2 thinks is there
+    private String fullScreen(String comp) throws Exception {
+        String want = comp.split("/")[0];
+        Task t = boxTop();
+        full(t != null ? t.pkg : want);
+        if (t == null || sameApp(t.pkg, want)) return launchOn(0, comp);
+        boxPkgs.add(t.pkg);
+        move(t.id, 0);
+        atm.getClass().getMethod("setFocusedTask", int.class).invoke(atm, t.id);
+        return "";
+    }
+
     private int count() {
         if (display == null) return -1;
         try {
@@ -367,7 +512,7 @@ public class VirtualDisplayService extends Binder {
                     Thread.sleep(400);
                     for (Task t : tasks()) {
                         if (mine != watchNo || display == null) return;
-                        if (t.display != 0 || !t.shown || !boxPkgs.contains(t.pkg) || homes().contains(t.pkg)) continue;
+                        if (t.display != 0 || !t.shown || !boxPkgs.contains(t.pkg) || homes().contains(t.pkg) || fullPkg.equals("*") || !fullPkg.isEmpty() && sameApp(t.pkg, fullPkg)) continue;
                         picked = t.pkg;
                         move(t.id, display.getDisplay().getDisplayId());
                         Log.i(TAG, t.pkg + " was picked in Recents: back in the box");
@@ -394,6 +539,10 @@ public class VirtualDisplayService extends Binder {
         r = new BufferedReader(new InputStreamReader(p.getInputStream()));
         for (String line; (line = r.readLine()) != null; ) if (line.startsWith("Error")) out.append(line).append('\n');
         p.waitFor();
+        // "Warning: Activity not started, intent has been delivered to currently running top-most instance": it was open already, so all is well
+        String[] said = out.toString().split("\n");
+        out.setLength(0);
+        for (String l : said) if (!l.trim().isEmpty() && !l.startsWith("Warning: Activity not started")) out.append(l).append('\n');
         Log.i(TAG, "start " + component + " on " + id + ": " + out);
         return out.toString().trim();
     }

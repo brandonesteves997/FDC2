@@ -11,6 +11,7 @@ KitWidget {
     // the car's own clock where it sends one (Vehicle.clockText is this device's when it does not)
     readonly property var hm: {
         if (acting === "early") return [9, 5]
+        var n = now                                      // looked at again every second: without a car clock clockText is this device's time and never says it moved on
         var p = g("from") === "car" ? ("" + Vehicle.clockText).split(":") : []
         return p.length === 2 && !isNaN(parseInt(p[0])) ? [parseInt(p[0]), parseInt(p[1])] : [now.getHours(), now.getMinutes()]
     }
